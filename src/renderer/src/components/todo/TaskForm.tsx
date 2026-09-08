@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { RecurrenceRule, Subtask, Task, TaskUpdate } from '@shared/types'
 import { todayIso, tomorrowIso } from '../../utils/dateGroups'
+import { useModalDialog } from '../../hooks/useModalDialog'
 import { useProjectStore } from '../../state/projectStore'
 import { useSessionStore } from '../../state/sessionStore'
 import { Button } from '../shared/Button'
@@ -33,6 +34,8 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
   const [projectId, setProjectId] = useState(task.projectId ?? 'none')
   const [subtasks, setSubtasks] = useState<Subtask[]>(task.subtasks)
   const [subtaskInput, setSubtaskInput] = useState('')
+
+  const panelRef = useModalDialog<HTMLFormElement>(onClose)
 
   const taskSessions = sessions.filter((s) => s.taskId === task.id)
 
@@ -69,9 +72,20 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
 
   return (
     <div className="task-form-overlay" onClick={onClose}>
-      <form className="task-form" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
+      <form
+        ref={panelRef}
+        className="task-form"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="task-form-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={handleSubmit}
+      >
         <div className="task-form-title-row">
-          <h2 className="task-form-title">Edit task</h2>
+          <h2 className="task-form-title" id="task-form-title">
+            Edit task
+          </h2>
           <button
             type="button"
             className={`task-form-priority-btn${priority ? ' active' : ''}`}
