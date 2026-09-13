@@ -72,7 +72,8 @@
   cursor: pointer;
 }
 
-.select-dropdown li button:hover {
+.select-dropdown li button:hover,
+.select-dropdown li button.highlighted {
   background: var(--surface-hover);
 }
 

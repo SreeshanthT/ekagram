@@ -273,7 +273,8 @@
   cursor: pointer;
 }
 
-.task-search-dropdown li button:hover {
+.task-search-dropdown li button:hover,
+.task-search-dropdown li button.highlighted {
   background: var(--surface-hover);
 }
 
