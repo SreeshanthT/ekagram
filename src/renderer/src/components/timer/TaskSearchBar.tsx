@@ -62,6 +62,16 @@ export function TaskSearchBar({ tasks, selectedTaskId, disabled, onSelect }: Tas
   }
 
   const handleInputKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
+    // Selecting an option deliberately keeps focus on the input (see the options' onMouseDown
+    // below), so a plain refocus never happens afterward - without this, ArrowDown/Up would be a
+    // silent no-op once closed, with no way to reopen the list from the keyboard.
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        handleFocus()
+      }
+      return
+    }
     if (e.key === 'Enter') {
       if (activeIndex >= 0) {
         e.preventDefault()
@@ -85,6 +95,10 @@ export function TaskSearchBar({ tasks, selectedTaskId, disabled, onSelect }: Tas
         placeholder="Select a task…"
         disabled={disabled}
         onFocus={handleFocus}
+        // Clicking an option keeps focus on the input, so re-clicking it afterward (still
+        // focused) fires no focus event on its own - without this, there'd be no mouse path
+        // back into a closed dropdown either.
+        onClick={handleFocus}
         onBlur={handleBlur}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={handleInputKeyDown}
