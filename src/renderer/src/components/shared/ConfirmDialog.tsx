@@ -1,3 +1,4 @@
+import { useModalDialog } from '../../hooks/useModalDialog'
 import './confirmDialog.css'
 
 interface ConfirmDialogProps {
@@ -9,10 +10,20 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCancel }: ConfirmDialogProps) {
+  const panelRef = useModalDialog<HTMLDivElement>(onCancel)
+
   return (
     <div className="confirm-dialog-overlay" onClick={onCancel}>
-      <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
-        <h2>{title}</h2>
+      <div
+        ref={panelRef}
+        className="confirm-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="confirm-dialog-title">{title}</h2>
         <p>{message}</p>
         <div className="confirm-dialog-actions">
           <button className="confirm-dialog-cancel" onClick={onCancel}>

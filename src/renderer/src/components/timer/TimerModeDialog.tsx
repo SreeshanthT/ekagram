@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { TimerCountMode } from '@shared/types'
+import { useModalDialog } from '../../hooks/useModalDialog'
 import { CheckIcon } from '../shared/icons'
 
 interface TimerModeDialogProps {
@@ -11,6 +12,7 @@ interface TimerModeDialogProps {
 
 export function TimerModeDialog({ currentMode, workDurationMin, onCancel, onConfirm }: TimerModeDialogProps) {
   const [draft, setDraft] = useState<TimerCountMode>(currentMode)
+  const panelRef = useModalDialog<HTMLDivElement>(onCancel)
 
   useEffect(() => {
     setDraft(currentMode)
@@ -20,8 +22,18 @@ export function TimerModeDialog({ currentMode, workDurationMin, onCancel, onConf
 
   return (
     <div className="timer-mode-overlay" onClick={onCancel}>
-      <div className="timer-mode-dialog" onClick={(e) => e.stopPropagation()}>
-        <h2 className="timer-mode-title">Timer Mode</h2>
+      <div
+        ref={panelRef}
+        className="timer-mode-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="timer-mode-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="timer-mode-title" id="timer-mode-title">
+          Timer Mode
+        </h2>
 
         <button
           className={`timer-mode-option${draft === 'countdown' ? ' active' : ''}`}
