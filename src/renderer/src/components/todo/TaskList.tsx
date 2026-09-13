@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { Task } from '@shared/types'
 import { TaskItem } from './TaskItem'
 
@@ -28,39 +28,57 @@ export function TaskList({
   onReorder
 }: TaskListProps) {
   const dragIndex = useRef<number | null>(null)
+  const [announcement, setAnnouncement] = useState('')
 
   if (tasks.length === 0) {
     return <p className="task-list-empty">{emptyLabel}</p>
   }
 
-  const handleDrop = (index: number) => {
-    const from = dragIndex.current
-    dragIndex.current = null
-    if (from === null || from === index) return
+  const moveTask = (from: number, to: number): void => {
+    if (to < 0 || to >= tasks.length || from === to) return
     const reordered = [...tasks]
     const [moved] = reordered.splice(from, 1)
-    reordered.splice(index, 0, moved)
+    reordered.splice(to, 0, moved)
     onReorder(reordered.map((t) => t.id))
+    setAnnouncement(`${moved.title} moved to position ${to + 1} of ${tasks.length}.`)
+  }
+
+  const handleDrop = (index: number): void => {
+    const from = dragIndex.current
+    dragIndex.current = null
+    if (from === null) return
+    moveTask(from, index)
   }
 
   return (
-    <ul className="task-list">
-      {tasks.map((task, index) => (
-        <TaskItem
-          key={task.id}
-          task={task}
-          selectMode={selectMode}
-          selected={selectedIds.has(task.id)}
-          onToggle={onToggle}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onToggleSelect={onToggleSelect}
-          onTogglePriority={onTogglePriority}
-          onDragStart={() => (dragIndex.current = index)}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={() => handleDrop(index)}
-        />
-      ))}
-    </ul>
+    <>
+      <ul className="task-list">
+        {tasks.map((task, index) => (
+          <TaskItem
+            key={task.id}
+            task={task}
+            selectMode={selectMode}
+            selected={selectedIds.has(task.id)}
+            position={index + 1}
+            total={tasks.length}
+            onToggle={onToggle}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onToggleSelect={onToggleSelect}
+            onTogglePriority={onTogglePriority}
+            onDragStart={() => (dragIndex.current = index)}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={() => handleDrop(index)}
+            onMoveUp={() => moveTask(index, index - 1)}
+            onMoveDown={() => moveTask(index, index + 1)}
+            onMoveToTop={() => moveTask(index, 0)}
+            onMoveToBottom={() => moveTask(index, tasks.length - 1)}
+          />
+        ))}
+      </ul>
+      <div className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </div>
+    </>
   )
 }
