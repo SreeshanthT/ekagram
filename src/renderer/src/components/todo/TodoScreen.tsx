@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Task, TaskGroup, TaskUpdate } from '@shared/types'
+import type { Project, Task, TaskGroup, TaskUpdate } from '@shared/types'
 import { useTasks } from '../../hooks/useTasks'
 import { useTaskStore } from '../../state/taskStore'
 import { useProjectStore } from '../../state/projectStore'
@@ -13,6 +13,7 @@ import { TaskForm } from './TaskForm'
 import { StatsBar } from './StatsBar'
 import { TaskBulkToolbar } from './TaskBulkToolbar'
 import { UndoToast } from './UndoToast'
+import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { ChecklistIcon } from '../shared/icons'
 import './todo.css'
 
@@ -78,8 +79,9 @@ export function TodoScreen() {
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [selectMode, setSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
-  const [undoTask, setUndoTask] = useState<Task | null>(null)
+  const [undoTasks, setUndoTasks] = useState<Task[]>([])
   const undoTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [deletingProject, setDeletingProject] = useState<Project | null>(null)
 
   const counts: Record<TaskGroup, number> = {
     today: groups.today.length,
@@ -149,31 +151,33 @@ export function TodoScreen() {
     setSearchQuery('')
   }
 
-  // Deletes are soft: the row survives until either handleUndo restores it or the undo window
-  // lapses and it's purged for real. Replacing a still-pending undo purges the superseded task
-  // immediately, since its own undo window is being cut short.
-  const scheduleUndo = (task: Task) => {
+  // Deletes are soft: the rows survive until either handleUndo restores them or the undo window
+  // lapses and they're purged for real. Replacing a still-pending undo purges the superseded
+  // task(s) immediately, since their own undo window is being cut short. Single delete and bulk
+  // delete both funnel through this - bulk just schedules undo for the whole batch at once,
+  // rather than getting no safety net at all.
+  const scheduleUndo = (tasks: Task[]) => {
     if (undoTimeout.current) {
       clearTimeout(undoTimeout.current)
-      if (undoTask) purgeTask(undoTask.id)
+      for (const t of undoTasks) purgeTask(t.id)
     }
-    setUndoTask(task)
+    setUndoTasks(tasks)
     undoTimeout.current = setTimeout(() => {
-      setUndoTask(null)
-      purgeTask(task.id)
+      setUndoTasks([])
+      for (const t of tasks) purgeTask(t.id)
     }, UNDO_WINDOW_MS)
   }
 
   const handleDelete = async (id: string) => {
     const removed = await removeTask(id)
-    if (removed) scheduleUndo(removed)
+    if (removed) scheduleUndo([removed])
   }
 
   const handleUndo = () => {
-    if (!undoTask) return
+    if (undoTasks.length === 0) return
     if (undoTimeout.current) clearTimeout(undoTimeout.current)
-    restoreTask(undoTask.id)
-    setUndoTask(null)
+    for (const t of undoTasks) restoreTask(t.id)
+    setUndoTasks([])
   }
 
   const toggleSelected = (id: string) => {
@@ -195,11 +199,24 @@ export function TodoScreen() {
     exitSelectMode()
   }
 
-  const handleBulkDelete = () => {
-    // Purges directly rather than going through the soft-delete + undo-toast path (which only
-    // ever tracks one pending task), so bulk-deleted rows don't linger soft-deleted forever.
-    for (const id of selectedIds) purgeTask(id)
+  const handleBulkDelete = async () => {
+    const ids = [...selectedIds]
     exitSelectMode()
+    const removed = (await Promise.all(ids.map((id) => removeTask(id)))).filter((t): t is Task => t !== undefined)
+    if (removed.length > 0) scheduleUndo(removed)
+  }
+
+  // Project delete doesn't go through undo - unlike a task, reversing it cleanly would mean
+  // restoring the project itself AND every task's projectId it nulled out, which is a much bigger
+  // (and, once other tasks have been edited in the meantime, not always well-defined) thing to
+  // undo. A confirmation naming the actual side effect upfront is the more honest tradeoff here.
+  const projectTaskCount = (projectId: string) => tasks.filter((t) => t.projectId === projectId).length
+
+  const confirmDeleteProject = () => {
+    if (!deletingProject) return
+    if (activeProjectId === deletingProject.id) setActiveProjectId(null)
+    removeProject(deletingProject.id)
+    setDeletingProject(null)
   }
 
   return (
@@ -214,10 +231,7 @@ export function TodoScreen() {
         activeProjectId={activeProjectId}
         onSelectProject={setActiveProjectId}
         onAddProject={(name, color) => addProject({ name, color })}
-        onDeleteProject={(id) => {
-          if (activeProjectId === id) setActiveProjectId(null)
-          removeProject(id)
-        }}
+        onDeleteProject={(id) => setDeletingProject(projects.find((p) => p.id === id) ?? null)}
       />
 
       <div className="todo-main">
@@ -270,7 +284,26 @@ export function TodoScreen() {
         onCancel={exitSelectMode}
       />
 
-      {undoTask && <UndoToast message={`"${undoTask.title}" deleted`} onUndo={handleUndo} />}
+      {deletingProject && (
+        <ConfirmDialog
+          title={`Delete "${deletingProject.name}"?`}
+          message={
+            projectTaskCount(deletingProject.id) > 0
+              ? `This removes the project and unassigns it from ${projectTaskCount(deletingProject.id)} task${projectTaskCount(deletingProject.id) === 1 ? '' : 's'}. This can't be undone.`
+              : "This removes the project. This can't be undone."
+          }
+          confirmLabel="Delete project"
+          onConfirm={confirmDeleteProject}
+          onCancel={() => setDeletingProject(null)}
+        />
+      )}
+
+      {undoTasks.length > 0 && (
+        <UndoToast
+          message={undoTasks.length === 1 ? `"${undoTasks[0].title}" deleted` : `${undoTasks.length} tasks deleted`}
+          onUndo={handleUndo}
+        />
+      )}
     </div>
   )
 }
