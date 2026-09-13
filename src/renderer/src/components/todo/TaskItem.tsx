@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react'
 import type { Task } from '@shared/types'
 import { isOverdue } from '../../utils/dateGroups'
 import { CheckIcon, DragHandleIcon, StarIcon, TrashIcon } from '../shared/icons'
@@ -7,6 +8,9 @@ interface TaskItemProps {
   task: Task
   selectMode: boolean
   selected: boolean
+  /** 1-based position in the current list, for the drag handle's accessible name. */
+  position: number
+  total: number
   onToggle: (id: string) => void
   onEdit: (task: Task) => void
   onDelete: (id: string) => void
@@ -15,12 +19,18 @@ interface TaskItemProps {
   onDragStart: () => void
   onDragOver: (e: React.DragEvent) => void
   onDrop: () => void
+  onMoveUp: () => void
+  onMoveDown: () => void
+  onMoveToTop: () => void
+  onMoveToBottom: () => void
 }
 
 export function TaskItem({
   task,
   selectMode,
   selected,
+  position,
+  total,
   onToggle,
   onEdit,
   onDelete,
@@ -28,7 +38,11 @@ export function TaskItem({
   onTogglePriority,
   onDragStart,
   onDragOver,
-  onDrop
+  onDrop,
+  onMoveUp,
+  onMoveDown,
+  onMoveToTop,
+  onMoveToBottom
 }: TaskItemProps) {
   const overdue = isOverdue(task)
   const subtaskDone = task.subtasks.filter((s) => s.completed).length
@@ -36,6 +50,29 @@ export function TaskItem({
   const handleCheckboxClick = () => {
     if (selectMode) onToggleSelect(task.id)
     else onToggle(task.id)
+  }
+
+  // Keyboard alternative to HTML5 drag-and-drop reordering: focus the handle, Up/Down moves the
+  // task one place, Home/End jumps to either end.
+  const handleHandleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    switch (e.key) {
+      case 'ArrowUp':
+        e.preventDefault()
+        onMoveUp()
+        break
+      case 'ArrowDown':
+        e.preventDefault()
+        onMoveDown()
+        break
+      case 'Home':
+        e.preventDefault()
+        onMoveToTop()
+        break
+      case 'End':
+        e.preventDefault()
+        onMoveToBottom()
+        break
+    }
   }
 
   return (
@@ -47,9 +84,14 @@ export function TaskItem({
       onDrop={onDrop}
     >
       {!selectMode && (
-        <span className="task-drag-handle">
+        <button
+          type="button"
+          className="task-drag-handle"
+          aria-label={`Reorder "${task.title}", position ${position} of ${total}. Use arrow up or down to move.`}
+          onKeyDown={handleHandleKeyDown}
+        >
           <DragHandleIcon />
-        </span>
+        </button>
       )}
 
       <button
