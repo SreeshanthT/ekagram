@@ -1,0 +1,12 @@
+# Normalize line endings to LF for all text files, regardless of the local core.autocrlf setting
+# or whatever line endings an editor happens to save with - stops files from flip-flopping between
+# LF (as stored) and CRLF (as checked out on Windows) and showing up as spuriously "modified".
+* text=auto eol=lf
+
+# Explicit for the binary types actually in this repo, so they're never subjected to line-ending
+# conversion even if git's content-sniffing heuristic ever guesses wrong.
+*.docx binary
+*.ico binary
+*.jpg binary
+*.png binary
+*.wav binary
