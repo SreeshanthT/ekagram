@@ -29,6 +29,15 @@ export function useModalDialog<T extends HTMLElement>(onClose: () => void): RefO
 
     const handleKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
+        // A nested popup (e.g. an open Select/combobox dropdown inside this dialog) gets first
+        // claim on Escape - closing just the popup, not the whole dialog underneath it. Standard
+        // widgets expose this via aria-expanded on whatever currently has focus, so let the event
+        // continue to that element's own handler instead of intercepting it here. A second Escape,
+        // once the popup has closed and aria-expanded is gone, closes the dialog as normal.
+        const activeElement = document.activeElement
+        if (activeElement instanceof HTMLElement && activeElement.getAttribute('aria-expanded') === 'true') {
+          return
+        }
         e.stopPropagation()
         onCloseRef.current()
         return

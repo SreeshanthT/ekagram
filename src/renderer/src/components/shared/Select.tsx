@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useListboxNavigation } from '../../hooks/useListboxNavigation'
 import { CheckIcon, ChevronDownIcon } from './icons'
 import './select.css'
 
@@ -16,29 +17,65 @@ interface SelectProps<T extends string> {
 export function Select<T extends string>({ value, options, onChange }: SelectProps<T>) {
   const [open, setOpen] = useState(false)
   const blurTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const listboxId = useId()
 
   const selected = options.find((o) => o.value === value)
+  const selectedIndex = options.findIndex((o) => o.value === value)
 
-  const handleBlur = () => {
-    blurTimeout.current = setTimeout(() => setOpen(false), 120)
+  const close = (): void => setOpen(false)
+
+  const { activeIndex, setActiveIndex, handleKeyDown } = useListboxNavigation({
+    isOpen: open,
+    itemCount: options.length,
+    onClose: close
+  })
+
+  const handleBlur = (): void => {
+    blurTimeout.current = setTimeout(close, 120)
   }
 
-  const handleToggle = () => {
-    if (blurTimeout.current) clearTimeout(blurTimeout.current)
-    setOpen((o) => !o)
-  }
-
-  const handlePick = (v: T) => {
+  const handlePick = (v: T): void => {
     onChange(v)
-    setOpen(false)
+    close()
+  }
+
+  const handleToggle = (): void => {
+    if (blurTimeout.current) clearTimeout(blurTimeout.current)
+    setOpen((o) => {
+      const next = !o
+      if (next) setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0)
+      return next
+    })
+  }
+
+  const handleTriggerKeyDown = (e: KeyboardEvent<HTMLButtonElement>): void => {
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        handleToggle()
+      }
+      return
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      if (activeIndex >= 0) handlePick(options[activeIndex].value)
+      return
+    }
+    handleKeyDown(e)
   }
 
   return (
     <div className="select">
       <button
         type="button"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listboxId}
+        aria-activedescendant={open && activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined}
         className={`select-trigger${open ? ' open' : ''}`}
         onClick={handleToggle}
+        onKeyDown={handleTriggerKeyDown}
         onBlur={handleBlur}
       >
         <span>{selected?.label ?? ''}</span>
@@ -46,12 +83,16 @@ export function Select<T extends string>({ value, options, onChange }: SelectPro
       </button>
 
       {open && (
-        <ul className="select-dropdown">
-          {options.map((o) => (
-            <li key={o.value}>
+        <ul className="select-dropdown" role="listbox" id={listboxId}>
+          {options.map((o, i) => (
+            <li key={o.value} role="presentation">
               <button
                 type="button"
-                className={o.value === value ? 'active' : ''}
+                id={`${listboxId}-option-${i}`}
+                role="option"
+                aria-selected={o.value === value}
+                className={`${o.value === value ? 'active' : ''}${i === activeIndex ? ' highlighted' : ''}`}
+                onMouseEnter={() => setActiveIndex(i)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handlePick(o.value)}
               >
