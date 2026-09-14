@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { TimerScreen } from './components/timer/TimerScreen'
 import { TodoScreen } from './components/todo/TodoScreen'
+import { StatisticsScreen } from './components/stats/StatisticsScreen'
 import { SettingsScreen } from './components/settings/SettingsScreen'
 import { MiniTimerBar } from './components/timer/MiniTimerBar'
 import { ToastContainer } from './components/shared/ToastContainer'
-import { ChecklistIcon, SettingsIcon } from './components/shared/icons'
+import { BarChartIcon, ChecklistIcon, SettingsIcon } from './components/shared/icons'
 import { useTimerSounds } from './hooks/useTimerSounds'
 
-type Screen = 'timer' | 'todo' | 'settings'
+type Screen = 'timer' | 'todo' | 'stats' | 'settings'
 
 const RAIL_ITEMS: { key: Screen; label: string; Icon: typeof ChecklistIcon }[] = [
   { key: 'todo', label: 'Tasks', Icon: ChecklistIcon },
+  { key: 'stats', label: 'Stats', Icon: BarChartIcon },
   { key: 'settings', label: 'Settings', Icon: SettingsIcon }
 ]
 
@@ -56,6 +58,7 @@ export function App() {
       <div className="app-content">
         {screen === 'timer' && <TimerScreen onMinimize={minimizeTimer} />}
         {screen === 'todo' && <TodoScreen />}
+        {screen === 'stats' && <StatisticsScreen />}
         {screen === 'settings' && <SettingsScreen />}
       </div>
 

@@ -376,6 +376,25 @@ export function InboxIcon({ className }: IconProps) {
   )
 }
 
+export function BarChartIcon({ className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 21h18" />
+      <rect x="5" y="13" width="3" height="7" />
+      <rect x="10.5" y="8" width="3" height="12" />
+      <rect x="16" y="4" width="3" height="16" />
+    </svg>
+  )
+}
+
 export function SoundWaveIcon({ className }: IconProps) {
   return (
     <svg
