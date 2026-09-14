@@ -8,3 +8,4 @@ release
 !.vscode/extensions.json
 build/preview-*.png
 .mcp.json
+.claude
