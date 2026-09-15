@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { DialBackground, Settings } from '@shared/types'
+import type { DialBackground, ExportFormat, Settings } from '@shared/types'
 import { useSettingsStore } from '../../state/settingsStore'
 import { DIAL_BACKGROUND_LABELS, DIAL_BACKGROUND_URLS } from '../../assets/backgrounds'
 import { platform } from '../../adapters/electronAdapter'
@@ -23,6 +23,11 @@ const CHIME_OPTIONS: { value: Settings['chimeSound']; label: string }[] = [
 
 const DIAL_BACKGROUND_OPTIONS = Object.keys(DIAL_BACKGROUND_URLS) as DialBackground[]
 
+const EXPORT_FORMAT_OPTIONS: { value: ExportFormat; label: string }[] = [
+  { value: 'json', label: 'JSON' },
+  { value: 'csv', label: 'CSV' }
+]
+
 export function SettingsScreen() {
   const stored = useSettingsStore((s) => s.settings)
   const loaded = useSettingsStore((s) => s.loaded)
@@ -33,6 +38,9 @@ export function SettingsScreen() {
   const [backupStatus, setBackupStatus] = useState<string | null>(null)
   const [confirmingRestore, setConfirmingRestore] = useState(false)
   const [restoring, setRestoring] = useState(false)
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('json')
+  const [exportStatus, setExportStatus] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
 
   useEffect(() => {
     if (!loaded) load()
@@ -64,6 +72,15 @@ export function SettingsScreen() {
       setRestoring(false)
       if (result.error) setBackupStatus(result.error)
     }
+  }
+
+  const handleExport = async () => {
+    setExportStatus(null)
+    setExporting(true)
+    const result = await platform.dataExport.run(exportFormat)
+    setExporting(false)
+    if (result.success && result.paths) setExportStatus(`Exported to ${result.paths.join(', ')}`)
+    else if (result.error) setExportStatus(result.error)
   }
 
   return (
@@ -194,6 +211,23 @@ export function SettingsScreen() {
         </div>
 
         {backupStatus && <p className="settings-data-status">{backupStatus}</p>}
+      </section>
+
+      <section className="settings-section">
+        <h2>Export</h2>
+        <p className="settings-data-hint">
+          Export your tasks and focus history as CSV or JSON files — a portable format for spreadsheets and other tools,
+          separate from the full-database backup above.
+        </p>
+
+        <div className="settings-data-actions">
+          <Select value={exportFormat} options={EXPORT_FORMAT_OPTIONS} onChange={setExportFormat} />
+          <Button variant="secondary" onClick={handleExport} disabled={exporting}>
+            {exporting ? 'Exporting…' : 'Export data'}
+          </Button>
+        </div>
+
+        {exportStatus && <p className="settings-data-status">{exportStatus}</p>}
       </section>
 
       {confirmingRestore && (

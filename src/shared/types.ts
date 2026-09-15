@@ -112,3 +112,12 @@ export interface BackupResult {
   path?: string
   error?: string
 }
+
+export type ExportFormat = 'csv' | 'json'
+
+/** JSON export writes one file; CSV export writes one file per table - hence `paths`, not `path`. */
+export interface ExportResult {
+  success: boolean
+  paths?: string[]
+  error?: string
+}

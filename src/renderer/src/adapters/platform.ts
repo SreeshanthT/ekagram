@@ -1,5 +1,7 @@
 import type {
   BackupResult,
+  ExportFormat,
+  ExportResult,
   FocusSession,
   NewProject,
   NewTask,
@@ -49,6 +51,9 @@ export interface PlatformApi {
   backup: {
     export(): Promise<BackupResult>
     import(): Promise<BackupResult>
+  }
+  dataExport: {
+    run(format: ExportFormat): Promise<ExportResult>
   }
   timer: {
     getState(): Promise<TimerState>
