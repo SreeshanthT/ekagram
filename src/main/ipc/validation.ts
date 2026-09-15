@@ -66,3 +66,7 @@ export const projectSchemas = {
   id: idSchema,
   newProject: newProjectSchema
 }
+
+export const exportSchemas = {
+  format: z.enum(['csv', 'json'])
+}

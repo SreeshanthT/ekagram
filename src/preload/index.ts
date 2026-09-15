@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
   BackupResult,
+  ExportFormat,
+  ExportResult,
   FocusSession,
   NewProject,
   NewTask,
@@ -46,6 +48,9 @@ const api = {
   backup: {
     export: (): Promise<BackupResult> => ipcRenderer.invoke('backup:export'),
     import: (): Promise<BackupResult> => ipcRenderer.invoke('backup:import')
+  },
+  dataExport: {
+    run: (format: ExportFormat): Promise<ExportResult> => ipcRenderer.invoke('export:data', format)
   },
   timer: {
     getState: (): Promise<TimerState> => ipcRenderer.invoke('timer:getState'),
