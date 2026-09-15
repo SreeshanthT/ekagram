@@ -27,6 +27,40 @@
   margin: 0;
 }
 
+.stats-badges {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stats-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px;
+  min-width: 56px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  opacity: 0.45;
+}
+
+.stats-badge.unlocked {
+  color: var(--warning);
+  opacity: 1;
+}
+
+.stats-badge-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.stats-badge-label {
+  font-size: 11px;
+}
+
 .stats-granularity-toggle {
   display: flex;
   gap: 4px;

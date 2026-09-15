@@ -211,3 +211,21 @@ export function bestStreak(sessions: FocusSession[]): number {
   }
   return best
 }
+
+export const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100] as const
+
+export interface StreakBadge {
+  threshold: number
+  label: string
+  unlocked: boolean
+}
+
+/** Milestone badges unlocked by the best streak ever reached, e.g. "3+ day streak", "100+ day streak". */
+export function streakBadges(sessions: FocusSession[]): StreakBadge[] {
+  const best = bestStreak(sessions)
+  return STREAK_MILESTONES.map((threshold) => ({
+    threshold,
+    label: `${threshold}-day streak`,
+    unlocked: best >= threshold
+  }))
+}
