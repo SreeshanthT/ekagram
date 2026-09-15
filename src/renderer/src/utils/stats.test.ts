@@ -7,6 +7,7 @@ import {
   groupSessionsByDay,
   pomodoroTotalsByProject,
   pomodoroTotalsByTask,
+  streakBadges,
   taskCompletionRate
 } from './stats'
 
@@ -185,5 +186,27 @@ describe('bestStreak', () => {
 
   it('is 0 with no sessions', () => {
     expect(bestStreak([])).toBe(0)
+  })
+})
+
+describe('streakBadges', () => {
+  it('unlocks every milestone at or below the best streak, and none above it', () => {
+    const sessions = [
+      makeSession({ startedAt: '2026-01-01T01:00:00' }),
+      makeSession({ startedAt: '2026-01-02T01:00:00' }),
+      makeSession({ startedAt: '2026-01-03T01:00:00' }),
+      makeSession({ startedAt: '2026-01-04T01:00:00' }),
+      makeSession({ startedAt: '2026-01-05T01:00:00' }),
+      makeSession({ startedAt: '2026-01-06T01:00:00' }),
+      makeSession({ startedAt: '2026-01-07T01:00:00' })
+    ]
+    const badges = streakBadges(sessions)
+    expect(badges.find((b) => b.threshold === 3)?.unlocked).toBe(true)
+    expect(badges.find((b) => b.threshold === 7)?.unlocked).toBe(true)
+    expect(badges.find((b) => b.threshold === 14)?.unlocked).toBe(false)
+  })
+
+  it('unlocks nothing with no sessions', () => {
+    expect(streakBadges([]).every((b) => !b.unlocked)).toBe(true)
   })
 })

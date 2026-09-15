@@ -3,12 +3,14 @@ import { useTasks } from '../../hooks/useTasks'
 import { useSessionStore } from '../../state/sessionStore'
 import { useProjectStore } from '../../state/projectStore'
 import { formatFocusDuration } from '../../utils/time'
+import { StarIcon } from '../shared/icons'
 import {
   bestStreak,
   bucketTotals,
   currentStreak,
   pomodoroTotalsByProject,
   pomodoroTotalsByTask,
+  streakBadges,
   taskCompletionRate,
   type StatsGranularity
 } from '../../utils/stats'
@@ -41,6 +43,7 @@ export function StatisticsScreen() {
   const projectTotals = useMemo(() => pomodoroTotalsByProject(tasks, projects), [tasks, projects])
   const streakCurrent = useMemo(() => currentStreak(sessions), [sessions])
   const streakBest = useMemo(() => bestStreak(sessions), [sessions])
+  const badges = useMemo(() => streakBadges(sessions), [sessions])
 
   const hasSessions = sessions.length > 0
   const maxFocusSeconds = Math.max(1, ...focusBuckets.map((b) => b.totalSeconds))
@@ -64,6 +67,26 @@ export function StatisticsScreen() {
           <span className="stats-label">Tasks Completed</span>
         </div>
       </div>
+
+      <section className="stats-section">
+        <h2>Streak badges</h2>
+        <div className="stats-badges">
+          {badges.map((badge) => (
+            <div
+              key={badge.threshold}
+              className={`stats-badge${badge.unlocked ? ' unlocked' : ''}`}
+              title={
+                badge.unlocked
+                  ? `${badge.label} — unlocked`
+                  : `${badge.label} — reach a ${badge.threshold}-day streak to unlock`
+              }
+            >
+              <StarIcon className="stats-badge-icon" filled={badge.unlocked} />
+              <span className="stats-badge-label">{badge.threshold}d</span>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <section className="stats-section">
         <div className="stats-section-header">
