@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { getSettings, saveSettings } from '../db'
+import { broadcast } from '../windowManager'
 import {
   DEFAULT_SETTINGS,
   type Settings,
@@ -46,5 +47,9 @@ function sanitizeSettings(input: Settings): Settings {
 
 export function registerSettingsHandlers(): void {
   ipcMain.handle('settings:get', () => getSettings())
-  ipcMain.handle('settings:save', (_event, settings: Settings) => saveSettings(sanitizeSettings(settings)))
+  ipcMain.handle('settings:save', async (_event, settings: Settings) => {
+    const saved = await saveSettings(sanitizeSettings(settings))
+    broadcast('settings:changed', saved)
+    return saved
+  })
 }
