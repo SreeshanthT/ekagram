@@ -147,3 +147,14 @@ export function broadcast(channel: string, payload: unknown): void {
     if (!win.isDestroyed()) win.webContents.send(channel, payload)
   }
 }
+
+/** Brings the main window to front, (re)creating it first if it was closed. */
+export function showMainWindow(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+    return
+  }
+  createMainWindow()
+}

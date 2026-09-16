@@ -12,6 +12,7 @@ import { registerWindowHandlers } from './ipc/windowHandlers'
 import { registerProjectHandlers } from './ipc/projectHandlers'
 import { registerBackupHandlers } from './ipc/backupHandlers'
 import { registerExportHandlers } from './ipc/exportHandlers'
+import { createTray } from './tray'
 
 // As early as possible, before anything else can fail: persisted logging (so field failures are
 // diagnosable after the fact, not just visible in a terminal that's rarely attached in
@@ -40,6 +41,7 @@ app.whenReady().then(async () => {
     registerExportHandlers()
 
     createMainWindow()
+    createTray()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
