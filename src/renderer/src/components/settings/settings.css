@@ -10,6 +10,32 @@
   margin: 0 0 10px;
 }
 
+.settings-preset-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.settings-preset-row button {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.settings-preset-row button.active {
+  background: var(--work-soft);
+  color: var(--work);
+  border-color: transparent;
+}
+
+.settings-preset-custom {
+  cursor: default;
+}
+
 .settings-duration-row {
   display: flex;
   gap: 10px;
