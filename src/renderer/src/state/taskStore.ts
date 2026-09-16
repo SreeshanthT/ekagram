@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import type { NewTask, Task, TaskUpdate } from '@shared/types'
 import { platform } from '../adapters/electronAdapter'
-import { addDaysToIso, todayIso } from '../utils/dateGroups'
+import { todayIso } from '../utils/dateGroups'
+import { isRecurrenceFinished, nextRecurrenceDate } from '../utils/recurrence'
 import { useToastStore } from './toastStore'
 
 interface TaskStore {
@@ -65,18 +66,26 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     // history/stats. Both writes happen as one atomic main-process operation so a failure spawning
     // the next occurrence can't leave the task completed with no successor ever created.
     if (completed && task.recurrence) {
-      const daysToAdd = task.recurrence === 'daily' ? 1 : 7
       // Anchored to today (not the original due date) so completing an overdue occurrence clears
       // the backlog in one step. But completing early keeps the original due date as the anchor —
       // otherwise a task completed exactly one interval ahead of schedule (e.g. a daily task due
       // tomorrow, completed today) would spawn a next occurrence due on that same original date,
       // making it look like completing it did nothing.
       const anchor = task.dueDate > todayIso() ? task.dueDate : todayIso()
+      const nextDueDate = nextRecurrenceDate(anchor, task.recurrence)
+
+      // The rule's end date has passed - this was the last occurrence, so complete it as a normal
+      // (non-recurring) completion rather than spawning a successor past the series' own cutoff.
+      if (isRecurrenceFinished(nextDueDate, task.recurrence)) {
+        await get().updateTask(id, { completed, completedAt: new Date().toISOString() })
+        return
+      }
+
       try {
         const result = await platform.tasks.completeRecurring(id, new Date().toISOString(), {
           title: task.title,
           notes: task.notes,
-          dueDate: addDaysToIso(anchor, daysToAdd),
+          dueDate: nextDueDate,
           estimatedPomodoros: task.estimatedPomodoros,
           priority: task.priority,
           recurrence: task.recurrence,

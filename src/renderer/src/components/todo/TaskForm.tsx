@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { RecurrenceRule, Subtask, Task, TaskUpdate } from '@shared/types'
+import type { RecurrenceType, Subtask, Task, TaskUpdate } from '@shared/types'
 import { todayIso, tomorrowIso } from '../../utils/dateGroups'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { useProjectStore } from '../../state/projectStore'
@@ -15,10 +15,14 @@ interface TaskFormProps {
   onClose: () => void
 }
 
-const RECURRENCE_OPTIONS: { value: 'none' | RecurrenceRule; label: string }[] = [
+type RecurrenceChoice = 'none' | RecurrenceType
+
+const RECURRENCE_OPTIONS: { value: RecurrenceChoice; label: string }[] = [
   { value: 'none', label: "Doesn't repeat" },
   { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' }
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'custom', label: 'Custom' }
 ]
 
 export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
@@ -30,7 +34,9 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
   const [dueDate, setDueDate] = useState(task.dueDate)
   const [estimatedPomodoros, setEstimatedPomodoros] = useState(task.estimatedPomodoros)
   const [priority, setPriority] = useState(task.priority)
-  const [recurrence, setRecurrence] = useState<'none' | RecurrenceRule>(task.recurrence ?? 'none')
+  const [recurrenceType, setRecurrenceType] = useState<RecurrenceChoice>(task.recurrence?.type ?? 'none')
+  const [intervalDays, setIntervalDays] = useState(task.recurrence?.intervalDays ?? 2)
+  const [recurrenceEnd, setRecurrenceEnd] = useState(task.recurrence?.endDate ?? '')
   const [projectId, setProjectId] = useState(task.projectId ?? 'none')
   const [subtasks, setSubtasks] = useState<Subtask[]>(task.subtasks)
   const [subtaskInput, setSubtaskInput] = useState('')
@@ -64,7 +70,14 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
       dueDate,
       estimatedPomodoros,
       priority,
-      recurrence: recurrence === 'none' ? null : recurrence,
+      recurrence:
+        recurrenceType === 'none'
+          ? null
+          : {
+              type: recurrenceType,
+              ...(recurrenceType === 'custom' ? { intervalDays: Math.max(1, intervalDays) } : {}),
+              endDate: recurrenceEnd || null
+            },
       projectId: projectId === 'none' ? null : projectId,
       subtasks
     })
@@ -145,8 +158,34 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
 
         <div className="task-form-inline-select">
           <span>Repeat</span>
-          <Select value={recurrence} options={RECURRENCE_OPTIONS} onChange={setRecurrence} />
+          <Select value={recurrenceType} options={RECURRENCE_OPTIONS} onChange={setRecurrenceType} />
         </div>
+
+        {recurrenceType === 'custom' && (
+          <label className="task-form-pomodoro-label">
+            Repeat every (days)
+            <input
+              type="number"
+              min={1}
+              max={365}
+              value={intervalDays}
+              onChange={(e) => setIntervalDays(Math.max(1, Number(e.target.value) || 1))}
+            />
+          </label>
+        )}
+
+        {recurrenceType !== 'none' && (
+          <div className="task-form-inline-select">
+            <span>Ends on (optional)</span>
+            <input
+              type="date"
+              className="task-form-recurrence-end"
+              value={recurrenceEnd}
+              min={dueDate}
+              onChange={(e) => setRecurrenceEnd(e.target.value)}
+            />
+          </div>
+        )}
 
         <div className="task-form-inline-select">
           <span>Project</span>

@@ -14,7 +14,16 @@ const subtaskSchema = z.object({
   completed: z.boolean()
 })
 
-const recurrenceSchema = z.enum(['daily', 'weekly'])
+const recurrenceSchema = z
+  .object({
+    type: z.enum(['daily', 'weekly', 'monthly', 'custom']),
+    intervalDays: z.number().int().min(1).max(365).optional(),
+    endDate: isoDateSchema.nullable().optional()
+  })
+  .refine((r) => r.type !== 'custom' || r.intervalDays !== undefined, {
+    message: 'intervalDays is required for custom recurrence',
+    path: ['intervalDays']
+  })
 
 const newTaskSchema = z.object({
   title: z.string().trim().min(1).max(500),

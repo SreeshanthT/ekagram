@@ -523,6 +523,15 @@
   color: var(--text-muted);
 }
 
+.task-form-recurrence-end {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+}
+
 .task-form-subtasks,
 .task-form-sessions {
   display: flex;
