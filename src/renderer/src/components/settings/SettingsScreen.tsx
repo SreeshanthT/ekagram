@@ -28,6 +28,11 @@ const EXPORT_FORMAT_OPTIONS: { value: ExportFormat; label: string }[] = [
   { value: 'csv', label: 'CSV' }
 ]
 
+const DURATION_PRESETS: { label: string; workDurationMin: number; shortBreakDurationMin: number }[] = [
+  { label: 'Classic 25/5', workDurationMin: 25, shortBreakDurationMin: 5 },
+  { label: '52/17', workDurationMin: 52, shortBreakDurationMin: 17 }
+]
+
 export function SettingsScreen() {
   const stored = useSettingsStore((s) => s.settings)
   const loaded = useSettingsStore((s) => s.loaded)
@@ -55,6 +60,10 @@ export function SettingsScreen() {
     setDraft(next)
     save(next)
   }
+
+  const activePreset = DURATION_PRESETS.find(
+    (p) => p.workDurationMin === draft.workDurationMin && p.shortBreakDurationMin === draft.shortBreakDurationMin
+  )
 
   const handleBackup = async () => {
     setBackupStatus(null)
@@ -109,6 +118,25 @@ export function SettingsScreen() {
 
       <section className="settings-section">
         <h2>Durations (minutes)</h2>
+
+        <div className="settings-preset-row">
+          {DURATION_PRESETS.map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              className={activePreset?.label === preset.label ? 'active' : ''}
+              onClick={() =>
+                patch({ workDurationMin: preset.workDurationMin, shortBreakDurationMin: preset.shortBreakDurationMin })
+              }
+            >
+              {preset.label}
+            </button>
+          ))}
+          <button type="button" className={`settings-preset-custom${activePreset ? '' : ' active'}`} tabIndex={-1}>
+            Custom
+          </button>
+        </div>
+
         <div className="settings-duration-row">
           <label>
             Focus
