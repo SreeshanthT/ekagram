@@ -13,6 +13,7 @@ import { registerProjectHandlers } from './ipc/projectHandlers'
 import { registerBackupHandlers } from './ipc/backupHandlers'
 import { registerExportHandlers } from './ipc/exportHandlers'
 import { createTray } from './tray'
+import { registerGlobalShortcuts, unregisterGlobalShortcuts } from './globalShortcuts'
 
 // As early as possible, before anything else can fail: persisted logging (so field failures are
 // diagnosable after the fact, not just visible in a terminal that's rarely attached in
@@ -42,6 +43,7 @@ app.whenReady().then(async () => {
 
     createMainWindow()
     createTray()
+    registerGlobalShortcuts()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
@@ -55,4 +57,8 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('will-quit', () => {
+  unregisterGlobalShortcuts()
 })
