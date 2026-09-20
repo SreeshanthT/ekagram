@@ -1,6 +1,16 @@
 import { useState } from 'react'
-import type { Project, TaskGroup } from '@shared/types'
-import { CalendarIcon, CheckCircleIcon, InboxIcon, PlusIcon, SearchIcon, SunIcon, TrashIcon } from '../shared/icons'
+import type { Project, SavedFilter, TaskGroup } from '@shared/types'
+import { TagInput } from '../shared/TagInput'
+import {
+  CalendarIcon,
+  CheckCircleIcon,
+  FolderIcon,
+  InboxIcon,
+  PlusIcon,
+  SearchIcon,
+  SunIcon,
+  TrashIcon
+} from '../shared/icons'
 
 const VIEWS: { key: TaskGroup; label: string; Icon: typeof SunIcon }[] = [
   { key: 'today', label: 'Today', Icon: SunIcon },
@@ -24,6 +34,11 @@ interface TaskSidebarProps {
   onSelectProject: (id: string | null) => void
   onAddProject: (name: string, color: string) => void
   onDeleteProject: (id: string) => void
+  filters: SavedFilter[]
+  activeFilterId: string | null
+  onSelectFilter: (id: string | null) => void
+  onAddFilter: (name: string, tags: string[]) => void
+  onDeleteFilter: (id: string) => void
 }
 
 export function TaskSidebar({
@@ -36,10 +51,18 @@ export function TaskSidebar({
   activeProjectId,
   onSelectProject,
   onAddProject,
-  onDeleteProject
+  onDeleteProject,
+  filters,
+  activeFilterId,
+  onSelectFilter,
+  onAddFilter,
+  onDeleteFilter
 }: TaskSidebarProps) {
   const [addingProject, setAddingProject] = useState(false)
   const [projectName, setProjectName] = useState('')
+  const [addingFilter, setAddingFilter] = useState(false)
+  const [filterName, setFilterName] = useState('')
+  const [filterTags, setFilterTags] = useState<string[]>([])
 
   const submitProject = (e: React.FormEvent) => {
     e.preventDefault()
@@ -54,6 +77,20 @@ export function TaskSidebar({
     setAddingProject(false)
   }
 
+  const cancelFilterForm = () => {
+    setAddingFilter(false)
+    setFilterName('')
+    setFilterTags([])
+  }
+
+  const submitFilter = (e: React.FormEvent) => {
+    e.preventDefault()
+    const trimmed = filterName.trim()
+    if (!trimmed || filterTags.length === 0) return
+    onAddFilter(trimmed, filterTags)
+    cancelFilterForm()
+  }
+
   return (
     <aside className="task-sidebar">
       <div className="task-sidebar-search">
@@ -65,9 +102,10 @@ export function TaskSidebar({
         {VIEWS.map(({ key, label, Icon }) => (
           <button
             key={key}
-            className={`task-sidebar-item${active === key && !activeProjectId ? ' active' : ''}`}
+            className={`task-sidebar-item${active === key && !activeProjectId && !activeFilterId ? ' active' : ''}`}
             onClick={() => {
               onSelectProject(null)
+              onSelectFilter(null)
               onChangeView(key)
             }}
           >
@@ -85,7 +123,13 @@ export function TaskSidebar({
             key={project.id}
             className={`task-sidebar-item task-sidebar-project${activeProjectId === project.id ? ' active' : ''}`}
           >
-            <button className="task-sidebar-project-btn" onClick={() => onSelectProject(project.id)}>
+            <button
+              className="task-sidebar-project-btn"
+              onClick={() => {
+                onSelectFilter(null)
+                onSelectProject(project.id)
+              }}
+            >
               <span className="task-sidebar-dot" style={{ background: project.color }} />
               <span>{project.name}</span>
             </button>
@@ -114,6 +158,60 @@ export function TaskSidebar({
           <button className="task-sidebar-add-project" onClick={() => setAddingProject(true)}>
             <PlusIcon />
             <span>Add Project</span>
+          </button>
+        )}
+      </div>
+
+      <div className="task-sidebar-filters">
+        <span className="task-sidebar-heading">Filters</span>
+        {filters.map((filter) => (
+          <div
+            key={filter.id}
+            className={`task-sidebar-item task-sidebar-project${activeFilterId === filter.id ? ' active' : ''}`}
+          >
+            <button
+              className="task-sidebar-project-btn"
+              onClick={() => {
+                onSelectProject(null)
+                onSelectFilter(filter.id)
+              }}
+            >
+              <FolderIcon className="task-sidebar-filter-icon" />
+              <span>{filter.name}</span>
+            </button>
+            <button
+              className="task-sidebar-project-delete"
+              onClick={() => onDeleteFilter(filter.id)}
+              aria-label={`Delete ${filter.name}`}
+            >
+              <TrashIcon />
+            </button>
+          </div>
+        ))}
+
+        {addingFilter ? (
+          <form className="task-sidebar-add-filter-form" onSubmit={submitFilter}>
+            <input
+              autoFocus
+              type="text"
+              value={filterName}
+              onChange={(e) => setFilterName(e.target.value)}
+              placeholder="Filter name"
+            />
+            <TagInput tags={filterTags} onChange={setFilterTags} placeholder="Tags to match" />
+            <div className="task-sidebar-add-filter-actions">
+              <button type="button" onClick={cancelFilterForm}>
+                Cancel
+              </button>
+              <button type="submit" disabled={!filterName.trim() || filterTags.length === 0}>
+                Save
+              </button>
+            </div>
+          </form>
+        ) : (
+          <button className="task-sidebar-add-project" onClick={() => setAddingFilter(true)}>
+            <PlusIcon />
+            <span>Add Filter</span>
           </button>
         )}
       </div>

@@ -3,6 +3,7 @@ import type { Project, Task, TaskGroup, TaskUpdate } from '@shared/types'
 import { useTasks } from '../../hooks/useTasks'
 import { useTaskStore } from '../../state/taskStore'
 import { useProjectStore } from '../../state/projectStore'
+import { useFilterStore } from '../../state/filterStore'
 import { useSessionStore } from '../../state/sessionStore'
 import { useSettingsStore } from '../../state/settingsStore'
 import { todayIso, tomorrowIso, thisWeekDefaultIso, plannedDefaultIso } from '../../utils/dateGroups'
@@ -63,6 +64,12 @@ export function TodoScreen() {
   const addProject = useProjectStore((s) => s.addProject)
   const removeProject = useProjectStore((s) => s.removeProject)
 
+  const filters = useFilterStore((s) => s.filters)
+  const filtersLoaded = useFilterStore((s) => s.loaded)
+  const loadFilters = useFilterStore((s) => s.load)
+  const addFilter = useFilterStore((s) => s.addFilter)
+  const removeFilter = useFilterStore((s) => s.removeFilter)
+
   const sessions = useSessionStore((s) => s.sessions)
   const sessionsLoaded = useSessionStore((s) => s.loaded)
   const loadSessions = useSessionStore((s) => s.load)
@@ -70,11 +77,13 @@ export function TodoScreen() {
 
   useEffect(() => {
     if (!projectsLoaded) loadProjects()
+    if (!filtersLoaded) loadFilters()
     if (!sessionsLoaded) loadSessions()
-  }, [projectsLoaded, loadProjects, sessionsLoaded, loadSessions])
+  }, [projectsLoaded, loadProjects, filtersLoaded, loadFilters, sessionsLoaded, loadSessions])
 
   const [activeGroup, setActiveGroup] = useState<TaskGroup>('today')
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
+  const [activeFilterId, setActiveFilterId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [selectMode, setSelectMode] = useState(false)
@@ -99,28 +108,42 @@ export function TodoScreen() {
       .sort((a, b) => Number(a.completed) - Number(b.completed) || a.order - b.order)
   }, [tasks, activeProjectId])
 
+  const activeFilter = filters.find((f) => f.id === activeFilterId) ?? null
+
+  // AND-match: a task must carry every tag the filter combines, not just any one of them.
+  const filterTasks = useMemo(() => {
+    if (!activeFilter) return null
+    return tasks
+      .filter((t) => activeFilter.tags.every((tag) => t.tags.includes(tag)))
+      .sort((a, b) => Number(a.completed) - Number(b.completed) || a.order - b.order)
+  }, [tasks, activeFilter])
+
   const searchResults = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
     if (!query) return null
     return tasks.filter((t) => t.title.toLowerCase().includes(query))
   }, [tasks, searchQuery])
 
-  const displayedTasks = searchResults ?? projectTasks ?? groups[activeGroup]
+  const displayedTasks = searchResults ?? projectTasks ?? filterTasks ?? groups[activeGroup]
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? null
 
   const title = searchResults
     ? `Search: "${searchQuery.trim()}"`
     : activeProject
       ? activeProject.name
-      : GROUP_LABEL[activeGroup]
+      : activeFilter
+        ? activeFilter.name
+        : GROUP_LABEL[activeGroup]
 
   const emptyLabel = searchResults
     ? 'No matching tasks.'
     : activeProject
       ? 'No tasks in this project yet.'
-      : EMPTY_LABEL[activeGroup]
+      : activeFilter
+        ? 'No tasks match this filter yet.'
+        : EMPTY_LABEL[activeGroup]
 
-  const showQuickAdd = !searchResults && activeGroup !== 'completed'
+  const showQuickAdd = !searchResults && !activeFilter && activeGroup !== 'completed'
 
   const incompleteInView = displayedTasks.filter((t) => !t.completed)
   const completedInView = displayedTasks.filter((t) => t.completed)
@@ -232,6 +255,14 @@ export function TodoScreen() {
         onSelectProject={setActiveProjectId}
         onAddProject={(name, color) => addProject({ name, color })}
         onDeleteProject={(id) => setDeletingProject(projects.find((p) => p.id === id) ?? null)}
+        filters={filters}
+        activeFilterId={activeFilterId}
+        onSelectFilter={setActiveFilterId}
+        onAddFilter={(name, tags) => addFilter({ name, tags })}
+        onDeleteFilter={(id) => {
+          if (activeFilterId === id) setActiveFilterId(null)
+          removeFilter(id)
+        }}
       />
 
       <div className="todo-main">

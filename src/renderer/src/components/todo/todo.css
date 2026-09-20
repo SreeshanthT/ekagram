@@ -234,6 +234,58 @@
   height: 14px;
 }
 
+.task-sidebar-filter-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.task-sidebar-add-filter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.task-sidebar-add-filter-form input[type='text'] {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.task-sidebar-add-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.task-sidebar-add-filter-actions button {
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: none;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.task-sidebar-add-filter-actions button[type='button'] {
+  background: none;
+  color: var(--text-muted);
+}
+
+.task-sidebar-add-filter-actions button[type='submit'] {
+  background: var(--work-soft);
+  color: var(--work);
+}
+
+.task-sidebar-add-filter-actions button[type='submit']:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Stats bar */
 
 .stats-bar {
@@ -453,6 +505,14 @@
   color: var(--text-muted);
 }
 
+.task-tag {
+  font-size: 11px;
+  color: var(--work);
+  background: var(--work-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
 .task-form-overlay {
   position: fixed;
   inset: 0;
@@ -533,7 +593,8 @@
 }
 
 .task-form-subtasks,
-.task-form-sessions {
+.task-form-sessions,
+.task-form-tags {
   display: flex;
   flex-direction: column;
   gap: 6px;

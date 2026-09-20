@@ -6,6 +6,7 @@ import { useProjectStore } from '../../state/projectStore'
 import { useSessionStore } from '../../state/sessionStore'
 import { Button } from '../shared/Button'
 import { Select } from '../shared/Select'
+import { TagInput } from '../shared/TagInput'
 import { CheckIcon, PlusIcon, StarIcon, TrashIcon } from '../shared/icons'
 import { formatFocusDuration } from '../../utils/time'
 
@@ -38,6 +39,7 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
   const [intervalDays, setIntervalDays] = useState(task.recurrence?.intervalDays ?? 2)
   const [recurrenceEnd, setRecurrenceEnd] = useState(task.recurrence?.endDate ?? '')
   const [projectId, setProjectId] = useState(task.projectId ?? 'none')
+  const [tags, setTags] = useState<string[]>(task.tags)
   const [subtasks, setSubtasks] = useState<Subtask[]>(task.subtasks)
   const [subtaskInput, setSubtaskInput] = useState('')
 
@@ -79,6 +81,7 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
               endDate: recurrenceEnd || null
             },
       projectId: projectId === 'none' ? null : projectId,
+      tags,
       subtasks
     })
   }
@@ -194,6 +197,11 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
             options={[{ value: 'none', label: 'No project' }, ...projects.map((p) => ({ value: p.id, label: p.name }))]}
             onChange={setProjectId}
           />
+        </div>
+
+        <div className="task-form-tags">
+          <span className="task-form-subtasks-label">Tags</span>
+          <TagInput tags={tags} onChange={setTags} placeholder="Add a tag" />
         </div>
 
         <div className="task-form-subtasks">
