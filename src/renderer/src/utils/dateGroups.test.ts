@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addDaysToIso, groupTasksByDate, isOverdue, isToday, sortTasks, todayIso, tomorrowIso } from './dateGroups'
+import {
+  addDaysToIso,
+  addMonthsToIso,
+  groupTasksByDate,
+  isOverdue,
+  isToday,
+  sortTasks,
+  todayIso,
+  tomorrowIso
+} from './dateGroups'
 import type { Task } from '@shared/types'
 
 function makeTask(overrides: Partial<Task>): Task {
@@ -47,6 +56,32 @@ describe('addDaysToIso', () => {
 
   it('supports negative offsets', () => {
     expect(addDaysToIso('2026-01-14', -1)).toBe('2026-01-13')
+  })
+})
+
+describe('addMonthsToIso', () => {
+  it('adds months, keeping the same day of month when it exists in the target month', () => {
+    expect(addMonthsToIso('2026-01-14', 1)).toBe('2026-02-14')
+  })
+
+  it('clamps to the target month’s last day instead of overflowing (Jan 31 + 1 month)', () => {
+    expect(addMonthsToIso('2026-01-31', 1)).toBe('2026-02-28')
+  })
+
+  it('clamps to Feb 29 in a leap year', () => {
+    expect(addMonthsToIso('2028-01-31', 1)).toBe('2028-02-29')
+  })
+
+  it('clamps correctly across other short months too (Mar 31 + 1 month)', () => {
+    expect(addMonthsToIso('2026-03-31', 1)).toBe('2026-04-30')
+  })
+
+  it('rolls over year boundaries', () => {
+    expect(addMonthsToIso('2026-12-15', 1)).toBe('2027-01-15')
+  })
+
+  it('supports negative offsets', () => {
+    expect(addMonthsToIso('2026-03-15', -1)).toBe('2026-02-15')
   })
 })
 

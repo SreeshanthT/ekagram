@@ -39,6 +39,18 @@ export function addDaysToIso(dateIso: string, days: number): string {
   return toIsoDate(d)
 }
 
+/** Adds calendar months, clamping to the target month's last day instead of overflowing into the
+ *  month after (JS's native Date.setMonth would turn Jan 31 + 1 month into Mar 3, not Feb 28). */
+export function addMonthsToIso(dateIso: string, months: number): string {
+  const d = new Date(`${dateIso}T00:00:00`)
+  const day = d.getDate()
+  const targetMonthIndex = d.getMonth() + months
+  const target = new Date(d.getFullYear(), targetMonthIndex, 1)
+  const daysInTargetMonth = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate()
+  target.setDate(Math.min(day, daysInTargetMonth))
+  return toIsoDate(target)
+}
+
 export function isToday(isoDateTime: string): boolean {
   return toIsoDate(new Date(isoDateTime)) === todayIso()
 }

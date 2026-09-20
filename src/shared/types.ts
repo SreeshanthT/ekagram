@@ -4,7 +4,15 @@ export interface Subtask {
   completed: boolean
 }
 
-export type RecurrenceRule = 'daily' | 'weekly'
+export type RecurrenceType = 'daily' | 'weekly' | 'monthly' | 'custom'
+
+export interface RecurrenceRule {
+  type: RecurrenceType
+  /** Repeat every N days - only meaningful (and required in practice) when type is 'custom'. */
+  intervalDays?: number
+  /** ISO date - once the next occurrence's due date would fall after this, recurrence stops. */
+  endDate?: string | null
+}
 
 export interface Task {
   id: string

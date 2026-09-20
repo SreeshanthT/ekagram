@@ -122,11 +122,15 @@ describe('tasks CRUD', () => {
 
 describe('completeRecurringTask', () => {
   it('marks the task completed and spawns the next occurrence as one atomic result', async () => {
-    const task = await db.createTask({ title: 'Daily standup', dueDate: '2026-01-01', recurrence: 'daily' })
+    const task = await db.createTask({
+      title: 'Daily standup',
+      dueDate: '2026-01-01',
+      recurrence: { type: 'daily' }
+    })
     const result = await db.completeRecurringTask(task.id, '2026-01-01T09:00:00.000Z', {
       title: 'Daily standup',
       dueDate: '2026-01-02',
-      recurrence: 'daily'
+      recurrence: { type: 'daily' }
     })
 
     expect(result?.completedTask).toMatchObject({
@@ -134,7 +138,11 @@ describe('completeRecurringTask', () => {
       completed: true,
       completedAt: '2026-01-01T09:00:00.000Z'
     })
-    expect(result?.nextTask).toMatchObject({ completed: false, dueDate: '2026-01-02', recurrence: 'daily' })
+    expect(result?.nextTask).toMatchObject({
+      completed: false,
+      dueDate: '2026-01-02',
+      recurrence: { type: 'daily' }
+    })
     expect(result?.nextTask.id).not.toBe(task.id)
 
     const all = db.getTasks()
@@ -259,6 +267,40 @@ describe('schema migration', () => {
     raw.close()
     expect(columns).toContain('deleted')
     expect(version).toBeGreaterThan(0)
+  })
+
+  it("upgrades a pre-#40 db’s bare-string recurrence ('daily'/'weekly') to the RecurrenceRule object shape", async () => {
+    db.closeDb()
+    const dir = useTempUserDataDir()
+    const dbPath = join(dir, 'data.sqlite')
+
+    const legacy = new DatabaseSync(dbPath)
+    legacy.exec(`
+      CREATE TABLE tasks (
+        id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT, dueDate TEXT NOT NULL,
+        completed INTEGER NOT NULL DEFAULT 0, createdAt TEXT NOT NULL, completedAt TEXT,
+        estimatedPomodoros INTEGER NOT NULL DEFAULT 1, completedPomodoros INTEGER NOT NULL DEFAULT 0,
+        priority INTEGER NOT NULL DEFAULT 0, subtasks TEXT NOT NULL DEFAULT '[]',
+        recurrence TEXT, projectId TEXT, "order" INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL, createdAt TEXT NOT NULL);
+      CREATE TABLE sessions (id TEXT PRIMARY KEY, taskId TEXT, startedAt TEXT NOT NULL, durationSeconds INTEGER NOT NULL);
+      CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      PRAGMA user_version = 1;
+    `)
+    const insert = legacy.prepare(
+      `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, "order")
+       VALUES (?, ?, ?, ?, 0, ?, NULL, 1, 0, 0, '[]', ?, NULL, 0)`
+    )
+    insert.run('daily-task', 'Standup', null, '2026-01-01', '2026-01-01T00:00:00.000Z', 'daily')
+    insert.run('weekly-task', 'Review', null, '2026-01-01', '2026-01-01T00:00:00.000Z', 'weekly')
+    legacy.close()
+
+    await db.initDb()
+
+    const tasks = db.getTasks()
+    expect(tasks.find((t) => t.id === 'daily-task')?.recurrence).toEqual({ type: 'daily' })
+    expect(tasks.find((t) => t.id === 'weekly-task')?.recurrence).toEqual({ type: 'weekly' })
   })
 
   it('purges any row left mid soft-delete by a previous run (undo window can not survive a restart)', async () => {

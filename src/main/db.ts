@@ -76,7 +76,7 @@ function rowToTask(row: TaskRow): Task {
     completedPomodoros: row.completedPomodoros,
     priority: !!row.priority,
     subtasks: JSON.parse(row.subtasks),
-    recurrence: row.recurrence as Task['recurrence'],
+    recurrence: row.recurrence ? (JSON.parse(row.recurrence) as Task['recurrence']) : null,
     projectId: row.projectId,
     order: row.order
   }
@@ -112,6 +112,24 @@ const MIGRATIONS: Migration[] = [
   {
     version: 1,
     migrate: () => db.exec('ALTER TABLE tasks ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0')
+  },
+  {
+    // Pre-#40 rows stored recurrence as a bare 'daily' | 'weekly' string; from here on it's a
+    // JSON-encoded RecurrenceRule object (mirroring how `subtasks` is already stored), so monthly/
+    // custom-interval/end-date recurrence has somewhere to live.
+    version: 2,
+    migrate: () => {
+      const rows = db.prepare('SELECT id, recurrence FROM tasks WHERE recurrence IS NOT NULL').all() as {
+        id: string
+        recurrence: string
+      }[]
+      const update = db.prepare('UPDATE tasks SET recurrence = ? WHERE id = ?')
+      for (const row of rows) {
+        if (row.recurrence === 'daily' || row.recurrence === 'weekly') {
+          update.run(JSON.stringify({ type: row.recurrence }), row.id)
+        }
+      }
+    }
   }
 ]
 
@@ -134,6 +152,15 @@ function runMigrations(isNewDb: boolean): void {
       db.exec(`PRAGMA user_version = ${migration.version}`)
     })
   }
+}
+
+/** The legacy lowdb JSON file predates the RecurrenceRule object shape - it may hold a bare
+ *  'daily' | 'weekly' string (or, from a normal current-format export, an already-JSON-shaped
+ *  object as unknown). Either way, normalize to the JSON-encoded column format tasks now use. */
+function normalizeLegacyRecurrence(value: unknown): string | null {
+  if (!value) return null
+  if (typeof value === 'string') return JSON.stringify({ type: value })
+  return JSON.stringify(value)
 }
 
 /** One-time import from the pre-SQLite lowdb JSON file, if this is a fresh SQLite db and the old file exists. */
@@ -167,7 +194,7 @@ function migrateFromLegacyJson(): void {
           t.completedPomodoros ?? 0,
           t.priority ? 1 : 0,
           JSON.stringify(t.subtasks ?? []),
-          t.recurrence ?? null,
+          normalizeLegacyRecurrence(t.recurrence),
           t.projectId ?? null,
           t.order ?? Date.now()
         )
@@ -255,7 +282,7 @@ function insertTaskRow(input: NewTask): Task {
     task.completedPomodoros,
     task.priority ? 1 : 0,
     JSON.stringify(task.subtasks),
-    task.recurrence,
+    task.recurrence ? JSON.stringify(task.recurrence) : null,
     task.projectId,
     task.order
   )
@@ -317,6 +344,7 @@ export async function updateTask(id: string, updates: TaskUpdate): Promise<Task 
     sets.push(`${column} = ?`)
     if (BOOLEAN_TASK_FIELDS.has(key)) values.push(value ? 1 : 0)
     else if (key === 'subtasks') values.push(JSON.stringify(value))
+    else if (key === 'recurrence') values.push(value ? JSON.stringify(value) : null)
     else values.push(value ?? null)
   }
 
