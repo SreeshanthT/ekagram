@@ -10,6 +10,7 @@ import { registerTimerHandlers } from './ipc/timerHandlers'
 import { registerSessionHandlers } from './ipc/sessionHandlers'
 import { registerWindowHandlers } from './ipc/windowHandlers'
 import { registerProjectHandlers } from './ipc/projectHandlers'
+import { registerFilterHandlers } from './ipc/filterHandlers'
 import { registerBackupHandlers } from './ipc/backupHandlers'
 import { registerExportHandlers } from './ipc/exportHandlers'
 import { createTray } from './tray'
@@ -39,6 +40,7 @@ app.whenReady().then(async () => {
     registerTimerHandlers()
     registerWindowHandlers()
     registerProjectHandlers()
+    registerFilterHandlers()
     registerBackupHandlers()
     registerExportHandlers()
 

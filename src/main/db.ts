@@ -3,7 +3,17 @@ import { join } from 'path'
 import { existsSync, readFileSync } from 'fs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'crypto'
-import type { FocusSession, NewProject, NewTask, Project, Settings, Task, TaskUpdate } from '@shared/types'
+import type {
+  FocusSession,
+  NewProject,
+  NewSavedFilter,
+  NewTask,
+  Project,
+  SavedFilter,
+  Settings,
+  Task,
+  TaskUpdate
+} from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import { log } from './logger'
 
@@ -22,6 +32,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   subtasks TEXT NOT NULL DEFAULT '[]',
   recurrence TEXT,
   projectId TEXT,
+  tags TEXT NOT NULL DEFAULT '[]',
   "order" INTEGER NOT NULL DEFAULT 0,
   deleted INTEGER NOT NULL DEFAULT 0
 );
@@ -59,6 +70,7 @@ interface TaskRow {
   subtasks: string
   recurrence: string | null
   projectId: string | null
+  tags: string
   order: number
   deleted: number
 }
@@ -78,6 +90,7 @@ function rowToTask(row: TaskRow): Task {
     subtasks: JSON.parse(row.subtasks),
     recurrence: row.recurrence ? (JSON.parse(row.recurrence) as Task['recurrence']) : null,
     projectId: row.projectId,
+    tags: JSON.parse(row.tags),
     order: row.order
   }
 }
@@ -130,6 +143,10 @@ const MIGRATIONS: Migration[] = [
         }
       }
     }
+  },
+  {
+    version: 3,
+    migrate: () => db.exec("ALTER TABLE tasks ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'")
   }
 ]
 
@@ -178,8 +195,8 @@ function migrateFromLegacyJson(): void {
 
     runInTransaction(() => {
       const insertTask = db.prepare(
-        `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, "order")
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, tags, "order")
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       for (const t of legacy.tasks ?? []) {
         insertTask.run(
@@ -196,6 +213,7 @@ function migrateFromLegacyJson(): void {
           JSON.stringify(t.subtasks ?? []),
           normalizeLegacyRecurrence(t.recurrence),
           t.projectId ?? null,
+          JSON.stringify(t.tags ?? []),
           t.order ?? Date.now()
         )
       }
@@ -265,11 +283,12 @@ function insertTaskRow(input: NewTask): Task {
     subtasks: input.subtasks ?? [],
     recurrence: input.recurrence ?? null,
     projectId: input.projectId ?? null,
+    tags: input.tags ?? [],
     order: Date.now()
   }
   db.prepare(
-    `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, "order")
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, tags, "order")
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     task.id,
     task.title,
@@ -284,6 +303,7 @@ function insertTaskRow(input: NewTask): Task {
     JSON.stringify(task.subtasks),
     task.recurrence ? JSON.stringify(task.recurrence) : null,
     task.projectId,
+    JSON.stringify(task.tags),
     task.order
   )
   return task
@@ -329,6 +349,7 @@ const ALLOWED_TASK_COLUMNS = new Set<keyof TaskUpdate>([
   'subtasks',
   'recurrence',
   'projectId',
+  'tags',
   'order'
 ])
 
@@ -343,7 +364,7 @@ export async function updateTask(id: string, updates: TaskUpdate): Promise<Task 
     const column = key === 'order' ? '"order"' : key
     sets.push(`${column} = ?`)
     if (BOOLEAN_TASK_FIELDS.has(key)) values.push(value ? 1 : 0)
-    else if (key === 'subtasks') values.push(JSON.stringify(value))
+    else if (key === 'subtasks' || key === 'tags') values.push(JSON.stringify(value))
     else if (key === 'recurrence') values.push(value ? JSON.stringify(value) : null)
     else values.push(value ?? null)
   }
@@ -431,6 +452,30 @@ export async function deleteProject(id: string): Promise<void> {
     db.prepare('DELETE FROM projects WHERE id = ?').run(id)
     db.prepare('UPDATE tasks SET projectId = NULL WHERE projectId = ?').run(id)
   })
+}
+
+const SAVED_FILTERS_KV_KEY = 'savedFilters'
+
+/** Saved filters are a small, user-curated list, so - like settings - they live as a single JSON
+ *  blob under the kv table rather than getting their own table. */
+export function getSavedFilters(): SavedFilter[] {
+  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(SAVED_FILTERS_KV_KEY) as
+    { value: string } | undefined
+  return row ? (JSON.parse(row.value) as SavedFilter[]) : []
+}
+
+function saveSavedFilters(filters: SavedFilter[]): void {
+  db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SAVED_FILTERS_KV_KEY, JSON.stringify(filters))
+}
+
+export async function createSavedFilter(input: NewSavedFilter): Promise<SavedFilter> {
+  const filter: SavedFilter = { id: randomUUID(), name: input.name, tags: input.tags }
+  saveSavedFilters([...getSavedFilters(), filter])
+  return filter
+}
+
+export async function deleteSavedFilter(id: string): Promise<void> {
+  saveSavedFilters(getSavedFilters().filter((f) => f.id !== id))
 }
 
 /** Writes a consistent snapshot of the live database to destPath, safe to call while the app is running. */

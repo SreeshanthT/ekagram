@@ -5,8 +5,10 @@ import type {
   ExportResult,
   FocusSession,
   NewProject,
+  NewSavedFilter,
   NewTask,
   Project,
+  SavedFilter,
   SessionCompleteEvent,
   Settings,
   Task,
@@ -40,6 +42,11 @@ const api = {
     getAll: (): Promise<Project[]> => ipcRenderer.invoke('projects:getAll'),
     create: (input: NewProject): Promise<Project> => ipcRenderer.invoke('projects:create', input),
     delete: (id: string): Promise<void> => ipcRenderer.invoke('projects:delete', id)
+  },
+  filters: {
+    getAll: (): Promise<SavedFilter[]> => ipcRenderer.invoke('filters:getAll'),
+    create: (input: NewSavedFilter): Promise<SavedFilter> => ipcRenderer.invoke('filters:create', input),
+    delete: (id: string): Promise<void> => ipcRenderer.invoke('filters:delete', id)
   },
   windows: {
     openFocus: (): Promise<void> => ipcRenderer.invoke('windows:openFocus'),

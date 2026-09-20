@@ -14,6 +14,8 @@ const subtaskSchema = z.object({
   completed: z.boolean()
 })
 
+const tagSchema = z.string().trim().min(1).max(50)
+
 const recurrenceSchema = z
   .object({
     type: z.enum(['daily', 'weekly', 'monthly', 'custom']),
@@ -33,7 +35,8 @@ const newTaskSchema = z.object({
   priority: z.boolean().optional(),
   recurrence: recurrenceSchema.nullable().optional(),
   projectId: idSchema.nullable().optional(),
-  subtasks: z.array(subtaskSchema).max(200).optional()
+  subtasks: z.array(subtaskSchema).max(200).optional(),
+  tags: z.array(tagSchema).max(20).optional()
 })
 
 const taskUpdateSchema = z
@@ -49,6 +52,7 @@ const taskUpdateSchema = z
     subtasks: z.array(subtaskSchema).max(200),
     recurrence: recurrenceSchema.nullable(),
     projectId: idSchema.nullable(),
+    tags: z.array(tagSchema).max(20),
     order: z.number().finite()
   })
   .partial()
@@ -64,6 +68,11 @@ const newProjectSchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a 6-digit hex color')
 })
 
+const newSavedFilterSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  tags: z.array(tagSchema).min(1).max(20)
+})
+
 export const taskSchemas = {
   id: idSchema,
   newTask: newTaskSchema,
@@ -74,6 +83,11 @@ export const taskSchemas = {
 export const projectSchemas = {
   id: idSchema,
   newProject: newProjectSchema
+}
+
+export const filterSchemas = {
+  id: idSchema,
+  newSavedFilter: newSavedFilterSchema
 }
 
 export const exportSchemas = {

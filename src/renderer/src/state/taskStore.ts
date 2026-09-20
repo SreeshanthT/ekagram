@@ -90,6 +90,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
           priority: task.priority,
           recurrence: task.recurrence,
           projectId: task.projectId,
+          tags: task.tags,
           subtasks: task.subtasks.map((s) => ({ ...s, completed: false }))
         })
         if (!result) return

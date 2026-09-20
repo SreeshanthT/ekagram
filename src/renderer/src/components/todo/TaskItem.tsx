@@ -114,6 +114,11 @@ export function TaskItem({
           <span className="task-pomodoros">
             🍅 {task.completedPomodoros}/{task.estimatedPomodoros}
           </span>
+          {task.tags.map((tag) => (
+            <span key={tag} className="task-tag">
+              {tag}
+            </span>
+          ))}
         </span>
       </button>
 

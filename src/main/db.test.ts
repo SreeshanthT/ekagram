@@ -57,6 +57,16 @@ describe('tasks CRUD', () => {
     expect(task.priority).toBe(false)
     expect(task.recurrence).toBeNull()
     expect(task.projectId).toBeNull()
+    expect(task.tags).toEqual([])
+  })
+
+  it('createTask/updateTask round-trip tags', async () => {
+    const task = await db.createTask({ title: 'A', dueDate: '2026-01-01', tags: ['urgent', 'work'] })
+    expect(task.tags).toEqual(['urgent', 'work'])
+    expect(db.getTasks()[0].tags).toEqual(['urgent', 'work'])
+
+    const updated = await db.updateTask(task.id, { tags: ['home'] })
+    expect(updated?.tags).toEqual(['home'])
   })
 
   it('updateTask patches only the given fields and returns the full updated row', async () => {
@@ -175,6 +185,27 @@ describe('projects CRUD', () => {
     const [reloaded] = db.getTasks()
     expect(reloaded.id).toBe(task.id)
     expect(reloaded.projectId).toBeNull()
+  })
+})
+
+describe('saved filters', () => {
+  it('createSavedFilter/getSavedFilters round-trip', async () => {
+    const filter = await db.createSavedFilter({ name: 'Urgent work', tags: ['urgent', 'work'] })
+    expect(filter.id).toBeTruthy()
+    expect(db.getSavedFilters()).toEqual([filter])
+  })
+
+  it('returns an empty list on a fresh db', () => {
+    expect(db.getSavedFilters()).toEqual([])
+  })
+
+  it('deleteSavedFilter removes only the targeted filter', async () => {
+    const a = await db.createSavedFilter({ name: 'A', tags: ['a'] })
+    const b = await db.createSavedFilter({ name: 'B', tags: ['b'] })
+
+    await db.deleteSavedFilter(a.id)
+
+    expect(db.getSavedFilters()).toEqual([b])
   })
 })
 
@@ -301,6 +332,44 @@ describe('schema migration', () => {
     const tasks = db.getTasks()
     expect(tasks.find((t) => t.id === 'daily-task')?.recurrence).toEqual({ type: 'daily' })
     expect(tasks.find((t) => t.id === 'weekly-task')?.recurrence).toEqual({ type: 'weekly' })
+  })
+
+  it('upgrades a pre-#39 db (no tags column, user_version 2) in place - existing tasks get tags: []', async () => {
+    db.closeDb()
+    const dir = useTempUserDataDir()
+    const dbPath = join(dir, 'data.sqlite')
+
+    const legacy = new DatabaseSync(dbPath)
+    legacy.exec(`
+      CREATE TABLE tasks (
+        id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT, dueDate TEXT NOT NULL,
+        completed INTEGER NOT NULL DEFAULT 0, createdAt TEXT NOT NULL, completedAt TEXT,
+        estimatedPomodoros INTEGER NOT NULL DEFAULT 1, completedPomodoros INTEGER NOT NULL DEFAULT 0,
+        priority INTEGER NOT NULL DEFAULT 0, subtasks TEXT NOT NULL DEFAULT '[]',
+        recurrence TEXT, projectId TEXT, "order" INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL, createdAt TEXT NOT NULL);
+      CREATE TABLE sessions (id TEXT PRIMARY KEY, taskId TEXT, startedAt TEXT NOT NULL, durationSeconds INTEGER NOT NULL);
+      CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      PRAGMA user_version = 2;
+    `)
+    legacy
+      .prepare(
+        `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, "order")
+         VALUES (?, ?, NULL, ?, 0, ?, NULL, 1, 0, 0, '[]', NULL, NULL, 0)`
+      )
+      .run('pre-tags-task', 'Old task', '2026-01-01', '2026-01-01T00:00:00.000Z')
+    legacy.close()
+
+    await db.initDb()
+
+    const tasks = db.getTasks()
+    expect(tasks.find((t) => t.id === 'pre-tags-task')?.tags).toEqual([])
+
+    const raw = new DatabaseSync(dbPath, { readOnly: true })
+    const columns = (raw.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).map((c) => c.name)
+    raw.close()
+    expect(columns).toContain('tags')
   })
 
   it('purges any row left mid soft-delete by a previous run (undo window can not survive a restart)', async () => {

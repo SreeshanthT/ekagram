@@ -35,6 +35,7 @@ function makeTask(overrides: Partial<Task>): Task {
     subtasks: [],
     recurrence: null,
     projectId: null,
+    tags: [],
     order: 0,
     ...overrides
   }

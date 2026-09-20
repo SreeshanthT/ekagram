@@ -30,12 +30,14 @@ export interface Task {
   /** null = one-off. On completion, the next occurrence is auto-created and this instance stays completed. */
   recurrence: RecurrenceRule | null
   projectId: string | null
+  /** Free-form, cross-cutting labels - distinct from (and orthogonal to) projects. */
+  tags: string[]
   /** manual sort position within whatever list it's shown in; lower sorts first */
   order: number
 }
 
 export type NewTask = Pick<Task, 'title' | 'dueDate'> &
-  Partial<Pick<Task, 'notes' | 'estimatedPomodoros' | 'priority' | 'recurrence' | 'projectId' | 'subtasks'>>
+  Partial<Pick<Task, 'notes' | 'estimatedPomodoros' | 'priority' | 'recurrence' | 'projectId' | 'subtasks' | 'tags'>>
 
 export type TaskUpdate = Partial<Omit<Task, 'id' | 'createdAt'>>
 
@@ -49,6 +51,15 @@ export interface Project {
 }
 
 export type NewProject = Pick<Project, 'name' | 'color'>
+
+/** A saved combination of tags (AND-matched: a task must carry every tag) for quick recall. */
+export interface SavedFilter {
+  id: string
+  name: string
+  tags: string[]
+}
+
+export type NewSavedFilter = Pick<SavedFilter, 'name' | 'tags'>
 
 export type SessionPhase = 'work' | 'shortBreak' | 'longBreak'
 

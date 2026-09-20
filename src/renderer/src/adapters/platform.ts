@@ -4,8 +4,10 @@ import type {
   ExportResult,
   FocusSession,
   NewProject,
+  NewSavedFilter,
   NewTask,
   Project,
+  SavedFilter,
   SessionCompleteEvent,
   Settings,
   Task,
@@ -42,6 +44,11 @@ export interface PlatformApi {
   projects: {
     getAll(): Promise<Project[]>
     create(input: NewProject): Promise<Project>
+    delete(id: string): Promise<void>
+  }
+  filters: {
+    getAll(): Promise<SavedFilter[]>
+    create(input: NewSavedFilter): Promise<SavedFilter>
     delete(id: string): Promise<void>
   }
   windows: {
