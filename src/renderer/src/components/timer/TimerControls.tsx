@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { TimerCountMode, TimerStatus } from '@shared/types'
 import { PauseIcon, PlayIcon, ResetIcon, SkipIcon } from '../shared/icons'
 import { IconButton } from '../shared/IconButton'
@@ -18,32 +19,33 @@ const TOGGLE_SHORTCUT = formatShortcut('Ctrl+Alt+P')
 const SKIP_SHORTCUT = formatShortcut('Ctrl+Alt+S')
 
 export function TimerControls({ status, mode, onStart, onPause, onResume, onSkip, onReset }: TimerControlsProps) {
-  const skipLabel = mode === 'countup' ? 'Finish' : 'Skip'
+  const { t } = useTranslation()
+  const skipLabel = mode === 'countup' ? t('timer.finish') : t('timer.skip')
 
   return (
     <div className="timer-controls">
       {status !== 'idle' && (
-        <IconButton label="Reset" onClick={onReset}>
+        <IconButton label={t('timer.reset')} onClick={onReset}>
           <ResetIcon />
         </IconButton>
       )}
 
       {status === 'idle' && (
-        <button className="timer-pill-btn" onClick={onStart} title={`Start focusing (${TOGGLE_SHORTCUT})`}>
+        <button className="timer-pill-btn" onClick={onStart} title={`${t('timer.startFocusing')} (${TOGGLE_SHORTCUT})`}>
           <PlayIcon className="timer-pill-btn-icon" />
-          Start focusing
+          {t('timer.startFocusing')}
         </button>
       )}
       {status === 'running' && (
-        <button className="timer-pill-btn" onClick={onPause} title={`Pause (${TOGGLE_SHORTCUT})`}>
+        <button className="timer-pill-btn" onClick={onPause} title={`${t('timer.pause')} (${TOGGLE_SHORTCUT})`}>
           <PauseIcon className="timer-pill-btn-icon" />
-          Pause
+          {t('timer.pause')}
         </button>
       )}
       {status === 'paused' && (
-        <button className="timer-pill-btn" onClick={onResume} title={`Resume (${TOGGLE_SHORTCUT})`}>
+        <button className="timer-pill-btn" onClick={onResume} title={`${t('timer.resume')} (${TOGGLE_SHORTCUT})`}>
           <PlayIcon className="timer-pill-btn-icon" />
-          Resume
+          {t('timer.resume')}
         </button>
       )}
 

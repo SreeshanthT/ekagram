@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useTimerStore } from '../../state/timerStore'
 import { PauseIcon, PlayIcon } from '../shared/icons'
 import './miniTimerBar.css'
@@ -14,10 +15,10 @@ function formatTime(totalSeconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
-const PHASE_LABEL: Record<string, string> = {
-  work: 'Focus',
-  shortBreak: 'Short break',
-  longBreak: 'Long break'
+const PHASE_LABEL_KEY: Record<string, string> = {
+  work: 'common.phase.work',
+  shortBreak: 'common.phase.shortBreak',
+  longBreak: 'common.phase.longBreak'
 }
 
 interface MiniTimerBarProps {
@@ -25,6 +26,7 @@ interface MiniTimerBarProps {
 }
 
 export function MiniTimerBar({ onExpand }: MiniTimerBarProps) {
+  const { t } = useTranslation()
   const state = useTimerStore((s) => s.state)
   const subscribe = useTimerStore((s) => s.subscribe)
   const pause = useTimerStore((s) => s.pause)
@@ -53,7 +55,7 @@ export function MiniTimerBar({ onExpand }: MiniTimerBarProps) {
 
   return (
     <div className="mini-timer-bar" style={{ ['--phase-color' as string]: colorVar }}>
-      <button className="mini-timer-bar-main" onClick={onExpand} aria-label="Expand timer">
+      <button className="mini-timer-bar-main" onClick={onExpand} aria-label={t('timer.mini.expand')}>
         <span className="mini-timer-bar-ring">
           <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
             <circle
@@ -79,14 +81,14 @@ export function MiniTimerBar({ onExpand }: MiniTimerBarProps) {
           </svg>
         </span>
         <span className="mini-timer-bar-time">{formatTime(state.displaySeconds)}</span>
-        <span className="mini-timer-bar-phase">{PHASE_LABEL[state.phase]}</span>
+        <span className="mini-timer-bar-phase">{t(PHASE_LABEL_KEY[state.phase])}</span>
       </button>
 
       {state.status !== 'idle' && (
         <button
           className="mini-timer-bar-play"
           onClick={handlePlayPause}
-          aria-label={state.status === 'running' ? 'Pause' : 'Resume'}
+          aria-label={state.status === 'running' ? t('timer.pause') : t('timer.resume')}
         >
           {state.status === 'running' ? <PauseIcon /> : <PlayIcon />}
         </button>

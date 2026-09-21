@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Task } from '@shared/types'
 import { TaskItem } from './TaskItem'
 
@@ -27,6 +28,7 @@ export function TaskList({
   onTogglePriority,
   onReorder
 }: TaskListProps) {
+  const { t: translate } = useTranslation()
   const dragIndex = useRef<number | null>(null)
   const [announcement, setAnnouncement] = useState('')
 
@@ -39,8 +41,8 @@ export function TaskList({
     const reordered = [...tasks]
     const [moved] = reordered.splice(from, 1)
     reordered.splice(to, 0, moved)
-    onReorder(reordered.map((t) => t.id))
-    setAnnouncement(`${moved.title} moved to position ${to + 1} of ${tasks.length}.`)
+    onReorder(reordered.map((task) => task.id))
+    setAnnouncement(translate('todo.item.moved', { title: moved.title, position: to + 1, total: tasks.length }))
   }
 
   const handleDrop = (index: number): void => {

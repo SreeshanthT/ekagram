@@ -4,6 +4,7 @@ import { platform } from '../adapters/electronAdapter'
 import { useTaskStore } from './taskStore'
 import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'
+import { i18n } from '../i18n'
 
 interface TimerStore {
   state: TimerState
@@ -29,12 +30,12 @@ const idleState: TimerState = {
   linkedTaskId: null
 }
 
-async function runTimerAction(action: () => Promise<void>, errorMessage: string): Promise<void> {
+async function runTimerAction(action: () => Promise<void>, errorKey: string): Promise<void> {
   try {
     await action()
   } catch (err) {
-    console.error(errorMessage, err)
-    useToastStore.getState().pushError(errorMessage)
+    console.error(i18n.t(errorKey), err)
+    useToastStore.getState().pushError(i18n.t(errorKey))
   }
 }
 
@@ -51,8 +52,8 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
     platform.timer.getState().then(
       (state) => set({ state }),
       (err) => {
-        console.error('Failed to load timer state', err)
-        useToastStore.getState().pushError('Failed to load timer state.')
+        console.error(i18n.t('errors.loadTimerState'), err)
+        useToastStore.getState().pushError(i18n.t('errors.loadTimerState'))
       }
     )
 
@@ -71,18 +72,18 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
   selectTask: (taskId) => set({ selectedTaskId: taskId }),
 
   start: async () => {
-    await runTimerAction(() => platform.timer.start(get().selectedTaskId), 'Failed to start timer.')
+    await runTimerAction(() => platform.timer.start(get().selectedTaskId), 'errors.startTimer')
   },
   pause: async () => {
-    await runTimerAction(() => platform.timer.pause(), 'Failed to pause timer.')
+    await runTimerAction(() => platform.timer.pause(), 'errors.pauseTimer')
   },
   resume: async () => {
-    await runTimerAction(() => platform.timer.resume(), 'Failed to resume timer.')
+    await runTimerAction(() => platform.timer.resume(), 'errors.resumeTimer')
   },
   skip: async () => {
-    await runTimerAction(() => platform.timer.skip(), 'Failed to skip phase.')
+    await runTimerAction(() => platform.timer.skip(), 'errors.skipPhase')
   },
   reset: async () => {
-    await runTimerAction(() => platform.timer.reset(), 'Failed to reset timer.')
+    await runTimerAction(() => platform.timer.reset(), 'errors.resetTimer')
   }
 }))

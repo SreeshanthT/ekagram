@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { PlusIcon } from '../shared/icons'
 
 interface TaskQuickAddProps {
@@ -7,6 +8,7 @@ interface TaskQuickAddProps {
 }
 
 export function TaskQuickAdd({ groupLabel, onAdd }: TaskQuickAddProps) {
+  const { t } = useTranslation()
   const [title, setTitle] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -32,7 +34,7 @@ export function TaskQuickAdd({ groupLabel, onAdd }: TaskQuickAddProps) {
         type="text"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder={`Add a task to "${groupLabel}"...`}
+        placeholder={t('todo.quickAdd.placeholder', { groupLabel })}
       />
     </form>
   )

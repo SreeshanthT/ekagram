@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { NewProject, Project } from '@shared/types'
 import { platform } from '../adapters/electronAdapter'
 import { useToastStore } from './toastStore'
+import { i18n } from '../i18n'
 
 interface ProjectStore {
   projects: Project[]
@@ -21,7 +22,7 @@ export const useProjectStore = create<ProjectStore>((set) => ({
       set({ projects, loaded: true })
     } catch (err) {
       console.error('Failed to load projects', err)
-      useToastStore.getState().pushError('Failed to load projects.')
+      useToastStore.getState().pushError(i18n.t('errors.loadProjects'))
     }
   },
 
@@ -31,7 +32,7 @@ export const useProjectStore = create<ProjectStore>((set) => ({
       set((state) => ({ projects: [...state.projects, project] }))
     } catch (err) {
       console.error('Failed to create project', err)
-      useToastStore.getState().pushError('Failed to create project.')
+      useToastStore.getState().pushError(i18n.t('errors.createProject'))
     }
   },
 
@@ -41,7 +42,7 @@ export const useProjectStore = create<ProjectStore>((set) => ({
       set((state) => ({ projects: state.projects.filter((p) => p.id !== id) }))
     } catch (err) {
       console.error('Failed to delete project', err)
-      useToastStore.getState().pushError('Failed to delete project.')
+      useToastStore.getState().pushError(i18n.t('errors.deleteProject'))
     }
   }
 }))

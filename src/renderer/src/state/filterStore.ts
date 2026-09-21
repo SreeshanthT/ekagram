@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { NewSavedFilter, SavedFilter } from '@shared/types'
 import { platform } from '../adapters/electronAdapter'
 import { useToastStore } from './toastStore'
+import { i18n } from '../i18n'
 
 interface FilterStore {
   filters: SavedFilter[]
@@ -21,7 +22,7 @@ export const useFilterStore = create<FilterStore>((set) => ({
       set({ filters, loaded: true })
     } catch (err) {
       console.error('Failed to load saved filters', err)
-      useToastStore.getState().pushError('Failed to load saved filters.')
+      useToastStore.getState().pushError(i18n.t('errors.loadFilters'))
     }
   },
 
@@ -31,7 +32,7 @@ export const useFilterStore = create<FilterStore>((set) => ({
       set((state) => ({ filters: [...state.filters, filter] }))
     } catch (err) {
       console.error('Failed to save filter', err)
-      useToastStore.getState().pushError('Failed to save filter.')
+      useToastStore.getState().pushError(i18n.t('errors.saveFilter'))
     }
   },
 
@@ -41,7 +42,7 @@ export const useFilterStore = create<FilterStore>((set) => ({
       set((state) => ({ filters: state.filters.filter((f) => f.id !== id) }))
     } catch (err) {
       console.error('Failed to delete filter', err)
-      useToastStore.getState().pushError('Failed to delete filter.')
+      useToastStore.getState().pushError(i18n.t('errors.deleteFilter'))
     }
   }
 }))

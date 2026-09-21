@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+
 interface StatsBarProps {
   estimatedMinutes: number
   tasksRemaining: number
@@ -6,6 +8,8 @@ interface StatsBarProps {
 }
 
 export function StatsBar({ estimatedMinutes, tasksRemaining, elapsedMinutes, completedCount }: StatsBarProps) {
+  const { t } = useTranslation()
+
   return (
     <div className="stats-bar">
       <div className="stats-tile">
@@ -13,22 +17,22 @@ export function StatsBar({ estimatedMinutes, tasksRemaining, elapsedMinutes, com
           {estimatedMinutes}
           <small>m</small>
         </span>
-        <span className="stats-label">Estimated Time</span>
+        <span className="stats-label">{t('todo.statsBar.estimatedTime')}</span>
       </div>
       <div className="stats-tile">
         <span className="stats-value">{tasksRemaining}</span>
-        <span className="stats-label">Tasks to be Completed</span>
+        <span className="stats-label">{t('todo.statsBar.tasksToComplete')}</span>
       </div>
       <div className="stats-tile">
         <span className="stats-value">
           {elapsedMinutes}
           <small>m</small>
         </span>
-        <span className="stats-label">Elapsed Time</span>
+        <span className="stats-label">{t('todo.statsBar.elapsedTime')}</span>
       </div>
       <div className="stats-tile">
         <span className="stats-value">{completedCount}</span>
-        <span className="stats-label">Completed Tasks</span>
+        <span className="stats-label">{t('todo.statsBar.completedTasks')}</span>
       </div>
     </div>
   )

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Project, SavedFilter, TaskGroup } from '@shared/types'
 import { TagInput } from '../shared/TagInput'
 import {
@@ -12,13 +13,13 @@ import {
   TrashIcon
 } from '../shared/icons'
 
-const VIEWS: { key: TaskGroup; label: string; Icon: typeof SunIcon }[] = [
-  { key: 'today', label: 'Today', Icon: SunIcon },
-  { key: 'tomorrow', label: 'Tomorrow', Icon: CalendarIcon },
-  { key: 'thisWeek', label: 'This Week', Icon: CalendarIcon },
-  { key: 'planned', label: 'Planned', Icon: CalendarIcon },
-  { key: 'completed', label: 'Completed', Icon: CheckCircleIcon },
-  { key: 'all', label: 'Tasks', Icon: InboxIcon }
+const VIEWS: { key: TaskGroup; labelKey: string; Icon: typeof SunIcon }[] = [
+  { key: 'today', labelKey: 'todo.groupLabel.today', Icon: SunIcon },
+  { key: 'tomorrow', labelKey: 'todo.groupLabel.tomorrow', Icon: CalendarIcon },
+  { key: 'thisWeek', labelKey: 'todo.groupLabel.thisWeek', Icon: CalendarIcon },
+  { key: 'planned', labelKey: 'todo.groupLabel.planned', Icon: CalendarIcon },
+  { key: 'completed', labelKey: 'todo.groupLabel.completed', Icon: CheckCircleIcon },
+  { key: 'all', labelKey: 'todo.groupLabel.all', Icon: InboxIcon }
 ]
 
 const PROJECT_COLORS = ['#3555db', '#2fbf8f', '#f98c5e', '#e64848', '#799ae3', '#5b73d7']
@@ -58,6 +59,7 @@ export function TaskSidebar({
   onAddFilter,
   onDeleteFilter
 }: TaskSidebarProps) {
+  const { t } = useTranslation()
   const [addingProject, setAddingProject] = useState(false)
   const [projectName, setProjectName] = useState('')
   const [addingFilter, setAddingFilter] = useState(false)
@@ -95,11 +97,16 @@ export function TaskSidebar({
     <aside className="task-sidebar">
       <div className="task-sidebar-search">
         <SearchIcon />
-        <input type="text" placeholder="Search" value={searchQuery} onChange={(e) => onSearchChange(e.target.value)} />
+        <input
+          type="text"
+          placeholder={t('todo.sidebar.search')}
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+        />
       </div>
 
       <nav className="task-sidebar-nav">
-        {VIEWS.map(({ key, label, Icon }) => (
+        {VIEWS.map(({ key, labelKey, Icon }) => (
           <button
             key={key}
             className={`task-sidebar-item${active === key && !activeProjectId && !activeFilterId ? ' active' : ''}`}
@@ -110,14 +117,14 @@ export function TaskSidebar({
             }}
           >
             <Icon />
-            <span>{label}</span>
+            <span>{t(labelKey)}</span>
             {counts[key] > 0 && <span className="task-sidebar-count">{counts[key]}</span>}
           </button>
         ))}
       </nav>
 
       <div className="task-sidebar-projects">
-        <span className="task-sidebar-heading">Projects</span>
+        <span className="task-sidebar-heading">{t('todo.sidebar.projects')}</span>
         {projects.map((project) => (
           <div
             key={project.id}
@@ -136,7 +143,7 @@ export function TaskSidebar({
             <button
               className="task-sidebar-project-delete"
               onClick={() => onDeleteProject(project.id)}
-              aria-label={`Delete ${project.name}`}
+              aria-label={t('todo.sidebar.deleteProject', { name: project.name })}
             >
               <TrashIcon />
             </button>
@@ -151,19 +158,19 @@ export function TaskSidebar({
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               onBlur={submitProject}
-              placeholder="Project name"
+              placeholder={t('todo.sidebar.projectNamePlaceholder')}
             />
           </form>
         ) : (
           <button className="task-sidebar-add-project" onClick={() => setAddingProject(true)}>
             <PlusIcon />
-            <span>Add Project</span>
+            <span>{t('todo.sidebar.addProject')}</span>
           </button>
         )}
       </div>
 
       <div className="task-sidebar-filters">
-        <span className="task-sidebar-heading">Filters</span>
+        <span className="task-sidebar-heading">{t('todo.sidebar.filters')}</span>
         {filters.map((filter) => (
           <div
             key={filter.id}
@@ -182,7 +189,7 @@ export function TaskSidebar({
             <button
               className="task-sidebar-project-delete"
               onClick={() => onDeleteFilter(filter.id)}
-              aria-label={`Delete ${filter.name}`}
+              aria-label={t('todo.sidebar.deleteFilter', { name: filter.name })}
             >
               <TrashIcon />
             </button>
@@ -196,22 +203,26 @@ export function TaskSidebar({
               type="text"
               value={filterName}
               onChange={(e) => setFilterName(e.target.value)}
-              placeholder="Filter name"
+              placeholder={t('todo.sidebar.filterNamePlaceholder')}
             />
-            <TagInput tags={filterTags} onChange={setFilterTags} placeholder="Tags to match" />
+            <TagInput
+              tags={filterTags}
+              onChange={setFilterTags}
+              placeholder={t('todo.sidebar.tagsToMatchPlaceholder')}
+            />
             <div className="task-sidebar-add-filter-actions">
               <button type="button" onClick={cancelFilterForm}>
-                Cancel
+                {t('common.cancel')}
               </button>
               <button type="submit" disabled={!filterName.trim() || filterTags.length === 0}>
-                Save
+                {t('common.save')}
               </button>
             </div>
           </form>
         ) : (
           <button className="task-sidebar-add-project" onClick={() => setAddingFilter(true)}>
             <PlusIcon />
-            <span>Add Filter</span>
+            <span>{t('todo.sidebar.addFilter')}</span>
           </button>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { FocusSession, Task } from '@shared/types'
 import { formatFocusDuration } from '../../utils/time'
 import { RecordsTimeline } from './RecordsTimeline'
@@ -10,17 +11,19 @@ interface TimerSidebarProps {
 }
 
 export function TimerSidebar({ todayFocusSeconds, todaySessions, todayTasks, onToggleTask }: TimerSidebarProps) {
+  const { t } = useTranslation()
+
   return (
     <aside className="timer-sidebar">
       <div className="sidebar-card">
-        <span className="sidebar-card-label">Focus time of today</span>
+        <span className="sidebar-card-label">{t('timer.sidebar.focusTimeToday')}</span>
         <span className="sidebar-card-value">{formatFocusDuration(todayFocusSeconds)}</span>
       </div>
 
       <div className="sidebar-card">
-        <span className="sidebar-card-label">Today</span>
+        <span className="sidebar-card-label">{t('timer.sidebar.today')}</span>
         {todayTasks.length === 0 ? (
-          <p className="sidebar-empty">No tasks for today</p>
+          <p className="sidebar-empty">{t('timer.sidebar.noTasksToday')}</p>
         ) : (
           <ul className="sidebar-task-list">
             {todayTasks.slice(0, 5).map((task) => (
@@ -28,7 +31,7 @@ export function TimerSidebar({ todayFocusSeconds, todaySessions, todayTasks, onT
                 <button
                   className="sidebar-task-checkbox"
                   onClick={() => onToggleTask(task.id)}
-                  aria-label="Toggle complete"
+                  aria-label={t('timer.sidebar.toggleComplete')}
                 />
                 <span>{task.title}</span>
               </li>
@@ -38,7 +41,7 @@ export function TimerSidebar({ todayFocusSeconds, todaySessions, todayTasks, onT
       </div>
 
       <div className="sidebar-card">
-        <span className="sidebar-card-label">Today's focus records</span>
+        <span className="sidebar-card-label">{t('timer.sidebar.todaysFocusRecords')}</span>
         <RecordsTimeline sessions={todaySessions} />
       </div>
     </aside>

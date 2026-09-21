@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Project, Task, TaskGroup, TaskUpdate } from '@shared/types'
 import { useTasks } from '../../hooks/useTasks'
 import { useTaskStore } from '../../state/taskStore'
@@ -19,13 +20,13 @@ import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { ChecklistIcon } from '../shared/icons'
 import './todo.css'
 
-const GROUP_LABEL: Record<TaskGroup, string> = {
-  today: 'Today',
-  tomorrow: 'Tomorrow',
-  thisWeek: 'This Week',
-  planned: 'Planned',
-  completed: 'Completed',
-  all: 'Tasks'
+const GROUP_LABEL_KEY: Record<TaskGroup, string> = {
+  today: 'todo.groupLabel.today',
+  tomorrow: 'todo.groupLabel.tomorrow',
+  thisWeek: 'todo.groupLabel.thisWeek',
+  planned: 'todo.groupLabel.planned',
+  completed: 'todo.groupLabel.completed',
+  all: 'todo.groupLabel.all'
 }
 
 const GROUP_DEFAULT_DUE_DATE: Record<TaskGroup, () => string> = {
@@ -37,18 +38,19 @@ const GROUP_DEFAULT_DUE_DATE: Record<TaskGroup, () => string> = {
   all: todayIso
 }
 
-const EMPTY_LABEL: Record<TaskGroup, string> = {
-  today: 'Nothing due today. Add a task to get focused.',
-  tomorrow: 'Nothing due tomorrow yet.',
-  thisWeek: 'Nothing due this week.',
-  planned: 'Nothing planned further out.',
-  completed: 'No completed tasks yet.',
-  all: 'No tasks yet.'
+const EMPTY_LABEL_KEY: Record<TaskGroup, string> = {
+  today: 'todo.emptyLabel.today',
+  tomorrow: 'todo.emptyLabel.tomorrow',
+  thisWeek: 'todo.emptyLabel.thisWeek',
+  planned: 'todo.emptyLabel.planned',
+  completed: 'todo.emptyLabel.completed',
+  all: 'todo.emptyLabel.all'
 }
 
 const UNDO_WINDOW_MS = 6000
 
 export function TodoScreen() {
+  const { t } = useTranslation()
   const { tasks, groups } = useTasks()
   const addTask = useTaskStore((s) => s.addTask)
   const updateTask = useTaskStore((s) => s.updateTask)
@@ -132,20 +134,20 @@ export function TodoScreen() {
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? null
 
   const title = searchResults
-    ? `Search: "${searchQuery.trim()}"`
+    ? t('todo.searchTitle', { query: searchQuery.trim() })
     : activeProject
       ? activeProject.name
       : activeFilter
         ? activeFilter.name
-        : GROUP_LABEL[activeGroup]
+        : t(GROUP_LABEL_KEY[activeGroup])
 
   const emptyLabel = searchResults
-    ? 'No matching tasks.'
+    ? t('todo.emptyLabel.noMatches')
     : activeProject
-      ? 'No tasks in this project yet.'
+      ? t('todo.emptyLabel.noProjectTasks')
       : activeFilter
-        ? 'No tasks match this filter yet.'
-        : EMPTY_LABEL[activeGroup]
+        ? t('todo.emptyLabel.noFilterTasks')
+        : t(EMPTY_LABEL_KEY[activeGroup])
 
   const showQuickAdd = !searchResults && !activeFilter && activeGroup !== 'completed'
 
@@ -275,8 +277,8 @@ export function TodoScreen() {
           <button
             className={`todo-select-toggle${selectMode ? ' active' : ''}`}
             onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-            aria-label="Toggle select mode"
-            title="Select tasks"
+            aria-label={t('todo.toggleSelectMode')}
+            title={t('todo.selectTasks')}
           >
             <ChecklistIcon />
           </button>
@@ -291,7 +293,7 @@ export function TodoScreen() {
 
         {showQuickAdd && (
           <TaskQuickAdd
-            groupLabel={activeProject ? activeProject.name : GROUP_LABEL[activeGroup]}
+            groupLabel={activeProject ? activeProject.name : t(GROUP_LABEL_KEY[activeGroup])}
             onAdd={handleQuickAdd}
           />
         )}
@@ -321,13 +323,13 @@ export function TodoScreen() {
 
       {deletingProject && (
         <ConfirmDialog
-          title={`Delete "${deletingProject.name}"?`}
+          title={t('todo.deleteProject.title', { name: deletingProject.name })}
           message={
             projectTaskCount(deletingProject.id) > 0
-              ? `This removes the project and unassigns it from ${projectTaskCount(deletingProject.id)} task${projectTaskCount(deletingProject.id) === 1 ? '' : 's'}. This can't be undone.`
-              : "This removes the project. This can't be undone."
+              ? t('todo.deleteProject.messageWithTasks', { count: projectTaskCount(deletingProject.id) })
+              : t('todo.deleteProject.messageEmpty')
           }
-          confirmLabel="Delete project"
+          confirmLabel={t('todo.deleteProject.confirm')}
           onConfirm={confirmDeleteProject}
           onCancel={() => setDeletingProject(null)}
         />
@@ -335,7 +337,11 @@ export function TodoScreen() {
 
       {undoTasks.length > 0 && !sessionActive && (
         <UndoToast
-          message={undoTasks.length === 1 ? `"${undoTasks[0].title}" deleted` : `${undoTasks.length} tasks deleted`}
+          message={
+            undoTasks.length === 1
+              ? t('todo.undoToast.singular', { title: undoTasks[0].title })
+              : t('todo.undoToast.plural', { count: undoTasks.length })
+          }
           onUndo={handleUndo}
         />
       )}

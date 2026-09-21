@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useTimerStore } from '../../state/timerStore'
 import { useSettingsStore } from '../../state/settingsStore'
 import { useTaskStore } from '../../state/taskStore'
@@ -18,10 +19,10 @@ import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { CollapseIcon } from '../shared/icons'
 import './timer.css'
 
-const PHASE_LABEL: Record<string, string> = {
-  work: 'Focus',
-  shortBreak: 'Short break',
-  longBreak: 'Long break'
+const PHASE_LABEL_KEY: Record<string, string> = {
+  work: 'common.phase.work',
+  shortBreak: 'common.phase.shortBreak',
+  longBreak: 'common.phase.longBreak'
 }
 
 function formatTime(totalSeconds: number): string {
@@ -35,6 +36,7 @@ interface TimerScreenProps {
 }
 
 export function TimerScreen({ onMinimize }: TimerScreenProps) {
+  const { t } = useTranslation()
   const state = useTimerStore((s) => s.state)
   const selectedTaskId = useTimerStore((s) => s.selectedTaskId)
   const subscribe = useTimerStore((s) => s.subscribe)
@@ -102,7 +104,7 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
       />
       <div className="timer-dial-vignette" />
 
-      <IconButton label="Minimize" className="timer-minimize-btn" onClick={onMinimize}>
+      <IconButton label={t('timer.minimize')} className="timer-minimize-btn" onClick={onMinimize}>
         <CollapseIcon />
       </IconButton>
 
@@ -115,7 +117,7 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
             onSelect={selectTask}
           />
 
-          <h1 className="screen-title">{PHASE_LABEL[state.phase]}</h1>
+          <h1 className="screen-title">{t(PHASE_LABEL_KEY[state.phase])}</h1>
 
           <TimerDial progress={progress} color={colorVar} label={timeLabel} />
 
@@ -170,9 +172,9 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
 
       {confirmingReset && (
         <ConfirmDialog
-          title="Reset the timer?"
-          message="This abandons the current session's progress. This can't be undone."
-          confirmLabel="Reset"
+          title={t('timer.resetConfirm.title')}
+          message={t('timer.resetConfirm.message')}
+          confirmLabel={t('timer.resetConfirm.confirm')}
           onConfirm={() => {
             setConfirmingReset(false)
             reset()

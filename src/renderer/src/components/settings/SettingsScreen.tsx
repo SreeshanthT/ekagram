@@ -1,24 +1,25 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { DialBackground, ExportFormat, Settings } from '@shared/types'
 import { useSettingsStore } from '../../state/settingsStore'
-import { DIAL_BACKGROUND_LABELS, DIAL_BACKGROUND_URLS } from '../../assets/backgrounds'
+import { DIAL_BACKGROUND_URLS } from '../../assets/backgrounds'
 import { platform } from '../../adapters/electronAdapter'
 import { Select } from '../shared/Select'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { Button } from '../shared/Button'
 import './settings.css'
 
-const AMBIENT_OPTIONS: { value: Settings['ambientSound']; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'tick', label: 'Ticking clock' },
-  { value: 'rain', label: 'Rain' },
-  { value: 'white-noise', label: 'White noise' }
+const AMBIENT_OPTION_KEYS: { value: Settings['ambientSound']; labelKey: string }[] = [
+  { value: 'none', labelKey: 'settings.ambientOptions.none' },
+  { value: 'tick', labelKey: 'settings.ambientOptions.tick' },
+  { value: 'rain', labelKey: 'settings.ambientOptions.rain' },
+  { value: 'white-noise', labelKey: 'settings.ambientOptions.whiteNoise' }
 ]
 
-const CHIME_OPTIONS: { value: Settings['chimeSound']; label: string }[] = [
-  { value: 'bell', label: 'Bell' },
-  { value: 'digital', label: 'Digital' },
-  { value: 'soft-bell', label: 'Soft bell' }
+const CHIME_OPTION_KEYS: { value: Settings['chimeSound']; labelKey: string }[] = [
+  { value: 'bell', labelKey: 'settings.chimeOptions.bell' },
+  { value: 'digital', labelKey: 'settings.chimeOptions.digital' },
+  { value: 'soft-bell', labelKey: 'settings.chimeOptions.softBell' }
 ]
 
 const DIAL_BACKGROUND_OPTIONS = Object.keys(DIAL_BACKGROUND_URLS) as DialBackground[]
@@ -28,12 +29,29 @@ const EXPORT_FORMAT_OPTIONS: { value: ExportFormat; label: string }[] = [
   { value: 'csv', label: 'CSV' }
 ]
 
-const DURATION_PRESETS: { label: string; workDurationMin: number; shortBreakDurationMin: number }[] = [
-  { label: 'Classic 25/5', workDurationMin: 25, shortBreakDurationMin: 5 },
-  { label: '52/17', workDurationMin: 52, shortBreakDurationMin: 17 }
+const DURATION_PRESET_KEYS: {
+  labelKey: string
+  workDurationMin: number
+  shortBreakDurationMin: number
+}[] = [
+  { labelKey: 'settings.presets.classic', workDurationMin: 25, shortBreakDurationMin: 5 },
+  { labelKey: 'settings.presets.fiftyTwoSeventeen', workDurationMin: 52, shortBreakDurationMin: 17 }
 ]
 
 export function SettingsScreen() {
+  const { t } = useTranslation()
+  const AMBIENT_OPTIONS = AMBIENT_OPTION_KEYS.map((o) => ({ value: o.value, label: t(o.labelKey) }))
+  const CHIME_OPTIONS = CHIME_OPTION_KEYS.map((o) => ({ value: o.value, label: t(o.labelKey) }))
+  const DIAL_BACKGROUND_LABELS: Record<DialBackground, string> = {
+    blueGalaxy: t('settings.dialBackgroundOptions.blueGalaxy'),
+    ambient: t('settings.dialBackgroundOptions.ambient'),
+    forest: t('settings.dialBackgroundOptions.forest'),
+    dusk: t('settings.dialBackgroundOptions.dusk'),
+    ocean: t('settings.dialBackgroundOptions.ocean'),
+    midnight: t('settings.dialBackgroundOptions.midnight')
+  }
+  const DURATION_PRESETS = DURATION_PRESET_KEYS.map((p) => ({ ...p, label: t(p.labelKey) }))
+
   const stored = useSettingsStore((s) => s.settings)
   const loaded = useSettingsStore((s) => s.loaded)
   const load = useSettingsStore((s) => s.load)
@@ -68,7 +86,7 @@ export function SettingsScreen() {
   const handleBackup = async () => {
     setBackupStatus(null)
     const result = await platform.backup.export()
-    setBackupStatus(result.success ? `Backed up to ${result.path}` : null)
+    setBackupStatus(result.success ? t('settings.backedUpTo', { path: result.path }) : null)
   }
 
   const handleRestore = async () => {
@@ -88,19 +106,19 @@ export function SettingsScreen() {
     setExporting(true)
     const result = await platform.dataExport.run(exportFormat)
     setExporting(false)
-    if (result.success && result.paths) setExportStatus(`Exported to ${result.paths.join(', ')}`)
+    if (result.success && result.paths) setExportStatus(t('settings.exportedTo', { paths: result.paths.join(', ') }))
     else if (result.error) setExportStatus(result.error)
   }
 
   return (
     <div className="screen settings-screen">
-      <h1 className="screen-title">Settings</h1>
+      <h1 className="screen-title">{t('settings.title')}</h1>
 
       <section className="settings-section">
-        <h2>Timer background</h2>
+        <h2>{t('settings.timerBackground')}</h2>
 
         <div className="settings-bg-row">
-          <span className="settings-bg-label">Dial background</span>
+          <span className="settings-bg-label">{t('settings.dialBackground')}</span>
           <div className="settings-bg-swatches">
             {DIAL_BACKGROUND_OPTIONS.map((bg) => (
               <button
@@ -117,29 +135,34 @@ export function SettingsScreen() {
       </section>
 
       <section className="settings-section">
-        <h2>Durations (minutes)</h2>
+        <h2>{t('settings.durations')}</h2>
 
         <div className="settings-preset-row">
-          {DURATION_PRESETS.map((preset) => (
+          {DURATION_PRESET_KEYS.map((preset) => (
             <button
-              key={preset.label}
+              key={preset.labelKey}
               type="button"
-              className={activePreset?.label === preset.label ? 'active' : ''}
+              className={
+                activePreset?.workDurationMin === preset.workDurationMin &&
+                activePreset?.shortBreakDurationMin === preset.shortBreakDurationMin
+                  ? 'active'
+                  : ''
+              }
               onClick={() =>
                 patch({ workDurationMin: preset.workDurationMin, shortBreakDurationMin: preset.shortBreakDurationMin })
               }
             >
-              {preset.label}
+              {t(preset.labelKey)}
             </button>
           ))}
           <button type="button" className={`settings-preset-custom${activePreset ? '' : ' active'}`} tabIndex={-1}>
-            Custom
+            {t('settings.presets.custom')}
           </button>
         </div>
 
         <div className="settings-duration-row">
           <label>
-            Focus
+            {t('settings.focusLabel')}
             <input
               type="number"
               min={1}
@@ -149,7 +172,7 @@ export function SettingsScreen() {
             />
           </label>
           <label>
-            Short break
+            {t('settings.shortBreak')}
             <input
               type="number"
               min={1}
@@ -159,7 +182,7 @@ export function SettingsScreen() {
             />
           </label>
           <label>
-            Long break
+            {t('settings.longBreak')}
             <input
               type="number"
               min={1}
@@ -171,7 +194,7 @@ export function SettingsScreen() {
         </div>
 
         <label className="settings-inline-row">
-          Sessions before long break
+          {t('settings.sessionsBeforeLongBreak')}
           <input
             type="number"
             min={2}
@@ -183,30 +206,30 @@ export function SettingsScreen() {
       </section>
 
       <section className="settings-section">
-        <h2>Focus mode</h2>
+        <h2>{t('settings.focusMode')}</h2>
         <div className="settings-inline-row">
-          <span>Auto-open the Focus window when a session starts</span>
+          <span>{t('settings.autoOpenFocusWindow')}</span>
           <button
             type="button"
             className={`settings-toggle-btn${draft.autoOpenFocusWindow ? ' active' : ''}`}
             onClick={() => patch({ autoOpenFocusWindow: !draft.autoOpenFocusWindow })}
             aria-pressed={draft.autoOpenFocusWindow}
           >
-            {draft.autoOpenFocusWindow ? 'On' : 'Off'}
+            {draft.autoOpenFocusWindow ? t('settings.on') : t('settings.off')}
           </button>
         </div>
       </section>
 
       <section className="settings-section">
-        <h2>Sound</h2>
+        <h2>{t('settings.sound')}</h2>
 
         <div className="settings-inline-row">
-          <span>Ambient sound during focus</span>
+          <span>{t('settings.ambientSoundDuringFocus')}</span>
           <Select value={draft.ambientSound} options={AMBIENT_OPTIONS} onChange={(v) => patch({ ambientSound: v })} />
         </div>
 
         <label className="settings-slider-row">
-          Ambient volume
+          {t('settings.ambientVolume')}
           <input
             type="range"
             min={0}
@@ -219,12 +242,12 @@ export function SettingsScreen() {
         </label>
 
         <div className="settings-inline-row">
-          <span>Session-end chime</span>
+          <span>{t('settings.sessionEndChime')}</span>
           <Select value={draft.chimeSound} options={CHIME_OPTIONS} onChange={(v) => patch({ chimeSound: v })} />
         </div>
 
         <label className="settings-slider-row">
-          Chime volume
+          {t('settings.chimeVolume')}
           <input
             type="range"
             min={0}
@@ -238,18 +261,15 @@ export function SettingsScreen() {
       </section>
 
       <section className="settings-section">
-        <h2>Data</h2>
-        <p className="settings-data-hint">
-          Your tasks, sessions, and settings live in a local SQLite database on this computer. Back it up to a file, or
-          restore from one — restoring replaces everything currently saved.
-        </p>
+        <h2>{t('settings.data')}</h2>
+        <p className="settings-data-hint">{t('settings.dataHint')}</p>
 
         <div className="settings-data-actions">
           <Button variant="secondary" onClick={handleBackup}>
-            Backup data
+            {t('settings.backupData')}
           </Button>
           <Button variant="secondary" onClick={() => setConfirmingRestore(true)} disabled={restoring}>
-            {restoring ? 'Restoring…' : 'Restore data'}
+            {restoring ? t('settings.restoring') : t('settings.restoreData')}
           </Button>
         </div>
 
@@ -257,16 +277,13 @@ export function SettingsScreen() {
       </section>
 
       <section className="settings-section">
-        <h2>Export</h2>
-        <p className="settings-data-hint">
-          Export your tasks and focus history as CSV or JSON files — a portable format for spreadsheets and other tools,
-          separate from the full-database backup above.
-        </p>
+        <h2>{t('settings.export')}</h2>
+        <p className="settings-data-hint">{t('settings.exportHint')}</p>
 
         <div className="settings-data-actions">
           <Select value={exportFormat} options={EXPORT_FORMAT_OPTIONS} onChange={setExportFormat} />
           <Button variant="secondary" onClick={handleExport} disabled={exporting}>
-            {exporting ? 'Exporting…' : 'Export data'}
+            {exporting ? t('settings.exporting') : t('settings.exportData')}
           </Button>
         </div>
 
@@ -275,9 +292,9 @@ export function SettingsScreen() {
 
       {confirmingRestore && (
         <ConfirmDialog
-          title="Restore data?"
-          message="This replaces all current tasks, sessions, projects, and settings with the contents of the backup file you choose. This can't be undone."
-          confirmLabel="Choose file & restore"
+          title={t('settings.restoreConfirm.title')}
+          message={t('settings.restoreConfirm.message')}
+          confirmLabel={t('settings.restoreConfirm.confirm')}
           onConfirm={handleRestore}
           onCancel={() => setConfirmingRestore(false)}
         />

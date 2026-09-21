@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { FocusSession } from '@shared/types'
 import { platform } from '../adapters/electronAdapter'
 import { useToastStore } from './toastStore'
+import { i18n } from '../i18n'
 
 interface SessionStore {
   sessions: FocusSession[]
@@ -19,7 +20,7 @@ export const useSessionStore = create<SessionStore>((set) => ({
       set({ sessions, loaded: true })
     } catch (err) {
       console.error('Failed to load focus sessions', err)
-      useToastStore.getState().pushError('Failed to load focus history.')
+      useToastStore.getState().pushError(i18n.t('errors.loadSessions'))
     }
   }
 }))

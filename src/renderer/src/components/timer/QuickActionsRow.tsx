@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { ExpandIcon, HourglassIcon, SoundWaveIcon } from '../shared/icons'
 
 interface QuickActionsRowProps {
@@ -8,19 +9,21 @@ interface QuickActionsRowProps {
 }
 
 export function QuickActionsRow({ onFullscreen, onTimerMode, whiteNoiseOn, onToggleWhiteNoise }: QuickActionsRowProps) {
+  const { t } = useTranslation()
+
   return (
     <div className="quick-actions-row">
       <button className="quick-action" onClick={onFullscreen}>
         <ExpandIcon />
-        <span>Fullscreen</span>
+        <span>{t('timer.quickActions.fullscreen')}</span>
       </button>
       <button className="quick-action" onClick={onTimerMode}>
         <HourglassIcon />
-        <span>Timer Mode</span>
+        <span>{t('timer.quickActions.timerMode')}</span>
       </button>
       <button className={`quick-action${whiteNoiseOn ? ' active' : ''}`} onClick={onToggleWhiteNoise}>
         <SoundWaveIcon />
-        <span>White Noise</span>
+        <span>{t('timer.quickActions.whiteNoise')}</span>
       </button>
     </div>
   )

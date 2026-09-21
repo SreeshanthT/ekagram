@@ -4,6 +4,7 @@ import { platform } from '../adapters/electronAdapter'
 import { todayIso } from '../utils/dateGroups'
 import { isRecurrenceFinished, nextRecurrenceDate } from '../utils/recurrence'
 import { useToastStore } from './toastStore'
+import { i18n } from '../i18n'
 
 interface TaskStore {
   tasks: Task[]
@@ -29,7 +30,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
       set({ tasks, loaded: true })
     } catch (err) {
       console.error('Failed to load tasks', err)
-      useToastStore.getState().pushError('Failed to load tasks.')
+      useToastStore.getState().pushError(i18n.t('errors.loadTasks'))
     }
   },
 
@@ -39,7 +40,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
       set((state) => ({ tasks: [...state.tasks, task] }))
     } catch (err) {
       console.error('Failed to create task', err)
-      useToastStore.getState().pushError('Failed to create task.')
+      useToastStore.getState().pushError(i18n.t('errors.createTask'))
     }
   },
 
@@ -53,7 +54,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
       set((state) => ({ tasks: state.tasks.map((t) => (t.id === id ? updated : t)) }))
     } catch (err) {
       console.error('Failed to update task', err)
-      useToastStore.getState().pushError('Failed to update task.')
+      useToastStore.getState().pushError(i18n.t('errors.updateTask'))
     }
   },
 
@@ -99,7 +100,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
         }))
       } catch (err) {
         console.error('Failed to complete recurring task', err)
-        useToastStore.getState().pushError('Failed to complete task.')
+        useToastStore.getState().pushError(i18n.t('errors.completeTask'))
       }
       return
     }
@@ -124,7 +125,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
       return task
     } catch (err) {
       console.error('Failed to delete task', err)
-      useToastStore.getState().pushError('Failed to delete task.')
+      useToastStore.getState().pushError(i18n.t('errors.deleteTask'))
       return undefined
     }
   },
@@ -136,7 +137,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
       set((state) => ({ tasks: [...state.tasks, restored] }))
     } catch (err) {
       console.error('Failed to restore task', err)
-      useToastStore.getState().pushError('Failed to restore task.')
+      useToastStore.getState().pushError(i18n.t('errors.restoreTask'))
     }
   },
 

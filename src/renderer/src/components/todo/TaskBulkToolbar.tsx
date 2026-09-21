@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+
 interface TaskBulkToolbarProps {
   count: number
   onComplete: () => void
@@ -6,16 +8,17 @@ interface TaskBulkToolbarProps {
 }
 
 export function TaskBulkToolbar({ count, onComplete, onDelete, onCancel }: TaskBulkToolbarProps) {
+  const { t } = useTranslation()
   if (count === 0) return null
 
   return (
     <div className="task-bulk-toolbar">
-      <span>{count} selected</span>
+      <span>{t('todo.bulkToolbar.selected', { count })}</span>
       <div className="task-bulk-actions">
-        <button onClick={onComplete}>Complete</button>
-        <button onClick={onDelete}>Delete</button>
+        <button onClick={onComplete}>{t('todo.bulkToolbar.complete')}</button>
+        <button onClick={onDelete}>{t('common.delete')}</button>
         <button className="task-bulk-cancel" onClick={onCancel}>
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </div>
