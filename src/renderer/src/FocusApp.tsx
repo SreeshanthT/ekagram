@@ -1,16 +1,18 @@
+import { useTranslation } from 'react-i18next'
 import { useTimerState } from './hooks/useTimerState'
 import { platform } from './adapters/electronAdapter'
 import { TimerFlipClock } from './components/timer/TimerFlipClock'
 import { CloseIcon, CollapseIcon, PauseIcon, PlayIcon } from './components/shared/icons'
 import './styles/focus.css'
 
-const PHASE_LABEL: Record<string, string> = {
-  work: 'Focus',
-  shortBreak: 'Short break',
-  longBreak: 'Long break'
+const PHASE_LABEL_KEY: Record<string, string> = {
+  work: 'common.phase.work',
+  shortBreak: 'common.phase.shortBreak',
+  longBreak: 'common.phase.longBreak'
 }
 
 export function FocusApp() {
+  const { t } = useTranslation()
   const state = useTimerState()
 
   const handlePlayPause = () => {
@@ -31,17 +33,22 @@ export function FocusApp() {
   return (
     <div className="focus-page" style={{ ['--phase-color' as string]: colorVar }}>
       <div className="focus-titlebar">
-        <span className="focus-phase-label">{PHASE_LABEL[state.phase]}</span>
+        <span className="focus-phase-label">{t(PHASE_LABEL_KEY[state.phase])}</span>
         <div className="focus-titlebar-actions">
           <button
             className="focus-icon-btn"
             onClick={handleCollapse}
-            aria-label="Collapse to mini widget"
-            title="Collapse to mini widget"
+            aria-label={t('focus.collapseToMini')}
+            title={t('focus.collapseToMini')}
           >
             <CollapseIcon />
           </button>
-          <button className="focus-icon-btn" onClick={() => window.close()} aria-label="Close" title="Close">
+          <button
+            className="focus-icon-btn"
+            onClick={() => window.close()}
+            aria-label={t('focus.close')}
+            title={t('focus.close')}
+          >
             <CloseIcon />
           </button>
         </div>
@@ -53,7 +60,7 @@ export function FocusApp() {
         <button
           className="focus-play-pause"
           onClick={handlePlayPause}
-          aria-label={state.status === 'running' ? 'Pause' : 'Play'}
+          aria-label={state.status === 'running' ? t('focus.pause') : t('focus.play')}
         >
           {state.status === 'running' ? <PauseIcon /> : <PlayIcon />}
         </button>

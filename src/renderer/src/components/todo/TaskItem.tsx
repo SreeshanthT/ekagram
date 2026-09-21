@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Task } from '@shared/types'
 import { isOverdue } from '../../utils/dateGroups'
 import { CheckIcon, DragHandleIcon, StarIcon, TrashIcon } from '../shared/icons'
@@ -44,6 +45,7 @@ export function TaskItem({
   onMoveToTop,
   onMoveToBottom
 }: TaskItemProps) {
+  const { t } = useTranslation()
   const overdue = isOverdue(task)
   const subtaskDone = task.subtasks.filter((s) => s.completed).length
 
@@ -87,7 +89,7 @@ export function TaskItem({
         <button
           type="button"
           className="task-drag-handle"
-          aria-label={`Reorder "${task.title}", position ${position} of ${total}. Use arrow up or down to move.`}
+          aria-label={t('todo.item.reorderLabel', { title: task.title, position, total })}
           onKeyDown={handleHandleKeyDown}
         >
           <DragHandleIcon />
@@ -97,7 +99,7 @@ export function TaskItem({
       <button
         className={`task-checkbox${selectMode ? ' select-mode' : ''}`}
         onClick={handleCheckboxClick}
-        aria-label={selectMode ? 'Select task' : 'Toggle complete'}
+        aria-label={selectMode ? t('todo.item.selectTask') : t('todo.item.toggleComplete')}
       >
         {(selectMode ? selected : task.completed) && <CheckIcon />}
       </button>
@@ -110,7 +112,7 @@ export function TaskItem({
               {subtaskDone}/{task.subtasks.length}
             </span>
           )}
-          {overdue && <span className="task-overdue-tag">Overdue</span>}
+          {overdue && <span className="task-overdue-tag">{t('todo.item.overdue')}</span>}
           <span className="task-pomodoros">
             🍅 {task.completedPomodoros}/{task.estimatedPomodoros}
           </span>
@@ -124,7 +126,7 @@ export function TaskItem({
 
       {!selectMode && (
         <IconButton
-          label={task.priority ? 'Unflag priority' : 'Flag priority'}
+          label={task.priority ? t('todo.form.unflagPriority') : t('todo.form.flagPriority')}
           className={`task-priority-btn${task.priority ? ' active' : ''}`}
           onClick={() => onTogglePriority(task.id)}
         >
@@ -133,7 +135,7 @@ export function TaskItem({
       )}
 
       {!selectMode && (
-        <IconButton label="Delete task" onClick={() => onDelete(task.id)}>
+        <IconButton label={t('todo.item.deleteTask')} onClick={() => onDelete(task.id)}>
           <TrashIcon />
         </IconButton>
       )}

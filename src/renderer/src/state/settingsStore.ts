@@ -3,6 +3,7 @@ import type { Settings } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import { platform } from '../adapters/electronAdapter'
 import { useToastStore } from './toastStore'
+import { i18n } from '../i18n'
 
 interface SettingsStore {
   settings: Settings
@@ -27,7 +28,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
       set({ settings, loaded: true })
     } catch (err) {
       console.error('Failed to load settings', err)
-      useToastStore.getState().pushError('Failed to load settings.')
+      useToastStore.getState().pushError(i18n.t('errors.loadSettings'))
     }
   },
 
@@ -40,7 +41,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
       console.error('Failed to save settings', err)
       // Only surface one toast for the latest request in a burst (e.g. a fast slider
       // drag) — otherwise every failed intermediate save would spam its own toast.
-      if (requestId === latestSaveRequestId) useToastStore.getState().pushError('Failed to save settings.')
+      if (requestId === latestSaveRequestId) useToastStore.getState().pushError(i18n.t('errors.saveSettings'))
     }
   }
 }))

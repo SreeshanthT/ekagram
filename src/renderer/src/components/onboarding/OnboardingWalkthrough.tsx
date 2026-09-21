@@ -1,4 +1,5 @@
 import { useState, type ComponentType } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { Button } from '../shared/Button'
 import { TimerIcon, ChecklistIcon, CollapseIcon, SettingsIcon } from '../shared/icons'
@@ -6,32 +7,26 @@ import './onboarding.css'
 
 interface Slide {
   Icon: ComponentType<{ className?: string }>
-  title: string
-  description: string
+  titleKey: string
+  descriptionKey: string
 }
 
 const SLIDES: Slide[] = [
-  {
-    Icon: TimerIcon,
-    title: 'Focus with Pomodoro sessions',
-    description: 'Start a session and Ekagram tracks your work and break cycles for you, one phase at a time.'
-  },
+  { Icon: TimerIcon, titleKey: 'onboarding.slides.timer.title', descriptionKey: 'onboarding.slides.timer.description' },
   {
     Icon: ChecklistIcon,
-    title: 'Organize your tasks',
-    description:
-      'Today, Tomorrow, This Week, Planned - plus Projects and Filters in the sidebar for cross-cutting views.'
+    titleKey: 'onboarding.slides.tasks.title',
+    descriptionKey: 'onboarding.slides.tasks.description'
   },
   {
     Icon: CollapseIcon,
-    title: 'Stay focused anywhere',
-    description:
-      'Minimize the timer to a small floating widget that keeps a session running while you work in other apps.'
+    titleKey: 'onboarding.slides.widget.title',
+    descriptionKey: 'onboarding.slides.widget.description'
   },
   {
     Icon: SettingsIcon,
-    title: 'Make it yours',
-    description: 'Durations, sounds, dial backgrounds, and more - all in Settings, whenever you want to tune things.'
+    titleKey: 'onboarding.slides.settings.title',
+    descriptionKey: 'onboarding.slides.settings.description'
   }
 ]
 
@@ -40,6 +35,7 @@ interface OnboardingWalkthroughProps {
 }
 
 export function OnboardingWalkthrough({ onDone }: OnboardingWalkthroughProps) {
+  const { t } = useTranslation()
   const [step, setStep] = useState(0)
   const panelRef = useModalDialog<HTMLDivElement>(onDone)
 
@@ -57,27 +53,27 @@ export function OnboardingWalkthrough({ onDone }: OnboardingWalkthroughProps) {
         tabIndex={-1}
       >
         <button type="button" className="onboarding-skip" onClick={onDone}>
-          Skip
+          {t('onboarding.skip')}
         </button>
 
         <slide.Icon className="onboarding-icon" />
-        <h2 id="onboarding-title">{slide.title}</h2>
-        <p>{slide.description}</p>
+        <h2 id="onboarding-title">{t(slide.titleKey)}</h2>
+        <p>{t(slide.descriptionKey)}</p>
 
         <div className="onboarding-dots">
           {SLIDES.map((s, i) => (
-            <span key={s.title} className={`onboarding-dot${i === step ? ' active' : ''}`} />
+            <span key={s.titleKey} className={`onboarding-dot${i === step ? ' active' : ''}`} />
           ))}
         </div>
 
         <div className="onboarding-actions">
           {step > 0 && (
             <Button variant="ghost" onClick={() => setStep((s) => s - 1)}>
-              Back
+              {t('onboarding.back')}
             </Button>
           )}
           <Button variant="primary" onClick={() => (isLast ? onDone() : setStep((s) => s + 1))}>
-            {isLast ? 'Get Started' : 'Next'}
+            {isLast ? t('onboarding.getStarted') : t('onboarding.next')}
           </Button>
         </div>
       </div>

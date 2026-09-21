@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { TimerScreen } from './components/timer/TimerScreen'
 import { TodoScreen } from './components/todo/TodoScreen'
 import { StatisticsScreen } from './components/stats/StatisticsScreen'
@@ -12,13 +13,14 @@ import { useOnboardingStore } from './state/onboardingStore'
 
 type Screen = 'timer' | 'todo' | 'stats' | 'settings'
 
-const RAIL_ITEMS: { key: Screen; label: string; Icon: typeof ChecklistIcon }[] = [
-  { key: 'todo', label: 'Tasks', Icon: ChecklistIcon },
-  { key: 'stats', label: 'Stats', Icon: BarChartIcon },
-  { key: 'settings', label: 'Settings', Icon: SettingsIcon }
+const RAIL_ITEMS: { key: Screen; labelKey: string; Icon: typeof ChecklistIcon }[] = [
+  { key: 'todo', labelKey: 'app.rail.tasks', Icon: ChecklistIcon },
+  { key: 'stats', labelKey: 'app.rail.stats', Icon: BarChartIcon },
+  { key: 'settings', labelKey: 'app.rail.settings', Icon: SettingsIcon }
 ]
 
 export function App() {
+  const { t } = useTranslation()
   const [screen, setScreen] = useState<Screen>('timer')
   const [timerMinimized, setTimerMinimized] = useState(false)
   const [previousScreen, setPreviousScreen] = useState<Screen>('todo')
@@ -52,15 +54,15 @@ export function App() {
     <div className="app-shell">
       {showRail && (
         <nav className="app-rail">
-          {RAIL_ITEMS.map(({ key, label, Icon }) => (
+          {RAIL_ITEMS.map(({ key, labelKey, Icon }) => (
             <button
               key={key}
               className={`app-rail-item${screen === key ? ' active' : ''}`}
               onClick={() => setScreen(key)}
-              title={label}
+              title={t(labelKey)}
             >
               <Icon />
-              <span>{label}</span>
+              <span>{t(labelKey)}</span>
             </button>
           ))}
         </nav>

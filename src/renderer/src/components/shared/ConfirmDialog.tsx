@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import './confirmDialog.css'
 
@@ -10,6 +11,7 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCancel }: ConfirmDialogProps) {
+  const { t } = useTranslation()
   const panelRef = useModalDialog<HTMLDivElement>(onCancel)
 
   return (
@@ -27,7 +29,7 @@ export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCance
         <p>{message}</p>
         <div className="confirm-dialog-actions">
           <button className="confirm-dialog-cancel" onClick={onCancel}>
-            Cancel
+            {t('common.cancel')}
           </button>
           <button className="confirm-dialog-confirm" onClick={onConfirm}>
             {confirmLabel}

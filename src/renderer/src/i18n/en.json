@@ -1,0 +1,304 @@
+{
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "phase": {
+      "work": "Focus",
+      "shortBreak": "Short break",
+      "longBreak": "Long break"
+    }
+  },
+  "app": {
+    "rail": {
+      "tasks": "Tasks",
+      "stats": "Stats",
+      "settings": "Settings"
+    }
+  },
+  "timer": {
+    "minimize": "Minimize",
+    "reset": "Reset",
+    "startFocusing": "Start focusing",
+    "pause": "Pause",
+    "resume": "Resume",
+    "skip": "Skip",
+    "finish": "Finish",
+    "resetConfirm": {
+      "title": "Reset the timer?",
+      "message": "This abandons the current session's progress. This can't be undone.",
+      "confirm": "Reset"
+    },
+    "quickActions": {
+      "fullscreen": "Fullscreen",
+      "timerMode": "Timer Mode",
+      "whiteNoise": "White Noise"
+    },
+    "modeDialog": {
+      "title": "Timer Mode",
+      "countdownDescription": "Count down from {{workLabel}} until the end of the time.",
+      "countupDescription": "Start counting from 00:00 until stop manually.",
+      "ok": "OK"
+    },
+    "sidebar": {
+      "focusTimeToday": "Focus time of today",
+      "today": "Today",
+      "noTasksToday": "No tasks for today",
+      "toggleComplete": "Toggle complete",
+      "todaysFocusRecords": "Today's focus records"
+    },
+    "searchBar": {
+      "placeholder": "Select a task…",
+      "clearSelected": "Clear selected task",
+      "noTask": "No task",
+      "noMatches": "No matching tasks"
+    },
+    "mini": {
+      "expand": "Expand timer"
+    },
+    "sessionDots": "{{position}} of {{total}} sessions until long break"
+  },
+  "todo": {
+    "groupLabel": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "thisWeek": "This Week",
+      "planned": "Planned",
+      "completed": "Completed",
+      "all": "Tasks"
+    },
+    "emptyLabel": {
+      "today": "Nothing due today. Add a task to get focused.",
+      "tomorrow": "Nothing due tomorrow yet.",
+      "thisWeek": "Nothing due this week.",
+      "planned": "Nothing planned further out.",
+      "completed": "No completed tasks yet.",
+      "all": "No tasks yet.",
+      "noMatches": "No matching tasks.",
+      "noProjectTasks": "No tasks in this project yet.",
+      "noFilterTasks": "No tasks match this filter yet."
+    },
+    "searchTitle": "Search: \"{{query}}\"",
+    "toggleSelectMode": "Toggle select mode",
+    "selectTasks": "Select tasks",
+    "deleteProject": {
+      "title": "Delete \"{{name}}\"?",
+      "messageWithTasks_one": "This removes the project and unassigns it from {{count}} task. This can't be undone.",
+      "messageWithTasks_other": "This removes the project and unassigns it from {{count}} tasks. This can't be undone.",
+      "messageEmpty": "This removes the project. This can't be undone.",
+      "confirm": "Delete project"
+    },
+    "undoToast": {
+      "singular": "\"{{title}}\" deleted",
+      "plural": "{{count}} tasks deleted",
+      "undo": "Undo"
+    },
+    "sidebar": {
+      "search": "Search",
+      "projects": "Projects",
+      "addProject": "Add Project",
+      "projectNamePlaceholder": "Project name",
+      "deleteProject": "Delete {{name}}",
+      "filters": "Filters",
+      "addFilter": "Add Filter",
+      "filterNamePlaceholder": "Filter name",
+      "tagsToMatchPlaceholder": "Tags to match",
+      "deleteFilter": "Delete {{name}}"
+    },
+    "form": {
+      "editTask": "Edit task",
+      "flagPriority": "Flag priority",
+      "unflagPriority": "Unflag priority",
+      "titlePlaceholder": "What needs doing?",
+      "notesPlaceholder": "Notes (optional)",
+      "estimatedPomodoros": "Estimated pomodoros",
+      "repeat": "Repeat",
+      "repeatOptions": {
+        "none": "Doesn't repeat",
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "monthly": "Monthly",
+        "custom": "Custom"
+      },
+      "repeatEveryDays": "Repeat every (days)",
+      "endsOn": "Ends on (optional)",
+      "project": "Project",
+      "noProject": "No project",
+      "tags": "Tags",
+      "subtasks": "Subtasks",
+      "addSubtaskPlaceholder": "Add a subtask",
+      "focusSessions": "Focus sessions"
+    },
+    "item": {
+      "overdue": "Overdue",
+      "reorderLabel": "Reorder \"{{title}}\", position {{position}} of {{total}}. Use arrow up or down to move.",
+      "selectTask": "Select task",
+      "toggleComplete": "Toggle complete",
+      "deleteTask": "Delete task",
+      "moved": "{{title}} moved to position {{position}} of {{total}}."
+    },
+    "quickAdd": {
+      "placeholder": "Add a task to \"{{groupLabel}}\"..."
+    },
+    "bulkToolbar": {
+      "selected": "{{count}} selected",
+      "complete": "Complete"
+    },
+    "statsBar": {
+      "estimatedTime": "Estimated Time",
+      "tasksToComplete": "Tasks to be Completed",
+      "elapsedTime": "Elapsed Time",
+      "completedTasks": "Completed Tasks"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "timerBackground": "Timer background",
+    "dialBackground": "Dial background",
+    "durations": "Durations (minutes)",
+    "presets": {
+      "classic": "Classic 25/5",
+      "fiftyTwoSeventeen": "52/17",
+      "custom": "Custom"
+    },
+    "focusLabel": "Focus",
+    "shortBreak": "Short break",
+    "longBreak": "Long break",
+    "sessionsBeforeLongBreak": "Sessions before long break",
+    "focusMode": "Focus mode",
+    "autoOpenFocusWindow": "Auto-open the Focus window when a session starts",
+    "on": "On",
+    "off": "Off",
+    "sound": "Sound",
+    "ambientSoundDuringFocus": "Ambient sound during focus",
+    "ambientVolume": "Ambient volume",
+    "sessionEndChime": "Session-end chime",
+    "chimeVolume": "Chime volume",
+    "ambientOptions": {
+      "none": "None",
+      "tick": "Ticking clock",
+      "rain": "Rain",
+      "whiteNoise": "White noise"
+    },
+    "chimeOptions": {
+      "bell": "Bell",
+      "digital": "Digital",
+      "softBell": "Soft bell"
+    },
+    "data": "Data",
+    "dataHint": "Your tasks, sessions, and settings live in a local SQLite database on this computer. Back it up to a file, or restore from one — restoring replaces everything currently saved.",
+    "backupData": "Backup data",
+    "restoreData": "Restore data",
+    "restoring": "Restoring…",
+    "backedUpTo": "Backed up to {{path}}",
+    "export": "Export",
+    "exportHint": "Export your tasks and focus history as CSV or JSON files — a portable format for spreadsheets and other tools, separate from the full-database backup above.",
+    "exportData": "Export data",
+    "exporting": "Exporting…",
+    "exportedTo": "Exported to {{paths}}",
+    "restoreConfirm": {
+      "title": "Restore data?",
+      "message": "This replaces all current tasks, sessions, projects, and settings with the contents of the backup file you choose. This can't be undone.",
+      "confirm": "Choose file & restore"
+    },
+    "dialBackgroundOptions": {
+      "blueGalaxy": "Blue Galaxy",
+      "ambient": "Ambient",
+      "forest": "Forest",
+      "dusk": "Dusk",
+      "ocean": "Ocean",
+      "midnight": "Midnight"
+    }
+  },
+  "stats": {
+    "title": "Statistics",
+    "currentStreak": "Current Streak",
+    "bestStreak": "Best Streak",
+    "tasksCompleted": "Tasks Completed",
+    "streakBadges": "Streak badges",
+    "badgeUnlocked": "{{threshold}}-day streak — unlocked",
+    "badgeLocked": "{{threshold}}-day streak — reach a {{threshold}}-day streak to unlock",
+    "badgeDaysUnit": "{{threshold}}d",
+    "focusTime": "Focus time ({{total}} total)",
+    "granularity": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month"
+    },
+    "noSessions": "No focus sessions yet.",
+    "taskCompletionRate": "Task completion rate",
+    "completedOfTotal": "{{completed}}/{{total}} completed",
+    "noTasksDue": "No tasks due",
+    "pomodorosCompletedVsEstimated": "Pomodoros: completed vs. estimated",
+    "noTasksYet": "No tasks yet.",
+    "pomodorosByProject": "Pomodoros by project"
+  },
+  "onboarding": {
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "getStarted": "Get Started",
+    "slides": {
+      "timer": {
+        "title": "Focus with Pomodoro sessions",
+        "description": "Start a session and Ekagram tracks your work and break cycles for you, one phase at a time."
+      },
+      "tasks": {
+        "title": "Organize your tasks",
+        "description": "Today, Tomorrow, This Week, Planned - plus Projects and Filters in the sidebar for cross-cutting views."
+      },
+      "widget": {
+        "title": "Stay focused anywhere",
+        "description": "Minimize the timer to a small floating widget that keeps a session running while you work in other apps."
+      },
+      "settings": {
+        "title": "Make it yours",
+        "description": "Durations, sounds, dial backgrounds, and more - all in Settings, whenever you want to tune things."
+      }
+    }
+  },
+  "focus": {
+    "collapseToMini": "Collapse to mini widget",
+    "close": "Close",
+    "play": "Play",
+    "pause": "Pause"
+  },
+  "mini": {
+    "play": "Play",
+    "pause": "Pause",
+    "maximize": "Maximize",
+    "close": "Close"
+  },
+  "shared": {
+    "tagInput": {
+      "defaultPlaceholder": "Add a tag",
+      "removeTag": "Remove tag {{tag}}"
+    },
+    "toast": {
+      "dismiss": "Dismiss"
+    }
+  },
+  "errors": {
+    "loadTasks": "Failed to load tasks.",
+    "createTask": "Failed to create task.",
+    "updateTask": "Failed to update task.",
+    "completeTask": "Failed to complete task.",
+    "deleteTask": "Failed to delete task.",
+    "restoreTask": "Failed to restore task.",
+    "loadProjects": "Failed to load projects.",
+    "createProject": "Failed to create project.",
+    "deleteProject": "Failed to delete project.",
+    "loadFilters": "Failed to load saved filters.",
+    "saveFilter": "Failed to save filter.",
+    "deleteFilter": "Failed to delete filter.",
+    "loadSessions": "Failed to load focus history.",
+    "loadSettings": "Failed to load settings.",
+    "saveSettings": "Failed to save settings.",
+    "loadTimerState": "Failed to load timer state.",
+    "startTimer": "Failed to start timer.",
+    "pauseTimer": "Failed to pause timer.",
+    "resumeTimer": "Failed to resume timer.",
+    "skipPhase": "Failed to skip phase.",
+    "resetTimer": "Failed to reset timer."
+  }
+}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { RecurrenceType, Subtask, Task, TaskUpdate } from '@shared/types'
 import { todayIso, tomorrowIso } from '../../utils/dateGroups'
 import { useModalDialog } from '../../hooks/useModalDialog'
@@ -18,17 +19,19 @@ interface TaskFormProps {
 
 type RecurrenceChoice = 'none' | RecurrenceType
 
-const RECURRENCE_OPTIONS: { value: RecurrenceChoice; label: string }[] = [
-  { value: 'none', label: "Doesn't repeat" },
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'custom', label: 'Custom' }
+const RECURRENCE_OPTION_KEYS: { value: RecurrenceChoice; labelKey: string }[] = [
+  { value: 'none', labelKey: 'todo.form.repeatOptions.none' },
+  { value: 'daily', labelKey: 'todo.form.repeatOptions.daily' },
+  { value: 'weekly', labelKey: 'todo.form.repeatOptions.weekly' },
+  { value: 'monthly', labelKey: 'todo.form.repeatOptions.monthly' },
+  { value: 'custom', labelKey: 'todo.form.repeatOptions.custom' }
 ]
 
 export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
+  const { t } = useTranslation()
   const projects = useProjectStore((s) => s.projects)
   const sessions = useSessionStore((s) => s.sessions)
+  const RECURRENCE_OPTIONS = RECURRENCE_OPTION_KEYS.map((o) => ({ value: o.value, label: t(o.labelKey) }))
 
   const [title, setTitle] = useState(task.title)
   const [notes, setNotes] = useState(task.notes ?? '')
@@ -100,13 +103,13 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
       >
         <div className="task-form-title-row">
           <h2 className="task-form-title" id="task-form-title">
-            Edit task
+            {t('todo.form.editTask')}
           </h2>
           <button
             type="button"
             className={`task-form-priority-btn${priority ? ' active' : ''}`}
             onClick={() => setPriority((p) => !p)}
-            aria-label={priority ? 'Unflag priority' : 'Flag priority'}
+            aria-label={priority ? t('todo.form.unflagPriority') : t('todo.form.flagPriority')}
           >
             <StarIcon filled={priority} />
           </button>
@@ -114,7 +117,7 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
 
         <input
           className="task-form-input"
-          placeholder="What needs doing?"
+          placeholder={t('todo.form.titlePlaceholder')}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           autoFocus
@@ -122,7 +125,7 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
 
         <textarea
           className="task-form-textarea"
-          placeholder="Notes (optional)"
+          placeholder={t('todo.form.notesPlaceholder')}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={2}
@@ -135,21 +138,21 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
               className={dueDate === todayIso() ? 'active' : ''}
               onClick={() => setDueDate(todayIso())}
             >
-              Today
+              {t('todo.groupLabel.today')}
             </button>
             <button
               type="button"
               className={dueDate === tomorrowIso() ? 'active' : ''}
               onClick={() => setDueDate(tomorrowIso())}
             >
-              Tomorrow
+              {t('todo.groupLabel.tomorrow')}
             </button>
           </div>
           <input type="date" className="task-form-date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </div>
 
         <label className="task-form-pomodoro-label">
-          Estimated pomodoros
+          {t('todo.form.estimatedPomodoros')}
           <input
             type="number"
             min={1}
@@ -160,13 +163,13 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
         </label>
 
         <div className="task-form-inline-select">
-          <span>Repeat</span>
+          <span>{t('todo.form.repeat')}</span>
           <Select value={recurrenceType} options={RECURRENCE_OPTIONS} onChange={setRecurrenceType} />
         </div>
 
         {recurrenceType === 'custom' && (
           <label className="task-form-pomodoro-label">
-            Repeat every (days)
+            {t('todo.form.repeatEveryDays')}
             <input
               type="number"
               min={1}
@@ -179,7 +182,7 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
 
         {recurrenceType !== 'none' && (
           <div className="task-form-inline-select">
-            <span>Ends on (optional)</span>
+            <span>{t('todo.form.endsOn')}</span>
             <input
               type="date"
               className="task-form-recurrence-end"
@@ -191,21 +194,24 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
         )}
 
         <div className="task-form-inline-select">
-          <span>Project</span>
+          <span>{t('todo.form.project')}</span>
           <Select
             value={projectId}
-            options={[{ value: 'none', label: 'No project' }, ...projects.map((p) => ({ value: p.id, label: p.name }))]}
+            options={[
+              { value: 'none', label: t('todo.form.noProject') },
+              ...projects.map((p) => ({ value: p.id, label: p.name }))
+            ]}
             onChange={setProjectId}
           />
         </div>
 
         <div className="task-form-tags">
-          <span className="task-form-subtasks-label">Tags</span>
-          <TagInput tags={tags} onChange={setTags} placeholder="Add a tag" />
+          <span className="task-form-subtasks-label">{t('todo.form.tags')}</span>
+          <TagInput tags={tags} onChange={setTags} />
         </div>
 
         <div className="task-form-subtasks">
-          <span className="task-form-subtasks-label">Subtasks</span>
+          <span className="task-form-subtasks-label">{t('todo.form.subtasks')}</span>
           {subtasks.map((subtask) => (
             <div key={subtask.id} className="task-form-subtask-row">
               <button
@@ -225,7 +231,7 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
             <PlusIcon />
             <input
               type="text"
-              placeholder="Add a subtask"
+              placeholder={t('todo.form.addSubtaskPlaceholder')}
               value={subtaskInput}
               onChange={(e) => setSubtaskInput(e.target.value)}
               onKeyDown={(e) => {
@@ -237,7 +243,7 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
 
         {taskSessions.length > 0 && (
           <div className="task-form-sessions">
-            <span className="task-form-subtasks-label">Focus sessions</span>
+            <span className="task-form-subtasks-label">{t('todo.form.focusSessions')}</span>
             {taskSessions
               .slice()
               .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
@@ -260,10 +266,10 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
 
         <div className="task-form-actions">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" variant="primary">
-            Save
+            {t('common.save')}
           </Button>
         </div>
       </form>

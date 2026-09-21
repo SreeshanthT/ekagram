@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { TimerCountMode } from '@shared/types'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { CheckIcon } from '../shared/icons'
@@ -11,6 +12,7 @@ interface TimerModeDialogProps {
 }
 
 export function TimerModeDialog({ currentMode, workDurationMin, onCancel, onConfirm }: TimerModeDialogProps) {
+  const { t } = useTranslation()
   const [draft, setDraft] = useState<TimerCountMode>(currentMode)
   const panelRef = useModalDialog<HTMLDivElement>(onCancel)
 
@@ -32,7 +34,7 @@ export function TimerModeDialog({ currentMode, workDurationMin, onCancel, onConf
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="timer-mode-title" id="timer-mode-title">
-          Timer Mode
+          {t('timer.modeDialog.title')}
         </h2>
 
         <button
@@ -45,7 +47,7 @@ export function TimerModeDialog({ currentMode, workDurationMin, onCancel, onConf
             </span>
             {draft === 'countdown' && <CheckIcon className="timer-mode-check" />}
           </div>
-          <p>Count down from {workLabel} until the end of the time.</p>
+          <p>{t('timer.modeDialog.countdownDescription', { workLabel })}</p>
         </button>
 
         <button
@@ -58,15 +60,15 @@ export function TimerModeDialog({ currentMode, workDurationMin, onCancel, onConf
             </span>
             {draft === 'countup' && <CheckIcon className="timer-mode-check" />}
           </div>
-          <p>Start counting from 00:00 until stop manually.</p>
+          <p>{t('timer.modeDialog.countupDescription')}</p>
         </button>
 
         <div className="timer-mode-actions">
           <button className="timer-mode-cancel" onClick={onCancel}>
-            Cancel
+            {t('common.cancel')}
           </button>
           <button className="timer-mode-ok" onClick={() => onConfirm(draft)}>
-            OK
+            {t('timer.modeDialog.ok')}
           </button>
         </div>
       </div>

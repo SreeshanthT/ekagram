@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useTasks } from '../../hooks/useTasks'
 import { useSessionStore } from '../../state/sessionStore'
 import { useProjectStore } from '../../state/projectStore'
@@ -16,10 +17,15 @@ import {
 } from '../../utils/stats'
 import './stats.css'
 
-const GRANULARITY_LABEL: Record<StatsGranularity, string> = { day: 'Day', week: 'Week', month: 'Month' }
+const GRANULARITY_LABEL_KEY: Record<StatsGranularity, string> = {
+  day: 'stats.granularity.day',
+  week: 'stats.granularity.week',
+  month: 'stats.granularity.month'
+}
 const GRANULARITIES: StatsGranularity[] = ['day', 'week', 'month']
 
 export function StatisticsScreen() {
+  const { t } = useTranslation()
   const { tasks } = useTasks()
 
   const sessions = useSessionStore((s) => s.sessions)
@@ -51,25 +57,25 @@ export function StatisticsScreen() {
 
   return (
     <div className="screen screen-wide stats-screen">
-      <h1 className="screen-title">Statistics</h1>
+      <h1 className="screen-title">{t('stats.title')}</h1>
 
       <div className="stats-bar">
         <div className="stats-tile">
           <span className="stats-value">{streakCurrent}</span>
-          <span className="stats-label">Current Streak</span>
+          <span className="stats-label">{t('stats.currentStreak')}</span>
         </div>
         <div className="stats-tile">
           <span className="stats-value">{streakBest}</span>
-          <span className="stats-label">Best Streak</span>
+          <span className="stats-label">{t('stats.bestStreak')}</span>
         </div>
         <div className="stats-tile">
-          <span className="stats-value">{tasks.filter((t) => t.completed).length}</span>
-          <span className="stats-label">Tasks Completed</span>
+          <span className="stats-value">{tasks.filter((task) => task.completed).length}</span>
+          <span className="stats-label">{t('stats.tasksCompleted')}</span>
         </div>
       </div>
 
       <section className="stats-section">
-        <h2>Streak badges</h2>
+        <h2>{t('stats.streakBadges')}</h2>
         <div className="stats-badges">
           {badges.map((badge) => (
             <div
@@ -77,12 +83,12 @@ export function StatisticsScreen() {
               className={`stats-badge${badge.unlocked ? ' unlocked' : ''}`}
               title={
                 badge.unlocked
-                  ? `${badge.label} — unlocked`
-                  : `${badge.label} — reach a ${badge.threshold}-day streak to unlock`
+                  ? t('stats.badgeUnlocked', { threshold: badge.threshold })
+                  : t('stats.badgeLocked', { threshold: badge.threshold })
               }
             >
               <StarIcon className="stats-badge-icon" filled={badge.unlocked} />
-              <span className="stats-badge-label">{badge.threshold}d</span>
+              <span className="stats-badge-label">{t('stats.badgeDaysUnit', { threshold: badge.threshold })}</span>
             </div>
           ))}
         </div>
@@ -90,7 +96,7 @@ export function StatisticsScreen() {
 
       <section className="stats-section">
         <div className="stats-section-header">
-          <h2>Focus time ({formatFocusDuration(totalFocusSeconds)} total)</h2>
+          <h2>{t('stats.focusTime', { total: formatFocusDuration(totalFocusSeconds) })}</h2>
           <div className="stats-granularity-toggle">
             {GRANULARITIES.map((g) => (
               <button
@@ -99,7 +105,7 @@ export function StatisticsScreen() {
                 onClick={() => setGranularity(g)}
                 aria-pressed={granularity === g}
               >
-                {GRANULARITY_LABEL[g]}
+                {t(GRANULARITY_LABEL_KEY[g])}
               </button>
             ))}
           </div>
@@ -118,19 +124,23 @@ export function StatisticsScreen() {
             ))}
           </div>
         ) : (
-          <p className="stats-empty">No focus sessions yet.</p>
+          <p className="stats-empty">{t('stats.noSessions')}</p>
         )}
       </section>
 
       <section className="stats-section">
-        <h2>Task completion rate</h2>
+        <h2>{t('stats.taskCompletionRate')}</h2>
         <div className="stats-chart">
           {completionBuckets.map((b, i) => (
             <div className="stats-chart-col" key={i}>
               <div
                 className="stats-chart-bar stats-chart-bar-alt"
                 style={{ height: `${b.total > 0 ? (b.completed / b.total) * 100 : 0}%` }}
-                title={b.total > 0 ? `${b.completed}/${b.total} completed` : 'No tasks due'}
+                title={
+                  b.total > 0
+                    ? t('stats.completedOfTotal', { completed: b.completed, total: b.total })
+                    : t('stats.noTasksDue')
+                }
               />
               <span className="stats-chart-label">{b.label}</span>
             </div>
@@ -139,33 +149,35 @@ export function StatisticsScreen() {
       </section>
 
       <section className="stats-section">
-        <h2>Pomodoros: completed vs. estimated</h2>
+        <h2>{t('stats.pomodorosCompletedVsEstimated')}</h2>
         {taskTotals.length > 0 ? (
           <div className="stats-rows">
-            {taskTotals.map((t) => (
-              <div className="stats-row" key={t.id}>
-                <span className="stats-row-label" title={t.name}>
-                  {t.name}
+            {taskTotals.map((task) => (
+              <div className="stats-row" key={task.id}>
+                <span className="stats-row-label" title={task.name}>
+                  {task.name}
                 </span>
                 <div className="stats-row-bar-track">
                   <div
                     className="stats-row-bar"
-                    style={{ width: `${t.estimated > 0 ? Math.min(100, (t.completed / t.estimated) * 100) : 0}%` }}
+                    style={{
+                      width: `${task.estimated > 0 ? Math.min(100, (task.completed / task.estimated) * 100) : 0}%`
+                    }}
                   />
                 </div>
                 <span className="stats-row-value">
-                  {t.completed}/{t.estimated}
+                  {task.completed}/{task.estimated}
                 </span>
               </div>
             ))}
           </div>
         ) : (
-          <p className="stats-empty">No tasks yet.</p>
+          <p className="stats-empty">{t('stats.noTasksYet')}</p>
         )}
       </section>
 
       <section className="stats-section">
-        <h2>Pomodoros by project</h2>
+        <h2>{t('stats.pomodorosByProject')}</h2>
         {projectTotals.length > 0 ? (
           <div className="stats-rows">
             {projectTotals.map((p) => (
@@ -186,7 +198,7 @@ export function StatisticsScreen() {
             ))}
           </div>
         ) : (
-          <p className="stats-empty">No tasks yet.</p>
+          <p className="stats-empty">{t('stats.noTasksYet')}</p>
         )}
       </section>
     </div>

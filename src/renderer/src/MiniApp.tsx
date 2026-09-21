@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useTimerState } from './hooks/useTimerState'
 import { platform } from './adapters/electronAdapter'
 import { CloseIcon, ExpandIcon, PauseIcon, PlayIcon } from './components/shared/icons'
@@ -9,6 +10,7 @@ const RADIUS = (SIZE - STROKE) / 2
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
 export function MiniApp() {
+  const { t } = useTranslation()
   const state = useTimerState()
 
   const handlePlayPause = () => {
@@ -68,14 +70,14 @@ export function MiniApp() {
         <button
           className="mini-btn"
           onClick={handlePlayPause}
-          aria-label={state.status === 'running' ? 'Pause' : 'Play'}
+          aria-label={state.status === 'running' ? t('mini.pause') : t('mini.play')}
         >
           {state.status === 'running' ? <PauseIcon /> : <PlayIcon />}
         </button>
-        <button className="mini-btn" onClick={handleMaximize} aria-label="Maximize">
+        <button className="mini-btn" onClick={handleMaximize} aria-label={t('mini.maximize')}>
           <ExpandIcon />
         </button>
-        <button className="mini-btn" onClick={() => window.close()} aria-label="Close">
+        <button className="mini-btn" onClick={() => window.close()} aria-label={t('mini.close')}>
           <CloseIcon />
         </button>
       </div>

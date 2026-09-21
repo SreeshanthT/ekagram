@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Task } from '@shared/types'
 import { useListboxNavigation } from '../../hooks/useListboxNavigation'
 
@@ -10,6 +11,7 @@ interface TaskSearchBarProps {
 }
 
 export function TaskSearchBar({ tasks, selectedTaskId, disabled, onSelect }: TaskSearchBarProps) {
+  const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const blurTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -92,7 +94,7 @@ export function TaskSearchBar({ tasks, selectedTaskId, disabled, onSelect }: Tas
         aria-autocomplete="list"
         aria-activedescendant={open && activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined}
         value={open ? query : (selectedTask?.title ?? '')}
-        placeholder="Select a task…"
+        placeholder={t('timer.searchBar.placeholder')}
         disabled={disabled}
         onFocus={handleFocus}
         // Clicking an option keeps focus on the input, so re-clicking it afterward (still
@@ -110,7 +112,7 @@ export function TaskSearchBar({ tasks, selectedTaskId, disabled, onSelect }: Tas
           className="task-search-clear"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => handlePick(null)}
-          aria-label="Clear selected task"
+          aria-label={t('timer.searchBar.clearSelected')}
         >
           ×
         </button>
@@ -129,10 +131,10 @@ export function TaskSearchBar({ tasks, selectedTaskId, disabled, onSelect }: Tas
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => handlePick(null)}
             >
-              No task
+              {t('timer.searchBar.noTask')}
             </button>
           </li>
-          {filtered.length === 0 && <li className="task-search-empty">No matching tasks</li>}
+          {filtered.length === 0 && <li className="task-search-empty">{t('timer.searchBar.noMatches')}</li>}
           {filtered.map((task, i) => (
             <li key={task.id} role="presentation">
               <button
