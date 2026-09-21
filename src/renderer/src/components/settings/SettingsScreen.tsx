@@ -183,6 +183,21 @@ export function SettingsScreen() {
       </section>
 
       <section className="settings-section">
+        <h2>Focus mode</h2>
+        <div className="settings-inline-row">
+          <span>Auto-open the Focus window when a session starts</span>
+          <button
+            type="button"
+            className={`settings-toggle-btn${draft.autoOpenFocusWindow ? ' active' : ''}`}
+            onClick={() => patch({ autoOpenFocusWindow: !draft.autoOpenFocusWindow })}
+            aria-pressed={draft.autoOpenFocusWindow}
+          >
+            {draft.autoOpenFocusWindow ? 'On' : 'Off'}
+          </button>
+        </div>
+      </section>
+
+      <section className="settings-section">
         <h2>Sound</h2>
 
         <div className="settings-inline-row">

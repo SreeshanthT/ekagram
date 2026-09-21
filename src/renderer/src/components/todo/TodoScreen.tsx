@@ -6,6 +6,7 @@ import { useProjectStore } from '../../state/projectStore'
 import { useFilterStore } from '../../state/filterStore'
 import { useSessionStore } from '../../state/sessionStore'
 import { useSettingsStore } from '../../state/settingsStore'
+import { useTimerStore } from '../../state/timerStore'
 import { todayIso, tomorrowIso, thisWeekDefaultIso, plannedDefaultIso } from '../../utils/dateGroups'
 import { TaskSidebar } from './TaskSidebar'
 import { TaskQuickAdd } from './TaskQuickAdd'
@@ -74,6 +75,9 @@ export function TodoScreen() {
   const sessionsLoaded = useSessionStore((s) => s.loaded)
   const loadSessions = useSessionStore((s) => s.load)
   const settings = useSettingsStore((s) => s.settings)
+  // Focus mode: the undo toast doesn't interrupt an active session - the delete/undo-window
+  // logic below is unaffected, only its visual popup is held back while running.
+  const sessionActive = useTimerStore((s) => s.state.status === 'running')
 
   useEffect(() => {
     if (!projectsLoaded) loadProjects()
@@ -329,7 +333,7 @@ export function TodoScreen() {
         />
       )}
 
-      {undoTasks.length > 0 && (
+      {undoTasks.length > 0 && !sessionActive && (
         <UndoToast
           message={undoTasks.length === 1 ? `"${undoTasks[0].title}" deleted` : `${undoTasks.length} tasks deleted`}
           onUndo={handleUndo}

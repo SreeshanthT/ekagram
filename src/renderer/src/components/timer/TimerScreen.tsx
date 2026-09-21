@@ -14,6 +14,7 @@ import { QuickActionsRow } from './QuickActionsRow'
 import { TimerSidebar } from './TimerSidebar'
 import { TimerModeDialog } from './TimerModeDialog'
 import { IconButton } from '../shared/IconButton'
+import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { CollapseIcon } from '../shared/icons'
 import './timer.css'
 
@@ -59,6 +60,10 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
   const sessionsLoaded = useSessionStore((s) => s.loaded)
 
   const [timerModeOpen, setTimerModeOpen] = useState(false)
+  // Focus mode: Reset is the only way to abandon a running/paused session in this app (the rail
+  // is hidden while the full timer view shows, and minimizing keeps the session running in the
+  // background) - a lightweight confirm replaces silently losing that progress on a stray click.
+  const [confirmingReset, setConfirmingReset] = useState(false)
 
   useEffect(() => {
     subscribe()
@@ -127,7 +132,7 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
             onPause={pause}
             onResume={resume}
             onSkip={skip}
-            onReset={reset}
+            onReset={() => setConfirmingReset(true)}
           />
 
           <QuickActionsRow
@@ -160,6 +165,19 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
             saveSettings({ ...settings, countMode: mode })
             setTimerModeOpen(false)
           }}
+        />
+      )}
+
+      {confirmingReset && (
+        <ConfirmDialog
+          title="Reset the timer?"
+          message="This abandons the current session's progress. This can't be undone."
+          confirmLabel="Reset"
+          onConfirm={() => {
+            setConfirmingReset(false)
+            reset()
+          }}
+          onCancel={() => setConfirmingReset(false)}
         />
       )}
     </div>
