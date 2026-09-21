@@ -62,6 +62,10 @@ export interface PlatformApi {
   dataExport: {
     run(format: ExportFormat): Promise<ExportResult>
   }
+  onboarding: {
+    getCompleted(): Promise<boolean>
+    complete(): Promise<void>
+  }
   timer: {
     getState(): Promise<TimerState>
     start(taskId: string | null): Promise<void>

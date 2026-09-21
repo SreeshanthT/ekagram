@@ -13,6 +13,7 @@ import { registerProjectHandlers } from './ipc/projectHandlers'
 import { registerFilterHandlers } from './ipc/filterHandlers'
 import { registerBackupHandlers } from './ipc/backupHandlers'
 import { registerExportHandlers } from './ipc/exportHandlers'
+import { registerOnboardingHandlers } from './ipc/onboardingHandlers'
 import { createTray } from './tray'
 import { registerGlobalShortcuts, unregisterGlobalShortcuts } from './globalShortcuts'
 import { initAutoUpdater } from './autoUpdate'
@@ -43,6 +44,7 @@ app.whenReady().then(async () => {
     registerFilterHandlers()
     registerBackupHandlers()
     registerExportHandlers()
+    registerOnboardingHandlers()
 
     createMainWindow()
     createTray()
