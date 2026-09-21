@@ -41,7 +41,8 @@ function sanitizeSettings(input: Settings): Settings {
     ambientVolume: clampVolume(input.ambientVolume, DEFAULT_SETTINGS.ambientVolume),
     chimeVolume: clampVolume(input.chimeVolume, DEFAULT_SETTINGS.chimeVolume),
     dialBackground: DIAL_BACKGROUNDS.has(input.dialBackground) ? input.dialBackground : DEFAULT_SETTINGS.dialBackground,
-    countMode: COUNT_MODES.has(input.countMode) ? input.countMode : DEFAULT_SETTINGS.countMode
+    countMode: COUNT_MODES.has(input.countMode) ? input.countMode : DEFAULT_SETTINGS.countMode,
+    autoOpenFocusWindow: typeof input.autoOpenFocusWindow === 'boolean' ? input.autoOpenFocusWindow : false
   }
 }
 

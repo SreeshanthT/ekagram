@@ -96,6 +96,8 @@ export interface Settings {
   chimeVolume: number
   dialBackground: DialBackground
   countMode: TimerCountMode
+  /** Focus mode: auto-open the standalone Focus window as the enforced view when a session starts. */
+  autoOpenFocusWindow: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -108,7 +110,8 @@ export const DEFAULT_SETTINGS: Settings = {
   ambientVolume: 0.5,
   chimeVolume: 0.6,
   dialBackground: 'blueGalaxy',
-  countMode: 'countdown'
+  countMode: 'countdown',
+  autoOpenFocusWindow: false
 }
 
 /** Emitted by the main-process timer engine when a phase completes and the next one starts. */

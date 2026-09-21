@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTimerStore } from '../state/timerStore'
 import { useSettingsStore } from '../state/settingsStore'
 import { AMBIENT_SOUND_URLS, CHIME_SOUND_URLS } from '../assets/sounds'
@@ -12,9 +12,21 @@ export function useTimerSounds(): void {
   const lastSessionEvent = useTimerStore((s) => s.lastSessionEvent)
   const settings = useSettingsStore((s) => s.settings)
 
-  const ambientUrl = settings.ambientSound === 'none' ? null : AMBIENT_SOUND_URLS[settings.ambientSound]
+  // Focus mode: swapping which ambient/chime sound plays mid-session would be jarring, so the
+  // choice of sound (not its volume, which can still be adjusted live) holds until the session
+  // ends or pauses, then picks up whatever was chosen while it was running.
+  const [effectiveAmbientSound, setEffectiveAmbientSound] = useState(settings.ambientSound)
+  const [effectiveChimeSound, setEffectiveChimeSound] = useState(settings.chimeSound)
+  useEffect(() => {
+    if (status !== 'running') {
+      setEffectiveAmbientSound(settings.ambientSound)
+      setEffectiveChimeSound(settings.chimeSound)
+    }
+  }, [status, settings.ambientSound, settings.chimeSound])
+
+  const ambientUrl = effectiveAmbientSound === 'none' ? null : AMBIENT_SOUND_URLS[effectiveAmbientSound]
   const ambient = useAmbientLoop(ambientUrl, { volume: settings.ambientVolume })
-  const chime = useSound(CHIME_SOUND_URLS[settings.chimeSound], { volume: settings.chimeVolume })
+  const chime = useSound(CHIME_SOUND_URLS[effectiveChimeSound], { volume: settings.chimeVolume })
 
   useEffect(() => {
     if (status === 'running' && phase === 'work' && ambientUrl) ambient.play()

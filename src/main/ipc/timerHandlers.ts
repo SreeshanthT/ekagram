@@ -1,7 +1,8 @@
 import { ipcMain } from 'electron'
 import { timerEngine } from '../timerEngine'
-import { broadcast } from '../windowManager'
+import { broadcast, openFocusWindow } from '../windowManager'
 import { notifyPhaseComplete } from '../notifications'
+import { getSettings } from '../db'
 
 export function registerTimerHandlers(): void {
   timerEngine.onTick((state) => broadcast('timer:tick', state))
@@ -11,7 +12,12 @@ export function registerTimerHandlers(): void {
   })
 
   ipcMain.handle('timer:getState', () => timerEngine.getState())
-  ipcMain.handle('timer:start', (_event, taskId: string | null) => timerEngine.start(taskId))
+  ipcMain.handle('timer:start', (_event, taskId: string | null) => {
+    timerEngine.start(taskId)
+    // The Settings toggle for this defaults off - most users starting a session from the main
+    // window don't want it suddenly replaced by the focus window.
+    if (getSettings().autoOpenFocusWindow) openFocusWindow()
+  })
   ipcMain.handle('timer:pause', () => timerEngine.pause())
   ipcMain.handle('timer:resume', () => timerEngine.resume())
   ipcMain.handle('timer:skip', () => timerEngine.skip())

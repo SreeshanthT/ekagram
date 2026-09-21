@@ -16,6 +16,24 @@
   margin-bottom: 12px;
 }
 
+.settings-toggle-btn {
+  padding: 6px 14px;
+  min-width: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-toggle-btn.active {
+  background: var(--work-soft);
+  color: var(--work);
+  border-color: transparent;
+}
+
 .settings-preset-row button {
   padding: 8px 12px;
   border-radius: var(--radius-sm);
