@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { TimerScreen } from './components/timer/TimerScreen'
 import { TodoScreen } from './components/todo/TodoScreen'
 import { StatisticsScreen } from './components/stats/StatisticsScreen'
 import { SettingsScreen } from './components/settings/SettingsScreen'
 import { MiniTimerBar } from './components/timer/MiniTimerBar'
 import { ToastContainer } from './components/shared/ToastContainer'
+import { OnboardingWalkthrough } from './components/onboarding/OnboardingWalkthrough'
 import { BarChartIcon, ChecklistIcon, SettingsIcon } from './components/shared/icons'
 import { useTimerSounds } from './hooks/useTimerSounds'
+import { useOnboardingStore } from './state/onboardingStore'
 
 type Screen = 'timer' | 'todo' | 'stats' | 'settings'
 
@@ -22,6 +24,15 @@ export function App() {
   const [previousScreen, setPreviousScreen] = useState<Screen>('todo')
 
   useTimerSounds()
+
+  const onboardingCompleted = useOnboardingStore((s) => s.completed)
+  const onboardingLoaded = useOnboardingStore((s) => s.loaded)
+  const loadOnboarding = useOnboardingStore((s) => s.load)
+  const completeOnboarding = useOnboardingStore((s) => s.complete)
+
+  useEffect(() => {
+    if (!onboardingLoaded) loadOnboarding()
+  }, [onboardingLoaded, loadOnboarding])
 
   const showingFullTimer = screen === 'timer' && !timerMinimized
   const showRail = !showingFullTimer
@@ -63,6 +74,8 @@ export function App() {
       </div>
 
       {timerMinimized && <MiniTimerBar onExpand={restoreTimer} />}
+
+      {!onboardingCompleted && <OnboardingWalkthrough onDone={completeOnboarding} />}
 
       <ToastContainer />
     </div>

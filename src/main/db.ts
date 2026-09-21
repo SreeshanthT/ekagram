@@ -478,6 +478,19 @@ export async function deleteSavedFilter(id: string): Promise<void> {
   saveSavedFilters(getSavedFilters().filter((f) => f.id !== id))
 }
 
+const ONBOARDING_KV_KEY = 'onboardingCompleted'
+
+/** false (never seen the walkthrough) unless a kv row explicitly says otherwise - a brand-new db
+ *  has no row for this key at all, which must read as "not completed". */
+export function getOnboardingCompleted(): boolean {
+  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(ONBOARDING_KV_KEY) as { value: string } | undefined
+  return row?.value === 'true'
+}
+
+export async function setOnboardingCompleted(): Promise<void> {
+  db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(ONBOARDING_KV_KEY, 'true')
+}
+
 /** Writes a consistent snapshot of the live database to destPath, safe to call while the app is running. */
 export function backupDatabaseTo(destPath: string): void {
   const escaped = destPath.replace(/'/g, "''")

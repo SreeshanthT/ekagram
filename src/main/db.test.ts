@@ -209,6 +209,17 @@ describe('saved filters', () => {
   })
 })
 
+describe('onboarding', () => {
+  it('is false on a fresh db', () => {
+    expect(db.getOnboardingCompleted()).toBe(false)
+  })
+
+  it('setOnboardingCompleted persists true for later reads', async () => {
+    await db.setOnboardingCompleted()
+    expect(db.getOnboardingCompleted()).toBe(true)
+  })
+})
+
 describe('settings', () => {
   it('getSettings returns the defaults on a fresh db', () => {
     const settings = db.getSettings()

@@ -59,6 +59,10 @@ const api = {
   dataExport: {
     run: (format: ExportFormat): Promise<ExportResult> => ipcRenderer.invoke('export:data', format)
   },
+  onboarding: {
+    getCompleted: (): Promise<boolean> => ipcRenderer.invoke('onboarding:getCompleted'),
+    complete: (): Promise<void> => ipcRenderer.invoke('onboarding:complete')
+  },
   timer: {
     getState: (): Promise<TimerState> => ipcRenderer.invoke('timer:getState'),
     start: (taskId: string | null): Promise<void> => ipcRenderer.invoke('timer:start', taskId),
