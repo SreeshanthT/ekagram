@@ -14,6 +14,7 @@ import { registerFilterHandlers } from './ipc/filterHandlers'
 import { registerBackupHandlers } from './ipc/backupHandlers'
 import { registerExportHandlers } from './ipc/exportHandlers'
 import { registerOnboardingHandlers } from './ipc/onboardingHandlers'
+import { registerCalendarHandlers, resumeCalendarSyncIfConnected } from './ipc/calendarHandlers'
 import { createTray } from './tray'
 import { registerGlobalShortcuts, unregisterGlobalShortcuts } from './globalShortcuts'
 import { initAutoUpdater } from './autoUpdate'
@@ -45,11 +46,13 @@ app.whenReady().then(async () => {
     registerBackupHandlers()
     registerExportHandlers()
     registerOnboardingHandlers()
+    registerCalendarHandlers()
 
     createMainWindow()
     createTray()
     registerGlobalShortcuts()
     initAutoUpdater()
+    resumeCalendarSyncIfConnected()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow()

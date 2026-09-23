@@ -37,6 +37,8 @@ function makeTask(overrides: Partial<Task>): Task {
     projectId: null,
     tags: [],
     order: 0,
+    updatedAt: overrides.createdAt ?? new Date().toISOString(),
+    calendarEventId: null,
     ...overrides
   }
 }

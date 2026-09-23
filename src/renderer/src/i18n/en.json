@@ -208,6 +208,23 @@
       "dusk": "Dusk",
       "ocean": "Ocean",
       "midnight": "Midnight"
+    },
+    "calendar": {
+      "title": "Calendar",
+      "hint": "Sync tasks with due dates to a dedicated \"Ekagram Tasks\" calendar on your Google account - never your primary calendar. Due dates flow both ways.",
+      "connect": "Connect Google Calendar",
+      "connecting": "Connecting…",
+      "connectedAs": "Connected to \"{{name}}\"",
+      "lastSynced": "Last synced: {{time}}",
+      "neverSynced": "Not synced yet",
+      "syncNow": "Sync now",
+      "syncing": "Syncing…",
+      "disconnect": "Disconnect",
+      "disconnectConfirm": {
+        "title": "Disconnect Google Calendar?",
+        "message": "Your tasks stay as they are, but they'll stop syncing with the \"Ekagram Tasks\" calendar until you reconnect.",
+        "confirm": "Disconnect"
+      }
     }
   },
   "stats": {
@@ -299,6 +316,9 @@
     "pauseTimer": "Failed to pause timer.",
     "resumeTimer": "Failed to resume timer.",
     "skipPhase": "Failed to skip phase.",
-    "resetTimer": "Failed to reset timer."
+    "resetTimer": "Failed to reset timer.",
+    "calendarConnect": "Failed to connect Google Calendar.",
+    "calendarDisconnect": "Failed to disconnect Google Calendar.",
+    "calendarSync": "Failed to sync Google Calendar."
   }
 }

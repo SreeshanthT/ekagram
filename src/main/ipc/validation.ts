@@ -39,6 +39,10 @@ const newTaskSchema = z.object({
   tags: z.array(tagSchema).max(20).optional()
 })
 
+// Deliberately has no `calendarEventId` or `updatedAt` fields: those are set only by internal
+// main-process code (db.ts's updateTask bumps updatedAt itself; the calendar sync engine sets
+// calendarEventId directly). Zod strips unrecognized keys by default, so a renderer sending either
+// over `tasks:update` has them silently dropped rather than accepted from an untrusted source.
 const taskUpdateSchema = z
   .object({
     title: z.string().trim().min(1).max(500),

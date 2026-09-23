@@ -34,6 +34,12 @@ export interface Task {
   tags: string[]
   /** manual sort position within whatever list it's shown in; lower sorts first */
   order: number
+  /** ISO datetime of the last local mutation (or calendar-driven pull) - drives last-write-wins
+   *  conflict resolution against the linked Google Calendar event's own `updated` timestamp. */
+  updatedAt: string
+  /** Google Calendar event id once this task has been synced to the dedicated calendar; null if
+   *  it has no due date, hasn't synced yet, or calendar sync has been disconnected. */
+  calendarEventId: string | null
 }
 
 export type NewTask = Pick<Task, 'title' | 'dueDate'> &
@@ -141,5 +147,20 @@ export type ExportFormat = 'csv' | 'json'
 export interface ExportResult {
   success: boolean
   paths?: string[]
+  error?: string
+}
+
+export interface CalendarStatus {
+  connected: boolean
+  /** Name of the dedicated calendar the app created on the provider (e.g. "Ekagram Tasks"). */
+  calendarName: string | null
+  lastSyncedAt: string | null
+  syncing: boolean
+}
+
+export interface CalendarSyncResult {
+  status: CalendarStatus
+  pushed: number
+  pulled: number
   error?: string
 }

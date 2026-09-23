@@ -34,7 +34,9 @@ CREATE TABLE IF NOT EXISTS tasks (
   projectId TEXT,
   tags TEXT NOT NULL DEFAULT '[]',
   "order" INTEGER NOT NULL DEFAULT 0,
-  deleted INTEGER NOT NULL DEFAULT 0
+  deleted INTEGER NOT NULL DEFAULT 0,
+  calendarEventId TEXT,
+  updatedAt TEXT
 );
 CREATE TABLE IF NOT EXISTS projects (
   id TEXT PRIMARY KEY,
@@ -73,6 +75,8 @@ interface TaskRow {
   tags: string
   order: number
   deleted: number
+  calendarEventId: string | null
+  updatedAt: string | null
 }
 
 function rowToTask(row: TaskRow): Task {
@@ -91,7 +95,11 @@ function rowToTask(row: TaskRow): Task {
     recurrence: row.recurrence ? (JSON.parse(row.recurrence) as Task['recurrence']) : null,
     projectId: row.projectId,
     tags: JSON.parse(row.tags),
-    order: row.order
+    order: row.order,
+    // Rows imported before this column existed (legacy JSON import, or pre-migration installs)
+    // have no updatedAt of their own - createdAt is the best available stand-in.
+    updatedAt: row.updatedAt ?? row.createdAt,
+    calendarEventId: row.calendarEventId
   }
 }
 
@@ -147,6 +155,14 @@ const MIGRATIONS: Migration[] = [
   {
     version: 3,
     migrate: () => db.exec("ALTER TABLE tasks ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'")
+  },
+  {
+    version: 4,
+    migrate: () => {
+      db.exec('ALTER TABLE tasks ADD COLUMN calendarEventId TEXT')
+      db.exec('ALTER TABLE tasks ADD COLUMN updatedAt TEXT')
+      db.exec('UPDATE tasks SET updatedAt = createdAt WHERE updatedAt IS NULL')
+    }
   }
 ]
 
@@ -284,11 +300,13 @@ function insertTaskRow(input: NewTask): Task {
     recurrence: input.recurrence ?? null,
     projectId: input.projectId ?? null,
     tags: input.tags ?? [],
-    order: Date.now()
+    order: Date.now(),
+    updatedAt: now,
+    calendarEventId: null
   }
   db.prepare(
-    `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, tags, "order")
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, tags, "order", updatedAt, calendarEventId)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     task.id,
     task.title,
@@ -304,13 +322,23 @@ function insertTaskRow(input: NewTask): Task {
     task.recurrence ? JSON.stringify(task.recurrence) : null,
     task.projectId,
     JSON.stringify(task.tags),
-    task.order
+    task.order,
+    task.updatedAt,
+    task.calendarEventId
   )
   return task
 }
 
 export async function createTask(input: NewTask): Promise<Task> {
   return insertTaskRow(input)
+}
+
+/** Creates a task already linked to a Google Calendar event, for a pull-created task (one that
+ *  originated on the calendar side, not typed in by the user). */
+export async function createTaskFromCalendar(input: NewTask, calendarEventId: string): Promise<Task> {
+  const task = insertTaskRow(input)
+  db.prepare('UPDATE tasks SET calendarEventId = ? WHERE id = ?').run(calendarEventId, task.id)
+  return { ...task, calendarEventId }
 }
 
 export interface CompleteRecurringResult {
@@ -328,7 +356,11 @@ export async function completeRecurringTask(
   if (!existing) return null
 
   return runInTransaction(() => {
-    db.prepare('UPDATE tasks SET completed = 1, completedAt = ? WHERE id = ?').run(completedAt, id)
+    db.prepare('UPDATE tasks SET completed = 1, completedAt = ?, updatedAt = ? WHERE id = ?').run(
+      completedAt,
+      new Date().toISOString(),
+      id
+    )
     const completedRow = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow
     const nextTask = insertTaskRow(nextOccurrence)
     return { completedTask: rowToTask(completedRow), nextTask }
@@ -350,7 +382,8 @@ const ALLOWED_TASK_COLUMNS = new Set<keyof TaskUpdate>([
   'recurrence',
   'projectId',
   'tags',
-  'order'
+  'order',
+  'calendarEventId'
 ])
 
 export async function updateTask(id: string, updates: TaskUpdate): Promise<Task | null> {
@@ -370,6 +403,8 @@ export async function updateTask(id: string, updates: TaskUpdate): Promise<Task 
   }
 
   if (sets.length > 0) {
+    sets.push('updatedAt = ?')
+    values.push(new Date().toISOString())
     values.push(id)
     db.prepare(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`).run(...(values as (string | number | null)[]))
   }
@@ -381,18 +416,35 @@ export async function updateTask(id: string, updates: TaskUpdate): Promise<Task 
 /** Marks a task deleted without removing its row, so undo can restore it (same id, same completedPomodoros,
  *  and any FocusSession rows that reference it stay valid). Permanent removal is `deleteTask`. */
 export async function softDeleteTask(id: string): Promise<void> {
+  const row = db.prepare('SELECT calendarEventId FROM tasks WHERE id = ?').get(id) as
+    { calendarEventId: string | null } | undefined
+  if (row?.calendarEventId) addPendingCalendarDelete(row.calendarEventId)
   db.prepare('UPDATE tasks SET deleted = 1 WHERE id = ?').run(id)
 }
 
 /** Reverses `softDeleteTask`. Returns the restored task, or null if the task no longer exists. */
 export async function restoreTask(id: string): Promise<Task | null> {
+  const row = db.prepare('SELECT calendarEventId FROM tasks WHERE id = ?').get(id) as
+    { calendarEventId: string | null } | undefined
+  if (row?.calendarEventId) removePendingCalendarDelete(row.calendarEventId)
   db.prepare('UPDATE tasks SET deleted = 0 WHERE id = ?').run(id)
-  const row = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow | undefined
-  return row ? rowToTask(row) : null
+  const restored = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow | undefined
+  return restored ? rowToTask(restored) : null
+}
+
+/** Soft-deletes a task in response to its linked calendar event being deleted/cancelled remotely.
+ *  Unlike softDeleteTask, this doesn't queue a pending remote delete (the deletion already
+ *  originated on the calendar side, so echoing it back would be redundant) and it clears
+ *  calendarEventId so a later restore doesn't resurrect a link to a now-nonexistent event. */
+export async function pullDeleteTask(id: string): Promise<void> {
+  db.prepare('UPDATE tasks SET deleted = 1, calendarEventId = NULL WHERE id = ?').run(id)
 }
 
 /** Permanently removes a task row. Used for real (non-undoable) deletes and to purge soft-deleted tasks once their undo window has passed. */
 export async function deleteTask(id: string): Promise<void> {
+  const row = db.prepare('SELECT calendarEventId FROM tasks WHERE id = ?').get(id) as
+    { calendarEventId: string | null } | undefined
+  if (row?.calendarEventId) addPendingCalendarDelete(row.calendarEventId)
   db.prepare('DELETE FROM tasks WHERE id = ?').run(id)
 }
 
@@ -489,6 +541,100 @@ export function getOnboardingCompleted(): boolean {
 
 export async function setOnboardingCompleted(): Promise<void> {
   db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(ONBOARDING_KV_KEY, 'true')
+}
+
+export interface StoredCalendarAuth {
+  /** base64 string: the result of safeStorage.encryptString() on a JSON-encoded
+   *  { accessToken, refreshToken, expiresAt } blob. Never stored as plaintext. */
+  encryptedToken: string
+  calendarId: string
+  calendarName: string
+}
+
+const CALENDAR_AUTH_KV_KEY = 'googleCalendarAuth'
+
+export function getCalendarAuth(): StoredCalendarAuth | null {
+  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(CALENDAR_AUTH_KV_KEY) as
+    { value: string } | undefined
+  return row ? (JSON.parse(row.value) as StoredCalendarAuth) : null
+}
+
+export function saveCalendarAuth(auth: StoredCalendarAuth): void {
+  db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(CALENDAR_AUTH_KV_KEY, JSON.stringify(auth))
+}
+
+export function clearCalendarAuth(): void {
+  db.prepare('DELETE FROM kv WHERE key = ?').run(CALENDAR_AUTH_KV_KEY)
+}
+
+export interface CalendarSyncState {
+  lastSyncedAt: string | null
+  /** Google's incremental-sync page token; null forces a full (rather than delta) pull next time. */
+  syncToken: string | null
+}
+
+const CALENDAR_SYNC_STATE_KV_KEY = 'googleCalendarSyncState'
+
+export function getCalendarSyncState(): CalendarSyncState {
+  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(CALENDAR_SYNC_STATE_KV_KEY) as
+    { value: string } | undefined
+  return row ? (JSON.parse(row.value) as CalendarSyncState) : { lastSyncedAt: null, syncToken: null }
+}
+
+export function saveCalendarSyncState(state: CalendarSyncState): void {
+  db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(
+    CALENDAR_SYNC_STATE_KV_KEY,
+    JSON.stringify(state)
+  )
+}
+
+export function clearCalendarSyncState(): void {
+  db.prepare('DELETE FROM kv WHERE key = ?').run(CALENDAR_SYNC_STATE_KV_KEY)
+}
+
+const CALENDAR_PENDING_DELETES_KV_KEY = 'googleCalendarPendingDeletes'
+
+function getPendingCalendarDeletesRaw(): string[] {
+  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(CALENDAR_PENDING_DELETES_KV_KEY) as
+    { value: string } | undefined
+  return row ? (JSON.parse(row.value) as string[]) : []
+}
+
+function savePendingCalendarDeletes(ids: string[]): void {
+  db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(
+    CALENDAR_PENDING_DELETES_KV_KEY,
+    JSON.stringify(ids)
+  )
+}
+
+/** Called from softDeleteTask/deleteTask before a task's row disappears, so a calendar-linked
+ *  task's remote event doesn't end up orphaned on Google once the local row is gone. */
+function addPendingCalendarDelete(eventId: string): void {
+  const existing = getPendingCalendarDeletesRaw()
+  if (!existing.includes(eventId)) savePendingCalendarDeletes([...existing, eventId])
+}
+
+/** Called from restoreTask, undoing addPendingCalendarDelete if the task comes back before the
+ *  next sync pass has a chance to delete its event. */
+function removePendingCalendarDelete(eventId: string): void {
+  savePendingCalendarDeletes(getPendingCalendarDeletesRaw().filter((id) => id !== eventId))
+}
+
+export function getPendingCalendarDeletes(): string[] {
+  return getPendingCalendarDeletesRaw()
+}
+
+/** Called by the sync engine once it has confirmed each id's remote event was deleted (or was
+ *  already gone), so a successfully-processed id isn't retried forever. */
+export function clearPendingCalendarDeletes(ids: string[]): void {
+  const toRemove = new Set(ids)
+  savePendingCalendarDeletes(getPendingCalendarDeletesRaw().filter((id) => !toRemove.has(id)))
+}
+
+/** Un-links every task from the calendar without touching their content. Used on disconnect so a
+ *  future reconnect creates fresh events instead of colliding with now-meaningless stale ids. */
+export function clearAllCalendarEventIds(): void {
+  db.prepare('UPDATE tasks SET calendarEventId = NULL WHERE calendarEventId IS NOT NULL').run()
 }
 
 /** Writes a consistent snapshot of the live database to destPath, safe to call while the app is running. */

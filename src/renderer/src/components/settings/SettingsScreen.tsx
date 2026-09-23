@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DialBackground, ExportFormat, Settings } from '@shared/types'
 import { useSettingsStore } from '../../state/settingsStore'
+import { useCalendarStore } from '../../state/calendarStore'
 import { DIAL_BACKGROUND_URLS } from '../../assets/backgrounds'
 import { platform } from '../../adapters/electronAdapter'
 import { Select } from '../shared/Select'
@@ -64,10 +65,30 @@ export function SettingsScreen() {
   const [exportFormat, setExportFormat] = useState<ExportFormat>('json')
   const [exportStatus, setExportStatus] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [confirmingDisconnect, setConfirmingDisconnect] = useState(false)
+
+  const calendarStatus = useCalendarStore((s) => s.status)
+  const calendarLoaded = useCalendarStore((s) => s.loaded)
+  const calendarConnecting = useCalendarStore((s) => s.connecting)
+  const calendarSyncing = useCalendarStore((s) => s.syncing)
+  const loadCalendar = useCalendarStore((s) => s.load)
+  const connectCalendar = useCalendarStore((s) => s.connect)
+  const disconnectCalendar = useCalendarStore((s) => s.disconnect)
+  const syncCalendarNow = useCalendarStore((s) => s.syncNow)
 
   useEffect(() => {
     if (!loaded) load()
   }, [loaded, load])
+
+  useEffect(() => {
+    if (!calendarLoaded) loadCalendar()
+  }, [calendarLoaded, loadCalendar])
+
+  // Live-refreshes calendarStatus (e.g. lastSyncedAt) when the 15-minute background sync
+  // completes while this screen happens to be open.
+  useEffect(() => {
+    return platform.calendar.onChanged((status) => useCalendarStore.setState({ status }))
+  }, [])
 
   useEffect(() => {
     setDraft(stored)
@@ -99,6 +120,11 @@ export function SettingsScreen() {
       setRestoring(false)
       if (result.error) setBackupStatus(result.error)
     }
+  }
+
+  const handleDisconnectCalendar = async () => {
+    setConfirmingDisconnect(false)
+    await disconnectCalendar()
   }
 
   const handleExport = async () => {
@@ -261,6 +287,38 @@ export function SettingsScreen() {
       </section>
 
       <section className="settings-section">
+        <h2>{t('settings.calendar.title')}</h2>
+        <p className="settings-data-hint">{t('settings.calendar.hint')}</p>
+
+        {calendarStatus.connected ? (
+          <>
+            <div className="settings-inline-row">
+              <span>{t('settings.calendar.connectedAs', { name: calendarStatus.calendarName })}</span>
+            </div>
+            <p className="settings-data-status">
+              {calendarStatus.lastSyncedAt
+                ? t('settings.calendar.lastSynced', { time: new Date(calendarStatus.lastSyncedAt).toLocaleString() })
+                : t('settings.calendar.neverSynced')}
+            </p>
+            <div className="settings-data-actions">
+              <Button variant="secondary" onClick={syncCalendarNow} disabled={calendarSyncing}>
+                {calendarSyncing ? t('settings.calendar.syncing') : t('settings.calendar.syncNow')}
+              </Button>
+              <Button variant="secondary" onClick={() => setConfirmingDisconnect(true)}>
+                {t('settings.calendar.disconnect')}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <div className="settings-data-actions">
+            <Button variant="secondary" onClick={connectCalendar} disabled={calendarConnecting}>
+              {calendarConnecting ? t('settings.calendar.connecting') : t('settings.calendar.connect')}
+            </Button>
+          </div>
+        )}
+      </section>
+
+      <section className="settings-section">
         <h2>{t('settings.data')}</h2>
         <p className="settings-data-hint">{t('settings.dataHint')}</p>
 
@@ -297,6 +355,16 @@ export function SettingsScreen() {
           confirmLabel={t('settings.restoreConfirm.confirm')}
           onConfirm={handleRestore}
           onCancel={() => setConfirmingRestore(false)}
+        />
+      )}
+
+      {confirmingDisconnect && (
+        <ConfirmDialog
+          title={t('settings.calendar.disconnectConfirm.title')}
+          message={t('settings.calendar.disconnectConfirm.message')}
+          confirmLabel={t('settings.calendar.disconnectConfirm.confirm')}
+          onConfirm={handleDisconnectCalendar}
+          onCancel={() => setConfirmingDisconnect(false)}
         />
       )}
     </div>

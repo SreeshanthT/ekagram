@@ -9,3 +9,4 @@ release
 build/preview-*.png
 .mcp.json
 .claude
+.env.local

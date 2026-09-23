@@ -220,6 +220,99 @@ describe('onboarding', () => {
   })
 })
 
+describe('calendar sync support', () => {
+  it('updateTask bumps updatedAt on every change', async () => {
+    const task = await db.createTask({ title: 'A', dueDate: '2026-01-01' })
+    const before = task.updatedAt
+
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    const updated = await db.updateTask(task.id, { title: 'B' })
+
+    expect(updated?.updatedAt).not.toBe(before)
+    expect(Date.parse(updated!.updatedAt)).toBeGreaterThan(Date.parse(before))
+  })
+
+  it('createTaskFromCalendar links the new task to a calendar event id immediately', async () => {
+    const task = await db.createTaskFromCalendar({ title: 'From Google', dueDate: '2026-01-01' }, 'evt-123')
+    expect(task.calendarEventId).toBe('evt-123')
+    expect(db.getTasks()[0].calendarEventId).toBe('evt-123')
+  })
+
+  it('softDeleteTask queues the linked calendar event for remote deletion; restoreTask un-queues it', async () => {
+    const task = await db.createTaskFromCalendar({ title: 'Linked', dueDate: '2026-01-01' }, 'evt-abc')
+
+    await db.softDeleteTask(task.id)
+    expect(db.getPendingCalendarDeletes()).toEqual(['evt-abc'])
+
+    await db.restoreTask(task.id)
+    expect(db.getPendingCalendarDeletes()).toEqual([])
+  })
+
+  it('deleteTask (purge) queues the linked calendar event for remote deletion', async () => {
+    const task = await db.createTaskFromCalendar({ title: 'Linked', dueDate: '2026-01-01' }, 'evt-xyz')
+    await db.deleteTask(task.id)
+    expect(db.getPendingCalendarDeletes()).toEqual(['evt-xyz'])
+  })
+
+  it('clearPendingCalendarDeletes removes only the given ids', async () => {
+    const a = await db.createTaskFromCalendar({ title: 'A', dueDate: '2026-01-01' }, 'evt-a')
+    const b = await db.createTaskFromCalendar({ title: 'B', dueDate: '2026-01-01' }, 'evt-b')
+    await db.softDeleteTask(a.id)
+    await db.softDeleteTask(b.id)
+
+    db.clearPendingCalendarDeletes(['evt-a'])
+
+    expect(db.getPendingCalendarDeletes()).toEqual(['evt-b'])
+  })
+
+  it('pullDeleteTask soft-deletes and clears calendarEventId without queuing a pending delete', async () => {
+    const task = await db.createTaskFromCalendar({ title: 'Cancelled remotely', dueDate: '2026-01-01' }, 'evt-gone')
+
+    await db.pullDeleteTask(task.id)
+
+    expect(db.getTasks()).toHaveLength(0)
+    expect(db.getPendingCalendarDeletes()).toEqual([])
+
+    const restored = await db.restoreTask(task.id)
+    expect(restored?.calendarEventId).toBeNull()
+  })
+
+  it('clearAllCalendarEventIds unlinks every task without touching their content', async () => {
+    const a = await db.createTaskFromCalendar({ title: 'A', dueDate: '2026-01-01' }, 'evt-a')
+    const b = await db.createTask({ title: 'B', dueDate: '2026-01-02' })
+
+    db.clearAllCalendarEventIds()
+
+    const [reloadedA, reloadedB] = db.getTasks()
+    expect(reloadedA.calendarEventId).toBeNull()
+    expect(reloadedA.title).toBe(a.title)
+    expect(reloadedB.calendarEventId).toBeNull()
+    expect(reloadedB.id).toBe(b.id)
+  })
+
+  it('getCalendarAuth/saveCalendarAuth/clearCalendarAuth round-trip', () => {
+    expect(db.getCalendarAuth()).toBeNull()
+
+    const auth = { encryptedToken: 'blob', calendarId: 'cal-1', calendarName: 'Ekagram Tasks' }
+    db.saveCalendarAuth(auth)
+    expect(db.getCalendarAuth()).toEqual(auth)
+
+    db.clearCalendarAuth()
+    expect(db.getCalendarAuth()).toBeNull()
+  })
+
+  it('getCalendarSyncState defaults to null/null; saveCalendarSyncState/clearCalendarSyncState round-trip', () => {
+    expect(db.getCalendarSyncState()).toEqual({ lastSyncedAt: null, syncToken: null })
+
+    const state = { lastSyncedAt: '2026-01-01T00:00:00.000Z', syncToken: 'token-1' }
+    db.saveCalendarSyncState(state)
+    expect(db.getCalendarSyncState()).toEqual(state)
+
+    db.clearCalendarSyncState()
+    expect(db.getCalendarSyncState()).toEqual({ lastSyncedAt: null, syncToken: null })
+  })
+})
+
 describe('settings', () => {
   it('getSettings returns the defaults on a fresh db', () => {
     const settings = db.getSettings()

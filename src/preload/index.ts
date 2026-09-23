@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
   BackupResult,
+  CalendarStatus,
+  CalendarSyncResult,
   ExportFormat,
   ExportResult,
   FocusSession,
@@ -62,6 +64,17 @@ const api = {
   onboarding: {
     getCompleted: (): Promise<boolean> => ipcRenderer.invoke('onboarding:getCompleted'),
     complete: (): Promise<void> => ipcRenderer.invoke('onboarding:complete')
+  },
+  calendar: {
+    getStatus: (): Promise<CalendarStatus> => ipcRenderer.invoke('calendar:getStatus'),
+    connect: (): Promise<CalendarStatus> => ipcRenderer.invoke('calendar:connect'),
+    disconnect: (): Promise<CalendarStatus> => ipcRenderer.invoke('calendar:disconnect'),
+    syncNow: (): Promise<CalendarSyncResult> => ipcRenderer.invoke('calendar:syncNow'),
+    onChanged: (callback: (status: CalendarStatus) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, status: CalendarStatus): void => callback(status)
+      ipcRenderer.on('calendar:changed', listener)
+      return () => ipcRenderer.removeListener('calendar:changed', listener)
+    }
   },
   timer: {
     getState: (): Promise<TimerState> => ipcRenderer.invoke('timer:getState'),

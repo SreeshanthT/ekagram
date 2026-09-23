@@ -40,6 +40,8 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     projectId: null,
     tags: [],
     order: 0,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    calendarEventId: null,
     ...overrides
   }
 }

@@ -1,5 +1,7 @@
 import type {
   BackupResult,
+  CalendarStatus,
+  CalendarSyncResult,
   ExportFormat,
   ExportResult,
   FocusSession,
@@ -65,6 +67,13 @@ export interface PlatformApi {
   onboarding: {
     getCompleted(): Promise<boolean>
     complete(): Promise<void>
+  }
+  calendar: {
+    getStatus(): Promise<CalendarStatus>
+    connect(): Promise<CalendarStatus>
+    disconnect(): Promise<CalendarStatus>
+    syncNow(): Promise<CalendarSyncResult>
+    onChanged(callback: (status: CalendarStatus) => void): () => void
   }
   timer: {
     getState(): Promise<TimerState>
