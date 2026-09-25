@@ -21,7 +21,14 @@ const broadcast = vi.fn()
 vi.mock('../windowManager', () => ({ broadcast }))
 
 function makeProject(overrides: Partial<Project> = {}): Project {
-  return { id: 'p1', name: 'Project', color: '#3555db', createdAt: '2026-01-01T00:00:00.000Z', ...overrides }
+  return {
+    id: 'p1',
+    name: 'Project',
+    color: '#3555db',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides
+  }
 }
 
 beforeEach(async () => {

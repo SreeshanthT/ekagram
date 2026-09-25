@@ -42,6 +42,7 @@ const task = (overrides: Partial<Task>): Task => ({
   projectId: null,
   tags: [],
   order: 0,
+  updatedAt: '2026-01-01T09:00:00',
   ...overrides
 })
 
@@ -49,7 +50,8 @@ const session = (startedAt: string, durationSeconds = 1500): FocusSession => ({
   id: startedAt,
   taskId: null,
   startedAt,
-  durationSeconds
+  durationSeconds,
+  updatedAt: startedAt
 })
 
 describe('golden fixtures', () => {
@@ -165,8 +167,8 @@ describe('golden fixtures', () => {
       task({ id: 'e', dueDate: '2025-11-02', estimatedPomodoros: 4, completedPomodoros: 2 })
     ]
     const projects: Project[] = [
-      { id: 'p1', name: 'Work', color: '#1e90ff', createdAt: '2026-01-01T09:00:00' },
-      { id: 'p2', name: 'Study', color: '#32cd32', createdAt: '2026-01-01T09:00:00' }
+      { id: 'p1', name: 'Work', color: '#1e90ff', createdAt: '2026-01-01T09:00:00', updatedAt: '2026-01-01T09:00:00' },
+      { id: 'p2', name: 'Study', color: '#32cd32', createdAt: '2026-01-01T09:00:00', updatedAt: '2026-01-01T09:00:00' }
     ]
     const granularities: StatsGranularity[] = ['day', 'week', 'month']
     const streakNows = ['2026-01-14T12:00:00', '2026-01-15T09:00:00', '2026-01-16T09:00:00']

@@ -40,7 +40,13 @@ beforeEach(() => {
   mockSettings.countMode = 'countdown'
   vi.mocked(getSettings).mockReturnValue(mockSettings)
   vi.mocked(incrementCompletedPomodoro).mockResolvedValue(null)
-  vi.mocked(addFocusSession).mockResolvedValue({ id: 'session-1', taskId: null, startedAt: '', durationSeconds: 0 })
+  vi.mocked(addFocusSession).mockResolvedValue({
+    id: 'session-1',
+    taskId: null,
+    startedAt: '',
+    durationSeconds: 0,
+    updatedAt: ''
+  })
 })
 
 afterEach(() => {

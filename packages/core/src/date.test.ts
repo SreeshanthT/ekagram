@@ -30,6 +30,7 @@ function makeTask(overrides: Partial<Task>): Task {
     projectId: null,
     tags: [],
     order: 0,
+    updatedAt: new Date().toISOString(),
     ...overrides
   }
 }

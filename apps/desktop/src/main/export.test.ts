@@ -18,6 +18,7 @@ function makeTask(overrides: Partial<Task>): Task {
     projectId: null,
     tags: [],
     order: 0,
+    updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides
   }
 }
@@ -28,6 +29,7 @@ function makeSession(overrides: Partial<FocusSession>): FocusSession {
     taskId: null,
     startedAt: '2026-01-14T09:00:00.000Z',
     durationSeconds: 1500,
+    updatedAt: '2026-01-14T09:25:00.000Z',
     ...overrides
   }
 }
@@ -38,6 +40,7 @@ function makeProject(overrides: Partial<Project>): Project {
     name: 'Project',
     color: '#3555db',
     createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides
   }
 }

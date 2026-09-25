@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { idSchema, isoDateSchema, tagSchema } from './common'
+import { idSchema, isoDateSchema, tagSchema, updatedAtSchema } from './common'
 
 export const subtaskSchema = z.object({
   id: z.string().min(1).max(200),
@@ -44,7 +44,8 @@ export const taskSchema = z.object({
   /** Free-form, cross-cutting labels - distinct from (and orthogonal to) projects. */
   tags: z.array(tagSchema).max(20),
   /** manual sort position within whatever list it's shown in; lower sorts first */
-  order: z.number().finite()
+  order: z.number().finite(),
+  updatedAt: updatedAtSchema
 })
 export type Task = z.infer<typeof taskSchema>
 
@@ -63,7 +64,7 @@ export const newTaskSchema = taskSchema.pick({ title: true, dueDate: true }).ext
 )
 export type NewTask = z.infer<typeof newTaskSchema>
 
-export const taskUpdateSchema = taskSchema.omit({ id: true, createdAt: true }).partial()
+export const taskUpdateSchema = taskSchema.omit({ id: true, createdAt: true, updatedAt: true }).partial()
 export type TaskUpdate = z.infer<typeof taskUpdateSchema>
 
 /** Completes a recurring task and creates its next occurrence in one step. */
