@@ -1,0 +1,43 @@
+{
+  "name": "@ekagram/ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared React UI for Ekagram: screens, stores, hooks, i18n and assets, behind PlatformApi",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./src/index.ts",
+    "./src/i18n/index.ts"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles/*": "./src/styles/*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
+  },
+  "dependencies": {
+    "@ekagram/contract": "*",
+    "@ekagram/core": "*",
+    "i18next": "^26.4.2",
+    "react-i18next": "^17.0.14",
+    "zustand": "^5.0.15"
+  },
+  "peerDependencies": {
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "typescript": "^5.7.3",
+    "vite": "^7.3.6",
+    "vitest": "^4.1.10"
+  }
+}

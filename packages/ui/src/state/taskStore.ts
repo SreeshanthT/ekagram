@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { NewTask, Task, TaskUpdate } from '@ekagram/contract'
-import { platform } from '../adapters/electronAdapter'
+import { platform } from '../platform'
 import { isRecurrenceFinished, nextRecurrenceDate, todayIso } from '@ekagram/core'
 import { useToastStore } from './toastStore'
 import { i18n } from '../i18n'

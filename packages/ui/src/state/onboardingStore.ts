@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { platform } from '../adapters/electronAdapter'
+import { platform } from '../platform'
 
 interface OnboardingStore {
   // Defaults true (not false) so an existing user never sees the walkthrough flash on screen

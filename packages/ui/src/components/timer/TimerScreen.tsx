@@ -4,7 +4,7 @@ import { useTimerStore } from '../../state/timerStore'
 import { useSettingsStore } from '../../state/settingsStore'
 import { useTaskStore } from '../../state/taskStore'
 import { useSessionStore } from '../../state/sessionStore'
-import { platform } from '../../adapters/electronAdapter'
+import { platform } from '../../platform'
 import { DIAL_BACKGROUND_URLS } from '../../assets/backgrounds'
 import { groupTasksByDate, isToday } from '@ekagram/core'
 import { TimerDial } from './TimerDial'
@@ -138,7 +138,7 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
           />
 
           <QuickActionsRow
-            onFullscreen={() => platform.windows.openFocus()}
+            onFullscreen={platform.capabilities.windows ? () => platform.windows.openFocus() : undefined}
             onTimerMode={() => setTimerModeOpen(true)}
             whiteNoiseOn={settings.ambientSound === 'white-noise'}
             onToggleWhiteNoise={() =>

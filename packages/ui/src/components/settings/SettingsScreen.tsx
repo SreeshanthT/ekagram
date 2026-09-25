@@ -4,7 +4,7 @@ import type { DialBackground, ExportFormat, Settings } from '@ekagram/contract'
 import { SETTINGS_LIMITS } from '@ekagram/contract/constants'
 import { useSettingsStore } from '../../state/settingsStore'
 import { DIAL_BACKGROUND_URLS } from '../../assets/backgrounds'
-import { platform } from '../../adapters/electronAdapter'
+import { platform } from '../../platform'
 import { Select } from '../shared/Select'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { Button } from '../shared/Button'
@@ -289,35 +289,39 @@ export function SettingsScreen() {
         </label>
       </section>
 
-      <section className="settings-section">
-        <h2>{t('settings.data')}</h2>
-        <p className="settings-data-hint">{t('settings.dataHint')}</p>
+      {platform.capabilities.fileBackup && (
+        <section className="settings-section">
+          <h2>{t('settings.data')}</h2>
+          <p className="settings-data-hint">{t('settings.dataHint')}</p>
 
-        <div className="settings-data-actions">
-          <Button variant="secondary" onClick={handleBackup}>
-            {t('settings.backupData')}
-          </Button>
-          <Button variant="secondary" onClick={() => setConfirmingRestore(true)} disabled={restoring}>
-            {restoring ? t('settings.restoring') : t('settings.restoreData')}
-          </Button>
-        </div>
+          <div className="settings-data-actions">
+            <Button variant="secondary" onClick={handleBackup}>
+              {t('settings.backupData')}
+            </Button>
+            <Button variant="secondary" onClick={() => setConfirmingRestore(true)} disabled={restoring}>
+              {restoring ? t('settings.restoring') : t('settings.restoreData')}
+            </Button>
+          </div>
 
-        {backupStatus && <p className="settings-data-status">{backupStatus}</p>}
-      </section>
+          {backupStatus && <p className="settings-data-status">{backupStatus}</p>}
+        </section>
+      )}
 
-      <section className="settings-section">
-        <h2>{t('settings.export')}</h2>
-        <p className="settings-data-hint">{t('settings.exportHint')}</p>
+      {platform.capabilities.dataExport && (
+        <section className="settings-section">
+          <h2>{t('settings.export')}</h2>
+          <p className="settings-data-hint">{t('settings.exportHint')}</p>
 
-        <div className="settings-data-actions">
-          <Select value={exportFormat} options={EXPORT_FORMAT_OPTIONS} onChange={setExportFormat} />
-          <Button variant="secondary" onClick={handleExport} disabled={exporting}>
-            {exporting ? t('settings.exporting') : t('settings.exportData')}
-          </Button>
-        </div>
+          <div className="settings-data-actions">
+            <Select value={exportFormat} options={EXPORT_FORMAT_OPTIONS} onChange={setExportFormat} />
+            <Button variant="secondary" onClick={handleExport} disabled={exporting}>
+              {exporting ? t('settings.exporting') : t('settings.exportData')}
+            </Button>
+          </div>
 
-        {exportStatus && <p className="settings-data-status">{exportStatus}</p>}
-      </section>
+          {exportStatus && <p className="settings-data-status">{exportStatus}</p>}
+        </section>
+      )}
 
       {confirmingRestore && (
         <ConfirmDialog

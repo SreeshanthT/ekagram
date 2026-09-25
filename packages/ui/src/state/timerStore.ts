@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { SessionCompleteEvent, TimerState } from '@ekagram/contract'
-import { platform } from '../adapters/electronAdapter'
+import { platform } from '../platform'
 import { useTaskStore } from './taskStore'
 import { useSessionStore } from './sessionStore'
 import { useToastStore } from './toastStore'

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Settings } from '@ekagram/contract'
 import { DEFAULT_SETTINGS } from '@ekagram/contract/constants'
-import { platform } from '../adapters/electronAdapter'
+import { platform } from '../platform'
 import { useToastStore } from './toastStore'
 import { i18n } from '../i18n'
 

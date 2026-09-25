@@ -16,11 +16,27 @@ import type {
 } from '@ekagram/contract'
 
 /**
- * The only surface renderer components/hooks are allowed to talk to for
- * platform access. Swapping `electronAdapter` for a future `webAdapter`
- * (same shape, backed by REST calls) is the entire Phase-2 web app port.
+ * Features that only some platforms offer. The UI hides (or swaps out) the controls for anything
+ * a platform reports as unavailable, so adapters never need to fake them.
+ */
+export interface PlatformCapabilities {
+  /** Separate always-on-top mini and focus windows (`windows.*`). */
+  windows: boolean
+  /** OS-wide keyboard shortcuts for the timer, shown as hints next to its controls. */
+  globalShortcuts: boolean
+  /** Backing up and restoring all data as a single file (`backup.*`). */
+  fileBackup: boolean
+  /** Exporting tasks and focus history as CSV/JSON (`dataExport.*`). */
+  dataExport: boolean
+}
+
+/**
+ * The only surface UI components, hooks and stores may use for platform access. Each app supplies
+ * an implementation once at startup via `configurePlatform` - Electron IPC on desktop, REST +
+ * IndexedDB on web.
  */
 export interface PlatformApi {
+  capabilities: PlatformCapabilities
   tasks: {
     getAll(): Promise<Task[]>
     create(input: NewTask): Promise<Task>
@@ -77,3 +93,21 @@ export interface PlatformApi {
     onSessionComplete(callback: (event: SessionCompleteEvent) => void): () => void
   }
 }
+
+let current: PlatformApi | null = null
+
+/** Registers the app's platform implementation. Call once, before rendering. */
+export function configurePlatform(api: PlatformApi): void {
+  current = api
+}
+
+/**
+ * The configured platform. Members are looked up on each access, so modules can import this at
+ * load time and the app can call `configurePlatform` afterwards (but before anything uses it).
+ */
+export const platform: PlatformApi = new Proxy({} as PlatformApi, {
+  get(_target, key) {
+    if (!current) throw new Error('configurePlatform() must be called before the UI uses the platform')
+    return current[key as keyof PlatformApi]
+  }
+})

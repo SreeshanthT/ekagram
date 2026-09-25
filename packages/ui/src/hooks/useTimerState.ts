@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { TimerState } from '@ekagram/contract'
-import { platform } from '../adapters/electronAdapter'
+import { platform } from '../platform'
 
 const idleState: TimerState = {
   status: 'idle',

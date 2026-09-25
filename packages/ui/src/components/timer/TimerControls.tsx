@@ -3,6 +3,7 @@ import type { TimerCountMode, TimerStatus } from '@ekagram/contract'
 import { PauseIcon, PlayIcon, ResetIcon, SkipIcon } from '../shared/icons'
 import { IconButton } from '../shared/IconButton'
 import { formatShortcut } from '../../utils/platform'
+import { platform } from '../../platform'
 
 interface TimerControlsProps {
   status: TimerStatus
@@ -14,9 +15,14 @@ interface TimerControlsProps {
   onReset: () => void
 }
 
-// Mirrors the accelerators registered in src/main/globalShortcuts.ts.
+// Mirrors the accelerators registered in apps/desktop/src/main/globalShortcuts.ts.
 const TOGGLE_SHORTCUT = formatShortcut('Ctrl+Alt+P')
 const SKIP_SHORTCUT = formatShortcut('Ctrl+Alt+S')
+
+/** "Label (Shortcut)" where the platform has global shortcuts, just the label elsewhere. */
+function withShortcut(label: string, shortcut: string): string {
+  return platform.capabilities.globalShortcuts ? `${label} (${shortcut})` : label
+}
 
 export function TimerControls({ status, mode, onStart, onPause, onResume, onSkip, onReset }: TimerControlsProps) {
   const { t } = useTranslation()
@@ -31,26 +37,30 @@ export function TimerControls({ status, mode, onStart, onPause, onResume, onSkip
       )}
 
       {status === 'idle' && (
-        <button className="timer-pill-btn" onClick={onStart} title={`${t('timer.startFocusing')} (${TOGGLE_SHORTCUT})`}>
+        <button
+          className="timer-pill-btn"
+          onClick={onStart}
+          title={withShortcut(t('timer.startFocusing'), TOGGLE_SHORTCUT)}
+        >
           <PlayIcon className="timer-pill-btn-icon" />
           {t('timer.startFocusing')}
         </button>
       )}
       {status === 'running' && (
-        <button className="timer-pill-btn" onClick={onPause} title={`${t('timer.pause')} (${TOGGLE_SHORTCUT})`}>
+        <button className="timer-pill-btn" onClick={onPause} title={withShortcut(t('timer.pause'), TOGGLE_SHORTCUT)}>
           <PauseIcon className="timer-pill-btn-icon" />
           {t('timer.pause')}
         </button>
       )}
       {status === 'paused' && (
-        <button className="timer-pill-btn" onClick={onResume} title={`${t('timer.resume')} (${TOGGLE_SHORTCUT})`}>
+        <button className="timer-pill-btn" onClick={onResume} title={withShortcut(t('timer.resume'), TOGGLE_SHORTCUT)}>
           <PlayIcon className="timer-pill-btn-icon" />
           {t('timer.resume')}
         </button>
       )}
 
       {status !== 'idle' && (
-        <IconButton label={skipLabel} title={`${skipLabel} (${SKIP_SHORTCUT})`} onClick={onSkip}>
+        <IconButton label={skipLabel} title={withShortcut(skipLabel, SKIP_SHORTCUT)} onClick={onSkip}>
           <SkipIcon />
         </IconButton>
       )}
