@@ -2,9 +2,9 @@
 
 A desktop Pomodoro timer and to-do list, built with Electron, React, and TypeScript. Tasks and focus sessions live in a local SQLite database — no account, no cloud, no tracking.
 
-[![CI](https://github.com/SreeshanthT/Pomodoro/actions/workflows/ci.yml/badge.svg)](https://github.com/SreeshanthT/Pomodoro/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/SreeshanthT/Pomodoro)](https://github.com/SreeshanthT/Pomodoro/releases/latest)
-[![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-blue)](https://github.com/SreeshanthT/Pomodoro/releases/latest)
+[![CI](https://github.com/SreeshanthT/ekagram/actions/workflows/ci.yml/badge.svg)](https://github.com/SreeshanthT/ekagram/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/SreeshanthT/ekagram)](https://github.com/SreeshanthT/ekagram/releases/latest)
+[![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-blue)](https://github.com/SreeshanthT/ekagram/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 ## Features
@@ -37,7 +37,7 @@ _Coming soon — contributions welcome! See [Contributing](#contributing) if you
 
 ## Installation
 
-Download the latest build for your platform from the [Releases page](https://github.com/SreeshanthT/Pomodoro/releases/latest):
+Download the latest build for your platform from the [Releases page](https://github.com/SreeshanthT/ekagram/releases/latest):
 
 - **Windows** — `ekagram-<version>-setup.exe` (NSIS installer)
 - **macOS** — `.dmg`
@@ -92,6 +92,10 @@ src/
 ├── renderer/      # React UI — timer, todo list, settings, mini widget, focus window
 └── shared/        # Types shared between main and renderer
 ```
+
+## Architecture
+
+Ekagram is expanding into a multi-platform product (web, Android, backend with sync). See the [platform architecture](docs/architecture/README.md) and the [architecture decision records](docs/adr/).
 
 ## Contributing
 

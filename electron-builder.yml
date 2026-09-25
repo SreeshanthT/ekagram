@@ -3,7 +3,7 @@ productName: Ekagram
 publish:
   provider: github
   owner: SreeshanthT
-  repo: Pomodoro
+  repo: ekagram
   releaseType: release
 directories:
   buildResources: build
