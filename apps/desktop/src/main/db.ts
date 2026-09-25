@@ -17,8 +17,15 @@ import type {
 import { DEFAULT_SETTINGS } from '@ekagram/contract'
 import { log } from './logger'
 
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS tasks (
+// Sync-ready storage (ADR 0004). Every synced row carries `updatedAt`, stamped on each write, and a
+// `deletedAt` tombstone instead of being removed, so a deletion can later be pushed to the server.
+// Reads never return tombstones. Tombstones older than TOMBSTONE_RETENTION_DAYS are purged at
+// startup. `kv` holds device-local state that is never synced (e.g. onboarding).
+
+// Table definitions shared by SCHEMA (new databases) and the migrations that rebuild tables, so a
+// migrated database ends up with exactly the same shape as a fresh one.
+const tasksTable = (name: string) => `
+CREATE TABLE IF NOT EXISTS ${name} (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   notes TEXT,
@@ -34,19 +41,48 @@ CREATE TABLE IF NOT EXISTS tasks (
   projectId TEXT,
   tags TEXT NOT NULL DEFAULT '[]',
   "order" INTEGER NOT NULL DEFAULT 0,
-  deleted INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS projects (
+  updatedAt TEXT NOT NULL,
+  deletedAt TEXT
+);`
+
+const projectsTable = (name: string) => `
+CREATE TABLE IF NOT EXISTS ${name} (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   color TEXT NOT NULL,
-  createdAt TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS sessions (
+  createdAt TEXT NOT NULL,
+  updatedAt TEXT NOT NULL,
+  deletedAt TEXT
+);`
+
+const sessionsTable = (name: string) => `
+CREATE TABLE IF NOT EXISTS ${name} (
   id TEXT PRIMARY KEY,
   taskId TEXT,
   startedAt TEXT NOT NULL,
-  durationSeconds INTEGER NOT NULL
+  durationSeconds INTEGER NOT NULL,
+  updatedAt TEXT NOT NULL,
+  deletedAt TEXT
+);`
+
+const SCHEMA = `
+${tasksTable('tasks')}
+${projectsTable('projects')}
+${sessionsTable('sessions')}
+CREATE TABLE IF NOT EXISTS saved_filters (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  tags TEXT NOT NULL,
+  createdAt TEXT NOT NULL,
+  updatedAt TEXT NOT NULL,
+  deletedAt TEXT
+);
+-- One row per changed setting (absent = default), so edits to different settings on different
+-- devices merge instead of overwriting each other.
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updatedAt TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS kv (
   key TEXT PRIMARY KEY,
@@ -54,7 +90,14 @@ CREATE TABLE IF NOT EXISTS kv (
 );
 `
 
+/** Tombstones are kept this long (for sync to pick up) before being purged for good. */
+const TOMBSTONE_RETENTION_DAYS = 30
+
 let db: DatabaseSync
+
+/** Ids soft-deleted during this run whose undo window is still open. In memory on purpose: an
+ *  undo window can't survive a restart, and a finished delete must stay deleted. */
+const undoableTaskIds = new Set<string>()
 
 interface TaskRow {
   id: string
@@ -72,7 +115,8 @@ interface TaskRow {
   projectId: string | null
   tags: string
   order: number
-  deleted: number
+  updatedAt: string
+  deletedAt: string | null
 }
 
 function rowToTask(row: TaskRow): Task {
@@ -91,12 +135,17 @@ function rowToTask(row: TaskRow): Task {
     recurrence: row.recurrence ? (JSON.parse(row.recurrence) as Task['recurrence']) : null,
     projectId: row.projectId,
     tags: JSON.parse(row.tags),
-    order: row.order
+    order: row.order,
+    updatedAt: row.updatedAt
   }
 }
 
 function getDbPath(): string {
   return join(app.getPath('userData'), 'data.sqlite')
+}
+
+function nowIso(): string {
+  return new Date().toISOString()
 }
 
 /** Runs fn inside BEGIN/COMMIT, rolling back if it throws, so a mid-operation crash can't leave partial writes. */
@@ -110,6 +159,16 @@ function runInTransaction<T>(fn: () => T): T {
     db.exec('ROLLBACK')
     throw err
   }
+}
+
+/** Replaces `table` with a copy in the latest shape: creates it under a temporary name, copies rows
+ *  with `select` (which must yield the new table's columns in order), then swaps it in. */
+function rebuildTable(table: string, create: (name: string) => string, select: string): void {
+  const temp = `${table}_rebuild`
+  db.exec(create(temp))
+  db.exec(`INSERT INTO ${temp} ${select}`)
+  db.exec(`DROP TABLE ${table}`)
+  db.exec(`ALTER TABLE ${temp} RENAME TO ${table}`)
 }
 
 interface Migration {
@@ -147,6 +206,58 @@ const MIGRATIONS: Migration[] = [
   {
     version: 3,
     migrate: () => db.exec("ALTER TABLE tasks ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'")
+  },
+  {
+    // #100: sync-ready shape. Tasks, projects and sessions gain updatedAt (seeded from createdAt /
+    // startedAt) and a deletedAt tombstone; the tasks `deleted` flag goes away. Rows still flagged
+    // deleted were mid-undo when the app last quit - startup used to purge those, so they aren't
+    // carried over. Saved filters and settings move out of their kv JSON blobs into tables with
+    // per-row timestamps; only settings that differ from the defaults are kept.
+    version: 4,
+    migrate: () => {
+      const now = nowIso()
+      rebuildTable(
+        'tasks',
+        tasksTable,
+        `SELECT id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros,
+                completedPomodoros, priority, subtasks, recurrence, projectId, tags, "order",
+                createdAt, NULL
+         FROM tasks WHERE deleted = 0`
+      )
+      rebuildTable('projects', projectsTable, 'SELECT id, name, color, createdAt, createdAt, NULL FROM projects')
+      rebuildTable(
+        'sessions',
+        sessionsTable,
+        'SELECT id, taskId, startedAt, durationSeconds, startedAt, NULL FROM sessions'
+      )
+
+      const readKv = (key: string): unknown => {
+        const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(key) as { value: string } | undefined
+        if (!row) return undefined
+        try {
+          return JSON.parse(row.value)
+        } catch {
+          log.warn(`Dropping unreadable kv entry "${key}" during migration`)
+          return undefined
+        }
+      }
+
+      const filters = readKv('savedFilters')
+      if (Array.isArray(filters)) {
+        const insert = db.prepare(
+          'INSERT OR IGNORE INTO saved_filters (id, name, tags, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)'
+        )
+        for (const f of filters as Partial<SavedFilter>[]) {
+          if (typeof f.id !== 'string' || typeof f.name !== 'string' || !Array.isArray(f.tags)) continue
+          insert.run(f.id, f.name, JSON.stringify(f.tags), now, now)
+        }
+      }
+
+      const settings = readKv('settings')
+      if (settings && typeof settings === 'object') writeChangedSettings(settings as Partial<Settings>, now)
+
+      db.prepare("DELETE FROM kv WHERE key IN ('savedFilters', 'settings')").run()
+    }
   }
 ]
 
@@ -192,11 +303,12 @@ function migrateFromLegacyJson(): void {
       sessions?: FocusSession[]
       projects?: Project[]
     }
+    const now = nowIso()
 
     runInTransaction(() => {
       const insertTask = db.prepare(
-        `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, tags, "order")
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, tags, "order", updatedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       for (const t of legacy.tasks ?? []) {
         insertTask.run(
@@ -214,27 +326,35 @@ function migrateFromLegacyJson(): void {
           normalizeLegacyRecurrence(t.recurrence),
           t.projectId ?? null,
           JSON.stringify(t.tags ?? []),
-          t.order ?? Date.now()
+          t.order ?? Date.now(),
+          t.createdAt ?? now
         )
       }
 
-      const insertProject = db.prepare('INSERT INTO projects (id, name, color, createdAt) VALUES (?, ?, ?, ?)')
-      for (const p of legacy.projects ?? []) insertProject.run(p.id, p.name, p.color, p.createdAt)
+      const insertProject = db.prepare(
+        'INSERT INTO projects (id, name, color, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)'
+      )
+      for (const p of legacy.projects ?? []) insertProject.run(p.id, p.name, p.color, p.createdAt, p.createdAt)
 
       const insertSession = db.prepare(
-        'INSERT INTO sessions (id, taskId, startedAt, durationSeconds) VALUES (?, ?, ?, ?)'
+        'INSERT INTO sessions (id, taskId, startedAt, durationSeconds, updatedAt) VALUES (?, ?, ?, ?, ?)'
       )
-      for (const s of legacy.sessions ?? []) insertSession.run(s.id, s.taskId, s.startedAt, s.durationSeconds)
-
-      if (legacy.settings) {
-        db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(
-          'settings',
-          JSON.stringify(legacy.settings)
-        )
+      for (const s of legacy.sessions ?? []) {
+        insertSession.run(s.id, s.taskId, s.startedAt, s.durationSeconds, s.startedAt)
       }
+
+      if (legacy.settings) writeChangedSettings(legacy.settings, now)
     })
   } catch (err) {
     log.error('Failed to migrate legacy db.json into SQLite', err)
+  }
+}
+
+/** Hard-deletes tombstones older than the retention window. */
+function purgeExpiredTombstones(): void {
+  const cutoff = new Date(Date.now() - TOMBSTONE_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString()
+  for (const table of ['tasks', 'projects', 'sessions', 'saved_filters']) {
+    db.prepare(`DELETE FROM ${table} WHERE deletedAt IS NOT NULL AND deletedAt < ?`).run(cutoff)
   }
 }
 
@@ -242,33 +362,26 @@ export async function initDb(): Promise<void> {
   const dbPath = getDbPath()
   const isNewDb = !existsSync(dbPath)
 
+  undoableTaskIds.clear()
   db = new DatabaseSync(dbPath)
   db.exec(SCHEMA)
   runMigrations(isNewDb)
-
-  // Any row still marked deleted at startup is from an undo window that never got to finish
-  // (e.g. the app quit within it) — undo can't survive a restart anyway, so purge it now
-  // rather than leaving it soft-deleted forever.
-  db.exec('DELETE FROM tasks WHERE deleted = 1')
+  purgeExpiredTombstones()
 
   if (isNewDb) migrateFromLegacyJson()
-
-  const settingsRow = db.prepare('SELECT value FROM kv WHERE key = ?').get('settings') as { value: string } | undefined
-  const saved = settingsRow ? (JSON.parse(settingsRow.value) as Partial<Settings>) : {}
-  // rebuilding from DEFAULT_SETTINGS' own keys merges in new fields and drops stale ones no longer part of Settings
-  const merged = Object.fromEntries(
-    (Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]).map((key) => [key, saved[key] ?? DEFAULT_SETTINGS[key]])
-  ) as unknown as Settings
-  db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run('settings', JSON.stringify(merged))
 }
 
 export function getTasks(): Task[] {
-  const rows = db.prepare('SELECT * FROM tasks WHERE deleted = 0').all() as unknown as TaskRow[]
+  const rows = db.prepare('SELECT * FROM tasks WHERE deletedAt IS NULL').all() as unknown as TaskRow[]
   return rows.map(rowToTask)
 }
 
+function getTaskRow(id: string): TaskRow | undefined {
+  return db.prepare('SELECT * FROM tasks WHERE id = ? AND deletedAt IS NULL').get(id) as unknown as TaskRow | undefined
+}
+
 function insertTaskRow(input: NewTask): Task {
-  const now = new Date().toISOString()
+  const now = nowIso()
   const task: Task = {
     id: randomUUID(),
     title: input.title,
@@ -284,11 +397,12 @@ function insertTaskRow(input: NewTask): Task {
     recurrence: input.recurrence ?? null,
     projectId: input.projectId ?? null,
     tags: input.tags ?? [],
-    order: Date.now()
+    order: Date.now(),
+    updatedAt: now
   }
   db.prepare(
-    `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, tags, "order")
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, tags, "order", updatedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     task.id,
     task.title,
@@ -304,7 +418,8 @@ function insertTaskRow(input: NewTask): Task {
     task.recurrence ? JSON.stringify(task.recurrence) : null,
     task.projectId,
     JSON.stringify(task.tags),
-    task.order
+    task.order,
+    task.updatedAt
   )
   return task
 }
@@ -324,12 +439,15 @@ export async function completeRecurringTask(
   completedAt: string,
   nextOccurrence: NewTask
 ): Promise<CompleteRecurringResult | null> {
-  const existing = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow | undefined
-  if (!existing) return null
+  if (!getTaskRow(id)) return null
 
   return runInTransaction(() => {
-    db.prepare('UPDATE tasks SET completed = 1, completedAt = ? WHERE id = ?').run(completedAt, id)
-    const completedRow = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow
+    db.prepare('UPDATE tasks SET completed = 1, completedAt = ?, updatedAt = ? WHERE id = ?').run(
+      completedAt,
+      nowIso(),
+      id
+    )
+    const completedRow = getTaskRow(id)!
     const nextTask = insertTaskRow(nextOccurrence)
     return { completedTask: rowToTask(completedRow), nextTask }
   })
@@ -354,8 +472,7 @@ const ALLOWED_TASK_COLUMNS = new Set<keyof TaskUpdate>([
 ])
 
 export async function updateTask(id: string, updates: TaskUpdate): Promise<Task | null> {
-  const existing = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow | undefined
-  if (!existing) return null
+  if (!getTaskRow(id)) return null
 
   const sets: string[] = []
   const values: unknown[] = []
@@ -370,112 +487,156 @@ export async function updateTask(id: string, updates: TaskUpdate): Promise<Task 
   }
 
   if (sets.length > 0) {
-    values.push(id)
+    sets.push('updatedAt = ?')
+    values.push(nowIso(), id)
     db.prepare(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`).run(...(values as (string | number | null)[]))
   }
 
-  const updated = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow
-  return rowToTask(updated)
+  return rowToTask(getTaskRow(id)!)
 }
 
-/** Marks a task deleted without removing its row, so undo can restore it (same id, same completedPomodoros,
- *  and any FocusSession rows that reference it stay valid). Permanent removal is `deleteTask`. */
+/** Deletes a task (as a tombstone) while keeping it restorable by `restoreTask` for the rest of this
+ *  run - same id, same completedPomodoros, and any FocusSession rows that reference it stay valid. */
 export async function softDeleteTask(id: string): Promise<void> {
-  db.prepare('UPDATE tasks SET deleted = 1 WHERE id = ?').run(id)
+  const now = nowIso()
+  const { changes } = db
+    .prepare('UPDATE tasks SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL')
+    .run(now, now, id)
+  if (changes > 0) undoableTaskIds.add(id)
 }
 
-/** Reverses `softDeleteTask`. Returns the restored task, or null if the task no longer exists. */
+/** Reverses `softDeleteTask` while its undo window is open. Returns the restored task, or null if
+ *  the task doesn't exist or its delete is final. */
 export async function restoreTask(id: string): Promise<Task | null> {
-  db.prepare('UPDATE tasks SET deleted = 0 WHERE id = ?').run(id)
-  const row = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow | undefined
+  if (!undoableTaskIds.delete(id)) return null
+  db.prepare('UPDATE tasks SET deletedAt = NULL, updatedAt = ? WHERE id = ?').run(nowIso(), id)
+  const row = getTaskRow(id)
   return row ? rowToTask(row) : null
 }
 
-/** Permanently removes a task row. Used for real (non-undoable) deletes and to purge soft-deleted tasks once their undo window has passed. */
+/** Makes a delete final: closes any open undo window and leaves the task as a tombstone. Used for
+ *  non-undoable deletes and once a soft delete's undo window has passed. */
 export async function deleteTask(id: string): Promise<void> {
-  db.prepare('DELETE FROM tasks WHERE id = ?').run(id)
+  undoableTaskIds.delete(id)
+  const now = nowIso()
+  db.prepare('UPDATE tasks SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL').run(now, now, id)
 }
 
 export async function incrementCompletedPomodoro(id: string): Promise<Task | null> {
-  db.prepare('UPDATE tasks SET completedPomodoros = completedPomodoros + 1 WHERE id = ?').run(id)
-  const row = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow | undefined
+  db.prepare(
+    'UPDATE tasks SET completedPomodoros = completedPomodoros + 1, updatedAt = ? WHERE id = ? AND deletedAt IS NULL'
+  ).run(nowIso(), id)
+  const row = getTaskRow(id)
   return row ? rowToTask(row) : null
 }
 
+type SettingKey = keyof Settings
+const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as SettingKey[]
+
+/** Stores each known setting that differs from its current stored value (or, if absent, from the
+ *  default), stamping only those rows. Unknown keys are ignored; a setting set back to its default
+ *  is kept as an explicit row so the change syncs. */
+function writeChangedSettings(input: Partial<Settings>, now: string): void {
+  const stored = readStoredSettings()
+  const upsert = db.prepare('INSERT OR REPLACE INTO settings (key, value, updatedAt) VALUES (?, ?, ?)')
+  for (const key of SETTING_KEYS) {
+    if (input[key] === undefined) continue
+    const current = key in stored ? stored[key] : DEFAULT_SETTINGS[key]
+    if (JSON.stringify(input[key]) === JSON.stringify(current)) continue
+    upsert.run(key, JSON.stringify(input[key]), now)
+  }
+}
+
+function readStoredSettings(): Partial<Settings> {
+  const rows = db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[]
+  const known = new Set<string>(SETTING_KEYS)
+  return Object.fromEntries(rows.filter((r) => known.has(r.key)).map((r) => [r.key, JSON.parse(r.value)]))
+}
+
+/** Stored settings over the defaults - new settings pick up their default, and keys no longer part
+ *  of Settings are ignored. */
 export function getSettings(): Settings {
-  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get('settings') as { value: string }
-  return JSON.parse(row.value)
+  return { ...DEFAULT_SETTINGS, ...readStoredSettings() }
 }
 
 export async function saveSettings(settings: Settings): Promise<Settings> {
-  db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run('settings', JSON.stringify(settings))
-  return settings
+  runInTransaction(() => writeChangedSettings(settings, nowIso()))
+  return getSettings()
 }
 
 export function getSessions(): FocusSession[] {
-  return db.prepare('SELECT * FROM sessions').all() as unknown as FocusSession[]
+  return db
+    .prepare('SELECT id, taskId, startedAt, durationSeconds, updatedAt FROM sessions WHERE deletedAt IS NULL')
+    .all() as unknown as FocusSession[]
 }
 
-export async function addFocusSession(input: Omit<FocusSession, 'id'>): Promise<FocusSession> {
-  const session: FocusSession = { id: randomUUID(), ...input }
-  db.prepare('INSERT INTO sessions (id, taskId, startedAt, durationSeconds) VALUES (?, ?, ?, ?)').run(
+export async function addFocusSession(input: Omit<FocusSession, 'id' | 'updatedAt'>): Promise<FocusSession> {
+  const session: FocusSession = { id: randomUUID(), ...input, updatedAt: nowIso() }
+  db.prepare('INSERT INTO sessions (id, taskId, startedAt, durationSeconds, updatedAt) VALUES (?, ?, ?, ?, ?)').run(
     session.id,
     session.taskId,
     session.startedAt,
-    session.durationSeconds
+    session.durationSeconds,
+    session.updatedAt
   )
   return session
 }
 
 export function getProjects(): Project[] {
-  return db.prepare('SELECT * FROM projects').all() as unknown as Project[]
+  return db
+    .prepare('SELECT id, name, color, createdAt, updatedAt FROM projects WHERE deletedAt IS NULL')
+    .all() as unknown as Project[]
 }
 
 export async function createProject(input: NewProject): Promise<Project> {
-  const project: Project = {
-    id: randomUUID(),
-    name: input.name,
-    color: input.color,
-    createdAt: new Date().toISOString()
-  }
-  db.prepare('INSERT INTO projects (id, name, color, createdAt) VALUES (?, ?, ?, ?)').run(
+  const now = nowIso()
+  const project: Project = { id: randomUUID(), name: input.name, color: input.color, createdAt: now, updatedAt: now }
+  db.prepare('INSERT INTO projects (id, name, color, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)').run(
     project.id,
     project.name,
     project.color,
-    project.createdAt
+    project.createdAt,
+    project.updatedAt
   )
   return project
 }
 
+/** Tombstones the project and unlinks every task (including deleted ones) that referenced it. */
 export async function deleteProject(id: string): Promise<void> {
+  const now = nowIso()
   runInTransaction(() => {
-    db.prepare('DELETE FROM projects WHERE id = ?').run(id)
-    db.prepare('UPDATE tasks SET projectId = NULL WHERE projectId = ?').run(id)
+    db.prepare('UPDATE projects SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL').run(now, now, id)
+    db.prepare('UPDATE tasks SET projectId = NULL, updatedAt = ? WHERE projectId = ?').run(now, id)
   })
 }
 
-const SAVED_FILTERS_KV_KEY = 'savedFilters'
-
-/** Saved filters are a small, user-curated list, so - like settings - they live as a single JSON
- *  blob under the kv table rather than getting their own table. */
 export function getSavedFilters(): SavedFilter[] {
-  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(SAVED_FILTERS_KV_KEY) as
-    { value: string } | undefined
-  return row ? (JSON.parse(row.value) as SavedFilter[]) : []
-}
-
-function saveSavedFilters(filters: SavedFilter[]): void {
-  db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SAVED_FILTERS_KV_KEY, JSON.stringify(filters))
+  const rows = db
+    .prepare('SELECT id, name, tags, updatedAt FROM saved_filters WHERE deletedAt IS NULL ORDER BY rowid')
+    .all() as { id: string; name: string; tags: string; updatedAt: string }[]
+  return rows.map((r) => ({ id: r.id, name: r.name, tags: JSON.parse(r.tags), updatedAt: r.updatedAt }))
 }
 
 export async function createSavedFilter(input: NewSavedFilter): Promise<SavedFilter> {
-  const filter: SavedFilter = { id: randomUUID(), name: input.name, tags: input.tags }
-  saveSavedFilters([...getSavedFilters(), filter])
+  const now = nowIso()
+  const filter: SavedFilter = { id: randomUUID(), name: input.name, tags: input.tags, updatedAt: now }
+  db.prepare('INSERT INTO saved_filters (id, name, tags, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)').run(
+    filter.id,
+    filter.name,
+    JSON.stringify(filter.tags),
+    now,
+    now
+  )
   return filter
 }
 
 export async function deleteSavedFilter(id: string): Promise<void> {
-  saveSavedFilters(getSavedFilters().filter((f) => f.id !== id))
+  const now = nowIso()
+  db.prepare('UPDATE saved_filters SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL').run(
+    now,
+    now,
+    id
+  )
 }
 
 const ONBOARDING_KV_KEY = 'onboardingCompleted'
@@ -497,6 +658,8 @@ export function backupDatabaseTo(destPath: string): void {
   db.exec(`VACUUM INTO '${escaped}'`)
 }
 
+// The tables every Ekagram database has had since the first SQLite release. Newer tables are
+// deliberately not required: restoring a backup relaunches the app, and initDb migrates it forward.
 const REQUIRED_TABLES = ['tasks', 'projects', 'sessions', 'kv']
 
 /** Opens candidatePath read-only and checks it has the tables this app expects, without touching the live db. */

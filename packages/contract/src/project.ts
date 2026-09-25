@@ -1,11 +1,12 @@
 import { z } from 'zod'
-import { hexColorSchema, idSchema, tagSchema } from './common'
+import { hexColorSchema, idSchema, tagSchema, updatedAtSchema } from './common'
 
 export const projectSchema = z.object({
   id: idSchema,
   name: z.string().trim().min(1).max(200),
   color: hexColorSchema,
-  createdAt: z.string()
+  createdAt: z.string(),
+  updatedAt: updatedAtSchema
 })
 export type Project = z.infer<typeof projectSchema>
 
@@ -16,7 +17,8 @@ export type NewProject = z.infer<typeof newProjectSchema>
 export const savedFilterSchema = z.object({
   id: idSchema,
   name: z.string().trim().min(1).max(100),
-  tags: z.array(tagSchema).min(1).max(20)
+  tags: z.array(tagSchema).min(1).max(20),
+  updatedAt: updatedAtSchema
 })
 export type SavedFilter = z.infer<typeof savedFilterSchema>
 

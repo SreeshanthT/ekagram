@@ -21,7 +21,13 @@ const broadcast = vi.fn()
 vi.mock('../windowManager', () => ({ broadcast }))
 
 function makeFilter(overrides: Partial<SavedFilter> = {}): SavedFilter {
-  return { id: 'f1', name: 'Urgent work', tags: ['urgent', 'work'], ...overrides }
+  return {
+    id: 'f1',
+    name: 'Urgent work',
+    tags: ['urgent', 'work'],
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides
+  }
 }
 
 beforeEach(async () => {

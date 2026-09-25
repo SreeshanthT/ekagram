@@ -8,61 +8,71 @@
         "id": "2025-09-03T09:00:00",
         "taskId": null,
         "startedAt": "2025-09-03T09:00:00",
-        "durationSeconds": 1200
+        "durationSeconds": 1200,
+        "updatedAt": "2025-09-03T09:00:00"
       },
       {
         "id": "2025-12-30T22:30:00",
         "taskId": null,
         "startedAt": "2025-12-30T22:30:00",
-        "durationSeconds": 1500
+        "durationSeconds": 1500,
+        "updatedAt": "2025-12-30T22:30:00"
       },
       {
         "id": "2026-01-01T08:00:00",
         "taskId": null,
         "startedAt": "2026-01-01T08:00:00",
-        "durationSeconds": 1500
+        "durationSeconds": 1500,
+        "updatedAt": "2026-01-01T08:00:00"
       },
       {
         "id": "2026-01-02T08:00:00",
         "taskId": null,
         "startedAt": "2026-01-02T08:00:00",
-        "durationSeconds": 1500
+        "durationSeconds": 1500,
+        "updatedAt": "2026-01-02T08:00:00"
       },
       {
         "id": "2026-01-03T08:00:00",
         "taskId": null,
         "startedAt": "2026-01-03T08:00:00",
-        "durationSeconds": 1500
+        "durationSeconds": 1500,
+        "updatedAt": "2026-01-03T08:00:00"
       },
       {
         "id": "2026-01-04T08:00:00",
         "taskId": null,
         "startedAt": "2026-01-04T08:00:00",
-        "durationSeconds": 900
+        "durationSeconds": 900,
+        "updatedAt": "2026-01-04T08:00:00"
       },
       {
         "id": "2026-01-12T07:15:00",
         "taskId": null,
         "startedAt": "2026-01-12T07:15:00",
-        "durationSeconds": 1500
+        "durationSeconds": 1500,
+        "updatedAt": "2026-01-12T07:15:00"
       },
       {
         "id": "2026-01-13T23:59:00",
         "taskId": null,
         "startedAt": "2026-01-13T23:59:00",
-        "durationSeconds": 600
+        "durationSeconds": 600,
+        "updatedAt": "2026-01-13T23:59:00"
       },
       {
         "id": "2026-01-14T00:01:00",
         "taskId": null,
         "startedAt": "2026-01-14T00:01:00",
-        "durationSeconds": 1500
+        "durationSeconds": 1500,
+        "updatedAt": "2026-01-14T00:01:00"
       },
       {
         "id": "2026-01-14T10:00:00",
         "taskId": null,
         "startedAt": "2026-01-14T10:00:00",
-        "durationSeconds": 3000
+        "durationSeconds": 3000,
+        "updatedAt": "2026-01-14T10:00:00"
       }
     ],
     "tasks": [
@@ -80,7 +90,8 @@
         "recurrence": null,
         "projectId": "p1",
         "tags": [],
-        "order": 0
+        "order": 0,
+        "updatedAt": "2026-01-01T09:00:00"
       },
       {
         "id": "b",
@@ -96,7 +107,8 @@
         "recurrence": null,
         "projectId": "p1",
         "tags": [],
-        "order": 0
+        "order": 0,
+        "updatedAt": "2026-01-01T09:00:00"
       },
       {
         "id": "c",
@@ -112,7 +124,8 @@
         "recurrence": null,
         "projectId": "p2",
         "tags": [],
-        "order": 0
+        "order": 0,
+        "updatedAt": "2026-01-01T09:00:00"
       },
       {
         "id": "d",
@@ -128,7 +141,8 @@
         "recurrence": null,
         "projectId": "deleted",
         "tags": [],
-        "order": 0
+        "order": 0,
+        "updatedAt": "2026-01-01T09:00:00"
       },
       {
         "id": "e",
@@ -144,7 +158,8 @@
         "recurrence": null,
         "projectId": null,
         "tags": [],
-        "order": 0
+        "order": 0,
+        "updatedAt": "2026-01-01T09:00:00"
       }
     ],
     "projects": [
@@ -152,13 +167,15 @@
         "id": "p1",
         "name": "Work",
         "color": "#1e90ff",
-        "createdAt": "2026-01-01T09:00:00"
+        "createdAt": "2026-01-01T09:00:00",
+        "updatedAt": "2026-01-01T09:00:00"
       },
       {
         "id": "p2",
         "name": "Study",
         "color": "#32cd32",
-        "createdAt": "2026-01-01T09:00:00"
+        "createdAt": "2026-01-01T09:00:00",
+        "updatedAt": "2026-01-01T09:00:00"
       }
     ],
     "bucketTotals": [

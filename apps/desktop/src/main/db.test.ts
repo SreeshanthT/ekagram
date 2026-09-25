@@ -10,6 +10,7 @@ vi.mock('electron', () => ({
 
 import { app } from 'electron'
 import * as db from './db'
+import { DEFAULT_SETTINGS } from '@ekagram/contract'
 
 let tempDirs: string[] = []
 
@@ -307,7 +308,8 @@ describe('schema migration', () => {
     const columns = (raw.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).map((c) => c.name)
     const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number }
     raw.close()
-    expect(columns).toContain('deleted')
+    expect(columns).toEqual(expect.arrayContaining(['updatedAt', 'deletedAt']))
+    expect(columns).not.toContain('deleted')
     expect(version).toBeGreaterThan(0)
   })
 
@@ -383,19 +385,22 @@ describe('schema migration', () => {
     expect(columns).toContain('tags')
   })
 
-  it('purges any row left mid soft-delete by a previous run (undo window can not survive a restart)', async () => {
+  it('finalizes a delete left mid-undo by a previous run: the tombstone stays, but undo can not survive a restart', async () => {
     const task = await db.createTask({ title: 'A', dueDate: '2026-01-01' })
     await db.softDeleteTask(task.id)
 
     // Simulate an app restart against the same db file: re-run initDb without wiping the directory.
+    db.closeDb()
     await db.initDb()
 
+    expect(db.getTasks()).toHaveLength(0)
+    expect(await db.restoreTask(task.id)).toBeNull()
     const raw = new DatabaseSync(join(vi.mocked(app.getPath).mock.results.at(-1)!.value, 'data.sqlite'), {
       readOnly: true
     })
-    const remaining = raw.prepare('SELECT COUNT(*) as c FROM tasks').get() as { c: number }
+    const row = raw.prepare('SELECT deletedAt FROM tasks WHERE id = ?').get(task.id) as { deletedAt: string | null }
     raw.close()
-    expect(remaining.c).toBe(0)
+    expect(row.deletedAt).toBeTruthy()
   })
 })
 
@@ -430,5 +435,292 @@ describe('backup validation', () => {
 
     expect(existsSync(snapshotPath)).toBe(true)
     expect(db.isValidBackupFile(snapshotPath)).toBe(true)
+  })
+})
+
+/** Column definitions per table, for comparing a migrated db's schema with a fresh one. */
+function schemaOf(dbPath: string): Record<string, unknown[]> {
+  const raw = new DatabaseSync(dbPath, { readOnly: true })
+  const tables = (
+    raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]
+  ).map((t) => t.name)
+  const schema = Object.fromEntries(tables.map((t) => [t, raw.prepare(`PRAGMA table_info(${t})`).all()]))
+  raw.close()
+  return schema
+}
+
+function currentDbPath(): string {
+  return join(vi.mocked(app.getPath).mock.results.at(-1)!.value, 'data.sqlite')
+}
+
+/** A database as the app left it at schema version 3 (before #100). */
+function createV3Database(dbPath: string): void {
+  const legacy = new DatabaseSync(dbPath)
+  legacy.exec(`
+    CREATE TABLE tasks (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT, dueDate TEXT NOT NULL,
+      completed INTEGER NOT NULL DEFAULT 0, createdAt TEXT NOT NULL, completedAt TEXT,
+      estimatedPomodoros INTEGER NOT NULL DEFAULT 1, completedPomodoros INTEGER NOT NULL DEFAULT 0,
+      priority INTEGER NOT NULL DEFAULT 0, subtasks TEXT NOT NULL DEFAULT '[]',
+      recurrence TEXT, projectId TEXT, "order" INTEGER NOT NULL DEFAULT 0,
+      deleted INTEGER NOT NULL DEFAULT 0, tags TEXT NOT NULL DEFAULT '[]'
+    );
+    CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL, createdAt TEXT NOT NULL);
+    CREATE TABLE sessions (id TEXT PRIMARY KEY, taskId TEXT, startedAt TEXT NOT NULL, durationSeconds INTEGER NOT NULL);
+    CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    PRAGMA user_version = 3;
+  `)
+  const insertTask = legacy.prepare(
+    `INSERT INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros, completedPomodoros, priority, subtasks, recurrence, projectId, "order", deleted, tags)
+     VALUES (?, ?, ?, '2026-01-14', ?, ?, ?, 3, 2, 1, ?, ?, 'p1', 7, ?, ?)`
+  )
+  insertTask.run(
+    'kept',
+    'Write report',
+    'some notes',
+    1,
+    '2026-01-01T08:00:00.000Z',
+    '2026-01-02T09:00:00.000Z',
+    JSON.stringify([{ id: 's1', title: 'Outline', completed: true }]),
+    JSON.stringify({ type: 'custom', intervalDays: 3 }),
+    0,
+    JSON.stringify(['work'])
+  )
+  insertTask.run(
+    'mid-undo',
+    'Deleted just before quitting',
+    null,
+    0,
+    '2026-01-01T08:00:00.000Z',
+    null,
+    '[]',
+    null,
+    1,
+    '[]'
+  )
+  legacy.prepare("INSERT INTO projects VALUES ('p1', 'Work', '#1e90ff', '2025-12-01T00:00:00.000Z')").run()
+  legacy.prepare("INSERT INTO sessions VALUES ('sess1', 'kept', '2026-01-02T08:30:00.000Z', 1500)").run()
+  const kv = legacy.prepare('INSERT INTO kv (key, value) VALUES (?, ?)')
+  kv.run(
+    'savedFilters',
+    JSON.stringify([
+      { id: 'f1', name: 'Urgent', tags: ['urgent'] },
+      { id: 'f2', name: 'Work', tags: ['work', 'deep'] }
+    ])
+  )
+  // A saved settings blob: two changed values, the rest equal to the defaults, plus a key from an
+  // older release that no longer exists.
+  kv.run(
+    'settings',
+    JSON.stringify({ ...DEFAULT_SETTINGS, workDurationMin: 50, dialBackground: 'ocean', legacyKey: 1 })
+  )
+  kv.run('onboardingCompleted', 'true')
+  legacy.close()
+}
+
+describe('sync-ready schema (#100)', () => {
+  it('migrates a v3 database without losing data, into exactly the fresh schema', async () => {
+    const freshPath = currentDbPath()
+    db.closeDb()
+    const dbPath = join(useTempUserDataDir(), 'data.sqlite')
+    createV3Database(dbPath)
+
+    await db.initDb()
+
+    expect(db.getTasks()).toEqual([
+      {
+        id: 'kept',
+        title: 'Write report',
+        notes: 'some notes',
+        dueDate: '2026-01-14',
+        completed: true,
+        createdAt: '2026-01-01T08:00:00.000Z',
+        completedAt: '2026-01-02T09:00:00.000Z',
+        estimatedPomodoros: 3,
+        completedPomodoros: 2,
+        priority: true,
+        subtasks: [{ id: 's1', title: 'Outline', completed: true }],
+        recurrence: { type: 'custom', intervalDays: 3 },
+        projectId: 'p1',
+        tags: ['work'],
+        order: 7,
+        updatedAt: '2026-01-01T08:00:00.000Z'
+      }
+    ])
+    expect(db.getProjects()).toEqual([
+      {
+        id: 'p1',
+        name: 'Work',
+        color: '#1e90ff',
+        createdAt: '2025-12-01T00:00:00.000Z',
+        updatedAt: '2025-12-01T00:00:00.000Z'
+      }
+    ])
+    expect(db.getSessions()).toEqual([
+      {
+        id: 'sess1',
+        taskId: 'kept',
+        startedAt: '2026-01-02T08:30:00.000Z',
+        durationSeconds: 1500,
+        updatedAt: '2026-01-02T08:30:00.000Z'
+      }
+    ])
+    expect(db.getSavedFilters().map(({ id, name, tags }) => ({ id, name, tags }))).toEqual([
+      { id: 'f1', name: 'Urgent', tags: ['urgent'] },
+      { id: 'f2', name: 'Work', tags: ['work', 'deep'] }
+    ])
+    expect(db.getSettings()).toEqual({ ...DEFAULT_SETTINGS, workDurationMin: 50, dialBackground: 'ocean' })
+    expect(db.getOnboardingCompleted()).toBe(true)
+
+    // Only the two changed settings became rows; the kv blobs are gone; device-local kv stays.
+    const raw = new DatabaseSync(dbPath, { readOnly: true })
+    const settingKeys = (raw.prepare('SELECT key FROM settings ORDER BY key').all() as { key: string }[]).map(
+      (r) => r.key
+    )
+    const kvKeys = (raw.prepare('SELECT key FROM kv').all() as { key: string }[]).map((r) => r.key)
+    const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number }
+    raw.close()
+    expect(settingKeys).toEqual(['dialBackground', 'workDurationMin'])
+    expect(kvKeys).toEqual(['onboardingCompleted'])
+    expect(version).toBe(4)
+
+    expect(schemaOf(dbPath)).toEqual(schemaOf(freshPath))
+  })
+
+  it('stamps updatedAt on writes that change a task, and leaves it alone otherwise', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-03-01T10:00:00.000Z'))
+      const task = await db.createTask({ title: 'A', dueDate: '2026-03-01' })
+      expect(task.updatedAt).toBe('2026-03-01T10:00:00.000Z')
+
+      vi.setSystemTime(new Date('2026-03-01T11:00:00.000Z'))
+      expect((await db.updateTask(task.id, { title: 'B' }))?.updatedAt).toBe('2026-03-01T11:00:00.000Z')
+
+      vi.setSystemTime(new Date('2026-03-01T12:00:00.000Z'))
+      // Only disallowed columns: nothing is written, so nothing is stamped.
+      expect((await db.updateTask(task.id, { id: 'x' } as never))?.updatedAt).toBe('2026-03-01T11:00:00.000Z')
+      expect((await db.incrementCompletedPomodoro(task.id))?.updatedAt).toBe('2026-03-01T12:00:00.000Z')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps finished deletes as tombstones that reads, updates and undo all ignore', async () => {
+    const task = await db.createTask({ title: 'A', dueDate: '2026-01-01' })
+    await db.deleteTask(task.id)
+
+    expect(db.getTasks()).toHaveLength(0)
+    expect(await db.updateTask(task.id, { title: 'B' })).toBeNull()
+    expect(await db.incrementCompletedPomodoro(task.id)).toBeNull()
+    expect(await db.restoreTask(task.id)).toBeNull()
+
+    const raw = new DatabaseSync(currentDbPath(), { readOnly: true })
+    const row = raw.prepare('SELECT title, deletedAt FROM tasks WHERE id = ?').get(task.id) as {
+      title: string
+      deletedAt: string | null
+    }
+    raw.close()
+    expect(row.title).toBe('A')
+    expect(row.deletedAt).toBeTruthy()
+  })
+
+  it('tombstones projects and saved filters instead of removing them', async () => {
+    const project = await db.createProject({ name: 'Work', color: '#1e90ff' })
+    const task = await db.createTask({ title: 'A', dueDate: '2026-01-01', projectId: project.id })
+    const filter = await db.createSavedFilter({ name: 'Urgent', tags: ['urgent'] })
+
+    await db.deleteProject(project.id)
+    await db.deleteSavedFilter(filter.id)
+
+    expect(db.getProjects()).toEqual([])
+    expect(db.getSavedFilters()).toEqual([])
+    expect(db.getTasks().find((t) => t.id === task.id)?.projectId).toBeNull()
+
+    const raw = new DatabaseSync(currentDbPath(), { readOnly: true })
+    const tombstones = [
+      raw.prepare('SELECT deletedAt FROM projects WHERE id = ?').get(project.id),
+      raw.prepare('SELECT deletedAt FROM saved_filters WHERE id = ?').get(filter.id)
+    ] as { deletedAt: string | null }[]
+    raw.close()
+    expect(tombstones.every((t) => !!t.deletedAt)).toBe(true)
+  })
+
+  it('purges tombstones older than the retention window at startup, keeping newer ones', async () => {
+    const dbPath = currentDbPath()
+    const oldTask = await db.createTask({ title: 'old', dueDate: '2026-01-01' })
+    const recentTask = await db.createTask({ title: 'recent', dueDate: '2026-01-01' })
+    await db.deleteTask(oldTask.id)
+    await db.deleteTask(recentTask.id)
+    db.closeDb()
+
+    const raw = new DatabaseSync(dbPath)
+    const longAgo = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString()
+    raw.prepare('UPDATE tasks SET deletedAt = ? WHERE id = ?').run(longAgo, oldTask.id)
+    raw.close()
+
+    await db.initDb()
+
+    const check = new DatabaseSync(dbPath, { readOnly: true })
+    const ids = (check.prepare('SELECT id FROM tasks').all() as { id: string }[]).map((r) => r.id)
+    check.close()
+    expect(ids).toEqual([recentTask.id])
+  })
+
+  it('stores settings per key, stamping only the settings that actually changed', async () => {
+    const dbPath = currentDbPath()
+    const rows = () => {
+      const raw = new DatabaseSync(dbPath, { readOnly: true })
+      const result = raw.prepare('SELECT key, value, updatedAt FROM settings ORDER BY key').all() as {
+        key: string
+        value: string
+        updatedAt: string
+      }[]
+      raw.close()
+      return result
+    }
+    expect(rows()).toEqual([])
+
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-03-01T10:00:00.000Z'))
+      await db.saveSettings({ ...DEFAULT_SETTINGS, workDurationMin: 40 })
+      expect(rows()).toEqual([{ key: 'workDurationMin', value: '40', updatedAt: '2026-03-01T10:00:00.000Z' }])
+
+      vi.setSystemTime(new Date('2026-03-01T11:00:00.000Z'))
+      await db.saveSettings({ ...DEFAULT_SETTINGS, workDurationMin: 40, chimeVolume: 0.2 })
+      expect(rows()).toEqual([
+        { key: 'chimeVolume', value: '0.2', updatedAt: '2026-03-01T11:00:00.000Z' },
+        // Unchanged, so it keeps its original timestamp.
+        { key: 'workDurationMin', value: '40', updatedAt: '2026-03-01T10:00:00.000Z' }
+      ])
+
+      // Setting a value back to its default is still a change worth syncing, so it stays a row.
+      vi.setSystemTime(new Date('2026-03-01T12:00:00.000Z'))
+      await db.saveSettings({ ...DEFAULT_SETTINGS, chimeVolume: 0.2 })
+      expect(rows().find((r) => r.key === 'workDurationMin')).toEqual({
+        key: 'workDurationMin',
+        value: String(DEFAULT_SETTINGS.workDurationMin),
+        updatedAt: '2026-03-01T12:00:00.000Z'
+      })
+      expect(db.getSettings()).toEqual({ ...DEFAULT_SETTINGS, chimeVolume: 0.2 })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('accepts a pre-#100 backup file, which initDb then migrates after restore', async () => {
+    db.closeDb()
+    const dir = useTempUserDataDir()
+    const dbPath = join(dir, 'data.sqlite')
+    createV3Database(dbPath)
+    expect(db.isValidBackupFile(dbPath)).toBe(true)
+
+    await db.initDb()
+    expect(db.getTasks().map((t) => t.id)).toEqual(['kept'])
+
+    const snapshot = join(dir, 'snapshot.sqlite')
+    db.backupDatabaseTo(snapshot)
+    expect(db.isValidBackupFile(snapshot)).toBe(true)
   })
 })

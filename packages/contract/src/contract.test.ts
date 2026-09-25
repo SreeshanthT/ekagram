@@ -29,7 +29,8 @@ const validTask: Task = {
   recurrence: null,
   projectId: null,
   tags: [],
-  order: 0
+  order: 0,
+  updatedAt: '2026-09-25T10:00:00.000Z'
 }
 
 describe('common fields', () => {
@@ -76,11 +77,11 @@ describe('task schemas', () => {
     expect(recurrenceRuleSchema.safeParse({ type: 'yearly' }).success).toBe(false)
   })
 
-  it('treats every field of a task update as optional but never accepts id or createdAt', () => {
+  it('treats every field of a task update as optional but never accepts id, createdAt or updatedAt', () => {
     expect(taskUpdateSchema.parse({})).toEqual({})
     expect(taskUpdateSchema.parse({ completed: true })).toEqual({ completed: true })
     // Unknown keys are stripped rather than applied.
-    expect(taskUpdateSchema.parse({ id: 'other', createdAt: 'x', title: 'B' })).toEqual({ title: 'B' })
+    expect(taskUpdateSchema.parse({ id: 'other', createdAt: 'x', updatedAt: 'x', title: 'B' })).toEqual({ title: 'B' })
     expect(taskUpdateSchema.safeParse({ order: Number.POSITIVE_INFINITY }).success).toBe(false)
   })
 

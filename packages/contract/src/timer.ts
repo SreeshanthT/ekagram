@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { updatedAtSchema } from './common'
 
 export const sessionPhaseSchema = z.enum(['work', 'shortBreak', 'longBreak'])
 export type SessionPhase = z.infer<typeof sessionPhaseSchema>
@@ -37,6 +38,7 @@ export const focusSessionSchema = z.object({
   id: z.string(),
   taskId: z.string().nullable(),
   startedAt: z.string(),
-  durationSeconds: z.number().int().min(0)
+  durationSeconds: z.number().int().min(0),
+  updatedAt: updatedAtSchema
 })
 export type FocusSession = z.infer<typeof focusSessionSchema>
