@@ -31,8 +31,7 @@ npm run build
   - `src/main` — Electron main process: windows, the timer engine, SQLite persistence, IPC handlers.
   - `src/preload` — the context-bridge API exposed to the renderer.
   - `src/renderer` — the React UI (timer, todo list, settings, mini widget, focus window).
-  - `src/shared` — types shared between main and renderer.
-- `packages/` — shared workspace packages (arriving with the v0.7.0 milestone).
+- `packages/contract` — `@ekagram/contract`, the shared zod schemas and types every app and the API use. Change a data shape or limit here, never locally; see its [README](packages/contract/README.md).
 - `branding/` — logo sources shared by every app; `npm run build:icons -w apps/desktop` regenerates the desktop icons from it.
 
 Add a dependency to the workspace that uses it, e.g. `npm install <pkg> -w apps/desktop`; only repo-wide tooling (Prettier, Turborepo) belongs in the root `package.json`.

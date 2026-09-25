@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { DialBackground, ExportFormat, Settings } from '@shared/types'
+import type { DialBackground, ExportFormat, Settings } from '@ekagram/contract'
+import { SETTINGS_LIMITS } from '@ekagram/contract/constants'
 import { useSettingsStore } from '../../state/settingsStore'
 import { DIAL_BACKGROUND_URLS } from '../../assets/backgrounds'
 import { platform } from '../../adapters/electronAdapter'
@@ -165,30 +166,51 @@ export function SettingsScreen() {
             {t('settings.focusLabel')}
             <input
               type="number"
-              min={1}
-              max={180}
+              min={SETTINGS_LIMITS.workDurationMin.min}
+              max={SETTINGS_LIMITS.workDurationMin.max}
               value={draft.workDurationMin}
-              onChange={(e) => patch({ workDurationMin: Math.max(1, Number(e.target.value) || 1) })}
+              onChange={(e) =>
+                patch({
+                  workDurationMin: Math.max(
+                    SETTINGS_LIMITS.workDurationMin.min,
+                    Number(e.target.value) || SETTINGS_LIMITS.workDurationMin.min
+                  )
+                })
+              }
             />
           </label>
           <label>
             {t('settings.shortBreak')}
             <input
               type="number"
-              min={1}
-              max={60}
+              min={SETTINGS_LIMITS.shortBreakDurationMin.min}
+              max={SETTINGS_LIMITS.shortBreakDurationMin.max}
               value={draft.shortBreakDurationMin}
-              onChange={(e) => patch({ shortBreakDurationMin: Math.max(1, Number(e.target.value) || 1) })}
+              onChange={(e) =>
+                patch({
+                  shortBreakDurationMin: Math.max(
+                    SETTINGS_LIMITS.shortBreakDurationMin.min,
+                    Number(e.target.value) || SETTINGS_LIMITS.shortBreakDurationMin.min
+                  )
+                })
+              }
             />
           </label>
           <label>
             {t('settings.longBreak')}
             <input
               type="number"
-              min={1}
-              max={90}
+              min={SETTINGS_LIMITS.longBreakDurationMin.min}
+              max={SETTINGS_LIMITS.longBreakDurationMin.max}
               value={draft.longBreakDurationMin}
-              onChange={(e) => patch({ longBreakDurationMin: Math.max(1, Number(e.target.value) || 1) })}
+              onChange={(e) =>
+                patch({
+                  longBreakDurationMin: Math.max(
+                    SETTINGS_LIMITS.longBreakDurationMin.min,
+                    Number(e.target.value) || SETTINGS_LIMITS.longBreakDurationMin.min
+                  )
+                })
+              }
             />
           </label>
         </div>
@@ -197,10 +219,17 @@ export function SettingsScreen() {
           {t('settings.sessionsBeforeLongBreak')}
           <input
             type="number"
-            min={2}
-            max={12}
+            min={SETTINGS_LIMITS.sessionsBeforeLongBreak.min}
+            max={SETTINGS_LIMITS.sessionsBeforeLongBreak.max}
             value={draft.sessionsBeforeLongBreak}
-            onChange={(e) => patch({ sessionsBeforeLongBreak: Math.max(2, Number(e.target.value) || 2) })}
+            onChange={(e) =>
+              patch({
+                sessionsBeforeLongBreak: Math.max(
+                  SETTINGS_LIMITS.sessionsBeforeLongBreak.min,
+                  Number(e.target.value) || SETTINGS_LIMITS.sessionsBeforeLongBreak.min
+                )
+              })
+            }
           />
         </label>
       </section>
@@ -232,8 +261,8 @@ export function SettingsScreen() {
           {t('settings.ambientVolume')}
           <input
             type="range"
-            min={0}
-            max={1}
+            min={SETTINGS_LIMITS.volume.min}
+            max={SETTINGS_LIMITS.volume.max}
             step={0.05}
             value={draft.ambientVolume}
             style={{ ['--range-progress' as string]: `${draft.ambientVolume * 100}%` }}
@@ -250,8 +279,8 @@ export function SettingsScreen() {
           {t('settings.chimeVolume')}
           <input
             type="range"
-            min={0}
-            max={1}
+            min={SETTINGS_LIMITS.volume.min}
+            max={SETTINGS_LIMITS.volume.max}
             step={0.05}
             value={draft.chimeVolume}
             style={{ ['--range-progress' as string]: `${draft.chimeVolume * 100}%` }}

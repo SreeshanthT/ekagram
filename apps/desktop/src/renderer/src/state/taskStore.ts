@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { NewTask, Task, TaskUpdate } from '@shared/types'
+import type { NewTask, Task, TaskUpdate } from '@ekagram/contract'
 import { platform } from '../adapters/electronAdapter'
 import { todayIso } from '../utils/dateGroups'
 import { isRecurrenceFinished, nextRecurrenceDate } from '../utils/recurrence'

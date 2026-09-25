@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Task, TaskGroup } from '@shared/types'
+import type { Task, TaskGroup } from '@ekagram/contract'
 import { useTaskStore } from '../state/taskStore'
 import { groupTasksByDate, sortTasks, todayIso } from '../utils/dateGroups'
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { TimerState } from '@shared/types'
+import type { TimerState } from '@ekagram/contract'
 
 const registered = new Map<string, () => void>()
 const register = vi.fn((accelerator: string, callback: () => void) => {

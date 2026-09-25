@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { FocusSession, Task } from '@shared/types'
+import type { FocusSession, Task } from '@ekagram/contract'
 import { formatFocusDuration } from '../../utils/time'
 import { RecordsTimeline } from './RecordsTimeline'
 

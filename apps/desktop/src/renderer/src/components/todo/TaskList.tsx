@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Task } from '@shared/types'
+import type { Task } from '@ekagram/contract'
 import { TaskItem } from './TaskItem'
 
 interface TaskListProps {

@@ -4,7 +4,7 @@ import oceanUrl from './ocean.svg'
 import midnightUrl from './midnight.svg'
 import blueGalaxyUrl from './dark_blue_galaxy.png'
 import ambientUrl from './ambient.svg'
-import type { DialBackground } from '@shared/types'
+import type { DialBackground } from '@ekagram/contract'
 
 export const DIAL_BACKGROUND_URLS: Record<DialBackground, string> = {
   blueGalaxy: blueGalaxyUrl,

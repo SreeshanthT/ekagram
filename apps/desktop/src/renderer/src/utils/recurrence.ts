@@ -1,4 +1,4 @@
-import type { RecurrenceRule } from '@shared/types'
+import type { RecurrenceRule } from '@ekagram/contract'
 import { addDaysToIso, addMonthsToIso } from './dateGroups'
 
 /** The due date of a recurring task's next occurrence, anchored to `anchorIso`. */

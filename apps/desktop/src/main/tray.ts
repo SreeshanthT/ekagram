@@ -1,5 +1,5 @@
 import { app, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron'
-import type { SessionPhase, TimerCountMode, TimerState, TimerStatus } from '@shared/types'
+import type { SessionPhase, TimerCountMode, TimerState, TimerStatus } from '@ekagram/contract'
 import { timerEngine } from './timerEngine'
 import { showMainWindow } from './windowManager'
 import icon from '../../resources/icon.png?asset'

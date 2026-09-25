@@ -3,45 +3,61 @@ import { getSettings, saveSettings } from '../db'
 import { broadcast } from '../windowManager'
 import {
   DEFAULT_SETTINGS,
-  type Settings,
-  type SoundChoice,
-  type ChimeChoice,
-  type DialBackground,
-  type TimerCountMode
-} from '@shared/types'
+  SETTINGS_LIMITS,
+  chimeChoiceSchema,
+  dialBackgroundSchema,
+  soundChoiceSchema,
+  timerCountModeSchema,
+  type Settings
+} from '@ekagram/contract'
+import type { z } from 'zod'
 
-// Mirrors the min/max already enforced by the settings UI's number inputs
-// (SettingsScreen.tsx) — re-checked here since IPC input can't be trusted to
-// have gone through that UI at all.
-const AMBIENT_SOUND_CHOICES = new Set<SoundChoice>(['none', 'tick', 'rain', 'white-noise'])
-const CHIME_CHOICES = new Set<ChimeChoice>(['bell', 'digital', 'soft-bell'])
-const DIAL_BACKGROUNDS = new Set<DialBackground>(['forest', 'dusk', 'ocean', 'midnight', 'blueGalaxy', 'ambient'])
-const COUNT_MODES = new Set<TimerCountMode>(['countdown', 'countup'])
+// Uses the same limits and choices as the settings UI (SettingsScreen.tsx), via @ekagram/contract
+// — re-checked here since IPC input can't be trusted to have gone through that UI at all. Out-of-range
+// values are clamped (and unknown choices reset) rather than rejected, so a bad field never
+// discards the rest of the user's settings.
 
-function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+function clampInt(value: unknown, limits: { min: number; max: number }, fallback: number): number {
   const n = Math.round(Number(value))
   if (!Number.isFinite(n)) return fallback
-  return Math.min(max, Math.max(min, n))
+  return Math.min(limits.max, Math.max(limits.min, n))
 }
 
 function clampVolume(value: unknown, fallback: number): number {
   const n = Number(value)
   if (!Number.isFinite(n)) return fallback
-  return Math.min(1, Math.max(0, n))
+  return Math.min(SETTINGS_LIMITS.volume.max, Math.max(SETTINGS_LIMITS.volume.min, n))
+}
+
+function choice<S extends z.ZodEnum>(schema: S, value: unknown, fallback: z.infer<S>): z.infer<S> {
+  const result = schema.safeParse(value)
+  return result.success ? result.data : fallback
 }
 
 function sanitizeSettings(input: Settings): Settings {
   return {
-    workDurationMin: clampInt(input.workDurationMin, 1, 180, DEFAULT_SETTINGS.workDurationMin),
-    shortBreakDurationMin: clampInt(input.shortBreakDurationMin, 1, 60, DEFAULT_SETTINGS.shortBreakDurationMin),
-    longBreakDurationMin: clampInt(input.longBreakDurationMin, 1, 90, DEFAULT_SETTINGS.longBreakDurationMin),
-    sessionsBeforeLongBreak: clampInt(input.sessionsBeforeLongBreak, 2, 12, DEFAULT_SETTINGS.sessionsBeforeLongBreak),
-    ambientSound: AMBIENT_SOUND_CHOICES.has(input.ambientSound) ? input.ambientSound : DEFAULT_SETTINGS.ambientSound,
-    chimeSound: CHIME_CHOICES.has(input.chimeSound) ? input.chimeSound : DEFAULT_SETTINGS.chimeSound,
+    workDurationMin: clampInt(input.workDurationMin, SETTINGS_LIMITS.workDurationMin, DEFAULT_SETTINGS.workDurationMin),
+    shortBreakDurationMin: clampInt(
+      input.shortBreakDurationMin,
+      SETTINGS_LIMITS.shortBreakDurationMin,
+      DEFAULT_SETTINGS.shortBreakDurationMin
+    ),
+    longBreakDurationMin: clampInt(
+      input.longBreakDurationMin,
+      SETTINGS_LIMITS.longBreakDurationMin,
+      DEFAULT_SETTINGS.longBreakDurationMin
+    ),
+    sessionsBeforeLongBreak: clampInt(
+      input.sessionsBeforeLongBreak,
+      SETTINGS_LIMITS.sessionsBeforeLongBreak,
+      DEFAULT_SETTINGS.sessionsBeforeLongBreak
+    ),
+    ambientSound: choice(soundChoiceSchema, input.ambientSound, DEFAULT_SETTINGS.ambientSound),
+    chimeSound: choice(chimeChoiceSchema, input.chimeSound, DEFAULT_SETTINGS.chimeSound),
     ambientVolume: clampVolume(input.ambientVolume, DEFAULT_SETTINGS.ambientVolume),
     chimeVolume: clampVolume(input.chimeVolume, DEFAULT_SETTINGS.chimeVolume),
-    dialBackground: DIAL_BACKGROUNDS.has(input.dialBackground) ? input.dialBackground : DEFAULT_SETTINGS.dialBackground,
-    countMode: COUNT_MODES.has(input.countMode) ? input.countMode : DEFAULT_SETTINGS.countMode,
+    dialBackground: choice(dialBackgroundSchema, input.dialBackground, DEFAULT_SETTINGS.dialBackground),
+    countMode: choice(timerCountModeSchema, input.countMode, DEFAULT_SETTINGS.countMode),
     autoOpenFocusWindow: typeof input.autoOpenFocusWindow === 'boolean' ? input.autoOpenFocusWindow : false
   }
 }

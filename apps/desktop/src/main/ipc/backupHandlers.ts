@@ -1,7 +1,7 @@
 import { app, dialog, ipcMain } from 'electron'
 import { copyFileSync, existsSync } from 'fs'
 import { backupDatabaseTo, closeDb, getActiveDbPath, isValidBackupFile } from '../db'
-import type { BackupResult } from '@shared/types'
+import type { BackupResult } from '@ekagram/contract'
 
 export function registerBackupHandlers(): void {
   ipcMain.handle('backup:export', async (): Promise<BackupResult> => {

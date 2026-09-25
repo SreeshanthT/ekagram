@@ -14,7 +14,7 @@ import type {
   Task,
   TaskUpdate,
   TimerState
-} from '@shared/types'
+} from '@ekagram/contract'
 
 const api = {
   tasks: {

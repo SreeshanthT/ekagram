@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_SETTINGS } from '@shared/types'
+import { DEFAULT_SETTINGS } from '@ekagram/contract'
 
 type IpcHandler = (event: unknown, ...args: unknown[]) => unknown
 const handlers = new Map<string, IpcHandler>()

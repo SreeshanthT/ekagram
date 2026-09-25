@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Project, Task, TaskGroup, TaskUpdate } from '@shared/types'
+import type { Project, Task, TaskGroup, TaskUpdate } from '@ekagram/contract'
 import { useTasks } from '../../hooks/useTasks'
 import { useTaskStore } from '../../state/taskStore'
 import { useProjectStore } from '../../state/projectStore'

@@ -13,8 +13,8 @@ import type {
   Settings,
   Task,
   TaskUpdate
-} from '@shared/types'
-import { DEFAULT_SETTINGS } from '@shared/types'
+} from '@ekagram/contract'
+import { DEFAULT_SETTINGS } from '@ekagram/contract'
 import { log } from './logger'
 
 const SCHEMA = `

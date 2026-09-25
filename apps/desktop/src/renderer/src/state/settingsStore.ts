@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import type { Settings } from '@shared/types'
-import { DEFAULT_SETTINGS } from '@shared/types'
+import type { Settings } from '@ekagram/contract'
+import { DEFAULT_SETTINGS } from '@ekagram/contract/constants'
 import { platform } from '../adapters/electronAdapter'
 import { useToastStore } from './toastStore'
 import { i18n } from '../i18n'

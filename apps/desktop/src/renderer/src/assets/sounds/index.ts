@@ -4,7 +4,7 @@ import whiteNoiseUrl from './white-noise.wav'
 import chimeBellUrl from './chime-bell.wav'
 import chimeDigitalUrl from './chime-digital.wav'
 import chimeSoftBellUrl from './chime-soft-bell.wav'
-import type { ChimeChoice, SoundChoice } from '@shared/types'
+import type { ChimeChoice, SoundChoice } from '@ekagram/contract'
 
 export const AMBIENT_SOUND_URLS: Record<Exclude<SoundChoice, 'none'>, string> = {
   tick: tickUrl,

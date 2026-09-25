@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { TimerCountMode } from '@shared/types'
+import type { TimerCountMode } from '@ekagram/contract'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { CheckIcon } from '../shared/icons'
 

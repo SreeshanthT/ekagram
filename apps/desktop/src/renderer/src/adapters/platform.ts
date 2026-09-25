@@ -13,7 +13,7 @@ import type {
   Task,
   TaskUpdate,
   TimerState
-} from '@shared/types'
+} from '@ekagram/contract'
 
 /**
  * The only surface renderer components/hooks are allowed to talk to for

@@ -1,4 +1,4 @@
-import type { Task } from '@shared/types'
+import type { Task } from '@ekagram/contract'
 
 type DateBucket = 'today' | 'tomorrow' | 'thisWeek' | 'planned'
 

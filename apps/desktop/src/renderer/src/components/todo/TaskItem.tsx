@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Task } from '@shared/types'
+import type { Task } from '@ekagram/contract'
 import { isOverdue } from '../../utils/dateGroups'
 import { CheckIcon, DragHandleIcon, StarIcon, TrashIcon } from '../shared/icons'
 import { IconButton } from '../shared/IconButton'

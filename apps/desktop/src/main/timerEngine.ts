@@ -1,6 +1,6 @@
 import { addFocusSession, getSettings, incrementCompletedPomodoro } from './db'
 import { log } from './logger'
-import type { SessionCompleteEvent, SessionPhase, TimerCountMode, TimerState, TimerStatus } from '@shared/types'
+import type { SessionCompleteEvent, SessionPhase, TimerCountMode, TimerState, TimerStatus } from '@ekagram/contract'
 
 type TickListener = (state: TimerState) => void
 type CompleteListener = (event: SessionCompleteEvent) => void

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { TimerState } from '@shared/types'
+import type { TimerState } from '@ekagram/contract'
 
 interface MenuItemLike {
   label?: string

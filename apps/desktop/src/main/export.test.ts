@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FocusSession, Project, Task } from '@shared/types'
+import type { FocusSession, Project, Task } from '@ekagram/contract'
 import { dataToJson, sessionsToCsv, tasksToCsv } from './export'
 
 function makeTask(overrides: Partial<Task>): Task {

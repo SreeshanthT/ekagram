@@ -1,4 +1,4 @@
-import type { FocusSession, Project, Task } from '@shared/types'
+import type { FocusSession, Project, Task } from '@ekagram/contract'
 import { addDaysToIso, todayIso, toIsoDate } from './dateGroups'
 
 export type StatsGranularity = 'day' | 'week' | 'month'
