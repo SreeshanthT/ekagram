@@ -1,36 +1,26 @@
+import { TimerMachine, type PhaseTransition } from '@ekagram/core'
 import { addFocusSession, getSettings, incrementCompletedPomodoro } from './db'
 import { log } from './logger'
-import type { SessionCompleteEvent, SessionPhase, TimerCountMode, TimerState, TimerStatus } from '@ekagram/contract'
+import type { SessionCompleteEvent, TimerState } from '@ekagram/contract'
 
 type TickListener = (state: TimerState) => void
 type CompleteListener = (event: SessionCompleteEvent) => void
 
 /**
- * Timestamp-based, elapsed-time tracking so the displayed number is always
- * derived from wall-clock time rather than decremented/incremented by
- * setInterval — avoids drift and survives renderer/main throttling since this
- * runs entirely in the main process. Both timer modes share the same elapsed
- * clock: countdown displays (duration - elapsed), countup displays elapsed
- * directly and never auto-completes.
+ * Hosts the shared TimerMachine (@ekagram/core) in the main process, so the clock stays accurate
+ * even when windows are hidden or the renderer is throttled. The machine derives everything from
+ * wall-clock timestamps; this class only supplies the clock and current settings, ticks once a
+ * second to broadcast state, and persists completed work sessions.
  */
 export class TimerEngine {
-  private status: TimerStatus = 'idle'
-  private phase: SessionPhase = 'work'
-  private mode: TimerCountMode = 'countdown'
-  private durationSeconds = 0
-  private elapsedAtRunStart = 0
-  private runStartTimestamp: number | null = null
-  private sessionsCompleted = 0
-  private linkedTaskId: string | null = null
+  private machine: TimerMachine | null = null
   private intervalId: ReturnType<typeof setInterval> | null = null
-  private workPhaseStartedAt: number | null = null
 
   private tickListeners = new Set<TickListener>()
   private completeListeners = new Set<CompleteListener>()
 
   init(): void {
-    this.mode = getSettings().countMode
-    this.durationSeconds = this.mode === 'countdown' ? this.durationForPhase('work') : 0
+    this.machine = new TimerMachine(getSettings())
   }
 
   onTick(listener: TickListener): () => void {
@@ -44,87 +34,42 @@ export class TimerEngine {
   }
 
   getState(): TimerState {
-    const elapsed = this.computeElapsed()
-    const displaySeconds =
-      this.mode === 'countdown' ? Math.ceil(Math.max(0, this.durationSeconds - elapsed)) : Math.floor(elapsed)
-    return {
-      status: this.status,
-      phase: this.phase,
-      mode: this.mode,
-      displaySeconds,
-      durationSeconds: this.durationSeconds,
-      sessionsCompleted: this.sessionsCompleted,
-      linkedTaskId: this.linkedTaskId
-    }
+    return this.timer.getState(Date.now())
   }
 
   start(taskId: string | null): void {
-    this.linkedTaskId = taskId
-    this.mode = getSettings().countMode
-    this.phase = 'work'
-    this.durationSeconds = this.mode === 'countdown' ? this.durationForPhase('work') : 0
-    this.elapsedAtRunStart = 0
-    this.status = 'running'
-    this.runStartTimestamp = Date.now()
-    this.workPhaseStartedAt = Date.now()
+    this.timer.start(taskId, getSettings(), Date.now())
     this.startTicking()
     this.emitTick()
   }
 
   pause(): void {
-    if (this.status !== 'running') return
-    this.elapsedAtRunStart = this.computeElapsed()
-    this.runStartTimestamp = null
-    this.status = 'paused'
+    if (!this.timer.pause(Date.now())) return
     this.stopTicking()
     this.emitTick()
   }
 
   resume(): void {
-    if (this.status !== 'paused') return
-    this.runStartTimestamp = Date.now()
-    this.status = 'running'
+    if (!this.timer.resume(Date.now())) return
     this.startTicking()
     this.emitTick()
   }
 
   /** Advances to the next phase now — the natural "done" action for countup mode, or a manual skip in countdown mode. */
   async skip(): Promise<void> {
-    if (this.status === 'idle') return
     await this.completeCurrentPhase()
   }
 
   reset(): void {
     this.stopTicking()
-    this.mode = getSettings().countMode
-    this.status = 'idle'
-    this.phase = 'work'
-    this.durationSeconds = this.mode === 'countdown' ? this.durationForPhase('work') : 0
-    this.elapsedAtRunStart = 0
-    this.runStartTimestamp = null
-    this.workPhaseStartedAt = null
+    this.timer.reset(getSettings())
     this.emitTick()
   }
 
-  private durationForPhase(phase: SessionPhase): number {
-    const settings = getSettings()
-    switch (phase) {
-      case 'work':
-        return settings.workDurationMin * 60
-      case 'shortBreak':
-        return settings.shortBreakDurationMin * 60
-      case 'longBreak':
-        return settings.longBreakDurationMin * 60
-      default:
-        return phase satisfies never
-    }
-  }
-
-  private computeElapsed(): number {
-    if (this.status !== 'running' || this.runStartTimestamp === null) {
-      return this.elapsedAtRunStart
-    }
-    return this.elapsedAtRunStart + (Date.now() - this.runStartTimestamp) / 1000
+  private get timer(): TimerMachine {
+    // Lazily created so tests (and any caller) that skip init() still get a working engine.
+    this.machine ??= new TimerMachine(getSettings())
+    return this.machine
   }
 
   private startTicking(): void {
@@ -139,7 +84,7 @@ export class TimerEngine {
   }
 
   private tick(): void {
-    if (this.mode === 'countdown' && this.computeElapsed() >= this.durationSeconds) {
+    if (this.timer.isPhaseDue(Date.now())) {
       void this.completeCurrentPhase().catch((err) => log.error('Failed to complete timer phase', err))
     } else {
       this.emitTick()
@@ -147,52 +92,34 @@ export class TimerEngine {
   }
 
   private async completeCurrentPhase(): Promise<void> {
-    const stayPaused = this.status === 'paused'
-    const completedPhase = this.phase
-    const completedDurationSeconds =
-      this.mode === 'countdown' ? this.durationSeconds : Math.floor(this.computeElapsed())
-    const settings = getSettings()
+    // The machine advances synchronously, so a tick that fires while the writes below are still in
+    // flight sees the next phase and can't complete the same phase twice.
+    const transition = this.timer.completePhase(getSettings(), Date.now())
+    if (!transition) return
+    if (this.timer.getState(Date.now()).status === 'running') this.startTicking()
+    else this.stopTicking()
 
-    if (completedPhase === 'work') {
-      this.sessionsCompleted += 1
-      if (this.linkedTaskId) {
-        try {
-          await incrementCompletedPomodoro(this.linkedTaskId)
-        } catch (err) {
-          // best-effort: session already advances even if the task was deleted mid-session
-          log.error('Failed to increment completed pomodoro count', err)
-        }
-      }
+    await this.persist(transition)
+    this.emitSessionComplete(transition.event)
+    this.emitTick()
+  }
+
+  private async persist({ focus }: PhaseTransition): Promise<void> {
+    if (!focus) return
+    if (focus.taskId) {
       try {
-        await addFocusSession({
-          taskId: this.linkedTaskId,
-          startedAt: new Date(this.workPhaseStartedAt ?? Date.now() - completedDurationSeconds * 1000).toISOString(),
-          durationSeconds: completedDurationSeconds
-        })
+        await incrementCompletedPomodoro(focus.taskId)
       } catch (err) {
-        // best-effort: stats logging shouldn't block the timer from advancing
-        log.error('Failed to record focus session', err)
+        // best-effort: session already advances even if the task was deleted mid-session
+        log.error('Failed to increment completed pomodoro count', err)
       }
     }
-
-    const nextPhase: SessionPhase =
-      completedPhase === 'work'
-        ? this.sessionsCompleted % settings.sessionsBeforeLongBreak === 0
-          ? 'longBreak'
-          : 'shortBreak'
-        : 'work'
-
-    this.mode = settings.countMode
-    this.phase = nextPhase
-    this.durationSeconds = this.mode === 'countdown' ? this.durationForPhase(nextPhase) : 0
-    this.elapsedAtRunStart = 0
-    this.runStartTimestamp = stayPaused ? null : Date.now()
-    this.workPhaseStartedAt = nextPhase === 'work' ? Date.now() : null
-    this.status = stayPaused ? 'paused' : 'running'
-    if (!stayPaused) this.startTicking()
-
-    this.emitSessionComplete({ completedPhase, nextPhase, linkedTaskId: this.linkedTaskId })
-    this.emitTick()
+    try {
+      await addFocusSession(focus)
+    } catch (err) {
+      // best-effort: stats logging shouldn't block the timer from advancing
+      log.error('Failed to record focus session', err)
+    }
   }
 
   private emitTick(): void {

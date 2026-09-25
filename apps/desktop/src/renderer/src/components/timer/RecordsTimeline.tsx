@@ -1,5 +1,5 @@
 import type { FocusSession } from '@ekagram/contract'
-import { dayFraction } from '../../utils/time'
+import { dayFraction } from '@ekagram/core'
 
 const HOUR_MARKS = [0, 6, 12, 18, 24]
 

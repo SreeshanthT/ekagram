@@ -7,5 +7,25 @@ import eslintConfigPrettier from 'eslint-config-prettier'
 export default tseslint.config(
   { ignores: ['**/node_modules/**', '**/dist/**', '**/out/**', 'apps/desktop/**'] },
   tseslint.configs.recommended,
+  {
+    // @ekagram/core runs inside UI bundles; a value import from the contract's main entry would
+    // drag zod (and its CSP-unfriendly `new Function` probe) along with it.
+    files: ['packages/core/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@ekagram/contract',
+              allowTypeImports: true,
+              message: 'core may only import types from @ekagram/contract (values: @ekagram/contract/constants).'
+            }
+          ]
+        }
+      ]
+    }
+  },
   eslintConfigPrettier
 )

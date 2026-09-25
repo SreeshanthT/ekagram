@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { FocusSession, Task } from '@ekagram/contract'
-import { formatFocusDuration } from '../../utils/time'
+import { formatFocusDuration } from '@ekagram/core'
 import { RecordsTimeline } from './RecordsTimeline'
 
 interface TimerSidebarProps {

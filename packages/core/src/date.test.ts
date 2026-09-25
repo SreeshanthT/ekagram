@@ -2,13 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addDaysToIso,
   addMonthsToIso,
+  bucketForDueDate,
   groupTasksByDate,
   isOverdue,
   isToday,
+  plannedDefaultIso,
   sortTasks,
+  thisWeekDefaultIso,
   todayIso,
   tomorrowIso
-} from './dateGroups'
+} from './date'
 import type { Task } from '@ekagram/contract'
 
 function makeTask(overrides: Partial<Task>): Task {
@@ -47,6 +50,25 @@ describe('todayIso / tomorrowIso', () => {
   it('reflects the current system date', () => {
     expect(todayIso()).toBe('2026-01-14')
     expect(tomorrowIso()).toBe('2026-01-15')
+  })
+})
+
+describe('injected clock', () => {
+  it('uses the given "now" instead of the system time', () => {
+    const now = new Date('2030-12-31T23:30:00')
+    expect(todayIso(now)).toBe('2030-12-31')
+    expect(tomorrowIso(now)).toBe('2031-01-01')
+    expect(isOverdue({ completed: false, dueDate: '2030-12-30' }, now)).toBe(true)
+    expect(bucketForDueDate('2031-01-01', now)).toBe('tomorrow')
+    expect(groupTasksByDate([makeTask({ id: 'x', dueDate: '2031-01-05' })], now).thisWeek.map((t) => t.id)).toEqual([
+      'x'
+    ])
+  })
+
+  it('computes the quick-add defaults so they land in the matching view', () => {
+    const now = new Date('2026-01-14T12:00:00')
+    expect(bucketForDueDate(thisWeekDefaultIso(now), now)).toBe('thisWeek')
+    expect(bucketForDueDate(plannedDefaultIso(now), now)).toBe('planned')
   })
 })
 

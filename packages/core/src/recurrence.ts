@@ -1,5 +1,5 @@
 import type { RecurrenceRule } from '@ekagram/contract'
-import { addDaysToIso, addMonthsToIso } from './dateGroups'
+import { addDaysToIso, addMonthsToIso } from './date'
 
 /** The due date of a recurring task's next occurrence, anchored to `anchorIso`. */
 export function nextRecurrenceDate(anchorIso: string, rule: RecurrenceRule): string {

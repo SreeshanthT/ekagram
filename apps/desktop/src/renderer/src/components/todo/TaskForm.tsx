@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RecurrenceType, Subtask, Task, TaskUpdate } from '@ekagram/contract'
-import { todayIso, tomorrowIso } from '../../utils/dateGroups'
+import { formatFocusDuration, todayIso, tomorrowIso } from '@ekagram/core'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { useProjectStore } from '../../state/projectStore'
 import { useSessionStore } from '../../state/sessionStore'
@@ -9,7 +9,6 @@ import { Button } from '../shared/Button'
 import { Select } from '../shared/Select'
 import { TagInput } from '../shared/TagInput'
 import { CheckIcon, PlusIcon, StarIcon, TrashIcon } from '../shared/icons'
-import { formatFocusDuration } from '../../utils/time'
 
 interface TaskFormProps {
   task: Task

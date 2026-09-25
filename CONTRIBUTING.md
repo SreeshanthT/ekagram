@@ -32,6 +32,7 @@ npm run build
   - `src/preload` — the context-bridge API exposed to the renderer.
   - `src/renderer` — the React UI (timer, todo list, settings, mini widget, focus window).
 - `packages/contract` — `@ekagram/contract`, the shared zod schemas and types every app and the API use. Change a data shape or limit here, never locally; see its [README](packages/contract/README.md).
+- `packages/core` — `@ekagram/core`, pure platform-independent logic: the timer state machine, date bucketing, recurrence and stats. No I/O, and time is always injectable. Its [golden fixtures](packages/core/fixtures/README.md) define behaviour for every platform.
 - `branding/` — logo sources shared by every app; `npm run build:icons -w apps/desktop` regenerates the desktop icons from it.
 
 Add a dependency to the workspace that uses it, e.g. `npm install <pkg> -w apps/desktop`; only repo-wide tooling (Prettier, Turborepo) belongs in the root `package.json`.
@@ -40,7 +41,7 @@ Add a dependency to the workspace that uses it, e.g. `npm install <pkg> -w apps/
 
 - Keep PRs focused — one feature or fix per PR is easier to review than a bundle of unrelated changes.
 - Match the existing code style — ESLint and Prettier are configured and enforced in CI, and `npm run lint:fix`/`npm run format` will handle most of it for you.
-- Add or update tests under `apps/desktop/src/renderer/src/utils` (or wherever you're changing pure logic) when you change behavior.
+- Add or update tests next to the code you change. Pure logic belongs in `packages/core`; if you change its behaviour on purpose, regenerate the fixtures with `npm run fixtures:update -w @ekagram/core` and commit the JSON diff.
 - Use the PR template's test plan checklist to describe how you verified your change.
 
 ## Reporting bugs / requesting features

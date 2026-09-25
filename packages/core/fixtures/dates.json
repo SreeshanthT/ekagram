@@ -1,0 +1,179 @@
+{
+  "formatVersion": 1,
+  "description": "Calendar-date arithmetic, due-date bucketing, overdue detection and task sorting.",
+  "cases": {
+    "addDays": [
+      {
+        "date": "2026-01-30",
+        "days": 3,
+        "expected": "2026-02-02"
+      },
+      {
+        "date": "2026-01-14",
+        "days": -1,
+        "expected": "2026-01-13"
+      },
+      {
+        "date": "2026-12-31",
+        "days": 1,
+        "expected": "2027-01-01"
+      },
+      {
+        "date": "2028-02-28",
+        "days": 1,
+        "expected": "2028-02-29"
+      },
+      {
+        "date": "2026-03-01",
+        "days": -1,
+        "expected": "2026-02-28"
+      },
+      {
+        "date": "2026-01-14",
+        "days": 0,
+        "expected": "2026-01-14"
+      }
+    ],
+    "addMonths": [
+      {
+        "date": "2026-01-14",
+        "months": 1,
+        "expected": "2026-02-14"
+      },
+      {
+        "date": "2026-01-31",
+        "months": 1,
+        "expected": "2026-02-28"
+      },
+      {
+        "date": "2028-01-31",
+        "months": 1,
+        "expected": "2028-02-29"
+      },
+      {
+        "date": "2026-03-31",
+        "months": 1,
+        "expected": "2026-04-30"
+      },
+      {
+        "date": "2026-12-15",
+        "months": 1,
+        "expected": "2027-01-15"
+      },
+      {
+        "date": "2026-03-15",
+        "months": -1,
+        "expected": "2026-02-15"
+      },
+      {
+        "date": "2026-05-31",
+        "months": -3,
+        "expected": "2026-02-28"
+      },
+      {
+        "date": "2026-01-31",
+        "months": 13,
+        "expected": "2027-02-28"
+      }
+    ],
+    "bucketForDueDate": [
+      {
+        "now": "2026-01-14T12:00:00",
+        "dueDate": "2025-12-31",
+        "expected": "today"
+      },
+      {
+        "now": "2026-01-14T12:00:00",
+        "dueDate": "2026-01-13",
+        "expected": "today"
+      },
+      {
+        "now": "2026-01-14T12:00:00",
+        "dueDate": "2026-01-14",
+        "expected": "today"
+      },
+      {
+        "now": "2026-01-14T12:00:00",
+        "dueDate": "2026-01-15",
+        "expected": "tomorrow"
+      },
+      {
+        "now": "2026-01-14T12:00:00",
+        "dueDate": "2026-01-16",
+        "expected": "thisWeek"
+      },
+      {
+        "now": "2026-01-14T12:00:00",
+        "dueDate": "2026-01-21",
+        "expected": "thisWeek"
+      },
+      {
+        "now": "2026-01-14T12:00:00",
+        "dueDate": "2026-01-22",
+        "expected": "planned"
+      }
+    ],
+    "isOverdue": [
+      {
+        "now": "2026-01-14T12:00:00",
+        "completed": false,
+        "dueDate": "2026-01-13",
+        "expected": true
+      },
+      {
+        "now": "2026-01-14T12:00:00",
+        "completed": true,
+        "dueDate": "2026-01-13",
+        "expected": false
+      },
+      {
+        "now": "2026-01-14T12:00:00",
+        "completed": false,
+        "dueDate": "2026-01-14",
+        "expected": false
+      },
+      {
+        "now": "2026-01-15T00:00:01",
+        "completed": false,
+        "dueDate": "2026-01-14",
+        "expected": true
+      }
+    ],
+    "sortTasks": [
+      {
+        "tasks": [
+          {
+            "id": "low",
+            "priority": false,
+            "order": 1,
+            "dueDate": "2026-01-14"
+          },
+          {
+            "id": "high",
+            "priority": true,
+            "order": 2,
+            "dueDate": "2026-01-20"
+          },
+          {
+            "id": "earlierLow",
+            "priority": false,
+            "order": 1,
+            "dueDate": "2026-01-13"
+          },
+          {
+            "id": "firstInOrder",
+            "priority": false,
+            "order": 0,
+            "dueDate": "2026-02-01"
+          }
+        ],
+        "expectedOrder": [
+          "high",
+          "firstInOrder",
+          "earlierLow",
+          "low"
+        ]
+      }
+    ]
+  }
+}

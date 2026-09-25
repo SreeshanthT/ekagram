@@ -5,6 +5,7 @@ import {
   bucketTotals,
   currentStreak,
   groupSessionsByDay,
+  NO_PROJECT_ID,
   pomodoroTotalsByProject,
   pomodoroTotalsByTask,
   streakBadges,
@@ -95,6 +96,19 @@ describe('bucketTotals', () => {
     expect(buckets[buckets.length - 1].totalSeconds).toBe(1200)
   })
 
+  it('keys day buckets by ISO date, week buckets by their first day, month buckets by YYYY-MM', () => {
+    expect(bucketTotals([], 'day', { count: 2 }).map((b) => b.key)).toEqual(['2026-01-13', '2026-01-14'])
+    expect(bucketTotals([], 'week', { count: 2 }).map((b) => b.key)).toEqual(['2026-01-01', '2026-01-08'])
+    expect(bucketTotals([], 'month', { count: 2 }).map((b) => b.key)).toEqual(['2025-12', '2026-01'])
+  })
+
+  it('uses an injected clock instead of the system time', () => {
+    const buckets = bucketTotals([makeSession({ startedAt: '2025-06-30T09:00:00', durationSeconds: 60 })], 'day', {
+      now: new Date('2025-06-30T18:00:00')
+    })
+    expect(buckets.at(-1)).toEqual({ key: '2025-06-30', totalSeconds: 60 })
+  })
+
   it('aggregates by calendar month', () => {
     const buckets = bucketTotals([makeSession({ startedAt: '2026-01-05T01:00:00', durationSeconds: 800 })], 'month')
     expect(buckets).toHaveLength(6)
@@ -132,7 +146,7 @@ describe('pomodoroTotalsByTask', () => {
 })
 
 describe('pomodoroTotalsByProject', () => {
-  it('groups by project and buckets projectless tasks under "No project"', () => {
+  it('groups by project and buckets projectless tasks under NO_PROJECT_ID with a null name', () => {
     const project = makeProject({ id: 'p1', name: 'Work' })
     const tasks = [
       makeTask({ projectId: 'p1', estimatedPomodoros: 3, completedPomodoros: 2 }),
@@ -141,7 +155,16 @@ describe('pomodoroTotalsByProject', () => {
     ]
     const totals = pomodoroTotalsByProject(tasks, [project])
     expect(totals).toContainEqual({ id: 'p1', name: 'Work', completed: 3, estimated: 4 })
-    expect(totals).toContainEqual({ id: 'none', name: 'No project', completed: 0, estimated: 4 })
+    expect(totals).toContainEqual({ id: NO_PROJECT_ID, name: null, completed: 0, estimated: 4 })
+  })
+
+  it('folds tasks whose project was deleted into the single no-project group', () => {
+    const tasks = [
+      makeTask({ projectId: 'deleted-1', estimatedPomodoros: 2, completedPomodoros: 1 }),
+      makeTask({ projectId: 'deleted-2', estimatedPomodoros: 1, completedPomodoros: 0 }),
+      makeTask({ projectId: null, estimatedPomodoros: 1, completedPomodoros: 1 })
+    ]
+    expect(pomodoroTotalsByProject(tasks, [])).toEqual([{ id: NO_PROJECT_ID, name: null, completed: 2, estimated: 4 }])
   })
 })
 
@@ -166,6 +189,14 @@ describe('currentStreak', () => {
       makeSession({ startedAt: '2026-01-12T01:00:00' })
     ]
     expect(currentStreak(sessions)).toBe(2)
+  })
+
+  it('uses an injected clock instead of the system time', () => {
+    const sessions = [
+      makeSession({ startedAt: '2025-03-01T09:00:00' }),
+      makeSession({ startedAt: '2025-03-02T09:00:00' })
+    ]
+    expect(currentStreak(sessions, new Date('2025-03-02T20:00:00'))).toBe(2)
   })
 
   it('is 0 when the most recent session is more than a day old', () => {

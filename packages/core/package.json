@@ -1,0 +1,27 @@
+{
+  "name": "@ekagram/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure, platform-independent Ekagram logic: timer state machine, dates, recurrence, stats",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./fixtures/*": "./fixtures/*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "fixtures:update": "vitest run src/fixtures.test.ts -u"
+  },
+  "dependencies": {
+    "@ekagram/contract": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vitest": "^4.1.10"
+  }
+}

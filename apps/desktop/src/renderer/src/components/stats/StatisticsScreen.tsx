@@ -3,18 +3,18 @@ import { useTranslation } from 'react-i18next'
 import { useTasks } from '../../hooks/useTasks'
 import { useSessionStore } from '../../state/sessionStore'
 import { useProjectStore } from '../../state/projectStore'
-import { formatFocusDuration } from '../../utils/time'
 import { StarIcon } from '../shared/icons'
 import {
   bestStreak,
   bucketTotals,
   currentStreak,
+  formatFocusDuration,
   pomodoroTotalsByProject,
   pomodoroTotalsByTask,
   streakBadges,
   taskCompletionRate,
   type StatsGranularity
-} from '../../utils/stats'
+} from '@ekagram/core'
 import './stats.css'
 
 const GRANULARITY_LABEL_KEY: Record<StatsGranularity, string> = {
@@ -23,6 +23,18 @@ const GRANULARITY_LABEL_KEY: Record<StatsGranularity, string> = {
   month: 'stats.granularity.month'
 }
 const GRANULARITIES: StatsGranularity[] = ['day', 'week', 'month']
+
+/** Chart label for a stats bucket key: weekday for days, start date for weeks, month name for months. */
+function bucketLabel(key: string, granularity: StatsGranularity): string {
+  switch (granularity) {
+    case 'day':
+      return new Date(`${key}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' })
+    case 'week':
+      return new Date(`${key}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    case 'month':
+      return new Date(`${key}-01T00:00:00`).toLocaleDateString(undefined, { month: 'short' })
+  }
+}
 
 export function StatisticsScreen() {
   const { t } = useTranslation()
@@ -112,14 +124,14 @@ export function StatisticsScreen() {
         </div>
         {hasSessions ? (
           <div className="stats-chart">
-            {focusBuckets.map((b, i) => (
-              <div className="stats-chart-col" key={i}>
+            {focusBuckets.map((b) => (
+              <div className="stats-chart-col" key={b.key}>
                 <div
                   className="stats-chart-bar"
                   style={{ height: `${(b.totalSeconds / maxFocusSeconds) * 100}%` }}
                   title={formatFocusDuration(b.totalSeconds)}
                 />
-                <span className="stats-chart-label">{b.label}</span>
+                <span className="stats-chart-label">{bucketLabel(b.key, granularity)}</span>
               </div>
             ))}
           </div>
@@ -131,8 +143,8 @@ export function StatisticsScreen() {
       <section className="stats-section">
         <h2>{t('stats.taskCompletionRate')}</h2>
         <div className="stats-chart">
-          {completionBuckets.map((b, i) => (
-            <div className="stats-chart-col" key={i}>
+          {completionBuckets.map((b) => (
+            <div className="stats-chart-col" key={b.key}>
               <div
                 className="stats-chart-bar stats-chart-bar-alt"
                 style={{ height: `${b.total > 0 ? (b.completed / b.total) * 100 : 0}%` }}
@@ -142,7 +154,7 @@ export function StatisticsScreen() {
                     : t('stats.noTasksDue')
                 }
               />
-              <span className="stats-chart-label">{b.label}</span>
+              <span className="stats-chart-label">{bucketLabel(b.key, granularity)}</span>
             </div>
           ))}
         </div>
@@ -182,8 +194,8 @@ export function StatisticsScreen() {
           <div className="stats-rows">
             {projectTotals.map((p) => (
               <div className="stats-row" key={p.id}>
-                <span className="stats-row-label" title={p.name}>
-                  {p.name}
+                <span className="stats-row-label" title={p.name ?? t('todo.form.noProject')}>
+                  {p.name ?? t('todo.form.noProject')}
                 </span>
                 <div className="stats-row-bar-track">
                   <div

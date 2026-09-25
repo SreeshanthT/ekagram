@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Task, TaskGroup } from '@ekagram/contract'
 import { useTaskStore } from '../state/taskStore'
-import { groupTasksByDate, sortTasks, todayIso } from '../utils/dateGroups'
+import { groupTasksByDate, sortTasks, todayIso } from '@ekagram/core'
 
 const DATE_POLL_MS = 60_000
 
