@@ -96,7 +96,8 @@ apps/
         ├── preload/   # Context-bridge API exposed to the renderer
         └── renderer/  # React UI — timer, todo list, settings, mini widget, focus window
 packages/
-└── contract/          # Shared zod schemas + types (@ekagram/contract)
+├── contract/          # Shared zod schemas + types (@ekagram/contract)
+└── core/              # Pure timer, date, recurrence and stats logic + golden fixtures (@ekagram/core)
 branding/              # Logo sources shared by every app
 docs/                  # Architecture overview and decision records
 ```

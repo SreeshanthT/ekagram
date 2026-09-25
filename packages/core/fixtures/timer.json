@@ -1,0 +1,511 @@
+{
+  "formatVersion": 1,
+  "description": "Timer state machine scenarios. `at` is seconds after startEpochMs; after applying each step, the state and isPhaseDue at that instant must equal the expected values. `complete` also yields a transition (null focus for breaks).",
+  "cases": {
+    "startEpochMs": 1768381200000,
+    "scenarios": [
+      {
+        "name": "countdown cycle: work, short break, work, long break",
+        "settings": {
+          "workDurationMin": 25,
+          "shortBreakDurationMin": 5,
+          "longBreakDurationMin": 15,
+          "sessionsBeforeLongBreak": 2,
+          "countMode": "countdown"
+        },
+        "steps": [
+          {
+            "at": 0,
+            "action": "start",
+            "taskId": "task-1",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 1500,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 0,
+              "linkedTaskId": "task-1"
+            }
+          },
+          {
+            "at": 0.4,
+            "action": "check",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 1500,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 0,
+              "linkedTaskId": "task-1"
+            }
+          },
+          {
+            "at": 600,
+            "action": "check",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 900,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 0,
+              "linkedTaskId": "task-1"
+            }
+          },
+          {
+            "at": 1500,
+            "action": "complete",
+            "expectedTransition": {
+              "event": {
+                "completedPhase": "work",
+                "nextPhase": "shortBreak",
+                "linkedTaskId": "task-1"
+              },
+              "focus": {
+                "taskId": "task-1",
+                "startedAt": "2026-01-14T09:00:00.000Z",
+                "durationSeconds": 1500
+              }
+            },
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "shortBreak",
+              "mode": "countdown",
+              "displaySeconds": 300,
+              "durationSeconds": 300,
+              "sessionsCompleted": 1,
+              "linkedTaskId": "task-1"
+            }
+          },
+          {
+            "at": 1800,
+            "action": "complete",
+            "expectedTransition": {
+              "event": {
+                "completedPhase": "shortBreak",
+                "nextPhase": "work",
+                "linkedTaskId": "task-1"
+              },
+              "focus": null
+            },
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 1500,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 1,
+              "linkedTaskId": "task-1"
+            }
+          },
+          {
+            "at": 3300,
+            "action": "complete",
+            "expectedTransition": {
+              "event": {
+                "completedPhase": "work",
+                "nextPhase": "longBreak",
+                "linkedTaskId": "task-1"
+              },
+              "focus": {
+                "taskId": "task-1",
+                "startedAt": "2026-01-14T09:30:00.000Z",
+                "durationSeconds": 1500
+              }
+            },
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "longBreak",
+              "mode": "countdown",
+              "displaySeconds": 900,
+              "durationSeconds": 900,
+              "sessionsCompleted": 2,
+              "linkedTaskId": "task-1"
+            }
+          },
+          {
+            "at": 3301,
+            "action": "check",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "longBreak",
+              "mode": "countdown",
+              "displaySeconds": 899,
+              "durationSeconds": 900,
+              "sessionsCompleted": 2,
+              "linkedTaskId": "task-1"
+            }
+          }
+        ]
+      },
+      {
+        "name": "pause excludes paused time; skipping while paused stays paused",
+        "settings": {
+          "workDurationMin": 25,
+          "shortBreakDurationMin": 5,
+          "longBreakDurationMin": 15,
+          "sessionsBeforeLongBreak": 2,
+          "countMode": "countdown"
+        },
+        "steps": [
+          {
+            "at": 0,
+            "action": "start",
+            "taskId": null,
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 1500,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 0,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 100,
+            "action": "pause",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "paused",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 1400,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 0,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 700,
+            "action": "check",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "paused",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 1400,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 0,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 700,
+            "action": "resume",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 1400,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 0,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 750,
+            "action": "check",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 1350,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 0,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 800,
+            "action": "pause",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "paused",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 1300,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 0,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 900,
+            "action": "complete",
+            "expectedTransition": {
+              "event": {
+                "completedPhase": "work",
+                "nextPhase": "shortBreak",
+                "linkedTaskId": null
+              },
+              "focus": {
+                "taskId": null,
+                "startedAt": "2026-01-14T09:00:00.000Z",
+                "durationSeconds": 1500
+              }
+            },
+            "expectedDue": false,
+            "expectedState": {
+              "status": "paused",
+              "phase": "shortBreak",
+              "mode": "countdown",
+              "displaySeconds": 300,
+              "durationSeconds": 300,
+              "sessionsCompleted": 1,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 1000,
+            "action": "check",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "paused",
+              "phase": "shortBreak",
+              "mode": "countdown",
+              "displaySeconds": 300,
+              "durationSeconds": 300,
+              "sessionsCompleted": 1,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 1000,
+            "action": "resume",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "shortBreak",
+              "mode": "countdown",
+              "displaySeconds": 300,
+              "durationSeconds": 300,
+              "sessionsCompleted": 1,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 1060,
+            "action": "check",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "shortBreak",
+              "mode": "countdown",
+              "displaySeconds": 240,
+              "durationSeconds": 300,
+              "sessionsCompleted": 1,
+              "linkedTaskId": null
+            }
+          }
+        ]
+      },
+      {
+        "name": "countup never becomes due and logs the real elapsed time",
+        "settings": {
+          "workDurationMin": 25,
+          "shortBreakDurationMin": 5,
+          "longBreakDurationMin": 15,
+          "sessionsBeforeLongBreak": 2,
+          "countMode": "countup"
+        },
+        "steps": [
+          {
+            "at": 0,
+            "action": "start",
+            "taskId": "task-2",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "work",
+              "mode": "countup",
+              "displaySeconds": 0,
+              "durationSeconds": 0,
+              "sessionsCompleted": 0,
+              "linkedTaskId": "task-2"
+            }
+          },
+          {
+            "at": 5000,
+            "action": "check",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "work",
+              "mode": "countup",
+              "displaySeconds": 5000,
+              "durationSeconds": 0,
+              "sessionsCompleted": 0,
+              "linkedTaskId": "task-2"
+            }
+          },
+          {
+            "at": 5000.9,
+            "action": "complete",
+            "expectedTransition": {
+              "event": {
+                "completedPhase": "work",
+                "nextPhase": "shortBreak",
+                "linkedTaskId": "task-2"
+              },
+              "focus": {
+                "taskId": "task-2",
+                "startedAt": "2026-01-14T09:00:00.000Z",
+                "durationSeconds": 5000
+              }
+            },
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "shortBreak",
+              "mode": "countup",
+              "displaySeconds": 0,
+              "durationSeconds": 0,
+              "sessionsCompleted": 1,
+              "linkedTaskId": "task-2"
+            }
+          },
+          {
+            "at": 5010,
+            "action": "check",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "shortBreak",
+              "mode": "countup",
+              "displaySeconds": 9,
+              "durationSeconds": 0,
+              "sessionsCompleted": 1,
+              "linkedTaskId": "task-2"
+            }
+          }
+        ]
+      },
+      {
+        "name": "settings changes apply from the next phase; reset keeps the session count",
+        "settings": {
+          "workDurationMin": 25,
+          "shortBreakDurationMin": 5,
+          "longBreakDurationMin": 15,
+          "sessionsBeforeLongBreak": 2,
+          "countMode": "countdown"
+        },
+        "steps": [
+          {
+            "at": 0,
+            "action": "start",
+            "taskId": null,
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 1500,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 0,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 10,
+            "action": "settings",
+            "settings": {
+              "workDurationMin": 50,
+              "shortBreakDurationMin": 10
+            },
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 1490,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 0,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 20,
+            "action": "check",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 1480,
+              "durationSeconds": 1500,
+              "sessionsCompleted": 0,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 1500,
+            "action": "complete",
+            "expectedTransition": {
+              "event": {
+                "completedPhase": "work",
+                "nextPhase": "shortBreak",
+                "linkedTaskId": null
+              },
+              "focus": {
+                "taskId": null,
+                "startedAt": "2026-01-14T09:00:00.000Z",
+                "durationSeconds": 1500
+              }
+            },
+            "expectedDue": false,
+            "expectedState": {
+              "status": "running",
+              "phase": "shortBreak",
+              "mode": "countdown",
+              "displaySeconds": 600,
+              "durationSeconds": 600,
+              "sessionsCompleted": 1,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 1500,
+            "action": "reset",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "idle",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 3000,
+              "durationSeconds": 3000,
+              "sessionsCompleted": 1,
+              "linkedTaskId": null
+            }
+          },
+          {
+            "at": 1600,
+            "action": "check",
+            "expectedDue": false,
+            "expectedState": {
+              "status": "idle",
+              "phase": "work",
+              "mode": "countdown",
+              "displaySeconds": 3000,
+              "durationSeconds": 3000,
+              "sessionsCompleted": 1,
+              "linkedTaskId": null
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

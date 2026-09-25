@@ -1,0 +1,449 @@
+{
+  "formatVersion": 1,
+  "description": "Focus-time buckets, task completion rate, pomodoro totals by project, and streaks. Bucket keys: day = YYYY-MM-DD, week = first day of a rolling 7-day window ending today, month = YYYY-MM.",
+  "cases": {
+    "now": "2026-01-14T12:00:00",
+    "sessions": [
+      {
+        "id": "2025-09-03T09:00:00",
+        "taskId": null,
+        "startedAt": "2025-09-03T09:00:00",
+        "durationSeconds": 1200
+      },
+      {
+        "id": "2025-12-30T22:30:00",
+        "taskId": null,
+        "startedAt": "2025-12-30T22:30:00",
+        "durationSeconds": 1500
+      },
+      {
+        "id": "2026-01-01T08:00:00",
+        "taskId": null,
+        "startedAt": "2026-01-01T08:00:00",
+        "durationSeconds": 1500
+      },
+      {
+        "id": "2026-01-02T08:00:00",
+        "taskId": null,
+        "startedAt": "2026-01-02T08:00:00",
+        "durationSeconds": 1500
+      },
+      {
+        "id": "2026-01-03T08:00:00",
+        "taskId": null,
+        "startedAt": "2026-01-03T08:00:00",
+        "durationSeconds": 1500
+      },
+      {
+        "id": "2026-01-04T08:00:00",
+        "taskId": null,
+        "startedAt": "2026-01-04T08:00:00",
+        "durationSeconds": 900
+      },
+      {
+        "id": "2026-01-12T07:15:00",
+        "taskId": null,
+        "startedAt": "2026-01-12T07:15:00",
+        "durationSeconds": 1500
+      },
+      {
+        "id": "2026-01-13T23:59:00",
+        "taskId": null,
+        "startedAt": "2026-01-13T23:59:00",
+        "durationSeconds": 600
+      },
+      {
+        "id": "2026-01-14T00:01:00",
+        "taskId": null,
+        "startedAt": "2026-01-14T00:01:00",
+        "durationSeconds": 1500
+      },
+      {
+        "id": "2026-01-14T10:00:00",
+        "taskId": null,
+        "startedAt": "2026-01-14T10:00:00",
+        "durationSeconds": 3000
+      }
+    ],
+    "tasks": [
+      {
+        "id": "a",
+        "title": "Task",
+        "dueDate": "2026-01-14",
+        "completed": true,
+        "createdAt": "2026-01-01T09:00:00",
+        "completedAt": null,
+        "estimatedPomodoros": 3,
+        "completedPomodoros": 3,
+        "priority": false,
+        "subtasks": [],
+        "recurrence": null,
+        "projectId": "p1",
+        "tags": [],
+        "order": 0
+      },
+      {
+        "id": "b",
+        "title": "Task",
+        "dueDate": "2026-01-14",
+        "completed": false,
+        "createdAt": "2026-01-01T09:00:00",
+        "completedAt": null,
+        "estimatedPomodoros": 2,
+        "completedPomodoros": 1,
+        "priority": false,
+        "subtasks": [],
+        "recurrence": null,
+        "projectId": "p1",
+        "tags": [],
+        "order": 0
+      },
+      {
+        "id": "c",
+        "title": "Task",
+        "dueDate": "2026-01-10",
+        "completed": true,
+        "createdAt": "2026-01-01T09:00:00",
+        "completedAt": null,
+        "estimatedPomodoros": 5,
+        "completedPomodoros": 0,
+        "priority": false,
+        "subtasks": [],
+        "recurrence": null,
+        "projectId": "p2",
+        "tags": [],
+        "order": 0
+      },
+      {
+        "id": "d",
+        "title": "Task",
+        "dueDate": "2025-12-20",
+        "completed": true,
+        "createdAt": "2026-01-01T09:00:00",
+        "completedAt": null,
+        "estimatedPomodoros": 1,
+        "completedPomodoros": 0,
+        "priority": false,
+        "subtasks": [],
+        "recurrence": null,
+        "projectId": "deleted",
+        "tags": [],
+        "order": 0
+      },
+      {
+        "id": "e",
+        "title": "Task",
+        "dueDate": "2025-11-02",
+        "completed": false,
+        "createdAt": "2026-01-01T09:00:00",
+        "completedAt": null,
+        "estimatedPomodoros": 4,
+        "completedPomodoros": 2,
+        "priority": false,
+        "subtasks": [],
+        "recurrence": null,
+        "projectId": null,
+        "tags": [],
+        "order": 0
+      }
+    ],
+    "projects": [
+      {
+        "id": "p1",
+        "name": "Work",
+        "color": "#1e90ff",
+        "createdAt": "2026-01-01T09:00:00"
+      },
+      {
+        "id": "p2",
+        "name": "Study",
+        "color": "#32cd32",
+        "createdAt": "2026-01-01T09:00:00"
+      }
+    ],
+    "bucketTotals": [
+      {
+        "granularity": "day",
+        "expected": [
+          {
+            "key": "2026-01-08",
+            "totalSeconds": 0
+          },
+          {
+            "key": "2026-01-09",
+            "totalSeconds": 0
+          },
+          {
+            "key": "2026-01-10",
+            "totalSeconds": 0
+          },
+          {
+            "key": "2026-01-11",
+            "totalSeconds": 0
+          },
+          {
+            "key": "2026-01-12",
+            "totalSeconds": 1500
+          },
+          {
+            "key": "2026-01-13",
+            "totalSeconds": 600
+          },
+          {
+            "key": "2026-01-14",
+            "totalSeconds": 4500
+          }
+        ]
+      },
+      {
+        "granularity": "week",
+        "expected": [
+          {
+            "key": "2025-11-20",
+            "totalSeconds": 0
+          },
+          {
+            "key": "2025-11-27",
+            "totalSeconds": 0
+          },
+          {
+            "key": "2025-12-04",
+            "totalSeconds": 0
+          },
+          {
+            "key": "2025-12-11",
+            "totalSeconds": 0
+          },
+          {
+            "key": "2025-12-18",
+            "totalSeconds": 0
+          },
+          {
+            "key": "2025-12-25",
+            "totalSeconds": 1500
+          },
+          {
+            "key": "2026-01-01",
+            "totalSeconds": 5400
+          },
+          {
+            "key": "2026-01-08",
+            "totalSeconds": 6600
+          }
+        ]
+      },
+      {
+        "granularity": "month",
+        "expected": [
+          {
+            "key": "2025-08",
+            "totalSeconds": 0
+          },
+          {
+            "key": "2025-09",
+            "totalSeconds": 1200
+          },
+          {
+            "key": "2025-10",
+            "totalSeconds": 0
+          },
+          {
+            "key": "2025-11",
+            "totalSeconds": 0
+          },
+          {
+            "key": "2025-12",
+            "totalSeconds": 1500
+          },
+          {
+            "key": "2026-01",
+            "totalSeconds": 12000
+          }
+        ]
+      }
+    ],
+    "taskCompletionRate": [
+      {
+        "granularity": "day",
+        "expected": [
+          {
+            "key": "2026-01-08",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2026-01-09",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2026-01-10",
+            "completed": 1,
+            "total": 1
+          },
+          {
+            "key": "2026-01-11",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2026-01-12",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2026-01-13",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2026-01-14",
+            "completed": 1,
+            "total": 2
+          }
+        ]
+      },
+      {
+        "granularity": "week",
+        "expected": [
+          {
+            "key": "2025-11-20",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2025-11-27",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2025-12-04",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2025-12-11",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2025-12-18",
+            "completed": 1,
+            "total": 1
+          },
+          {
+            "key": "2025-12-25",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2026-01-01",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2026-01-08",
+            "completed": 2,
+            "total": 3
+          }
+        ]
+      },
+      {
+        "granularity": "month",
+        "expected": [
+          {
+            "key": "2025-08",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2025-09",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2025-10",
+            "completed": 0,
+            "total": 0
+          },
+          {
+            "key": "2025-11",
+            "completed": 0,
+            "total": 1
+          },
+          {
+            "key": "2025-12",
+            "completed": 1,
+            "total": 1
+          },
+          {
+            "key": "2026-01",
+            "completed": 2,
+            "total": 3
+          }
+        ]
+      }
+    ],
+    "pomodoroTotalsByProject": [
+      {
+        "id": "p1",
+        "name": "Work",
+        "completed": 4,
+        "estimated": 5
+      },
+      {
+        "id": "p2",
+        "name": "Study",
+        "completed": 0,
+        "estimated": 5
+      },
+      {
+        "id": "none",
+        "name": null,
+        "completed": 2,
+        "estimated": 5
+      }
+    ],
+    "currentStreak": [
+      {
+        "now": "2026-01-14T12:00:00",
+        "expected": 3
+      },
+      {
+        "now": "2026-01-15T09:00:00",
+        "expected": 3
+      },
+      {
+        "now": "2026-01-16T09:00:00",
+        "expected": 0
+      }
+    ],
+    "bestStreak": 4,
+    "streakBadges": [
+      {
+        "threshold": 3,
+        "unlocked": true
+      },
+      {
+        "threshold": 7,
+        "unlocked": false
+      },
+      {
+        "threshold": 14,
+        "unlocked": false
+      },
+      {
+        "threshold": 30,
+        "unlocked": false
+      },
+      {
+        "threshold": 60,
+        "unlocked": false
+      },
+      {
+        "threshold": 100,
+        "unlocked": false
+      }
+    ]
+  }
+}

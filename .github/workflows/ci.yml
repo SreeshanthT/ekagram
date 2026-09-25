@@ -44,3 +44,11 @@ jobs:
 
       - name: Build renderer/main
         run: npm run build
+
+      # Golden fixtures for cross-platform parity tests (vendored by ekagram-android).
+      - name: Upload core fixtures
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-fixtures
+          path: packages/core/fixtures
+          if-no-files-found: error

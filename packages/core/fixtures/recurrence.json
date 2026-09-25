@@ -1,0 +1,106 @@
+{
+  "formatVersion": 1,
+  "description": "Next occurrence of a recurring task, and whether its series has ended.",
+  "cases": {
+    "nextRecurrenceDate": [
+      {
+        "anchor": "2026-01-14",
+        "rule": {
+          "type": "daily"
+        },
+        "expected": "2026-01-15"
+      },
+      {
+        "anchor": "2026-01-14",
+        "rule": {
+          "type": "weekly"
+        },
+        "expected": "2026-01-21"
+      },
+      {
+        "anchor": "2026-12-29",
+        "rule": {
+          "type": "weekly"
+        },
+        "expected": "2027-01-05"
+      },
+      {
+        "anchor": "2026-01-14",
+        "rule": {
+          "type": "monthly"
+        },
+        "expected": "2026-02-14"
+      },
+      {
+        "anchor": "2026-01-31",
+        "rule": {
+          "type": "monthly"
+        },
+        "expected": "2026-02-28"
+      },
+      {
+        "anchor": "2028-01-31",
+        "rule": {
+          "type": "monthly"
+        },
+        "expected": "2028-02-29"
+      },
+      {
+        "anchor": "2026-01-14",
+        "rule": {
+          "type": "custom",
+          "intervalDays": 10
+        },
+        "expected": "2026-01-24"
+      },
+      {
+        "anchor": "2026-01-14",
+        "rule": {
+          "type": "custom"
+        },
+        "expected": "2026-01-15"
+      },
+      {
+        "anchor": "2026-01-14",
+        "rule": {
+          "type": "custom",
+          "intervalDays": 0
+        },
+        "expected": "2026-01-15"
+      }
+    ],
+    "isRecurrenceFinished": [
+      {
+        "nextDueDate": "2026-06-01",
+        "rule": {
+          "type": "daily"
+        },
+        "expected": false
+      },
+      {
+        "nextDueDate": "2026-06-01",
+        "rule": {
+          "type": "daily",
+          "endDate": "2026-06-01"
+        },
+        "expected": false
+      },
+      {
+        "nextDueDate": "2026-06-02",
+        "rule": {
+          "type": "daily",
+          "endDate": "2026-06-01"
+        },
+        "expected": true
+      },
+      {
+        "nextDueDate": "2026-06-02",
+        "rule": {
+          "type": "daily",
+          "endDate": null
+        },
+        "expected": false
+      }
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+/** Compact focus-time label, e.g. "25m" or "2h 5m", rounded to the nearest minute. */
 export function formatFocusDuration(totalSeconds: number): string {
   const totalMinutes = Math.round(totalSeconds / 60)
   const hours = Math.floor(totalMinutes / 60)

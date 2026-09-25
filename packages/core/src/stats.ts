@@ -1,17 +1,27 @@
 import type { FocusSession, Project, Task } from '@ekagram/contract'
-import { addDaysToIso, todayIso, toIsoDate } from './dateGroups'
+import { addDaysToIso, todayIso, toIsoDate } from './date'
+
+// Focus and task statistics. Results carry stable keys (not display labels) so each client can
+// format them in its own locale: day buckets are "YYYY-MM-DD", week buckets are keyed by their
+// first day ("YYYY-MM-DD"), month buckets are "YYYY-MM".
 
 export type StatsGranularity = 'day' | 'week' | 'month'
 
 export const BUCKET_COUNTS: Record<StatsGranularity, number> = { day: 7, week: 8, month: 6 }
 
+export interface StatsOptions {
+  /** How many buckets to return, oldest first, ending with the one containing `now`. */
+  count?: number
+  now?: Date
+}
+
 export interface BucketTotal {
-  label: string
+  key: string
   totalSeconds: number
 }
 
 export interface CompletionBucket {
-  label: string
+  key: string
   completed: number
   total: number
 }
@@ -23,7 +33,13 @@ export interface PomodoroTotal {
   estimated: number
 }
 
-const NO_PROJECT_ID = 'none'
+export interface ProjectPomodoroTotal extends Omit<PomodoroTotal, 'name'> {
+  /** null for the synthetic "no project" group - clients supply their own localized label. */
+  name: string | null
+}
+
+/** Group id used for tasks without a project in `pomodoroTotalsByProject`. */
+export const NO_PROJECT_ID = 'none'
 
 /** Day-key (YYYY-MM-DD) -> total focus seconds logged that day. */
 export function groupSessionsByDay(sessions: FocusSession[]): Map<string, number> {
@@ -35,125 +51,89 @@ export function groupSessionsByDay(sessions: FocusSession[]): Map<string, number
   return totals
 }
 
-function sessionMonthKey(startedAt: string): string {
-  const d = new Date(startedAt)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+function monthKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 }
 
-function lastNDayKeys(count: number): string[] {
+function lastNDayKeys(count: number, now: Date): string[] {
   const keys: string[] = []
-  for (let i = count - 1; i >= 0; i--) keys.push(addDaysToIso(todayIso(), -i))
+  for (let i = count - 1; i >= 0; i--) keys.push(addDaysToIso(todayIso(now), -i))
   return keys
 }
 
-function lastNWeekRanges(count: number): { startIso: string; endIso: string }[] {
+/** Rolling 7-day windows ending today, keyed by each window's first day. */
+function lastNWeekRanges(count: number, now: Date): { startIso: string; endIso: string }[] {
   const ranges: { startIso: string; endIso: string }[] = []
   for (let i = count - 1; i >= 0; i--) {
-    const endIso = addDaysToIso(todayIso(), -7 * i)
-    const startIso = addDaysToIso(endIso, -6)
-    ranges.push({ startIso, endIso })
+    const endIso = addDaysToIso(todayIso(now), -7 * i)
+    ranges.push({ startIso: addDaysToIso(endIso, -6), endIso })
   }
   return ranges
 }
 
-function lastNMonthKeys(count: number): string[] {
-  const now = new Date()
+function lastNMonthKeys(count: number, now: Date): string[] {
   const keys: string[] = []
-  for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-    keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
-  }
+  for (let i = count - 1; i >= 0; i--) keys.push(monthKey(new Date(now.getFullYear(), now.getMonth() - i, 1)))
   return keys
-}
-
-function dayLabel(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' })
-}
-
-function weekLabel(startIso: string): string {
-  return new Date(`${startIso}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-}
-
-function monthLabel(monthKey: string): string {
-  return new Date(`${monthKey}-01T00:00:00`).toLocaleDateString(undefined, { month: 'short' })
 }
 
 /** Focus time totals for the last `count` buckets at the given granularity, ending now. */
 export function bucketTotals(
   sessions: FocusSession[],
   granularity: StatsGranularity,
-  count = BUCKET_COUNTS[granularity]
+  { count = BUCKET_COUNTS[granularity], now = new Date() }: StatsOptions = {}
 ): BucketTotal[] {
   if (granularity === 'month') {
     const totals = new Map<string, number>()
     for (const s of sessions) {
-      const key = sessionMonthKey(s.startedAt)
+      const key = monthKey(new Date(s.startedAt))
       totals.set(key, (totals.get(key) ?? 0) + s.durationSeconds)
     }
-    return lastNMonthKeys(count).map((key) => ({ label: monthLabel(key), totalSeconds: totals.get(key) ?? 0 }))
+    return lastNMonthKeys(count, now).map((key) => ({ key, totalSeconds: totals.get(key) ?? 0 }))
   }
 
   const dayTotals = groupSessionsByDay(sessions)
 
   if (granularity === 'week') {
-    return lastNWeekRanges(count).map(({ startIso, endIso }) => {
+    return lastNWeekRanges(count, now).map(({ startIso, endIso }) => {
       let total = 0
       for (const [day, seconds] of dayTotals) {
         if (day >= startIso && day <= endIso) total += seconds
       }
-      return { label: weekLabel(startIso), totalSeconds: total }
+      return { key: startIso, totalSeconds: total }
     })
   }
 
-  return lastNDayKeys(count).map((key) => ({ label: dayLabel(key), totalSeconds: dayTotals.get(key) ?? 0 }))
+  return lastNDayKeys(count, now).map((key) => ({ key, totalSeconds: dayTotals.get(key) ?? 0 }))
 }
 
 /** Task completion rate (completed vs. total due) for the last `count` buckets, keyed by dueDate. */
 export function taskCompletionRate(
-  tasks: Task[],
+  tasks: Pick<Task, 'dueDate' | 'completed'>[],
   granularity: StatsGranularity,
-  count = BUCKET_COUNTS[granularity]
+  { count = BUCKET_COUNTS[granularity], now = new Date() }: StatsOptions = {}
 ): CompletionBucket[] {
-  if (granularity === 'month') {
-    const totals = new Map<string, { completed: number; total: number }>()
-    for (const t of tasks) {
-      const key = t.dueDate.slice(0, 7)
-      const entry = totals.get(key) ?? { completed: 0, total: 0 }
-      entry.total += 1
-      if (t.completed) entry.completed += 1
-      totals.set(key, entry)
-    }
-    return lastNMonthKeys(count).map((key) => ({
-      label: monthLabel(key),
-      ...(totals.get(key) ?? { completed: 0, total: 0 })
-    }))
-  }
-
-  if (granularity === 'week') {
-    return lastNWeekRanges(count).map(({ startIso, endIso }) => {
-      let completed = 0
-      let total = 0
-      for (const t of tasks) {
-        if (t.dueDate >= startIso && t.dueDate <= endIso) {
-          total += 1
-          if (t.completed) completed += 1
-        }
-      }
-      return { label: weekLabel(startIso), completed, total }
-    })
-  }
-
-  return lastNDayKeys(count).map((key) => {
+  const tally = (matches: (dueDate: string) => boolean) => {
     let completed = 0
     let total = 0
     for (const t of tasks) {
-      if (t.dueDate === key) {
-        total += 1
-        if (t.completed) completed += 1
-      }
+      if (!matches(t.dueDate)) continue
+      total += 1
+      if (t.completed) completed += 1
     }
-    return { label: dayLabel(key), completed, total }
-  })
+    return { completed, total }
+  }
+
+  if (granularity === 'month') {
+    return lastNMonthKeys(count, now).map((key) => ({ key, ...tally((d) => d.slice(0, 7) === key) }))
+  }
+  if (granularity === 'week') {
+    return lastNWeekRanges(count, now).map(({ startIso, endIso }) => ({
+      key: startIso,
+      ...tally((d) => d >= startIso && d <= endIso)
+    }))
+  }
+  return lastNDayKeys(count, now).map((key) => ({ key, ...tally((d) => d === key) }))
 }
 
 /** Top tasks by estimated pomodoros, completed vs. estimated. */
@@ -164,12 +144,13 @@ export function pomodoroTotalsByTask(tasks: Task[], limit = 10): PomodoroTotal[]
     .map((t) => ({ id: t.id, name: t.title, completed: t.completedPomodoros, estimated: t.estimatedPomodoros }))
 }
 
-/** Pomodoros completed vs. estimated, grouped by project (tasks without a project bucket under "No project"). */
-export function pomodoroTotalsByProject(tasks: Task[], projects: Project[]): PomodoroTotal[] {
+/** Pomodoros completed vs. estimated, grouped by project. Tasks without a project - or whose
+ *  project no longer exists - are grouped under NO_PROJECT_ID with a null name. */
+export function pomodoroTotalsByProject(tasks: Task[], projects: Project[]): ProjectPomodoroTotal[] {
   const nameById = new Map(projects.map((p) => [p.id, p.name]))
   const totals = new Map<string, { completed: number; estimated: number }>()
   for (const t of tasks) {
-    const key = t.projectId ?? NO_PROJECT_ID
+    const key = t.projectId !== null && nameById.has(t.projectId) ? t.projectId : NO_PROJECT_ID
     const entry = totals.get(key) ?? { completed: 0, estimated: 0 }
     entry.completed += t.completedPomodoros
     entry.estimated += t.estimatedPomodoros
@@ -178,7 +159,7 @@ export function pomodoroTotalsByProject(tasks: Task[], projects: Project[]): Pom
   return [...totals.entries()]
     .map(([id, { completed, estimated }]) => ({
       id,
-      name: id === NO_PROJECT_ID ? 'No project' : (nameById.get(id) ?? 'No project'),
+      name: id === NO_PROJECT_ID ? null : (nameById.get(id) ?? null),
       completed,
       estimated
     }))
@@ -186,10 +167,10 @@ export function pomodoroTotalsByProject(tasks: Task[], projects: Project[]): Pom
 }
 
 /** Consecutive days with >=1 focus session, ending today (or yesterday, so today-in-progress doesn't reset it). */
-export function currentStreak(sessions: FocusSession[]): number {
+export function currentStreak(sessions: FocusSession[], now: Date = new Date()): number {
   const days = groupSessionsByDay(sessions)
   if (days.size === 0) return 0
-  let cursor = todayIso()
+  let cursor = todayIso(now)
   if (!days.has(cursor)) cursor = addDaysToIso(cursor, -1)
   let streak = 0
   while (days.has(cursor)) {
@@ -216,16 +197,11 @@ export const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100] as const
 
 export interface StreakBadge {
   threshold: number
-  label: string
   unlocked: boolean
 }
 
-/** Milestone badges unlocked by the best streak ever reached, e.g. "3+ day streak", "100+ day streak". */
+/** Milestone badges unlocked by the best streak ever reached. */
 export function streakBadges(sessions: FocusSession[]): StreakBadge[] {
   const best = bestStreak(sessions)
-  return STREAK_MILESTONES.map((threshold) => ({
-    threshold,
-    label: `${threshold}-day streak`,
-    unlocked: best >= threshold
-  }))
+  return STREAK_MILESTONES.map((threshold) => ({ threshold, unlocked: best >= threshold }))
 }
