@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_SETTINGS,
+  SETTINGS_LIMITS,
+  completeRecurringSchema,
+  idSchema,
+  isoDateSchema,
+  newProjectSchema,
+  newSavedFilterSchema,
+  newTaskSchema,
+  recurrenceRuleSchema,
+  settingsSchema,
+  taskSchema,
+  taskUpdateSchema,
+  type Task
+} from './index'
+
+const validTask: Task = {
+  id: 't1',
+  title: 'Write report',
+  dueDate: '2026-09-25',
+  completed: false,
+  createdAt: '2026-09-25T10:00:00.000Z',
+  completedAt: null,
+  estimatedPomodoros: 2,
+  completedPomodoros: 0,
+  priority: false,
+  subtasks: [],
+  recurrence: null,
+  projectId: null,
+  tags: [],
+  order: 0
+}
+
+describe('common fields', () => {
+  it('trims ids and rejects blank ones', () => {
+    expect(idSchema.parse('  abc  ')).toBe('abc')
+    expect(idSchema.safeParse('   ').success).toBe(false)
+    expect(idSchema.safeParse('x'.repeat(201)).success).toBe(false)
+  })
+
+  it('only accepts YYYY-MM-DD dates', () => {
+    expect(isoDateSchema.safeParse('2026-09-25').success).toBe(true)
+    expect(isoDateSchema.safeParse('2026-9-25').success).toBe(false)
+    expect(isoDateSchema.safeParse('2026-09-25T00:00:00Z').success).toBe(false)
+  })
+})
+
+describe('task schemas', () => {
+  it('accepts a complete task', () => {
+    expect(taskSchema.parse(validTask)).toEqual(validTask)
+  })
+
+  it('requires only title and dueDate for a new task, and trims the title', () => {
+    expect(newTaskSchema.parse({ title: '  Plan  ', dueDate: '2026-09-25' })).toEqual({
+      title: 'Plan',
+      dueDate: '2026-09-25'
+    })
+    expect(newTaskSchema.safeParse({ title: 'Plan' }).success).toBe(false)
+    expect(newTaskSchema.safeParse({ title: '   ', dueDate: '2026-09-25' }).success).toBe(false)
+  })
+
+  it('enforces pomodoro, subtask and tag bounds', () => {
+    const base = { title: 'A', dueDate: '2026-09-25' }
+    expect(newTaskSchema.safeParse({ ...base, estimatedPomodoros: 0 }).success).toBe(false)
+    expect(newTaskSchema.safeParse({ ...base, estimatedPomodoros: 100 }).success).toBe(false)
+    expect(newTaskSchema.safeParse({ ...base, estimatedPomodoros: 1.5 }).success).toBe(false)
+    expect(newTaskSchema.safeParse({ ...base, tags: Array(21).fill('t') }).success).toBe(false)
+    expect(newTaskSchema.safeParse({ ...base, tags: ['x'.repeat(51)] }).success).toBe(false)
+  })
+
+  it('requires intervalDays for custom recurrence only', () => {
+    expect(recurrenceRuleSchema.safeParse({ type: 'custom' }).success).toBe(false)
+    expect(recurrenceRuleSchema.safeParse({ type: 'custom', intervalDays: 3 }).success).toBe(true)
+    expect(recurrenceRuleSchema.safeParse({ type: 'weekly' }).success).toBe(true)
+    expect(recurrenceRuleSchema.safeParse({ type: 'yearly' }).success).toBe(false)
+  })
+
+  it('treats every field of a task update as optional but never accepts id or createdAt', () => {
+    expect(taskUpdateSchema.parse({})).toEqual({})
+    expect(taskUpdateSchema.parse({ completed: true })).toEqual({ completed: true })
+    // Unknown keys are stripped rather than applied.
+    expect(taskUpdateSchema.parse({ id: 'other', createdAt: 'x', title: 'B' })).toEqual({ title: 'B' })
+    expect(taskUpdateSchema.safeParse({ order: Number.POSITIVE_INFINITY }).success).toBe(false)
+  })
+
+  it('validates the recurring-completion payload including the next occurrence', () => {
+    const ok = { id: 't1', completedAt: '2026-09-25T10:00:00Z', nextOccurrence: { title: 'A', dueDate: '2026-09-26' } }
+    expect(completeRecurringSchema.safeParse(ok).success).toBe(true)
+    expect(completeRecurringSchema.safeParse({ ...ok, nextOccurrence: { title: 'A' } }).success).toBe(false)
+  })
+})
+
+describe('project and filter schemas', () => {
+  it('requires a 6-digit hex project color', () => {
+    expect(newProjectSchema.safeParse({ name: 'Work', color: '#1a2B3c' }).success).toBe(true)
+    expect(newProjectSchema.safeParse({ name: 'Work', color: '#abc' }).success).toBe(false)
+    expect(newProjectSchema.safeParse({ name: 'Work', color: 'red' }).success).toBe(false)
+  })
+
+  it('requires at least one tag in a saved filter', () => {
+    expect(newSavedFilterSchema.safeParse({ name: 'Urgent', tags: [] }).success).toBe(false)
+    expect(newSavedFilterSchema.safeParse({ name: 'Urgent', tags: ['urgent'] }).success).toBe(true)
+  })
+})
+
+describe('settings schema', () => {
+  it('accepts the defaults', () => {
+    expect(settingsSchema.parse(DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('enforces SETTINGS_LIMITS at both ends', () => {
+    const { min, max } = SETTINGS_LIMITS.workDurationMin
+    expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, workDurationMin: min }).success).toBe(true)
+    expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, workDurationMin: max }).success).toBe(true)
+    expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, workDurationMin: max + 1 }).success).toBe(false)
+    expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, ambientVolume: 1.01 }).success).toBe(false)
+  })
+
+  it('rejects unknown enum values', () => {
+    expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, ambientSound: 'thunder' }).success).toBe(false)
+    expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, countMode: 'sideways' }).success).toBe(false)
+  })
+})

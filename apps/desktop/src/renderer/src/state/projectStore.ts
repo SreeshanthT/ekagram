@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { NewProject, Project } from '@shared/types'
+import type { NewProject, Project } from '@ekagram/contract'
 import { platform } from '../adapters/electronAdapter'
 import { useToastStore } from './toastStore'
 import { i18n } from '../i18n'

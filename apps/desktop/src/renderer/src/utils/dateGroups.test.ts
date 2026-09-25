@@ -9,7 +9,7 @@ import {
   todayIso,
   tomorrowIso
 } from './dateGroups'
-import type { Task } from '@shared/types'
+import type { Task } from '@ekagram/contract'
 
 function makeTask(overrides: Partial<Task>): Task {
   return {

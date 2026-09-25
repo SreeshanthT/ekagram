@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Project, SavedFilter, TaskGroup } from '@shared/types'
+import type { Project, SavedFilter, TaskGroup } from '@ekagram/contract'
 import { TagInput } from '../shared/TagInput'
 import {
   CalendarIcon,

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { FocusSession } from '@shared/types'
+import type { FocusSession } from '@ekagram/contract'
 import { platform } from '../adapters/electronAdapter'
 import { useToastStore } from './toastStore'
 import { i18n } from '../i18n'

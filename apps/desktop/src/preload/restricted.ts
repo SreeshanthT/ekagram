@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { TimerState } from '@shared/types'
+import type { TimerState } from '@ekagram/contract'
 
 // Exposed to the focus and mini windows only. They're a standalone timer view and a compact
 // frameless widget respectively - neither has any business reaching task/project/settings/backup

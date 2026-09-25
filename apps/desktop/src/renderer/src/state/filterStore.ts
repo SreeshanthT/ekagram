@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { NewSavedFilter, SavedFilter } from '@shared/types'
+import type { NewSavedFilter, SavedFilter } from '@ekagram/contract'
 import { platform } from '../adapters/electronAdapter'
 import { useToastStore } from './toastStore'
 import { i18n } from '../i18n'

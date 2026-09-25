@@ -1,7 +1,7 @@
 import { dialog, ipcMain } from 'electron'
 import { writeFileSync } from 'fs'
 import { join } from 'path'
-import type { ExportResult } from '@shared/types'
+import type { ExportResult } from '@ekagram/contract'
 import { getProjects, getSessions, getTasks } from '../db'
 import { dataToJson, sessionsToCsv, tasksToCsv } from '../export'
 import { exportSchemas } from './validation'

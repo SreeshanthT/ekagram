@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FocusSession, Project, Task } from '@shared/types'
+import type { FocusSession, Project, Task } from '@ekagram/contract'
 import {
   bestStreak,
   bucketTotals,

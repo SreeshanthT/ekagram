@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Settings } from '@shared/types'
+import type { Settings } from '@ekagram/contract'
 
 vi.mock('./db', () => ({
   getSettings: vi.fn(),

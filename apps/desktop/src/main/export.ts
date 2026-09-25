@@ -1,4 +1,4 @@
-import type { FocusSession, Project, Task } from '@shared/types'
+import type { FocusSession, Project, Task } from '@ekagram/contract'
 
 function csvEscape(value: unknown): string {
   const str = value === null || value === undefined ? '' : String(value)

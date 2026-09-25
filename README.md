@@ -94,9 +94,9 @@ apps/
     └── src/
         ├── main/      # Electron main process: windows, timer engine, SQLite, IPC handlers
         ├── preload/   # Context-bridge API exposed to the renderer
-        ├── renderer/  # React UI — timer, todo list, settings, mini widget, focus window
-        └── shared/    # Types shared between main and renderer
-packages/              # Shared packages (contract, core, ui) — coming in v0.7.0
+        └── renderer/  # React UI — timer, todo list, settings, mini widget, focus window
+packages/
+└── contract/          # Shared zod schemas + types (@ekagram/contract)
 branding/              # Logo sources shared by every app
 docs/                  # Architecture overview and decision records
 ```

@@ -1,5 +1,5 @@
 import { Notification } from 'electron'
-import type { SessionCompleteEvent } from '@shared/types'
+import type { SessionCompleteEvent } from '@ekagram/contract'
 import icon from '../../resources/icon.png?asset'
 
 const PHASE_LABEL: Record<SessionCompleteEvent['completedPhase'], string> = {

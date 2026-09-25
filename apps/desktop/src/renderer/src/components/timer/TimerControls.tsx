@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { TimerCountMode, TimerStatus } from '@shared/types'
+import type { TimerCountMode, TimerStatus } from '@ekagram/contract'
 import { PauseIcon, PlayIcon, ResetIcon, SkipIcon } from '../shared/icons'
 import { IconButton } from '../shared/IconButton'
 import { formatShortcut } from '../../utils/platform'

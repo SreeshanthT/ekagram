@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { RecurrenceType, Subtask, Task, TaskUpdate } from '@shared/types'
+import type { RecurrenceType, Subtask, Task, TaskUpdate } from '@ekagram/contract'
 import { todayIso, tomorrowIso } from '../../utils/dateGroups'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { useProjectStore } from '../../state/projectStore'

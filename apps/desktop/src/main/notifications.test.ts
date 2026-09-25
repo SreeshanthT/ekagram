@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SessionCompleteEvent } from '@shared/types'
+import type { SessionCompleteEvent } from '@ekagram/contract'
 
 const isSupported = vi.fn()
 const show = vi.fn()
