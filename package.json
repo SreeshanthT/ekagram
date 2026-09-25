@@ -7,12 +7,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/SreeshanthT/Pomodoro.git"
+    "url": "https://github.com/SreeshanthT/ekagram.git"
   },
   "bugs": {
-    "url": "https://github.com/SreeshanthT/Pomodoro/issues"
+    "url": "https://github.com/SreeshanthT/ekagram/issues"
   },
-  "homepage": "https://github.com/SreeshanthT/Pomodoro#readme",
+  "homepage": "https://github.com/SreeshanthT/ekagram#readme",
   "private": true,
   "scripts": {
     "dev": "electron-vite dev",
