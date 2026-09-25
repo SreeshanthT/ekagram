@@ -1,5 +1,7 @@
 import tseslint from 'typescript-eslint'
 import eslintConfigPrettier from 'eslint-config-prettier'
+import react from 'eslint-plugin-react'
+import reactHooks from 'eslint-plugin-react-hooks'
 
 // Shared lint config for packages/* (and future apps without their own config). ESLint resolves
 // the nearest config from the working directory, so apps/desktop keeps using its own
@@ -8,9 +10,23 @@ export default tseslint.config(
   { ignores: ['**/node_modules/**', '**/dist/**', '**/out/**', 'apps/desktop/**'] },
   tseslint.configs.recommended,
   {
-    // @ekagram/core runs inside UI bundles; a value import from the contract's main entry would
-    // drag zod (and its CSP-unfriendly `new Function` probe) along with it.
-    files: ['packages/core/src/**/*.ts'],
+    // Stylistic preference, not correctness - TypeScript infers these reliably (matches apps/desktop).
+    rules: { '@typescript-eslint/explicit-function-return-type': 'off' }
+  },
+  {
+    files: ['packages/ui/src/**/*.{ts,tsx}'],
+    plugins: { react, 'react-hooks': reactHooks },
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    rules: {
+      ...react.configs['jsx-runtime'].rules,
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn'
+    }
+  },
+  {
+    // core and ui run inside UI bundles; a value import from the contract's main entry would drag
+    // zod (and its CSP-unfriendly `new Function` probe) along with it.
+    files: ['packages/core/src/**/*.ts', 'packages/ui/src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
@@ -20,7 +36,8 @@ export default tseslint.config(
             {
               name: '@ekagram/contract',
               allowTypeImports: true,
-              message: 'core may only import types from @ekagram/contract (values: @ekagram/contract/constants).'
+              message:
+                'Only types may come from @ekagram/contract here; runtime values from @ekagram/contract/constants.'
             }
           ]
         }

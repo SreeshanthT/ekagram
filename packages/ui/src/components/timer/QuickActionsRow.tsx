@@ -2,7 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { ExpandIcon, HourglassIcon, SoundWaveIcon } from '../shared/icons'
 
 interface QuickActionsRowProps {
-  onFullscreen: () => void
+  /** Omitted on platforms without a separate focus window - the button is hidden. */
+  onFullscreen?: () => void
   onTimerMode: () => void
   whiteNoiseOn: boolean
   onToggleWhiteNoise: () => void
@@ -13,10 +14,12 @@ export function QuickActionsRow({ onFullscreen, onTimerMode, whiteNoiseOn, onTog
 
   return (
     <div className="quick-actions-row">
-      <button className="quick-action" onClick={onFullscreen}>
-        <ExpandIcon />
-        <span>{t('timer.quickActions.fullscreen')}</span>
-      </button>
+      {onFullscreen && (
+        <button className="quick-action" onClick={onFullscreen}>
+          <ExpandIcon />
+          <span>{t('timer.quickActions.fullscreen')}</span>
+        </button>
+      )}
       <button className="quick-action" onClick={onTimerMode}>
         <HourglassIcon />
         <span>{t('timer.quickActions.timerMode')}</span>

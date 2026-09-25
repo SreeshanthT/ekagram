@@ -1,0 +1,7 @@
+// Initializes i18next as a side effect, so every app that renders this UI gets translations.
+import './i18n'
+
+export { App } from './App'
+export { FocusApp } from './FocusApp'
+export { MiniApp } from './MiniApp'
+export { configurePlatform, type PlatformApi, type PlatformCapabilities } from './platform'

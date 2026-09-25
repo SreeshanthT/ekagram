@@ -94,10 +94,11 @@ apps/
     └── src/
         ├── main/      # Electron main process: windows, timer engine, SQLite, IPC handlers
         ├── preload/   # Context-bridge API exposed to the renderer
-        └── renderer/  # React UI — timer, todo list, settings, mini widget, focus window
+        └── renderer/  # Window entry points + the Electron PlatformApi adapter
 packages/
 ├── contract/          # Shared zod schemas + types (@ekagram/contract)
-└── core/              # Pure timer, date, recurrence and stats logic + golden fixtures (@ekagram/core)
+├── core/              # Pure timer, date, recurrence and stats logic + golden fixtures (@ekagram/core)
+└── ui/                # Shared React UI — screens, stores, i18n, sounds (@ekagram/ui)
 branding/              # Logo sources shared by every app
 docs/                  # Architecture overview and decision records
 ```

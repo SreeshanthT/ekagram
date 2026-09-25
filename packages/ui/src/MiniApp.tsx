@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useTimerState } from './hooks/useTimerState'
-import { platform } from './adapters/electronAdapter'
+import { platform } from './platform'
 import { CloseIcon, ExpandIcon, PauseIcon, PlayIcon } from './components/shared/icons'
 import './styles/mini.css'
 

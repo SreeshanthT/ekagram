@@ -1,8 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { FocusApp } from './FocusApp'
-import './i18n'
-import './styles/theme.css'
+import { FocusApp, configurePlatform } from '@ekagram/ui'
+import '@ekagram/ui/styles/theme.css'
+import { electronAdapter } from './electronAdapter'
+
+configurePlatform(electronAdapter)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
