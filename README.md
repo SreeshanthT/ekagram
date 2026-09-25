@@ -46,31 +46,34 @@ Linux builds (AppImage) can be produced from source — see [Building](#building
 
 ## Development
 
-Requires Node.js 22+.
+Requires Node.js 22+. This is an npm-workspaces monorepo driven by [Turborepo](https://turborepo.com/); run everything from the repo root.
 
 ```bash
 npm install
 npm run dev
 ```
 
-`npm run dev` starts [electron-vite](https://electron-vite.org/) in watch mode with hot reload for the renderer.
+`npm run dev` starts the desktop app with [electron-vite](https://electron-vite.org/) in watch mode with hot reload for the renderer.
 
 ### Useful scripts
 
-| Script              | Description                                        |
-| ------------------- | -------------------------------------------------- |
-| `npm run dev`       | Run the app in development mode with hot reload    |
-| `npm run typecheck` | Type-check both the main and renderer projects     |
-| `npm test`          | Run the unit test suite (Vitest)                   |
-| `npm run build`     | Build the renderer and main process for production |
-| `npm start`         | Preview a production build                         |
+| Script                 | Description                                 |
+| ---------------------- | ------------------------------------------- |
+| `npm run dev`          | Run the desktop app in development mode     |
+| `npm run typecheck`    | Type-check every workspace                  |
+| `npm test`             | Run every workspace's unit tests (Vitest)   |
+| `npm run lint`         | Lint every workspace                        |
+| `npm run build`        | Production build of every workspace         |
+| `npm run format:check` | Check formatting across the repo (Prettier) |
+
+Workspace-specific scripts run with `-w`, e.g. `npm start -w apps/desktop` to preview a production desktop build.
 
 ## Building
 
 ```bash
-npm run build:win     # Windows (NSIS)
-npm run build:mac     # macOS (DMG)
-npm run build:unpack  # Unpacked build for the current platform, no installer
+npm run build:win -w apps/desktop     # Windows (NSIS)
+npm run build:mac -w apps/desktop     # macOS (DMG)
+npm run build:unpack -w apps/desktop  # Unpacked build for the current platform, no installer
 ```
 
 Releases are built and published automatically by [GitHub Actions](.github/workflows/release.yml) when a `v*.*.*` tag is pushed.
@@ -86,11 +89,16 @@ Releases are built and published automatically by [GitHub Actions](.github/workf
 ## Project structure
 
 ```
-src/
-├── main/          # Electron main process: windows, timer engine, SQLite, IPC handlers
-├── preload/       # Context-bridge API exposed to the renderer
-├── renderer/      # React UI — timer, todo list, settings, mini widget, focus window
-└── shared/        # Types shared between main and renderer
+apps/
+└── desktop/           # Electron desktop app
+    └── src/
+        ├── main/      # Electron main process: windows, timer engine, SQLite, IPC handlers
+        ├── preload/   # Context-bridge API exposed to the renderer
+        ├── renderer/  # React UI — timer, todo list, settings, mini widget, focus window
+        └── shared/    # Types shared between main and renderer
+packages/              # Shared packages (contract, core, ui) — coming in v0.7.0
+branding/              # Logo sources shared by every app
+docs/                  # Architecture overview and decision records
 ```
 
 ## Architecture

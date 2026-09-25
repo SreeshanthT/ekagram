@@ -1,0 +1,33 @@
+{
+  "name": "ekagram-monorepo",
+  "private": true,
+  "description": "Ekagram — focused Pomodoro timer, tasks, notes and calendar across desktop, web and Android",
+  "author": "Sreeshanth T",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SreeshanthT/ekagram.git"
+  },
+  "packageManager": "npm@11.16.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/desktop",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "lint:fix": "turbo run lint:fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.9.6",
+    "turbo": "^2.11.4"
+  }
+}

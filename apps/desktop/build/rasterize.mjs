@@ -5,7 +5,8 @@ import { writeFileSync } from 'fs'
 // Master source is the user's actual Canva export - not a hand-derived
 // reconstruction. Every shipped icon asset is just a resize/format
 // conversion of this one file, so it always matches the real design exactly.
-const MASTER = 'branding/Ekagram.png'
+// It lives in the repo-root branding/ folder, shared by every app.
+const MASTER = '../../branding/Ekagram.png'
 
 async function renderPng(size) {
   return sharp(MASTER).resize(size, size).png().toBuffer()

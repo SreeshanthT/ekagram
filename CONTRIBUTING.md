@@ -1,6 +1,6 @@
 # Contributing to Ekagram
 
-Thanks for your interest in improving Ekagram! This is an Electron + React + TypeScript desktop app.
+Thanks for your interest in improving Ekagram! This is an npm-workspaces + [Turborepo](https://turborepo.com/) monorepo; today it holds the Electron + React + TypeScript desktop app, with web, admin, API and shared packages to follow (see [the architecture](docs/architecture/README.md)).
 
 ## Getting set up
 
@@ -9,11 +9,11 @@ npm install
 npm run dev
 ```
 
-`npm run dev` starts electron-vite in watch mode and launches the app with hot reload.
+Run commands from the repo root. `npm run dev` starts electron-vite in watch mode and launches the desktop app with hot reload.
 
 ## Before opening a PR
 
-Run the same checks CI runs:
+Run the same checks CI runs (Turborepo runs each across every workspace and caches unchanged ones):
 
 ```bash
 npm run lint
@@ -27,16 +27,21 @@ npm run build
 
 ## Project layout
 
-- `src/main` — Electron main process: windows, the timer engine, SQLite persistence, IPC handlers.
-- `src/preload` — the context-bridge API exposed to the renderer.
-- `src/renderer` — the React UI (timer, todo list, settings, mini widget, focus window).
-- `src/shared` — types shared between main and renderer.
+- `apps/desktop` — the Electron desktop app:
+  - `src/main` — Electron main process: windows, the timer engine, SQLite persistence, IPC handlers.
+  - `src/preload` — the context-bridge API exposed to the renderer.
+  - `src/renderer` — the React UI (timer, todo list, settings, mini widget, focus window).
+  - `src/shared` — types shared between main and renderer.
+- `packages/` — shared workspace packages (arriving with the v0.7.0 milestone).
+- `branding/` — logo sources shared by every app; `npm run build:icons -w apps/desktop` regenerates the desktop icons from it.
+
+Add a dependency to the workspace that uses it, e.g. `npm install <pkg> -w apps/desktop`; only repo-wide tooling (Prettier, Turborepo) belongs in the root `package.json`.
 
 ## Guidelines
 
 - Keep PRs focused — one feature or fix per PR is easier to review than a bundle of unrelated changes.
 - Match the existing code style — ESLint and Prettier are configured and enforced in CI, and `npm run lint:fix`/`npm run format` will handle most of it for you.
-- Add or update tests under `src/renderer/src/utils` (or wherever you're changing pure logic) when you change behavior.
+- Add or update tests under `apps/desktop/src/renderer/src/utils` (or wherever you're changing pure logic) when you change behavior.
 - Use the PR template's test plan checklist to describe how you verified your change.
 
 ## Reporting bugs / requesting features

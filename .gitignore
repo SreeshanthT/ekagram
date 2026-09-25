@@ -2,10 +2,11 @@ node_modules
 dist
 out
 release
+.turbo
 *.log
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
-build/preview-*.png
+apps/desktop/build/preview-*.png
 .mcp.json
 .claude

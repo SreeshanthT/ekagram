@@ -49,7 +49,7 @@ jobs:
 
       - name: Set package version from tag
         shell: bash
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version -w apps/desktop
 
       - name: Type check
         run: npm run typecheck
@@ -59,12 +59,14 @@ jobs:
 
       - name: Package and publish (Windows)
         if: runner.os == 'Windows'
+        working-directory: apps/desktop
         run: npx electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Package and publish (macOS)
         if: runner.os == 'macOS'
+        working-directory: apps/desktop
         run: npx electron-builder --mac --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
