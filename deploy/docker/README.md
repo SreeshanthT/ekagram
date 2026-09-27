@@ -6,7 +6,7 @@ Infrastructure the API needs when running on your machine. From the repo root:
 
 ```bash
 npm run infra:up     # start everything and wait until it's healthy
-npm run infra:down   # stop (data volumes are kept; add `-v` to the compose command to wipe them)
+npm run infra:down   # stop everything, api profile included (volumes are kept; `-- -v` wipes them)
 ```
 
 | Service    | Address                                    | Credentials                                            | Purpose                                             |

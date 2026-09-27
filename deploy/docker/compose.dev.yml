@@ -1,6 +1,6 @@
 # Local development infrastructure. From the repo root:
 #   npm run infra:up      start Postgres, Mailpit and S3 storage (waits until healthy)
-#   npm run infra:down    stop them (data volumes are kept; add -v to wipe)
+#   npm run infra:down    stop everything, including the optional api profile (volumes are kept)
 # The API itself usually runs on the host (`npm run dev:api`); to run the production image here
 # as well, use: docker compose -f deploy/docker/compose.dev.yml --profile api up -d --build
 name: ekagram-dev
@@ -17,7 +17,9 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ekagram -d ekagram']
+      # Over TCP: on a fresh volume Postgres first runs a socket-only setup server, which a socket
+      # check would report as ready before TCP clients can connect.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U ekagram -d ekagram']
       interval: 2s
       timeout: 3s
       retries: 30
