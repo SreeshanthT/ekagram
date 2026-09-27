@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+const isLoopback = (value: string) => ['localhost', '127.0.0.1', '[::1]'].includes(new URL(value).hostname)
+
 const url = (protocols: RegExp, what: string) =>
   z.url({ protocol: protocols, error: (issue) => (issue.input === undefined ? 'is required' : `must be ${what}`) })
 
@@ -65,7 +67,8 @@ const envSchema = z
     if (e.NODE_ENV === 'production') {
       if (!e.PUBLIC_URL) {
         ctx.addIssue({ code: 'custom', path: ['PUBLIC_URL'], message: 'is required in production' })
-      } else if (!e.PUBLIC_URL.startsWith('https://')) {
+      } else if (!e.PUBLIC_URL.startsWith('https://') && !isLoopback(e.PUBLIC_URL)) {
+        // Loopback is exempt so the production image can still be run locally over plain http.
         ctx.addIssue({ code: 'custom', path: ['PUBLIC_URL'], message: 'must use https in production' })
       }
     }
