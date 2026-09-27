@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "ekagram-dev",
+      "credentials": [{ "accessKey": "ekagram", "secretKey": "ekagram-dev-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

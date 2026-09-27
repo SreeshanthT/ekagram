@@ -1,0 +1,65 @@
+# Local development infrastructure. From the repo root:
+#   npm run infra:up      start Postgres, Mailpit and S3 storage (waits until healthy)
+#   npm run infra:down    stop them (data volumes are kept; add -v to wipe)
+# The API itself usually runs on the host (`npm run dev:api`); to run the production image here
+# as well, use: docker compose -f deploy/docker/compose.dev.yml --profile api up -d --build
+name: ekagram-dev
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ekagram
+      POSTGRES_PASSWORD: ekagram
+      POSTGRES_DB: ekagram
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ekagram -d ekagram']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Catches every email the API sends (verification, password reset). Web UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.31.3
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
+  # S3-compatible object storage standing in for Cloudflare R2 (MinIO no longer publishes images).
+  # Endpoint http://localhost:8333, credentials in seaweedfs-s3.json.
+  s3:
+    image: chrislusf/seaweedfs:4.47
+    command: >
+      server -dir=/data -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=256
+      -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - '8333:8333'
+    volumes:
+      - s3-data:/data
+      - ./seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8333/healthz']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    profiles: ['api']
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    environment:
+      LOG_LEVEL: info
+    ports:
+      - '3000:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  s3-data:
