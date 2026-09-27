@@ -9,7 +9,8 @@ import type { ReadinessCheck } from './health'
 const config = loadConfig({
   NODE_ENV: 'test',
   LOG_LEVEL: 'silent',
-  DATABASE_URL: 'postgres://unused:unused@127.0.0.1:1/unused'
+  DATABASE_URL: 'postgres://unused:unused@127.0.0.1:1/unused',
+  BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-characters'
 })
 let app: App | undefined
 

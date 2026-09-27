@@ -1,16 +1,16 @@
-import { ConfigError, loadConfig } from './config'
+import { ConfigError, loadDatabaseConfig } from './config'
 import { createDatabase } from './db/client'
-import { DEMO_USER_ID, seedDemoData } from './db/seed'
+import { DEMO_EMAIL, DEMO_PASSWORD, seedDemoData } from './db/seed'
 
 // Loads demo data for local development: `npm run db:seed -w @ekagram/api` (after db:migrate).
 // Never run against production - it refuses when NODE_ENV=production.
 async function main() {
-  const config = loadConfig()
+  const config = loadDatabaseConfig()
   if (config.env === 'production') throw new Error('Refusing to seed demo data with NODE_ENV=production')
   const database = createDatabase(config.databaseUrl, { max: 1 })
   try {
     await seedDemoData(database.db)
-    console.log(`Demo data ready for user "${DEMO_USER_ID}"`)
+    console.log(`Demo data ready - sign in as ${DEMO_EMAIL} / ${DEMO_PASSWORD}`)
   } finally {
     await database.close()
   }

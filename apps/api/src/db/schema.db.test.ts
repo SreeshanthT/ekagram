@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { and, eq, sql } from 'drizzle-orm'
 import type { FocusSession, Project, SavedFilter, Task } from '@ekagram/contract'
 import { createTestDatabase, type TestDatabase } from '../test/db'
+import { createUsers } from '../test/factories'
 import {
   focusSessionFromRow,
   focusSessionToRow,
@@ -19,6 +20,7 @@ let t: TestDatabase
 
 beforeAll(async () => {
   t = await createTestDatabase()
+  await createUsers(t.db, 'u-version', 'u-a', 'u-b', 'u-dup', 'u-rt', 'u-rt2', 'u-order', 'u-iso-a', 'u-iso-b')
 })
 
 afterAll(async () => {
@@ -51,12 +53,17 @@ describe('migrations', () => {
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name"
     )
     expect(rows.map((r) => r.table_name)).toEqual([
+      'accounts',
       'devices',
       'focus_sessions',
       'projects',
+      'rate_limits',
       'saved_filters',
+      'sessions',
       'tasks',
-      'user_settings'
+      'user_settings',
+      'users',
+      'verifications'
     ])
     const seq = await t.pool.query("SELECT 1 FROM pg_sequences WHERE sequencename = 'sync_version_seq'")
     expect(seq.rowCount).toBe(1)

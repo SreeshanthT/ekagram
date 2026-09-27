@@ -8,7 +8,7 @@ The Ekagram backend: accounts, sync and the REST API used by the desktop, web an
 npm run infra:up                         # Postgres, Mailpit and S3 storage in Docker (deploy/docker)
 cp apps/api/.env.example apps/api/.env   # DATABASE_URL for that stack; NODE_ENV=development
 npm run db:migrate -w @ekagram/api       # apply migrations
-npm run db:seed -w @ekagram/api          # optional: demo data for user "demo-user"
+npm run db:seed -w @ekagram/api          # optional: demo account demo@ekagram.local / ekagram-demo-1234
 npm run dev:api                          # from the repo root; restarts on change
 ```
 
@@ -31,14 +31,40 @@ The server listens on `http://localhost:3000` by default.
 
 Environment variables, validated at startup (`src/config.ts`). Invalid values stop the server with a list of every problem.
 
-| Variable       | Default      | Notes                                                                             |
-| -------------- | ------------ | --------------------------------------------------------------------------------- |
-| `NODE_ENV`     | `production` | `development` enables pretty logs. Unset means production, the safe choice.       |
-| `HOST`         | `0.0.0.0`    |                                                                                   |
-| `PORT`         | `3000`       |                                                                                   |
-| `DATABASE_URL` | _required_   | `postgres://…`; the local stack's URL is in `.env.example`                        |
-| `LOG_LEVEL`    | `info`       | `fatal` … `trace`, or `silent`                                                    |
-| `TRUST_PROXY`  | `false`      | `true` only behind a proxy you control, so client IPs come from `X-Forwarded-For` |
+| Variable                                   | Default                            | Notes                                                                             |
+| ------------------------------------------ | ---------------------------------- | --------------------------------------------------------------------------------- |
+| `NODE_ENV`                                 | `production`                       | `development` enables pretty logs. Unset means production, the safe choice.       |
+| `HOST`                                     | `0.0.0.0`                          |                                                                                   |
+| `PORT`                                     | `3000`                             |                                                                                   |
+| `DATABASE_URL`                             | _required_                         | `postgres://…`; the local stack's URL is in `.env.example`                        |
+| `LOG_LEVEL`                                | `info`                             | `fatal` … `trace`, or `silent`                                                    |
+| `TRUST_PROXY`                              | `false`                            | `true` only behind a proxy you control, so client IPs come from `X-Forwarded-For` |
+| `BETTER_AUTH_SECRET`                       | _required_                         | At least 32 random characters (`openssl rand -base64 32`)                         |
+| `PUBLIC_URL`                               | `http://localhost:3000`            | Where clients reach the API; used in email links and OAuth callbacks              |
+| `TRUSTED_ORIGINS`                          | _(none)_                           | Browser origins allowed cookie sessions (web app, admin), comma-separated         |
+| `SMTP_URL`                                 | Mailpit, `smtp://localhost:1025`   | Required in production, e.g. `smtps://resend:<key>@smtp.resend.com:465`           |
+| `MAIL_FROM`                                | `Ekagram <no-reply@ekagram.local>` |                                                                                   |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | _(off)_                            | Google sign-in; set both. Redirect URI: `<PUBLIC_URL>/auth/callback/google`       |
+
+## Accounts
+
+[Better Auth](https://better-auth.com) runs inside the API ([ADR 0003](../../docs/adr/0003-authentication.md)), storing users, sessions and accounts in Postgres. Its endpoints live under `/auth` and keep Better Auth's own response format, so its client libraries work unchanged.
+
+| Endpoint                                                                      | Purpose                                                                                        |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `POST /auth/sign-up/email`                                                    | Create an account; sends a verification email (sign-in needs a verified email)                 |
+| `POST /auth/sign-in/email`                                                    | Sign in; sets the session cookie **and** returns a bearer token in the `set-auth-token` header |
+| `POST /auth/sign-in/social`                                                   | Start Google sign-in (when configured)                                                         |
+| `POST /auth/request-password-reset`, `POST /auth/reset-password`              | Password reset by emailed link; a reset signs out every session                                |
+| `GET /auth/list-sessions`, `POST /auth/revoke-session`, `POST /auth/sign-out` | Devices and sessions                                                                           |
+| `GET /me`                                                                     | The signed-in account (`accountSchema` in the contract), or 401                                |
+
+- **Web and admin** use the HTTP-only session cookie. **Desktop and Android** send `Authorization: Bearer <token>`, using the token from `set-auth-token`.
+- **Protecting a route:** add `preHandler: app.requireUser` (401 without a valid session) or `app.requireAdmin` (also 403 unless `role = admin`), then read the user with `currentUser(request)`.
+- **Abuse protection:** rate limits are stored in Postgres, so they hold across instances, with tight budgets on sign-in, sign-up, password reset and verification emails. They key on the client IP as Fastify determines it: the API overwrites any client-sent `X-Forwarded-For` before Better Auth sees it, so the limits can't be dodged by spoofing that header. Set `TRUST_PROXY=true` behind a real proxy.
+- **Roles and bans** come from Better Auth's admin plugin (`role` and `banned` on `users`); banned users can't sign in.
+- **Deleting a user** deletes all their data, because every table references `users` with `ON DELETE CASCADE`.
+- **Migrations and seeding** only need `DATABASE_URL` (not the auth secret or SMTP), so a release command can run with the database credentials alone.
 
 ## Database
 

@@ -15,6 +15,13 @@
       "when": 1790520434596,
       "tag": "0001_sync_version_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1790521511235,
+      "tag": "0002_auth",
+      "breakpoints": true
     }
   ]
 }

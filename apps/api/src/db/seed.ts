@@ -1,15 +1,19 @@
 import type { Task } from '@ekagram/contract'
+import { hashPassword } from 'better-auth/crypto'
 import type { Db } from './client'
 import { focusSessionToRow, projectToRow, savedFilterToRow, taskToRow } from './mappers'
-import { focusSessions, projects, savedFilters, tasks, userSettings } from './schema'
+import { accounts, focusSessions, projects, savedFilters, tasks, users, userSettings } from './schema'
 
-/** Account the demo data belongs to. Real users come from auth (#103). */
+/** The demo account: sign in with DEMO_EMAIL / DEMO_PASSWORD (local development only). */
 export const DEMO_USER_ID = 'demo-user'
+export const DEMO_EMAIL = 'demo@ekagram.local'
+export const DEMO_PASSWORD = 'ekagram-demo-1234'
 
 const isoDay = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10)
 
 /**
- * Inserts a small, realistic data set for local development: projects, tasks across the date buckets,
+ * Inserts a small, realistic data set for local development: a verified demo account with a password,
+ * projects, tasks across the date buckets,
  * a week of focus sessions, a saved filter and a changed setting. Idempotent - rows that already exist
  * (same user and id) are left untouched, so it is safe to run repeatedly.
  */
@@ -34,7 +38,29 @@ export async function seedDemoData(db: Db, userId: string = DEMO_USER_ID): Promi
     ...overrides
   })
 
+  const passwordHash = await hashPassword(DEMO_PASSWORD)
   await db.transaction(async (tx) => {
+    await tx
+      .insert(users)
+      .values({
+        id: userId,
+        name: 'Demo User',
+        email: userId === DEMO_USER_ID ? DEMO_EMAIL : `${userId}@ekagram.local`,
+        emailVerified: true
+      })
+      .onConflictDoNothing()
+    await tx
+      .insert(accounts)
+      .values({
+        id: `${userId}-credential`,
+        userId,
+        accountId: userId,
+        providerId: 'credential',
+        password: passwordHash,
+        updatedAt: new Date(now)
+      })
+      .onConflictDoNothing()
+
     await tx
       .insert(projects)
       .values([

@@ -1,23 +1,65 @@
 import { z } from 'zod'
 
-const envSchema = z.object({
-  // Defaults to production so a deployment that forgets to set it gets the safe behaviour (JSON
-  // logs, no dev-only tooling). Local development opts in through .env (see .env.example).
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
-  HOST: z.string().min(1).default('0.0.0.0'),
-  PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
-  /** Postgres connection string, e.g. postgres://user:pass@host:5432/db. Required. */
-  DATABASE_URL: z.url({
-    protocol: /^postgres(ql)?$/,
-    error: (issue) => (issue.input === undefined ? 'is required' : 'must be a postgres:// or postgresql:// URL')
-  }),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  /** Trust X-Forwarded-* headers. Enable only behind a proxy you control (Fly.io, Caddy, an ingress). */
-  TRUST_PROXY: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((v) => v === 'true')
-})
+const url = (protocols: RegExp, what: string) =>
+  z.url({ protocol: protocols, error: (issue) => (issue.input === undefined ? 'is required' : `must be ${what}`) })
+
+// Defaults to production so a deployment that forgets to set it gets the safe behaviour (JSON logs, no
+// dev-only tooling). Local development opts in through .env (see .env.example).
+const nodeEnv = z.enum(['development', 'test', 'production']).default('production')
+/** Postgres connection string, e.g. postgres://user:pass@host:5432/db. Required. */
+const databaseUrl = () => url(/^postgres(ql)?$/, 'a postgres:// or postgresql:// URL')
+
+const envSchema = z
+  .object({
+    NODE_ENV: nodeEnv,
+    HOST: z.string().min(1).default('0.0.0.0'),
+    PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+    DATABASE_URL: databaseUrl(),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+    /** Trust X-Forwarded-* headers. Enable only behind a proxy you control (Fly.io, Caddy, an ingress). */
+    TRUST_PROXY: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+
+    /** Where clients reach this API; used for links in emails and OAuth callback URLs. */
+    PUBLIC_URL: url(/^https?$/, 'an http(s) URL').default('http://localhost:3000'),
+    /** Signs sessions and tokens. At least 32 random characters, e.g. `openssl rand -base64 32`. */
+    BETTER_AUTH_SECRET: z
+      .string({ error: 'is required' })
+      .min(32, 'must be at least 32 characters (use `openssl rand -base64 32`)'),
+    /** Browser origins allowed to call the auth endpoints with cookies (web app, admin), comma-separated. */
+    TRUSTED_ORIGINS: z
+      .string()
+      .default('')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean)
+      ),
+
+    /** Outgoing mail. Local default is Mailpit from `npm run infra:up`; in production e.g. Resend's
+     *  SMTP relay: smtps://resend:<api-key>@smtp.resend.com:465. */
+    SMTP_URL: url(/^smtps?$/, 'an smtp:// or smtps:// URL').optional(),
+    MAIL_FROM: z.string().min(3).default('Ekagram <no-reply@ekagram.local>'),
+
+    /** Google sign-in; enabled only when both are set. */
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional()
+  })
+  .superRefine((e, ctx) => {
+    if (!!e.GOOGLE_CLIENT_ID !== !!e.GOOGLE_CLIENT_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_CLIENT_ID'],
+        message: 'set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither'
+      })
+    }
+    if (e.NODE_ENV === 'production' && !e.SMTP_URL) {
+      ctx.addIssue({ code: 'custom', path: ['SMTP_URL'], message: 'is required in production' })
+    }
+  })
 
 export interface Config {
   env: 'development' | 'test' | 'production'
@@ -26,6 +68,12 @@ export interface Config {
   databaseUrl: string
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent'
   trustProxy: boolean
+  publicUrl: string
+  authSecret: string
+  trustedOrigins: string[]
+  smtpUrl: string
+  mailFrom: string
+  google: { clientId: string; clientSecret: string } | null
 }
 
 export class ConfigError extends Error {
@@ -35,19 +83,38 @@ export class ConfigError extends Error {
   }
 }
 
-/** Reads and validates configuration from environment variables, failing fast with every problem listed. */
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = envSchema.safeParse(env)
+function parse<T extends z.ZodType>(schema: T, env: NodeJS.ProcessEnv): z.infer<T> {
+  const parsed = schema.safeParse(env)
   if (!parsed.success) {
     throw new ConfigError(parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`))
   }
-  const e = parsed.data
+  return parsed.data
+}
+
+/** Only what database tooling (migrations, seeding) needs, so it runs without the server's secrets. */
+export function loadDatabaseConfig(env: NodeJS.ProcessEnv = process.env): Pick<Config, 'env' | 'databaseUrl'> {
+  const e = parse(z.object({ NODE_ENV: nodeEnv, DATABASE_URL: databaseUrl() }), env)
+  return { env: e.NODE_ENV, databaseUrl: e.DATABASE_URL }
+}
+
+/** Reads and validates configuration from environment variables, failing fast with every problem listed. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const e = parse(envSchema, env)
   return {
     env: e.NODE_ENV,
     host: e.HOST,
     port: e.PORT,
     databaseUrl: e.DATABASE_URL,
     logLevel: e.LOG_LEVEL,
-    trustProxy: e.TRUST_PROXY
+    trustProxy: e.TRUST_PROXY,
+    publicUrl: e.PUBLIC_URL.replace(/\/+$/, ''),
+    authSecret: e.BETTER_AUTH_SECRET,
+    trustedOrigins: e.TRUSTED_ORIGINS,
+    smtpUrl: e.SMTP_URL ?? 'smtp://localhost:1025',
+    mailFrom: e.MAIL_FROM,
+    google:
+      e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET
+        ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET }
+        : null
   }
 }
