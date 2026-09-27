@@ -14,7 +14,12 @@ api="$id-api"
 port="${SMOKE_PORT:-3999}"
 database_url="postgres://ekagram:ekagram@$db:5432/ekagram"
 # Everything the server needs at startup in production (NODE_ENV defaults to production in the image).
-server_env=(-e DATABASE_URL="$database_url" -e BETTER_AUTH_SECRET=smoke-test-secret-that-is-long-enough -e SMTP_URL=smtp://localhost:1025)
+server_env=(
+  -e DATABASE_URL="$database_url"
+  -e BETTER_AUTH_SECRET=smoke-test-secret-that-is-long-enough
+  -e SMTP_URL=smtp://localhost:1025
+  -e PUBLIC_URL="http://localhost:$port"
+)
 
 cleanup() {
   docker rm -f "$api" "$db" >/dev/null 2>&1 || true

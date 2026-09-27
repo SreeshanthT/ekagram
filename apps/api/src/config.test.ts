@@ -68,11 +68,13 @@ describe('loadConfig', () => {
   })
 
   it('requires an https PUBLIC_URL in production, defaulting to localhost elsewhere', () => {
-    const { PUBLIC_URL: _omit, ...withoutUrl } = production
-    expect(issuesOf(withoutUrl)).toEqual(['PUBLIC_URL: is required in production'])
+    expect(issuesOf({ ...production, PUBLIC_URL: undefined })).toEqual(['PUBLIC_URL: is required in production'])
     expect(issuesOf({ ...production, PUBLIC_URL: 'http://api.ekagram.app' })).toEqual([
       'PUBLIC_URL: must use https in production'
     ])
+    // Loopback may stay on http, so the production image can run locally.
+    expect(loadConfig({ ...production, PUBLIC_URL: 'http://localhost:3000' }).publicUrl).toBe('http://localhost:3000')
+    expect(loadConfig({ ...production, PUBLIC_URL: 'http://127.0.0.1:8080' }).publicUrl).toBe('http://127.0.0.1:8080')
     expect(loadConfig(base).publicUrl).toBe('http://localhost:3000')
     expect(loadConfig({ ...base, PUBLIC_URL: 'https://ekagram.app/api/' }).publicUrl).toBe('https://ekagram.app/api')
   })
