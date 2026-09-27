@@ -1,0 +1,40 @@
+import { z } from 'zod'
+
+/** Machine-readable error codes returned by the API. Clients branch on `code`, never on `message`. */
+export const apiErrorCodeSchema = z.enum([
+  'bad_request',
+  'validation_failed',
+  'unauthorized',
+  'forbidden',
+  'not_found',
+  'method_not_allowed',
+  'conflict',
+  'payload_too_large',
+  'unsupported_media_type',
+  'rate_limited',
+  'unavailable',
+  'internal'
+])
+export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>
+
+/** The body of every non-2xx API response. */
+export const apiErrorSchema = z.object({
+  error: z.object({
+    code: apiErrorCodeSchema,
+    /** Human-readable summary, safe to show; never contains internals. */
+    message: z.string(),
+    /** Code-specific extra data, e.g. the failing fields for `validation_failed`. */
+    details: z.unknown().optional(),
+    /** Matches the `x-request-id` response header, for support and log correlation. */
+    requestId: z.string().optional()
+  })
+})
+export type ApiError = z.infer<typeof apiErrorSchema>
+
+/** `details` for `validation_failed`: one entry per failing field. */
+export const validationIssueSchema = z.object({
+  /** Where the problem is: the request part, then the field path, e.g. `body.title`. */
+  path: z.string(),
+  message: z.string()
+})
+export type ValidationIssue = z.infer<typeof validationIssueSchema>

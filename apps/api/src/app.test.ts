@@ -1,0 +1,174 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import type { ApiError } from '@ekagram/contract'
+import { buildApp, type App } from './app'
+import { loadConfig } from './config'
+import { AppError } from './errors'
+import type { ReadinessCheck } from './health'
+
+const config = loadConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent' })
+let app: App | undefined
+
+async function start(readinessChecks: ReadinessCheck[] = []) {
+  app = await buildApp({ config, readinessChecks })
+  return app
+}
+
+afterEach(async () => {
+  await app?.close()
+  app = undefined
+})
+
+describe('health checks', () => {
+  it('/healthz reports ok without touching dependencies', async () => {
+    const failing: ReadinessCheck = { name: 'db', check: () => Promise.reject(new Error('down')) }
+    const res = await (await start([failing])).inject({ method: 'GET', url: '/healthz' })
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ status: 'ok' })
+  })
+
+  it('/readyz is ok when every check passes', async () => {
+    const res = await (await start([{ name: 'db', check: async () => {} }])).inject({ method: 'GET', url: '/readyz' })
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ status: 'ok', checks: { db: 'ok' } })
+  })
+
+  it('/readyz is 503 and names the failing dependency', async () => {
+    const res = await (
+      await start([
+        { name: 'db', check: () => Promise.reject(new Error('connection refused')) },
+        { name: 'cache', check: async () => {} }
+      ])
+    ).inject({ method: 'GET', url: '/readyz' })
+    expect(res.statusCode).toBe(503)
+    expect(res.json()).toEqual({ status: 'unavailable', checks: { db: 'fail', cache: 'ok' } })
+  })
+
+  it('/readyz treats a hanging check as failed instead of hanging itself', async () => {
+    const hang: ReadinessCheck = { name: 'db', check: () => new Promise(() => {}) }
+    const started = Date.now()
+    const res = await (await start([hang])).inject({ method: 'GET', url: '/readyz' })
+    expect(res.statusCode).toBe(503)
+    expect(Date.now() - started).toBeLessThan(3500)
+  })
+})
+
+describe('error envelope', () => {
+  async function appWithTestRoutes() {
+    const a = await start()
+    a.post(
+      '/echo',
+      { schema: { body: z.object({ title: z.string().min(1), count: z.number().int() }) } },
+      async (req) => ({
+        ok: req.body.title
+      })
+    )
+    a.get('/conflict', async () => {
+      throw new AppError(409, 'conflict', 'Already exists', { id: 'x' })
+    })
+    a.get('/boom', async () => {
+      throw new Error('secret database detail')
+    })
+    a.get('/bad-response', { schema: { response: { 200: z.object({ n: z.number() }) } } }, async () => ({
+      n: 'not a number' as unknown as number
+    }))
+    return a
+  }
+
+  it('reports each invalid field for validation failures', async () => {
+    const res = await (
+      await appWithTestRoutes()
+    ).inject({ method: 'POST', url: '/echo', payload: { title: '', count: 1.5 } })
+    const body = res.json<ApiError>()
+    expect(res.statusCode).toBe(400)
+    expect(body.error.code).toBe('validation_failed')
+    expect(body.error.details).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: 'body.title' }),
+        expect.objectContaining({ path: 'body.count' })
+      ])
+    )
+  })
+
+  it('passes AppError status, code, message and details through', async () => {
+    const res = await (await appWithTestRoutes()).inject({ method: 'GET', url: '/conflict' })
+    expect(res.statusCode).toBe(409)
+    expect(res.json<ApiError>().error).toMatchObject({
+      code: 'conflict',
+      message: 'Already exists',
+      details: { id: 'x' }
+    })
+  })
+
+  it('hides unexpected errors behind a generic 500', async () => {
+    const res = await (await appWithTestRoutes()).inject({ method: 'GET', url: '/boom' })
+    expect(res.statusCode).toBe(500)
+    expect(res.json<ApiError>().error).toMatchObject({ code: 'internal', message: 'Internal server error' })
+    expect(res.body).not.toContain('secret database detail')
+  })
+
+  it('treats a response that breaks its own schema as a server error', async () => {
+    const res = await (await appWithTestRoutes()).inject({ method: 'GET', url: '/bad-response' })
+    expect(res.statusCode).toBe(500)
+    expect(res.json<ApiError>().error.code).toBe('internal')
+  })
+
+  it('maps malformed JSON to bad_request', async () => {
+    const res = await (
+      await appWithTestRoutes()
+    ).inject({
+      method: 'POST',
+      url: '/echo',
+      headers: { 'content-type': 'application/json' },
+      payload: '{"title": '
+    })
+    expect(res.statusCode).toBe(400)
+    expect(res.json<ApiError>().error.code).toBe('bad_request')
+  })
+
+  it('maps an unsupported content type to unsupported_media_type', async () => {
+    const res = await (
+      await appWithTestRoutes()
+    ).inject({
+      method: 'POST',
+      url: '/echo',
+      headers: { 'content-type': 'application/xml' },
+      payload: '<x/>'
+    })
+    expect(res.statusCode).toBe(415)
+    expect(res.json<ApiError>().error.code).toBe('unsupported_media_type')
+  })
+
+  it('returns not_found for unknown routes', async () => {
+    const res = await (await start()).inject({ method: 'GET', url: '/nope?x=1' })
+    expect(res.statusCode).toBe(404)
+    expect(res.json<ApiError>().error).toMatchObject({ code: 'not_found', message: 'Route GET /nope not found' })
+  })
+})
+
+describe('request ids', () => {
+  it('generates an id, returns it as x-request-id and in error bodies', async () => {
+    const res = await (await start()).inject({ method: 'GET', url: '/nope' })
+    const id = res.headers['x-request-id']
+    expect(id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(res.json<ApiError>().error.requestId).toBe(id)
+  })
+
+  it('reuses a safe incoming x-request-id', async () => {
+    const res = await (
+      await start()
+    ).inject({ method: 'GET', url: '/healthz', headers: { 'x-request-id': 'edge-abc_123' } })
+    expect(res.headers['x-request-id']).toBe('edge-abc_123')
+  })
+
+  it('replaces an unsafe incoming x-request-id instead of trusting it', async () => {
+    const res = await (
+      await start()
+    ).inject({
+      method: 'GET',
+      url: '/healthz',
+      headers: { 'x-request-id': 'evil\nfake log line' }
+    })
+    expect(res.headers['x-request-id']).not.toContain('evil')
+  })
+})

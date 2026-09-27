@@ -90,6 +90,7 @@ Releases are built and published automatically by [GitHub Actions](.github/workf
 
 ```
 apps/
+├── api/               # Backend: Fastify REST API (@ekagram/api)
 └── desktop/           # Electron desktop app
     └── src/
         ├── main/      # Electron main process: windows, timer engine, SQLite, IPC handlers
