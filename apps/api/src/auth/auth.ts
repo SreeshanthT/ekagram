@@ -5,7 +5,7 @@ import { admin, bearer } from 'better-auth/plugins'
 import type { Config } from '../config'
 import type { Db } from '../db/client'
 import { authSchema } from '../db/auth-schema'
-import { actionEmail, type Mailer } from '../mail/mailer'
+import { actionEmail, type MailMessage, type Mailer } from '../mail/mailer'
 
 /** Mount point of the auth endpoints, e.g. POST /auth/sign-in/email. */
 export const AUTH_BASE_PATH = '/auth'
@@ -16,6 +16,8 @@ export interface AuthOptions {
   config: Config
   db: Db
   mailer: Mailer
+  /** Reports emails that failed to send (they are sent in the background). */
+  onMailError?: (err: unknown, subject: string) => void
 }
 
 /**
@@ -23,10 +25,19 @@ export interface AuthOptions {
  * sign-in, cookie sessions for web/admin, bearer tokens (`Authorization: Bearer <token>`) for desktop
  * and Android, session listing/revocation, and a `role` (user | admin) from the admin plugin.
  */
-export function createAuth({ config, db, mailer }: AuthOptions) {
+export function createAuth({ config, db, mailer, onMailError }: AuthOptions) {
+  // Emails go out without awaiting: Better Auth only sends a reset email when the address has an
+  // account, so waiting for SMTP would make those responses measurably slower and reveal which
+  // emails are registered. It also keeps a slow or failing mail server from stalling sign-up.
+  const sendInBackground = (message: MailMessage) => {
+    mailer.send(message).catch((err: unknown) => onMailError?.(err, message.subject))
+  }
+
   return betterAuth({
     appName: 'Ekagram',
-    baseURL: config.publicUrl,
+    // The full URL of the auth endpoints. Better Auth ignores basePath when baseURL already has a
+    // path, so a PUBLIC_URL with a prefix (https://host/api) needs the auth path spelled out here.
+    baseURL: `${config.publicUrl}${AUTH_BASE_PATH}`,
     basePath: AUTH_BASE_PATH,
     secret: config.authSecret,
     trustedOrigins: config.trustedOrigins,
@@ -41,7 +52,7 @@ export function createAuth({ config, db, mailer }: AuthOptions) {
       // A reset usually means the password may be known to someone else: sign out everywhere.
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => {
-        await mailer.send(
+        sendInBackground(
           actionEmail({
             to: user.email,
             subject: 'Reset your Ekagram password',
@@ -58,7 +69,7 @@ export function createAuth({ config, db, mailer }: AuthOptions) {
       autoSignInAfterVerification: true,
       expiresIn: 24 * 60 * 60,
       sendVerificationEmail: async ({ user, url }) => {
-        await mailer.send(
+        sendInBackground(
           actionEmail({
             to: user.email,
             subject: 'Confirm your email for Ekagram',

@@ -59,6 +59,20 @@ CREATE TABLE "verifications" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+-- Databases created on the pre-auth schema (#102) may already hold rows for user ids that have no
+-- account. Give each such id a placeholder user (unverifiable email, no password, so it can't sign
+-- in) instead of failing the foreign keys below or deleting anyone's data.
+INSERT INTO "users" ("id", "name", "email", "email_verified")
+SELECT DISTINCT orphan.user_id, 'Migrated user', orphan.user_id || '@migrated.invalid', false
+FROM (
+  SELECT "user_id" FROM "tasks"
+  UNION SELECT "user_id" FROM "projects"
+  UNION SELECT "user_id" FROM "focus_sessions"
+  UNION SELECT "user_id" FROM "saved_filters"
+  UNION SELECT "user_id" FROM "user_settings"
+  UNION SELECT "user_id" FROM "devices"
+) AS orphan
+ON CONFLICT DO NOTHING;--> statement-breakpoint
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "accounts_user_idx" ON "accounts" USING btree ("user_id");--> statement-breakpoint

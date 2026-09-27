@@ -251,6 +251,54 @@ describe('roles', () => {
   })
 })
 
+describe('deployment details', () => {
+  it('serves the auth routes and links under a PUBLIC_URL path prefix', async () => {
+    const prefixed = configFor(t.url, { PUBLIC_URL: 'http://localhost:3000/api' })
+    const a = await buildApp({ config: prefixed, auth: createAuth({ config: prefixed, db: t.db, mailer }) })
+    try {
+      const email = uniqueEmail('prefix')
+      const res = await a.inject({
+        method: 'POST',
+        url: '/auth/sign-up/email',
+        payload: { email, password: PASSWORD, name: 'Prefixed' },
+        headers: { origin: 'http://localhost:3000' },
+        remoteAddress: nextIp()
+      })
+      expect(res.statusCode).toBe(200)
+      const link = [...mailer.messages].reverse().find((m) => m.to === email)!.text
+      expect(link).toContain('http://localhost:3000/api/auth/verify-email?token=')
+    } finally {
+      await a.close()
+    }
+  })
+
+  it("doesn't fail sign-up when email can't be sent, and reports the failure", async () => {
+    const failures: string[] = []
+    const failing = { send: () => Promise.reject(new Error('SMTP down')) }
+    const auth = createAuth({
+      config,
+      db: t.db,
+      mailer: failing,
+      onMailError: (_err, subject) => failures.push(subject)
+    })
+    const a = await buildApp({ config, auth })
+    try {
+      const res = await a.inject({
+        method: 'POST',
+        url: '/auth/sign-up/email',
+        payload: { email: uniqueEmail('smtpdown'), password: PASSWORD, name: 'x' },
+        headers: { origin: PUBLIC_URL },
+        remoteAddress: nextIp()
+      })
+      expect(res.statusCode).toBe(200)
+      await new Promise((r) => setTimeout(r, 50))
+      expect(failures).toEqual(['Confirm your email for Ekagram'])
+    } finally {
+      await a.close()
+    }
+  })
+})
+
 describe('Google sign-in', () => {
   it('is unavailable unless configured', async () => {
     const res = await post('/auth/sign-in/social', { provider: 'google' })

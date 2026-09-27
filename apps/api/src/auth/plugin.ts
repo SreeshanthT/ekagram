@@ -42,7 +42,9 @@ const plugin: FastifyPluginAsyncZod<{ auth: Auth; publicUrl: string }> = async (
       headers.set('x-forwarded-for', request.ip)
       const hasBody = request.method !== 'GET' && request.body !== undefined
       const response = await auth.handler(
-        new Request(new URL(request.url, publicUrl), {
+        // PUBLIC_URL may carry a path prefix (e.g. behind a proxy serving the API under /api) that
+        // Better Auth routes against, so append rather than resolve against it.
+        new Request(`${publicUrl}${request.url}`, {
           method: request.method,
           headers,
           body: hasBody ? JSON.stringify(request.body) : undefined

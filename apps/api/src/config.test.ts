@@ -7,7 +7,12 @@ const required = { DATABASE_URL, BETTER_AUTH_SECRET }
 /** Outside production nothing else is required, so each test sees only the issue it provokes. */
 const base = { ...required, NODE_ENV: 'test' }
 /** Production additionally requires an SMTP server. */
-const production = { ...required, NODE_ENV: 'production', SMTP_URL: 'smtps://resend:key@smtp.resend.com:465' }
+const production = {
+  ...required,
+  NODE_ENV: 'production',
+  SMTP_URL: 'smtps://resend:key@smtp.resend.com:465',
+  PUBLIC_URL: 'https://api.ekagram.app'
+}
 
 function issuesOf(env: NodeJS.ProcessEnv): string[] {
   try {
@@ -28,7 +33,7 @@ describe('loadConfig', () => {
       databaseUrl: DATABASE_URL,
       logLevel: 'info',
       trustProxy: false,
-      publicUrl: 'http://localhost:3000',
+      publicUrl: 'https://api.ekagram.app',
       authSecret: BETTER_AUTH_SECRET,
       trustedOrigins: [],
       smtpUrl: 'smtps://resend:key@smtp.resend.com:465',
@@ -60,6 +65,16 @@ describe('loadConfig', () => {
       trustedOrigins: ['https://app.ekagram.app', 'https://admin.ekagram.app'],
       google: { clientId: 'client-id', clientSecret: 'client-secret' }
     })
+  })
+
+  it('requires an https PUBLIC_URL in production, defaulting to localhost elsewhere', () => {
+    const { PUBLIC_URL: _omit, ...withoutUrl } = production
+    expect(issuesOf(withoutUrl)).toEqual(['PUBLIC_URL: is required in production'])
+    expect(issuesOf({ ...production, PUBLIC_URL: 'http://api.ekagram.app' })).toEqual([
+      'PUBLIC_URL: must use https in production'
+    ])
+    expect(loadConfig(base).publicUrl).toBe('http://localhost:3000')
+    expect(loadConfig({ ...base, PUBLIC_URL: 'https://ekagram.app/api/' }).publicUrl).toBe('https://ekagram.app/api')
   })
 
   it('defaults SMTP to the local Mailpit outside production', () => {
@@ -106,7 +121,7 @@ describe('loadConfig', () => {
   })
 
   it('requires SMTP_URL in production and validates its scheme', () => {
-    expect(issuesOf({ ...required, NODE_ENV: 'production' })).toContain('SMTP_URL: is required in production')
+    expect(issuesOf({ ...production, SMTP_URL: undefined })).toEqual(['SMTP_URL: is required in production'])
     expect(issuesOf({ ...base, SMTP_URL: 'http://mail' })).toEqual(['SMTP_URL: must be an smtp:// or smtps:// URL'])
   })
 
