@@ -56,6 +56,11 @@ services:
       dockerfile: apps/api/Dockerfile
     environment:
       LOG_LEVEL: info
+      DATABASE_URL: postgres://ekagram:ekagram@postgres:5432/ekagram
+      # Local-only values; real deployments set their own secret and SMTP relay.
+      BETTER_AUTH_SECRET: local-dev-secret-not-for-production-use
+      SMTP_URL: smtp://mailpit:1025
+      PUBLIC_URL: http://localhost:3000
     ports:
       - '3000:3000'
     depends_on:

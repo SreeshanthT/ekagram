@@ -1,62 +1,117 @@
 import { describe, expect, it } from 'vitest'
-import { ConfigError, loadConfig } from './config'
+import { ConfigError, loadConfig, loadDatabaseConfig } from './config'
 
 const DATABASE_URL = 'postgres://ekagram:ekagram@localhost:5432/ekagram'
+const BETTER_AUTH_SECRET = 'test-secret-that-is-at-least-32-characters'
+const required = { DATABASE_URL, BETTER_AUTH_SECRET }
+/** Outside production nothing else is required, so each test sees only the issue it provokes. */
+const base = { ...required, NODE_ENV: 'test' }
+/** Production additionally requires an SMTP server. */
+const production = { ...required, NODE_ENV: 'production', SMTP_URL: 'smtps://resend:key@smtp.resend.com:465' }
+
+function issuesOf(env: NodeJS.ProcessEnv): string[] {
+  try {
+    loadConfig(env)
+  } catch (err) {
+    if (err instanceof ConfigError) return err.issues
+    throw err
+  }
+  return []
+}
 
 describe('loadConfig', () => {
-  it('applies safe production defaults when only the required values are set', () => {
-    expect(loadConfig({ DATABASE_URL })).toEqual({
+  it('applies safe production defaults around the required values', () => {
+    expect(loadConfig(production)).toEqual({
       env: 'production',
       host: '0.0.0.0',
       port: 3000,
       databaseUrl: DATABASE_URL,
       logLevel: 'info',
-      trustProxy: false
+      trustProxy: false,
+      publicUrl: 'http://localhost:3000',
+      authSecret: BETTER_AUTH_SECRET,
+      trustedOrigins: [],
+      smtpUrl: 'smtps://resend:key@smtp.resend.com:465',
+      mailFrom: 'Ekagram <no-reply@ekagram.local>',
+      google: null
     })
   })
 
   it('parses values from the environment', () => {
-    expect(
-      loadConfig({
-        NODE_ENV: 'production',
-        PORT: '8080',
-        LOG_LEVEL: 'warn',
-        TRUST_PROXY: 'true',
-        HOST: '127.0.0.1',
-        DATABASE_URL: 'postgresql://u:p@db.internal:6543/app'
-      })
-    ).toEqual({
-      env: 'production',
-      host: '127.0.0.1',
+    const config = loadConfig({
+      ...production,
+      PORT: '8080',
+      LOG_LEVEL: 'warn',
+      TRUST_PROXY: 'true',
+      HOST: '127.0.0.1',
+      DATABASE_URL: 'postgresql://u:p@db.internal:6543/app',
+      PUBLIC_URL: 'https://api.ekagram.app/',
+      TRUSTED_ORIGINS: 'https://app.ekagram.app, https://admin.ekagram.app',
+      GOOGLE_CLIENT_ID: 'client-id',
+      GOOGLE_CLIENT_SECRET: 'client-secret'
+    })
+    expect(config).toMatchObject({
       port: 8080,
-      databaseUrl: 'postgresql://u:p@db.internal:6543/app',
       logLevel: 'warn',
-      trustProxy: true
+      trustProxy: true,
+      host: '127.0.0.1',
+      databaseUrl: 'postgresql://u:p@db.internal:6543/app',
+      publicUrl: 'https://api.ekagram.app',
+      trustedOrigins: ['https://app.ekagram.app', 'https://admin.ekagram.app'],
+      google: { clientId: 'client-id', clientSecret: 'client-secret' }
     })
   })
 
+  it('defaults SMTP to the local Mailpit outside production', () => {
+    expect(loadConfig({ ...required, NODE_ENV: 'development' }).smtpUrl).toBe('smtp://localhost:1025')
+  })
+
   it('fails fast listing every invalid variable', () => {
-    let error: unknown
-    try {
-      loadConfig({ PORT: 'eighty', LOG_LEVEL: 'loud', TRUST_PROXY: 'yes', DATABASE_URL })
-    } catch (err) {
-      error = err
-    }
-    expect(error).toBeInstanceOf(ConfigError)
-    const { issues, message } = error as ConfigError
+    const issues = issuesOf({ ...base, PORT: 'eighty', LOG_LEVEL: 'loud', TRUST_PROXY: 'yes' })
     expect(issues).toHaveLength(3)
-    expect(message).toContain('PORT')
-    expect(message).toContain('LOG_LEVEL')
-    expect(message).toContain('TRUST_PROXY')
+    for (const name of ['PORT', 'LOG_LEVEL', 'TRUST_PROXY']) {
+      expect(issues.some((i) => i.startsWith(name))).toBe(true)
+    }
   })
 
   it('rejects out-of-range ports', () => {
-    expect(() => loadConfig({ PORT: '70000', DATABASE_URL })).toThrow(ConfigError)
+    expect(() => loadConfig({ ...required, PORT: '70000' })).toThrow(ConfigError)
   })
 
   it('requires a postgres DATABASE_URL', () => {
-    expect(() => loadConfig({})).toThrow(/DATABASE_URL: is required/)
-    expect(() => loadConfig({ DATABASE_URL: 'mysql://u:p@h/db' })).toThrow(/postgres/)
-    expect(() => loadConfig({ DATABASE_URL: 'not a url' })).toThrow(ConfigError)
+    expect(issuesOf({ BETTER_AUTH_SECRET })).toContain('DATABASE_URL: is required')
+    expect(issuesOf({ ...base, DATABASE_URL: 'mysql://u:p@h/db' })).toEqual([
+      'DATABASE_URL: must be a postgres:// or postgresql:// URL'
+    ])
+    expect(issuesOf({ ...base, DATABASE_URL: 'not a url' })).toEqual([
+      'DATABASE_URL: must be a postgres:// or postgresql:// URL'
+    ])
+  })
+
+  it('requires an auth secret of at least 32 characters', () => {
+    expect(issuesOf({ DATABASE_URL })).toContain('BETTER_AUTH_SECRET: is required')
+    expect(issuesOf({ ...base, BETTER_AUTH_SECRET: 'short' })).toEqual([
+      'BETTER_AUTH_SECRET: must be at least 32 characters (use `openssl rand -base64 32`)'
+    ])
+  })
+
+  it('requires both Google credentials or neither', () => {
+    expect(issuesOf({ ...base, GOOGLE_CLIENT_ID: 'only-id' })).toEqual([
+      'GOOGLE_CLIENT_ID: set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither'
+    ])
+    expect(loadConfig({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' }).google).toEqual({
+      clientId: 'id',
+      clientSecret: 'secret'
+    })
+  })
+
+  it('requires SMTP_URL in production and validates its scheme', () => {
+    expect(issuesOf({ ...required, NODE_ENV: 'production' })).toContain('SMTP_URL: is required in production')
+    expect(issuesOf({ ...base, SMTP_URL: 'http://mail' })).toEqual(['SMTP_URL: must be an smtp:// or smtps:// URL'])
+  })
+
+  it('loads database-only config without the server secrets (for migrations and seeding)', () => {
+    expect(loadDatabaseConfig({ DATABASE_URL })).toEqual({ env: 'production', databaseUrl: DATABASE_URL })
+    expect(() => loadDatabaseConfig({})).toThrow(/DATABASE_URL: is required/)
   })
 })

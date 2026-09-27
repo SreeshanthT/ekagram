@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import Fastify, { type FastifyServerOptions } from 'fastify'
 import { serializerCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod'
+import type { Auth } from './auth/auth'
+import { authPlugin } from './auth/plugin'
 import type { Config } from './config'
 import { errorHandler, notFoundHandler } from './errors'
 import { healthRoutes, type ReadinessCheck } from './health'
@@ -10,6 +12,8 @@ export interface AppOptions {
   config: Config
   /** Dependencies `/readyz` must reach before the API takes traffic. */
   readinessChecks?: ReadinessCheck[]
+  /** Accounts and sessions; without it, only the unauthenticated routes are registered. */
+  auth?: Auth
 }
 
 /** Incoming request ids are reused only if they're short and plain, so they can't inject into logs. */
@@ -25,7 +29,7 @@ function loggerOptions(config: Config): FastifyServerOptions['logger'] {
 }
 
 /** Builds the Fastify app without listening, so tests can drive it with `app.inject()`. */
-export async function buildApp({ config, readinessChecks = [] }: AppOptions) {
+export async function buildApp({ config, readinessChecks = [], auth }: AppOptions) {
   const app = Fastify({
     logger: loggerOptions(config),
     trustProxy: config.trustProxy,
@@ -46,6 +50,7 @@ export async function buildApp({ config, readinessChecks = [] }: AppOptions) {
   })
 
   await app.register(healthRoutes, { readinessChecks })
+  if (auth) await app.register(authPlugin, { auth, publicUrl: config.publicUrl })
 
   return app
 }

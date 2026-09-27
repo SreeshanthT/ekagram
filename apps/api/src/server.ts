@@ -1,14 +1,21 @@
 import closeWithGrace from 'close-with-grace'
 import { buildApp } from './app'
 import { ConfigError, loadConfig } from './config'
+import { createAuth } from './auth/auth'
 import { createDatabase, databaseReadinessCheck } from './db/client'
+import { createSmtpMailer } from './mail/mailer'
 
 async function main() {
   const config = loadConfig()
   // The pool connects lazily (first query), so logging its idle-connection errors can be wired up
   // once the app - and its logger - exists.
   const database = createDatabase(config.databaseUrl)
-  const app = await buildApp({ config, readinessChecks: [databaseReadinessCheck(database.pool)] })
+  const auth = createAuth({
+    config,
+    db: database.db,
+    mailer: createSmtpMailer(config.smtpUrl, config.mailFrom)
+  })
+  const app = await buildApp({ config, auth, readinessChecks: [databaseReadinessCheck(database.pool)] })
   database.pool.on('error', (err) => app.log.error({ err }, 'Idle database connection failed'))
 
   // On SIGTERM/SIGINT (deploys, Ctrl+C) stop accepting connections and let in-flight requests finish,
