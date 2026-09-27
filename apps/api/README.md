@@ -6,7 +6,9 @@ The Ekagram backend: accounts, sync and the REST API used by the desktop, web an
 
 ```bash
 npm run infra:up                         # Postgres, Mailpit and S3 storage in Docker (deploy/docker)
-cp apps/api/.env.example apps/api/.env   # optional: NODE_ENV=development gives pretty logs
+cp apps/api/.env.example apps/api/.env   # DATABASE_URL for that stack; NODE_ENV=development
+npm run db:migrate -w @ekagram/api       # apply migrations
+npm run db:seed -w @ekagram/api          # optional: demo data for user "demo-user"
 npm run dev:api                          # from the repo root; restarts on change
 ```
 
@@ -14,24 +16,43 @@ The production image is built from `apps/api/Dockerfile`; see [deploy/docker](..
 
 The server listens on `http://localhost:3000` by default.
 
-| Script (`-w @ekagram/api`) | What it does                                                     |
-| -------------------------- | ---------------------------------------------------------------- |
-| `dev`                      | Run from source with `tsx`, reloading on change; loads `.env`    |
-| `build`                    | Bundle to `dist/server.js` (esbuild; workspace packages inlined) |
-| `start`                    | Run the built bundle                                             |
-| `test`                     | Vitest, driving the app in-process with `app.inject()`           |
+| Script (`-w @ekagram/api`) | What it does                                                       |
+| -------------------------- | ------------------------------------------------------------------ |
+| `dev`                      | Run from source with `tsx`, reloading on change; loads `.env`      |
+| `build`                    | Bundle to `dist/server.js` (esbuild; workspace packages inlined)   |
+| `start`                    | Run the built bundle                                               |
+| `test`                     | Vitest: `unit` project (no Docker) and `db` project (needs Docker) |
+| `db:generate`              | Create a migration from changes to `src/db/schema.ts`              |
+| `db:migrate`               | Apply pending migrations to `DATABASE_URL`                         |
+| `db:seed`                  | Insert demo data (refuses when `NODE_ENV=production`)              |
+| `db:studio`                | Browse the database with Drizzle Studio                            |
 
 ## Configuration
 
 Environment variables, validated at startup (`src/config.ts`). Invalid values stop the server with a list of every problem.
 
-| Variable      | Default      | Notes                                                                             |
-| ------------- | ------------ | --------------------------------------------------------------------------------- |
-| `NODE_ENV`    | `production` | `development` enables pretty logs. Unset means production, the safe choice.       |
-| `HOST`        | `0.0.0.0`    |                                                                                   |
-| `PORT`        | `3000`       |                                                                                   |
-| `LOG_LEVEL`   | `info`       | `fatal` … `trace`, or `silent`                                                    |
-| `TRUST_PROXY` | `false`      | `true` only behind a proxy you control, so client IPs come from `X-Forwarded-For` |
+| Variable       | Default      | Notes                                                                             |
+| -------------- | ------------ | --------------------------------------------------------------------------------- |
+| `NODE_ENV`     | `production` | `development` enables pretty logs. Unset means production, the safe choice.       |
+| `HOST`         | `0.0.0.0`    |                                                                                   |
+| `PORT`         | `3000`       |                                                                                   |
+| `DATABASE_URL` | _required_   | `postgres://…`; the local stack's URL is in `.env.example`                        |
+| `LOG_LEVEL`    | `info`       | `fatal` … `trace`, or `silent`                                                    |
+| `TRUST_PROXY`  | `false`      | `true` only behind a proxy you control, so client IPs come from `X-Forwarded-For` |
+
+## Database
+
+Postgres through [Drizzle ORM](https://orm.drizzle.team); the schema is `src/db/schema.ts`, and SQL migrations live in `drizzle/`.
+
+- **Sync conventions (ADR 0004):** every synced table is keyed by `(user_id, id)` (ids are client-generated, so scoping them to the user means accounts can't collide or probe each other), carries `updated_at` and a `deleted_at` tombstone, and a `server_version` that a **database trigger** bumps from one global sequence on every insert and update - no write path can forget it. There are no foreign keys between synced entities (sync may deliver a task before its project).
+- **Changing the schema:** edit `schema.ts`, run `db:generate`, review the SQL, commit it. Anything Drizzle can't express (triggers, functions) goes in a custom migration: `npx drizzle-kit generate --custom --name <what>`. Never edit a migration that has shipped.
+- **Deploys** run `node dist/migrate.js` as the release command, so a failing migration stops the release before the new version takes traffic.
+- **Resetting locally:** `npm run infra:down -- -v && npm run infra:up`, then `db:migrate` (Drizzle has no down migrations).
+- `src/db/mappers.ts` converts rows ⇄ contract entities (Date ⇄ ISO strings); sync and tombstone columns never leave the database layer.
+
+## Tests
+
+`npm test -w @ekagram/api` runs both projects. The `db` project starts one Postgres 18 container per run with [Testcontainers](https://testcontainers.com) (Docker must be running), migrates a template database, and gives each test file its own clone via `createTestDatabase()` (`src/test/db.ts`). Name such files `*.db.test.ts`. Without Docker, run `npx vitest run --project unit`.
 
 ## Conventions
 

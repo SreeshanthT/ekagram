@@ -37,5 +37,10 @@
     "prettier": "^3.9.6",
     "turbo": "^2.11.4",
     "typescript-eslint": "^8.70.1"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": ">=0.25.0"
+    }
   }
 }

@@ -6,7 +6,11 @@ import { loadConfig } from './config'
 import { AppError } from './errors'
 import type { ReadinessCheck } from './health'
 
-const config = loadConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent' })
+const config = loadConfig({
+  NODE_ENV: 'test',
+  LOG_LEVEL: 'silent',
+  DATABASE_URL: 'postgres://unused:unused@127.0.0.1:1/unused'
+})
 let app: App | undefined
 
 async function start(readinessChecks: ReadinessCheck[] = []) {
