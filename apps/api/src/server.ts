@@ -16,7 +16,12 @@ async function main() {
     mailer: createSmtpMailer(config.smtpUrl, config.mailFrom),
     onMailError: (err, subject) => app.log.error({ err, subject }, 'Failed to send email')
   })
-  const app = await buildApp({ config, auth, readinessChecks: [databaseReadinessCheck(database.pool)] })
+  const app = await buildApp({
+    config,
+    auth,
+    db: database.db,
+    readinessChecks: [databaseReadinessCheck(database.pool)]
+  })
   database.pool.on('error', (err) => app.log.error({ err }, 'Idle database connection failed'))
 
   // On SIGTERM/SIGINT (deploys, Ctrl+C) stop accepting connections and let in-flight requests finish,

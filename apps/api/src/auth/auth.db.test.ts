@@ -220,7 +220,7 @@ describe('abuse protection', () => {
 describe('roles', () => {
   async function adminOnlyApp() {
     const a = await appWith()
-    a.get('/admin-only', { preHandler: a.requireAdmin }, async () => ({ ok: true }))
+    a.get('/admin-only', { onRequest: a.requireAdmin }, async () => ({ ok: true }))
     return a
   }
 

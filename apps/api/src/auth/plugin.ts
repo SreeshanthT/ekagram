@@ -16,9 +16,10 @@ declare module 'fastify' {
     user?: AuthUser
   }
   interface FastifyInstance {
-    /** preHandler: 401 unless the request carries a valid session cookie or bearer token. */
+    /** Hook (use as onRequest, so it runs before body parsing and validation): 401 unless the request
+     *  carries a valid session cookie or bearer token. */
     requireUser: (request: FastifyRequest, reply: FastifyReply) => Promise<void>
-    /** preHandler: like requireUser, and 403 unless the user's role is admin. */
+    /** Hook (onRequest): like requireUser, and 403 unless the user's role is admin. */
     requireAdmin: (request: FastifyRequest, reply: FastifyReply) => Promise<void>
   }
 }
@@ -72,7 +73,7 @@ const plugin: FastifyPluginAsyncZod<{ auth: Auth; publicUrl: string }> = async (
     if (currentUser(request).role !== 'admin') throw new AppError(403, 'forbidden', 'Admin access required')
   })
 
-  app.get('/me', { preHandler: app.requireUser, schema: { response: { 200: accountSchema } } }, async (request) => {
+  app.get('/me', { onRequest: app.requireUser, schema: { response: { 200: accountSchema } } }, async (request) => {
     const user = currentUser(request)
     // Better Auth types role as a free string; anything that isn't exactly "admin" is a regular user.
     const role: UserRole = user.role === 'admin' ? 'admin' : 'user'
