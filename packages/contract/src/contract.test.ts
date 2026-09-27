@@ -40,8 +40,11 @@ describe('common fields', () => {
     expect(idSchema.safeParse('x'.repeat(201)).success).toBe(false)
   })
 
-  it('only accepts YYYY-MM-DD dates', () => {
+  it('only accepts real YYYY-MM-DD calendar dates', () => {
     expect(isoDateSchema.safeParse('2026-09-25').success).toBe(true)
+    expect(isoDateSchema.safeParse('2028-02-29').success).toBe(true)
+    expect(isoDateSchema.safeParse('2026-02-30').success).toBe(false)
+    expect(isoDateSchema.safeParse('2027-02-29').success).toBe(false)
     expect(isoDateSchema.safeParse('2026-9-25').success).toBe(false)
     expect(isoDateSchema.safeParse('2026-09-25T00:00:00Z').success).toBe(false)
   })
@@ -83,6 +86,12 @@ describe('task schemas', () => {
     // Unknown keys are stripped rather than applied.
     expect(taskUpdateSchema.parse({ id: 'other', createdAt: 'x', updatedAt: 'x', title: 'B' })).toEqual({ title: 'B' })
     expect(taskUpdateSchema.safeParse({ order: Number.POSITIVE_INFINITY }).success).toBe(false)
+  })
+
+  it('requires completedAt to be an ISO date-time', () => {
+    expect(taskUpdateSchema.safeParse({ completedAt: '2026-01-14T10:00:00.000Z' }).success).toBe(true)
+    expect(taskUpdateSchema.safeParse({ completedAt: null }).success).toBe(true)
+    expect(taskUpdateSchema.safeParse({ completedAt: 'yesterday' }).success).toBe(false)
   })
 
   it('validates the recurring-completion payload including the next occurrence', () => {

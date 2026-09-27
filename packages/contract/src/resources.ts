@@ -1,13 +1,10 @@
 import { z } from 'zod'
-import { idSchema } from './common'
+import { idSchema, isoDateTimeSchema } from './common'
 import { newProjectSchema, newSavedFilterSchema } from './project'
 import { newTaskSchema, taskSchema } from './task'
 
 // Request and response shapes of the REST resources (tasks, projects, focus sessions, saved filters,
 // settings). Entity shapes themselves live next to each entity.
-
-/** ISO 8601 date-time with a timezone offset, e.g. 2026-01-14T09:00:00.000Z. */
-export const isoDateTimeSchema = z.iso.datetime({ offset: true })
 
 /**
  * Creating accepts an optional client-generated id. Clients that create records offline (all of
@@ -48,12 +45,13 @@ export type CompleteRecurringBody = z.infer<typeof completeRecurringBodySchema>
 export const completeRecurringResultSchema = z.object({ completedTask: taskSchema, nextTask: taskSchema })
 export type CompleteRecurringResult = z.infer<typeof completeRecurringResultSchema>
 
-/** Keyset pagination: pass the previous page's `nextCursor` as `after`. */
+/**
+ * Keyset pagination: pass the previous page's `nextCursor` as `after`. Lists return live records
+ * only; tracking changes incrementally (including deletions) is what sync (/sync/pull) is for.
+ */
 export const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(100),
-  after: idSchema.optional(),
-  /** Only records changed after this instant. */
-  updatedSince: isoDateTimeSchema.optional()
+  after: idSchema.optional()
 })
 export type ListQuery = z.infer<typeof listQuerySchema>
 

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { idSchema, isoDateSchema, tagSchema, updatedAtSchema } from './common'
+import { idSchema, isoDateSchema, isoDateTimeSchema, tagSchema, updatedAtSchema } from './common'
 
 export const subtaskSchema = z.object({
   id: z.string().min(1).max(200),
@@ -33,7 +33,7 @@ export const taskSchema = z.object({
   dueDate: isoDateSchema,
   completed: z.boolean(),
   createdAt: z.string(),
-  completedAt: z.string().nullable(),
+  completedAt: isoDateTimeSchema.nullable(),
   estimatedPomodoros: z.number().int().min(1).max(99),
   completedPomodoros: z.number().int().min(0).max(100_000),
   priority: z.boolean(),
@@ -70,7 +70,7 @@ export type TaskUpdate = z.infer<typeof taskUpdateSchema>
 /** Completes a recurring task and creates its next occurrence in one step. */
 export const completeRecurringSchema = z.object({
   id: idSchema,
-  completedAt: z.string().min(1),
+  completedAt: isoDateTimeSchema,
   nextOccurrence: newTaskSchema
 })
 export type CompleteRecurring = z.infer<typeof completeRecurringSchema>
