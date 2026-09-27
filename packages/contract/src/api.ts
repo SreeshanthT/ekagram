@@ -33,8 +33,11 @@ export type ApiError = z.infer<typeof apiErrorSchema>
 
 /** `details` for `validation_failed`: one entry per failing field. */
 export const validationIssueSchema = z.object({
-  /** Where the problem is: the request part, then the field path, e.g. `body.title`. */
+  /** Where the problem is, for display: the request part, then the field path, e.g. `body.title`. */
   path: z.string(),
+  /** The same location as exact segments (`['body', 'subtasks', 0, 'title']`); use these to map an
+   *  issue back to a field, since keys may themselves contain `.`. */
+  segments: z.array(z.union([z.string(), z.number()])),
   message: z.string()
 })
 export type ValidationIssue = z.infer<typeof validationIssueSchema>

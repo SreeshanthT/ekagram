@@ -69,6 +69,30 @@ describe('error envelope', () => {
     a.get('/boom', async () => {
       throw new Error('secret database detail')
     })
+    a.get('/client-error-with-internals', async () => {
+      // e.g. a library error that happens to carry a 4xx status
+      throw Object.assign(new Error('SELECT * FROM users WHERE secret'), { statusCode: 404 })
+    })
+    a.post(
+      '/nested',
+      {
+        schema: {
+          body: z.object({
+            'a/b': z.string(),
+            'x.y': z.number(),
+            items: z.array(z.object({ title: z.string().min(1) }))
+          })
+        }
+      },
+      async () => ({ ok: true })
+    )
+    a.get(
+      '/search',
+      { schema: { querystring: z.object({ limit: z.coerce.number().int().max(100) }) } },
+      async (req) => ({
+        limit: req.query.limit
+      })
+    )
     a.get('/bad-response', { schema: { response: { 200: z.object({ n: z.number() }) } } }, async () => ({
       n: 'not a number' as unknown as number
     }))
@@ -88,6 +112,43 @@ describe('error envelope', () => {
         expect.objectContaining({ path: 'body.count' })
       ])
     )
+  })
+
+  it('reports exact path segments, even for keys containing "/" or "." and for array items', async () => {
+    const res = await (
+      await appWithTestRoutes()
+    ).inject({
+      method: 'POST',
+      url: '/nested',
+      payload: { 'a/b': 1, 'x.y': 'nope', items: [{ title: 'ok' }, { title: '' }] }
+    })
+    expect(res.statusCode).toBe(400)
+    const details = res.json<ApiError>().error.details as { path: string; segments: (string | number)[] }[]
+    expect(details.map((d) => d.segments)).toEqual(
+      expect.arrayContaining([
+        ['body', 'a/b'],
+        ['body', 'x.y'],
+        ['body', 'items', 1, 'title']
+      ])
+    )
+    expect(details.find((d) => d.segments[1] === 'items')?.path).toBe('body.items.1.title')
+  })
+
+  it('validates and coerces the query string, reporting it as the querystring part', async () => {
+    const app = await appWithTestRoutes()
+    const ok = await app.inject({ method: 'GET', url: '/search?limit=20' })
+    expect(ok.json()).toEqual({ limit: 20 })
+
+    const bad = await app.inject({ method: 'GET', url: '/search?limit=500' })
+    expect(bad.statusCode).toBe(400)
+    expect((bad.json<ApiError>().error.details as { path: string }[])[0].path).toBe('querystring.limit')
+  })
+
+  it('hides the message of a 4xx error that did not come from AppError or Fastify', async () => {
+    const res = await (await appWithTestRoutes()).inject({ method: 'GET', url: '/client-error-with-internals' })
+    expect(res.statusCode).toBe(404)
+    expect(res.json<ApiError>().error).toMatchObject({ code: 'not_found', message: 'Not found' })
+    expect(res.body).not.toContain('SELECT')
   })
 
   it('passes AppError status, code, message and details through', async () => {
