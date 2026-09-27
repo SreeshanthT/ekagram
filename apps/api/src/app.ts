@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import Fastify, { type FastifyServerOptions } from 'fastify'
-import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod'
+import { serializerCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod'
 import type { Config } from './config'
 import { errorHandler, notFoundHandler } from './errors'
 import { healthRoutes, type ReadinessCheck } from './health'
+import { validatorCompiler } from './validation'
 
 export interface AppOptions {
   config: Config
