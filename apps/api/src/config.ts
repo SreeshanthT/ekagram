@@ -22,8 +22,9 @@ const envSchema = z
       .default('false')
       .transform((v) => v === 'true'),
 
-    /** Where clients reach this API; used for links in emails and OAuth callback URLs. */
-    PUBLIC_URL: url(/^https?$/, 'an http(s) URL').default('http://localhost:3000'),
+    /** Where clients reach this API, including any path prefix; used for links in emails and OAuth
+     *  callback URLs. Required (and https) in production; defaults to http://localhost:3000 elsewhere. */
+    PUBLIC_URL: url(/^https?$/, 'an http(s) URL').optional(),
     /** Signs sessions and tokens. At least 32 random characters, e.g. `openssl rand -base64 32`. */
     BETTER_AUTH_SECRET: z
       .string({ error: 'is required' })
@@ -58,6 +59,15 @@ const envSchema = z
     }
     if (e.NODE_ENV === 'production' && !e.SMTP_URL) {
       ctx.addIssue({ code: 'custom', path: ['SMTP_URL'], message: 'is required in production' })
+    }
+    // Without it every emailed link (verification is required to sign in) and the Google callback
+    // would point at localhost, and session cookies would lose the Secure flag.
+    if (e.NODE_ENV === 'production') {
+      if (!e.PUBLIC_URL) {
+        ctx.addIssue({ code: 'custom', path: ['PUBLIC_URL'], message: 'is required in production' })
+      } else if (!e.PUBLIC_URL.startsWith('https://')) {
+        ctx.addIssue({ code: 'custom', path: ['PUBLIC_URL'], message: 'must use https in production' })
+      }
     }
   })
 
@@ -107,7 +117,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: e.DATABASE_URL,
     logLevel: e.LOG_LEVEL,
     trustProxy: e.TRUST_PROXY,
-    publicUrl: e.PUBLIC_URL.replace(/\/+$/, ''),
+    publicUrl: (e.PUBLIC_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
     authSecret: e.BETTER_AUTH_SECRET,
     trustedOrigins: e.TRUSTED_ORIGINS,
     smtpUrl: e.SMTP_URL ?? 'smtp://localhost:1025',

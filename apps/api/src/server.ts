@@ -13,7 +13,8 @@ async function main() {
   const auth = createAuth({
     config,
     db: database.db,
-    mailer: createSmtpMailer(config.smtpUrl, config.mailFrom)
+    mailer: createSmtpMailer(config.smtpUrl, config.mailFrom),
+    onMailError: (err, subject) => app.log.error({ err, subject }, 'Failed to send email')
   })
   const app = await buildApp({ config, auth, readinessChecks: [databaseReadinessCheck(database.pool)] })
   database.pool.on('error', (err) => app.log.error({ err }, 'Idle database connection failed'))
