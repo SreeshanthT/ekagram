@@ -11,6 +11,7 @@ import { settingsRoutes } from './resources/settings'
 import { taskRoutes } from './resources/tasks'
 import { errorHandler, notFoundHandler } from './errors'
 import { healthRoutes, type ReadinessCheck } from './health'
+import { registerOpenApi } from './openapi-spec'
 import { validatorCompiler } from './validation'
 
 export interface AppOptions {
@@ -56,6 +57,7 @@ export async function buildApp({ config, readinessChecks = [], auth, db }: AppOp
     reply.header('x-request-id', request.id)
   })
 
+  await registerOpenApi(app, config)
   await app.register(healthRoutes, { readinessChecks })
   if (auth) await app.register(authPlugin, { auth, publicUrl: config.publicUrl })
   if (auth && db) {

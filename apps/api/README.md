@@ -45,6 +45,7 @@ Environment variables, validated at startup (`src/config.ts`). Invalid values st
 | `SMTP_URL`                                 | Mailpit, `smtp://localhost:1025`   | Required in production, e.g. `smtps://resend:<key>@smtp.resend.com:465`           |
 | `MAIL_FROM`                                | `Ekagram <no-reply@ekagram.local>` |                                                                                   |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | _(off)_                            | Google sign-in; set both. Redirect URI: `<PUBLIC_URL>/auth/callback/google`       |
+| `DOCS_ENABLED`                             | on, except production              | Serve the API reference at `/docs`                                                |
 
 ## Accounts
 
@@ -83,6 +84,16 @@ All require a signed-in user (401 otherwise) and only ever see that user's own r
 | `GET /settings`, `PATCH /settings`             | Effective settings (defaults + changes). Send **only the settings the user changed**, so a device with an out-of-date copy can't undo another device's edit; invalid values are rejected               |
 
 Reads never return tombstones, and there's no "changed since" filter: tracking changes incrementally, deletions included, is what sync (v0.10.0) is for. Dates must be real calendar dates (`2026-02-30` is rejected) and timestamps ISO 8601.
+
+## API reference (OpenAPI)
+
+The OpenAPI 3.1 document is generated from the same zod schemas the routes validate with, so it can't drift from what the API actually accepts and returns.
+
+- **`openapi.json`** is committed. Regenerate it after changing a route or schema: `npm run openapi -w @ekagram/api`. A unit test and CI both fail if the committed file is out of date, and CI lints it (`npm run openapi:lint`, Redocly) and publishes it as the `openapi` build artifact, which the Android app generates its client from.
+- **`/docs`** serves an interactive reference (Scalar). It's on by default except in production; set `DOCS_ENABLED=true` to turn it on there.
+- **Every route needs an entry in `ROUTE_DOCS`** (`src/openapi-spec.ts`): its `operationId` (the method name in generated clients, so don't rename casually), summary, tag and whether it needs a signed-in user. A test fails if a route is missing or an entry is stale. Every operation also documents the error envelope as its `4XX`/`5XX` response.
+- Better Auth's `/auth` endpoints are left out; see the Accounts section.
+- **TypeScript clients** (web, admin) use `@ekagram/api-client` (`packages/api-client`), typed from this document: regenerate its types with `npm run generate -w @ekagram/api-client`.
 
 ## Database
 

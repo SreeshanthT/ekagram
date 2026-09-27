@@ -45,6 +45,25 @@ jobs:
       - name: Build renderer/main
         run: npm run build
 
+      # The OpenAPI document and the typed client generated from it must match the routes.
+      - name: OpenAPI spec and client are up to date
+        run: |
+          npm run openapi -w @ekagram/api
+          npm run generate -w @ekagram/api-client
+          git diff --exit-code -- apps/api/openapi.json packages/api-client/src/schema.d.ts ||
+            (echo "::error::Regenerate with: npm run openapi -w @ekagram/api && npm run generate -w @ekagram/api-client" && exit 1)
+
+      - name: Lint OpenAPI spec
+        run: npm run openapi:lint -w @ekagram/api
+
+      # The API contract for clients outside this repo (the Android app generates its client from it).
+      - name: Upload OpenAPI spec
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi
+          path: apps/api/openapi.json
+          if-no-files-found: error
+
       # Golden fixtures for cross-platform parity tests (vendored by ekagram-android).
       - name: Upload core fixtures
         uses: actions/upload-artifact@v4

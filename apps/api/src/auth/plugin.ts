@@ -36,6 +36,8 @@ const plugin: FastifyPluginAsyncZod<{ auth: Auth; publicUrl: string }> = async (
   app.route({
     method: ['GET', 'POST'],
     url: `${AUTH_BASE_PATH}/*`,
+    // Better Auth's endpoints are documented by Better Auth; the catch-all stays out of our spec.
+    schema: { hide: true },
     async handler(request, reply) {
       const headers = fromNodeHeaders(request.headers)
       // Rate limits key on this header: replace whatever the client sent with the IP Fastify
