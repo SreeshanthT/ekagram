@@ -55,7 +55,7 @@ afterAll(async () => {
   await t?.destroy()
 })
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 const call = (who: Record<string, string>, method: Method, url: string, payload?: unknown) =>
   app.inject({ method, url, headers: who, ...(payload !== undefined ? { payload: payload as object } : {}) })
 
@@ -82,7 +82,7 @@ describe('authentication', () => {
       ['GET', '/filters'],
       ['GET', '/sessions'],
       ['GET', '/settings'],
-      ['PUT', '/settings']
+      ['PATCH', '/settings']
     ] as const) {
       const res = await app.inject({ method, url, payload: method === 'GET' ? undefined : {} })
       expect(res.statusCode, `${method} ${url}`).toBe(401)
@@ -120,6 +120,17 @@ describe('tasks', () => {
     expect(again.json<Task>()).toEqual(first.json<Task>())
   })
 
+  it('rejects impossible dates and non-ISO timestamps with 400, not 500', async () => {
+    for (const body of [newTask({ dueDate: '2026-02-30' }), newTask({ dueDate: '2027-02-29' })]) {
+      const res = await call(alice, 'POST', '/tasks', body)
+      expect(res.statusCode).toBe(400)
+      expect(errorCode(res)).toBe('validation_failed')
+    }
+    const task = await createTask(alice)
+    expect((await call(alice, 'PATCH', `/tasks/${task.id}`, { completedAt: 'yesterday' })).statusCode).toBe(400)
+    expect((await call(alice, 'PATCH', `/tasks/${task.id}`, { dueDate: '2026-04-31' })).statusCode).toBe(400)
+  })
+
   it('validates input with the contract schemas', async () => {
     const res = await call(alice, 'POST', '/tasks', { title: '', dueDate: 'tomorrow' })
     expect(res.statusCode).toBe(400)
@@ -151,7 +162,7 @@ describe('tasks', () => {
     expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(task.updatedAt))
   })
 
-  it('lists live tasks a page at a time, and filters by updatedSince', async () => {
+  it('lists live tasks a page at a time', async () => {
     const { t: fresh } = { t: await signIn(`pager-${Date.now()}@example.com`) }
     const created: Task[] = []
     for (let i = 0; i < 5; i++) created.push(await createTask(fresh, { title: `T${i}` }))
@@ -177,14 +188,6 @@ describe('tasks', () => {
         .sort()
     )
     expect(page3.nextCursor).toBeNull()
-
-    const cutoff = new Date().toISOString()
-    await new Promise((r) => setTimeout(r, 5))
-    await call(fresh, 'PATCH', `/tasks/${created[0].id}`, { title: 'Changed after cutoff' })
-    const changed = (await call(fresh, 'GET', `/tasks?updatedSince=${encodeURIComponent(cutoff)}`)).json<{
-      items: Task[]
-    }>()
-    expect(changed.items.map((x) => x.id)).toEqual([created[0].id])
   })
 
   it('soft-deletes and restores like the desktop app', async () => {
@@ -215,6 +218,39 @@ describe('tasks', () => {
     expect(completedTask).toMatchObject({ id: task.id, completed: true, completedAt: '2026-01-14T18:00:00.000Z' })
     expect(nextTask).toMatchObject({ dueDate: '2026-01-21', completed: false, recurrence: { type: 'weekly' } })
     expect(nextTask.id).not.toBe(task.id)
+  })
+
+  it('completes a task once: a second device gets 409, while a retry of the same completion gets the same result', async () => {
+    const task = await createTask(alice, { recurrence: { type: 'daily' } })
+    const body = {
+      completedAt: '2026-01-14T18:00:00.000Z',
+      nextOccurrence: newTask({ id: crypto.randomUUID(), dueDate: '2026-01-15', recurrence: { type: 'daily' } })
+    }
+    const first = await call(alice, 'POST', `/tasks/${task.id}/complete-recurring`, body)
+    const retry = await call(alice, 'POST', `/tasks/${task.id}/complete-recurring`, body)
+    expect(first.statusCode).toBe(200)
+    expect(retry.statusCode).toBe(200)
+    expect(retry.json<CompleteRecurringResult>().nextTask.id).toBe(first.json<CompleteRecurringResult>().nextTask.id)
+
+    const otherDevice = await call(alice, 'POST', `/tasks/${task.id}/complete-recurring`, {
+      ...body,
+      nextOccurrence: newTask({ id: crypto.randomUUID(), dueDate: '2026-01-15' })
+    })
+    expect(otherDevice.statusCode).toBe(409)
+    const nexts = (await call(alice, 'GET', '/tasks?limit=500'))
+      .json<{ items: Task[] }>()
+      .items.filter((x) => x.dueDate === '2026-01-15' && x.recurrence?.type === 'daily')
+    expect(nexts).toHaveLength(1)
+  })
+
+  it('refuses to complete a task that is not recurring', async () => {
+    const task = await createTask(alice)
+    const res = await call(alice, 'POST', `/tasks/${task.id}/complete-recurring`, {
+      completedAt: '2026-01-14T18:00:00.000Z',
+      nextOccurrence: newTask()
+    })
+    expect(res.statusCode).toBe(409)
+    expect((await call(alice, 'GET', `/tasks/${task.id}`)).json<Task>().completed).toBe(false)
   })
 
   it('rolls back the whole completion when the next occurrence is invalid for the database', async () => {
@@ -267,7 +303,7 @@ describe("one user can't reach another's records", () => {
       startedAt: '2026-01-14T09:00:00.000Z',
       durationSeconds: 1500
     })
-    await call(alice, 'PUT', '/settings', { ...DEFAULT_SETTINGS, workDurationMin: 45 })
+    await call(alice, 'PATCH', '/settings', { workDurationMin: 45 })
 
     expect((await call(bob, 'DELETE', `/projects/${project.id}`)).statusCode).toBe(404)
     expect((await call(bob, 'DELETE', `/filters/${filter.id}`)).statusCode).toBe(404)
@@ -347,15 +383,11 @@ describe('focus sessions', () => {
 })
 
 describe('settings', () => {
-  it('returns defaults, saves only changed keys, and rejects invalid values', async () => {
+  it('returns defaults, saves only the keys sent, and rejects invalid values', async () => {
     const carol = await signIn(`carol-${Date.now()}@example.com`)
     expect((await call(carol, 'GET', '/settings')).json<Settings>()).toEqual(DEFAULT_SETTINGS)
 
-    const saved = await call(carol, 'PUT', '/settings', {
-      ...DEFAULT_SETTINGS,
-      workDurationMin: 50,
-      dialBackground: 'ocean'
-    })
+    const saved = await call(carol, 'PATCH', '/settings', { workDurationMin: 50, dialBackground: 'ocean' })
     expect(saved.statusCode).toBe(200)
     expect(saved.json<Settings>()).toEqual({ ...DEFAULT_SETTINGS, workDurationMin: 50, dialBackground: 'ocean' })
 
@@ -364,7 +396,16 @@ describe('settings', () => {
     )
     expect(rows.map((r) => r.key)).toEqual(['dialBackground', 'workDurationMin'])
 
-    expect((await call(carol, 'PUT', '/settings', { ...DEFAULT_SETTINGS, workDurationMin: 999 })).statusCode).toBe(400)
-    expect((await call(carol, 'PUT', '/settings', { workDurationMin: 30 })).statusCode).toBe(400)
+    expect((await call(carol, 'PATCH', '/settings', { workDurationMin: 999 })).statusCode).toBe(400)
+    expect((await call(carol, 'PATCH', '/settings', { chimeSound: 'foghorn' })).statusCode).toBe(400)
+    expect((await call(carol, 'PATCH', '/settings', {})).json<Settings>().workDurationMin).toBe(50)
+  })
+
+  it("doesn't let a device with an old copy undo another device's change", async () => {
+    const dave = await signIn(`dave-${Date.now()}@example.com`)
+    // Device A changes the work duration; device B, still holding the defaults, changes the chime.
+    await call(dave, 'PATCH', '/settings', { workDurationMin: 40 })
+    const afterB = await call(dave, 'PATCH', '/settings', { chimeSound: 'digital' })
+    expect(afterB.json<Settings>()).toMatchObject({ workDurationMin: 40, chimeSound: 'digital' })
   })
 })

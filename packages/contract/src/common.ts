@@ -5,8 +5,11 @@ import { z } from 'zod'
 
 export const idSchema = z.string().trim().min(1).max(200)
 
-/** ISO calendar date, "YYYY-MM-DD". */
-export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be an ISO date (YYYY-MM-DD)')
+/** A real ISO calendar date, "YYYY-MM-DD" (2026-02-30 and 2027-02-29 are rejected). */
+export const isoDateSchema = z.iso.date({ error: 'must be a real calendar date (YYYY-MM-DD)' })
+
+/** ISO 8601 date-time with a timezone offset, e.g. 2026-01-14T09:00:00.000Z. */
+export const isoDateTimeSchema = z.iso.datetime({ offset: true, error: 'must be an ISO 8601 date-time' })
 
 export const tagSchema = z.string().trim().min(1).max(50)
 

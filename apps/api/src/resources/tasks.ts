@@ -166,7 +166,9 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     }
   )
 
-  // Marks a recurring task done and creates its next occurrence, atomically.
+  // Marks a recurring task done and creates its next occurrence, atomically. The task row is locked,
+  // so two devices completing it at once can't both create a next occurrence: the second gets a 409 -
+  // unless it's a retry of the same completion (same nextOccurrence.id), which returns the result again.
   app.post(
     '/tasks/:id/complete-recurring',
     {
@@ -181,13 +183,30 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       const userId = currentUser(request).id
       const { completedAt, nextOccurrence } = request.body
       return db.transaction(async (tx) => {
-        const now = new Date()
+        const [task] = await tx
+          .select()
+          .from(tasks)
+          .where(ownedLive(tasks, userId, request.params.id))
+          .for('update')
+        if (!task) throw notFound('Task not found')
+        if (!task.recurrence) throw new AppError(409, 'conflict', 'Task is not recurring')
+
+        if (task.completed) {
+          const [previousNext] = nextOccurrence.id
+            ? await tx
+                .select()
+                .from(tasks)
+                .where(ownedLive(tasks, userId, nextOccurrence.id))
+            : []
+          if (!previousNext) throw new AppError(409, 'conflict', 'Task is already completed')
+          return { completedTask: taskFromRow(task), nextTask: taskFromRow(previousNext) }
+        }
+
         const [completed] = await tx
           .update(tasks)
-          .set({ completed: true, completedAt: new Date(completedAt), updatedAt: now })
+          .set({ completed: true, completedAt: new Date(completedAt), updatedAt: new Date() })
           .where(ownedLive(tasks, userId, request.params.id))
           .returning()
-        if (!completed) throw notFound('Task not found')
         const { row: next } = await createTask(tx, userId, nextOccurrence)
         return { completedTask: taskFromRow(completed), nextTask: taskFromRow(next) }
       })

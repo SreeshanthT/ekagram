@@ -15,16 +15,12 @@ export function ownedLive(table: OwnedTable, userId: string, id: string) {
   return and(eq(table.userId, userId), eq(table.id, id), isNull(table.deletedAt))
 }
 
-/**
- * Conditions for a page of a user's live rows, ordered by id: keyset pagination (`after` = last id
- * of the previous page) plus the optional `updatedSince` filter.
- */
+/** Conditions for a page of a user's live rows, ordered by id (`after` = last id of the previous page). */
 export function pageConditions(table: OwnedTable, userId: string, query: ListQuery, extra: (SQL | undefined)[] = []) {
   return and(
     eq(table.userId, userId),
     isNull(table.deletedAt),
     query.after ? gt(table.id, query.after) : undefined,
-    query.updatedSince ? gt(table.updatedAt, new Date(query.updatedSince)) : undefined,
     ...extra
   )
 }
