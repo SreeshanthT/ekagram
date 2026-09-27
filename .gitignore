@@ -10,3 +10,7 @@ release
 apps/desktop/build/preview-*.png
 .mcp.json
 .claude
+# Local environment files hold secrets; only the checked-in examples are shared
+.env
+.env.*
+!.env.example
