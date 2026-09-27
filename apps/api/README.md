@@ -5,9 +5,12 @@ The Ekagram backend: accounts, sync and the REST API used by the desktop, web an
 ## Running locally
 
 ```bash
+npm run infra:up                         # Postgres, Mailpit and S3 storage in Docker (deploy/docker)
 cp apps/api/.env.example apps/api/.env   # optional: NODE_ENV=development gives pretty logs
 npm run dev:api                          # from the repo root; restarts on change
 ```
+
+The production image is built from `apps/api/Dockerfile`; see [deploy/docker](../../deploy/docker/README.md).
 
 The server listens on `http://localhost:3000` by default.
 

@@ -19,6 +19,8 @@
   "scripts": {
     "dev": "npm run dev -w apps/desktop",
     "dev:api": "npm run dev -w @ekagram/api",
+    "infra:up": "docker compose -f deploy/docker/compose.dev.yml up -d --wait",
+    "infra:down": "docker compose -f deploy/docker/compose.dev.yml down",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

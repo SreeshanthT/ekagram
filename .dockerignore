@@ -1,0 +1,25 @@
+# Keep the build context small: dependencies are installed inside the image, and only the API and
+# the workspace manifests it needs are copied in.
+**/node_modules
+**/dist
+**/out
+**/release
+**/.turbo
+.git
+.github
+docs
+branding
+
+# Other workspaces: only their package.json (required by `npm ci` for the shared lockfile)
+apps/desktop/*
+!apps/desktop/package.json
+packages/ui/*
+!packages/ui/package.json
+packages/core/*
+!packages/core/package.json
+
+# Secrets and local files never go into an image
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
