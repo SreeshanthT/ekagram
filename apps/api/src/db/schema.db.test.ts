@@ -96,6 +96,69 @@ describe('server_version', () => {
   })
 })
 
+describe('commit order of server_version (per user)', () => {
+  // Two independent connections, each running its own transaction.
+  async function connect() {
+    const client = await t.pool.connect()
+    return client
+  }
+  const insertTask = (id: string, userId: string) =>
+    `INSERT INTO tasks (user_id, id, title, due_date, created_at, updated_at)
+     VALUES ('${userId}', '${id}', 'x', '2026-01-01', now(), now()) RETURNING server_version`
+  const settled = <T>(p: Promise<T>) => {
+    const state = { done: false }
+    void p.then(
+      () => (state.done = true),
+      () => (state.done = true)
+    )
+    return state
+  }
+
+  it("makes a user's concurrent writer wait, so versions become visible in order", async () => {
+    const first = await connect()
+    const second = await connect()
+    try {
+      await first.query('BEGIN')
+      const v1 = BigInt((await first.query(insertTask('order-1', 'u-order'))).rows[0].server_version)
+
+      await second.query('BEGIN')
+      const pending = second.query(insertTask('order-2', 'u-order'))
+      const state = settled(pending)
+      await new Promise((r) => setTimeout(r, 300))
+      // Still blocked: it can't take a version while the first transaction is uncommitted.
+      expect(state.done).toBe(false)
+
+      await first.query('COMMIT')
+      const v2 = BigInt((await pending).rows[0].server_version)
+      await second.query('COMMIT')
+      expect(v2).toBeGreaterThan(v1)
+    } finally {
+      first.release()
+      second.release()
+    }
+  })
+
+  it("never makes one user's writes wait for another user's transaction", async () => {
+    const first = await connect()
+    const second = await connect()
+    try {
+      await first.query('BEGIN')
+      await first.query(insertTask('iso-1', 'u-iso-a'))
+
+      await second.query('BEGIN')
+      const started = Date.now()
+      await second.query(insertTask('iso-2', 'u-iso-b'))
+      expect(Date.now() - started).toBeLessThan(1000)
+
+      await second.query('COMMIT')
+      await first.query('COMMIT')
+    } finally {
+      first.release()
+      second.release()
+    }
+  })
+})
+
 describe('user-scoped keys', () => {
   it('lets different users use the same client-generated id', async () => {
     await t.db.insert(tasks).values(taskToRow('u-a', task({ id: 'shared-id', title: 'A' })))
