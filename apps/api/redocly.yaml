@@ -1,0 +1,7 @@
+# Lint rules for openapi.json (npm run openapi:lint). Recommended rules, plus: every operation must
+# have an operationId, since generated clients (web, Android) use them as method names.
+extends:
+  - recommended
+rules:
+  operation-operationId: error
+  operation-summary: error

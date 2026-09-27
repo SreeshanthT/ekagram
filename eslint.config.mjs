@@ -7,7 +7,9 @@ import reactHooks from 'eslint-plugin-react-hooks'
 // the nearest config from the working directory, so apps/desktop keeps using its own
 // Electron-specific config.
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/out/**', 'apps/desktop/**'] },
+  {
+    ignores: ['**/node_modules/**', '**/dist/**', '**/out/**', 'apps/desktop/**', 'packages/api-client/src/schema.d.ts']
+  },
   tseslint.configs.recommended,
   {
     // Stylistic preference, not correctness - TypeScript infers these reliably (matches apps/desktop).

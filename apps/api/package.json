@@ -19,10 +19,13 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env src/seed.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "openapi": "tsx src/openapi.ts",
+    "openapi:lint": "redocly lint openapi.json"
   },
   "dependencies": {
     "@fastify/swagger": "^9.9.0",
+    "@scalar/fastify-api-reference": "^1.72.1",
     "better-auth": "^1.7.6",
     "close-with-grace": "^2.5.0",
     "drizzle-orm": "^0.45.3",
@@ -37,6 +40,7 @@
   },
   "devDependencies": {
     "@ekagram/contract": "*",
+    "@redocly/cli": "^2.54.3",
     "@testcontainers/postgresql": "^12.1.0",
     "@types/node": "^26.2.0",
     "@types/nodemailer": "^8.0.2",

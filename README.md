@@ -97,6 +97,7 @@ apps/
         ├── preload/   # Context-bridge API exposed to the renderer
         └── renderer/  # Window entry points + the Electron PlatformApi adapter
 packages/
+├── api-client/        # Typed HTTP client generated from the API's OpenAPI spec (@ekagram/api-client)
 ├── contract/          # Shared zod schemas + types (@ekagram/contract)
 ├── core/              # Pure timer, date, recurrence and stats logic + golden fixtures (@ekagram/core)
 └── ui/                # Shared React UI — screens, stores, i18n, sounds (@ekagram/ui)

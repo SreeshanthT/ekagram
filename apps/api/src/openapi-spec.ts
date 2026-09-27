@@ -1,0 +1,175 @@
+import { apiErrorSchema } from '@ekagram/contract'
+import swagger from '@fastify/swagger'
+import scalar from '@scalar/fastify-api-reference'
+import type { FastifyInstance } from 'fastify'
+import { jsonSchemaTransform, jsonSchemaTransformObject } from 'fastify-type-provider-zod'
+import type { Config } from './config'
+
+/** Security requirement for routes that need a signed-in user: a session cookie or a bearer token. */
+export const SIGNED_IN: Record<string, string[]>[] = [{ bearerAuth: [] }, { sessionCookie: [] }]
+
+interface RouteDoc {
+  operationId: string
+  summary: string
+  tag: string
+  signedIn: boolean
+}
+
+/**
+ * Documentation for every public route, keyed by "METHOD /url". operationIds become method names in
+ * generated clients (web, Android), so they are chosen deliberately and must not change casually.
+ * A test fails if a route in the spec has no entry here.
+ */
+export const ROUTE_DOCS: Record<string, RouteDoc> = {
+  'GET /healthz': { operationId: 'getHealth', summary: 'Liveness probe', tag: 'health', signedIn: false },
+  'GET /readyz': {
+    operationId: 'getReadiness',
+    summary: 'Readiness probe (dependencies reachable)',
+    tag: 'health',
+    signedIn: false
+  },
+  'GET /me': { operationId: 'getMe', summary: 'The signed-in account', tag: 'account', signedIn: true },
+  'GET /tasks': { operationId: 'listTasks', summary: 'List tasks', tag: 'tasks', signedIn: true },
+  'GET /tasks/:id': { operationId: 'getTask', summary: 'Get a task', tag: 'tasks', signedIn: true },
+  'POST /tasks': {
+    operationId: 'createTask',
+    summary: 'Create a task (idempotent with a client id)',
+    tag: 'tasks',
+    signedIn: true
+  },
+  'PATCH /tasks/:id': { operationId: 'updateTask', summary: 'Update a task', tag: 'tasks', signedIn: true },
+  'DELETE /tasks/:id': {
+    operationId: 'deleteTask',
+    summary: 'Delete a task (restorable)',
+    tag: 'tasks',
+    signedIn: true
+  },
+  'POST /tasks/:id/restore': {
+    operationId: 'restoreTask',
+    summary: 'Restore a deleted task',
+    tag: 'tasks',
+    signedIn: true
+  },
+  'POST /tasks/:id/complete-recurring': {
+    operationId: 'completeRecurringTask',
+    summary: 'Complete a recurring task and create its next occurrence',
+    tag: 'tasks',
+    signedIn: true
+  },
+  'GET /projects': { operationId: 'listProjects', summary: 'List projects', tag: 'projects', signedIn: true },
+  'POST /projects': { operationId: 'createProject', summary: 'Create a project', tag: 'projects', signedIn: true },
+  'DELETE /projects/:id': {
+    operationId: 'deleteProject',
+    summary: 'Delete a project and unlink its tasks',
+    tag: 'projects',
+    signedIn: true
+  },
+  'GET /filters': { operationId: 'listSavedFilters', summary: 'List saved filters', tag: 'filters', signedIn: true },
+  'POST /filters': {
+    operationId: 'createSavedFilter',
+    summary: 'Create a saved filter',
+    tag: 'filters',
+    signedIn: true
+  },
+  'DELETE /filters/:id': {
+    operationId: 'deleteSavedFilter',
+    summary: 'Delete a saved filter',
+    tag: 'filters',
+    signedIn: true
+  },
+  'GET /sessions': {
+    operationId: 'listFocusSessions',
+    summary: 'List focus sessions',
+    tag: 'sessions',
+    signedIn: true
+  },
+  'POST /sessions': {
+    operationId: 'createFocusSession',
+    summary: 'Record a focus session',
+    tag: 'sessions',
+    signedIn: true
+  },
+  'GET /settings': { operationId: 'getSettings', summary: 'Get settings', tag: 'settings', signedIn: true },
+  'PATCH /settings': { operationId: 'updateSettings', summary: 'Change some settings', tag: 'settings', signedIn: true }
+}
+
+/** Adds each route's documentation and the shared error responses as routes are registered. */
+function documentRoutes(app: FastifyInstance) {
+  app.addHook('onRoute', (route) => {
+    if (route.schema?.hide || route.url.startsWith('/docs')) return
+    // Fastify adds a HEAD twin for every GET; keep it working but out of the spec.
+    if (route.method === 'HEAD') {
+      route.schema = { ...route.schema, hide: true }
+      return
+    }
+    const doc = typeof route.method === 'string' ? ROUTE_DOCS[`${route.method} ${route.url}`] : undefined
+    route.schema = {
+      ...route.schema,
+      ...(doc
+        ? {
+            operationId: doc.operationId,
+            summary: doc.summary,
+            tags: [doc.tag],
+            // An empty list says explicitly that no authentication is needed.
+            security: doc.signedIn ? SIGNED_IN : []
+          }
+        : {}),
+      response: { '4xx': apiErrorSchema, '5xx': apiErrorSchema, ...(route.schema?.response as object | undefined) }
+    }
+  })
+}
+
+/**
+ * Builds the OpenAPI 3.1 document from the routes' zod schemas (the same ones used for validation,
+ * so the spec can't drift from the behaviour) and, when enabled, serves the interactive reference at
+ * /docs. Must be registered before the routes.
+ */
+export async function registerOpenApi(app: FastifyInstance, config: Pick<Config, 'docsEnabled'>) {
+  documentRoutes(app)
+  await app.register(swagger, {
+    openapi: {
+      openapi: '3.1.0',
+      info: {
+        title: 'Ekagram API',
+        version: '1.0.0',
+        description:
+          'Accounts, tasks, projects, focus sessions, saved filters and settings for the Ekagram apps. ' +
+          'Every non-2xx response uses the error envelope `{ error: { code, message, details?, requestId } }`. ' +
+          'Account endpoints (sign-up, sign-in, sessions, password reset) are served by Better Auth under `/auth`.',
+        license: { name: 'MIT', identifier: 'MIT' }
+      },
+      // Relative, so the spec works wherever it's served; clients pass their base URL at runtime.
+      servers: [{ url: '/', description: 'The server this document is served from' }],
+      tags: [
+        { name: 'account', description: 'The signed-in account' },
+        { name: 'tasks', description: 'Tasks, including recurring ones' },
+        { name: 'projects', description: 'Projects that group tasks' },
+        { name: 'filters', description: 'Saved tag filters' },
+        { name: 'sessions', description: 'Completed focus (work) sessions' },
+        { name: 'settings', description: 'Timer and sound preferences' },
+        { name: 'health', description: 'Liveness and readiness probes' }
+      ],
+      components: {
+        securitySchemes: {
+          bearerAuth: {
+            type: 'http',
+            scheme: 'bearer',
+            description: 'Desktop and Android: the token from the `set-auth-token` header of POST /auth/sign-in/email.'
+          },
+          sessionCookie: {
+            type: 'apiKey',
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            description: 'Web and admin: the HTTP-only session cookie set when signing in.'
+          }
+        }
+      }
+    },
+    transform: jsonSchemaTransform,
+    transformObject: jsonSchemaTransformObject
+  })
+
+  if (config.docsEnabled) {
+    await app.register(scalar, { routePrefix: '/docs' })
+  }
+}

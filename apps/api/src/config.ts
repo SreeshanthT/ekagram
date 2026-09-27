@@ -47,6 +47,9 @@ const envSchema = z
     SMTP_URL: url(/^smtps?$/, 'an smtp:// or smtps:// URL').optional(),
     MAIL_FROM: z.string().min(3).default('Ekagram <no-reply@ekagram.local>'),
 
+    /** Serve the interactive API reference at /docs. Defaults to on, except in production. */
+    DOCS_ENABLED: z.enum(['true', 'false']).optional(),
+
     /** Google sign-in; enabled only when both are set. */
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional()
@@ -87,6 +90,7 @@ export interface Config {
   smtpUrl: string
   mailFrom: string
   google: { clientId: string; clientSecret: string } | null
+  docsEnabled: boolean
 }
 
 export class ConfigError extends Error {
@@ -128,6 +132,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     google:
       e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET
         ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET }
-        : null
+        : null,
+    docsEnabled: e.DOCS_ENABLED ? e.DOCS_ENABLED === 'true' : e.NODE_ENV !== 'production'
   }
 }

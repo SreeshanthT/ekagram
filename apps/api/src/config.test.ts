@@ -38,7 +38,8 @@ describe('loadConfig', () => {
       trustedOrigins: [],
       smtpUrl: 'smtps://resend:key@smtp.resend.com:465',
       mailFrom: 'Ekagram <no-reply@ekagram.local>',
-      google: null
+      google: null,
+      docsEnabled: false
     })
   })
 
@@ -77,6 +78,12 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...production, PUBLIC_URL: 'http://127.0.0.1:8080' }).publicUrl).toBe('http://127.0.0.1:8080')
     expect(loadConfig(base).publicUrl).toBe('http://localhost:3000')
     expect(loadConfig({ ...base, PUBLIC_URL: 'https://ekagram.app/api/' }).publicUrl).toBe('https://ekagram.app/api')
+  })
+
+  it('serves API docs by default except in production', () => {
+    expect(loadConfig(base).docsEnabled).toBe(true)
+    expect(loadConfig(production).docsEnabled).toBe(false)
+    expect(loadConfig({ ...production, DOCS_ENABLED: 'true' }).docsEnabled).toBe(true)
   })
 
   it('defaults SMTP to the local Mailpit outside production', () => {
