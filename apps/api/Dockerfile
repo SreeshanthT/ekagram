@@ -44,6 +44,8 @@ WORKDIR /app/apps/api
 COPY --from=prod-deps --chown=node:node /app/node_modules /app/node_modules
 COPY --from=prod-deps --chown=node:node /app/apps/api/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/apps/api/dist ./dist
+# SQL migrations, applied by `node dist/migrate.js` (the release command) before a new version serves.
+COPY --chown=node:node apps/api/drizzle ./drizzle
 COPY --chown=node:node apps/api/package.json ./package.json
 USER node
 EXPOSE 3000

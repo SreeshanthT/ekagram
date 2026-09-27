@@ -1,10 +1,15 @@
 import closeWithGrace from 'close-with-grace'
 import { buildApp } from './app'
 import { ConfigError, loadConfig } from './config'
+import { createDatabase, databaseReadinessCheck } from './db/client'
 
 async function main() {
   const config = loadConfig()
-  const app = await buildApp({ config })
+  // The pool connects lazily (first query), so logging its idle-connection errors can be wired up
+  // once the app - and its logger - exists.
+  const database = createDatabase(config.databaseUrl)
+  const app = await buildApp({ config, readinessChecks: [databaseReadinessCheck(database.pool)] })
+  database.pool.on('error', (err) => app.log.error({ err }, 'Idle database connection failed'))
 
   // On SIGTERM/SIGINT (deploys, Ctrl+C) stop accepting connections and let in-flight requests finish,
   // giving up after 10s; an uncaught error takes the same path after being logged.
@@ -12,6 +17,7 @@ async function main() {
     if (err) app.log.error({ err }, 'Shutting down after an unhandled error')
     else app.log.info({ signal }, 'Shutting down')
     await app.close()
+    await database.close()
   })
 
   await app.listen({ host: config.host, port: config.port })
