@@ -60,11 +60,29 @@ Environment variables, validated at startup (`src/config.ts`). Invalid values st
 | `GET /me`                                                                     | The signed-in account (`accountSchema` in the contract), or 401                                |
 
 - **Web and admin** use the HTTP-only session cookie. **Desktop and Android** send `Authorization: Bearer <token>`, using the token from `set-auth-token`.
-- **Protecting a route:** add `preHandler: app.requireUser` (401 without a valid session) or `app.requireAdmin` (also 403 unless `role = admin`), then read the user with `currentUser(request)`.
+- **Protecting a route:** add `onRequest: app.requireUser` (401 without a valid session) or `app.requireAdmin` (also 403 unless `role = admin`), then read the user with `currentUser(request)`. Use `onRequest`, not `preHandler`: it runs before the body is parsed and validated, so anonymous callers get a 401 instead of validation errors that reveal the schema.
 - **Abuse protection:** rate limits are stored in Postgres, so they hold across instances, with tight budgets on sign-in, sign-up, password reset and verification emails. They key on the client IP as Fastify determines it: the API overwrites any client-sent `X-Forwarded-For` before Better Auth sees it, so the limits can't be dodged by spoofing that header. Set `TRUST_PROXY=true` behind a real proxy.
 - **Roles and bans** come from Better Auth's admin plugin (`role` and `banned` on `users`); banned users can't sign in.
 - **Deleting a user** deletes all their data, because every table references `users` with `ON DELETE CASCADE`.
 - **Migrations and seeding** only need `DATABASE_URL` (not the auth secret or SMTP), so a release command can run with the database credentials alone.
+
+## Resources
+
+All require a signed-in user (401 otherwise) and only ever see that user's own records: another user's id is answered with **404**, never 403, so ids can't be probed. Bodies and responses use the contract's schemas (`packages/contract/src/resources.ts`).
+
+| Endpoint                                       | Notes                                                                                                                                                     |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /tasks`, `GET /tasks/:id`                 | Live tasks. Lists page by id: `?limit` (≤ 500, default 100), `?after=<nextCursor>`, `?updatedSince=<ISO>`                                                 |
+| `POST /tasks`                                  | 201. Optional client-generated `id`: repeating the create returns the same task (200)                                                                     |
+| `PATCH /tasks/:id`                             | Partial update; `updatedAt`/`createdAt` are always set by the server                                                                                      |
+| `DELETE /tasks/:id`, `POST /tasks/:id/restore` | Soft delete (tombstone) and undo, like the desktop app                                                                                                    |
+| `POST /tasks/:id/complete-recurring`           | Marks the task done and creates `nextOccurrence`, atomically                                                                                              |
+| `GET/POST /projects`, `DELETE /projects/:id`   | Deleting a project unlinks its tasks                                                                                                                      |
+| `GET/POST /filters`, `DELETE /filters/:id`     | Saved tag filters                                                                                                                                         |
+| `GET /sessions`, `POST /sessions`              | Focus sessions; `?from`/`?to` filter by start time. A session linked to a task adds one to its `completedPomodoros` (once, even if the create is retried) |
+| `GET /settings`, `PUT /settings`               | Effective settings (defaults + changes); saving stores only changed keys and rejects invalid values                                                       |
+
+Reads never return tombstones; sync (v0.10.0) is what exchanges them between devices.
 
 ## Database
 

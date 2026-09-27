@@ -4,6 +4,11 @@ import { serializerCompiler, type ZodTypeProvider } from 'fastify-type-provider-
 import type { Auth } from './auth/auth'
 import { authPlugin } from './auth/plugin'
 import type { Config } from './config'
+import type { Db } from './db/client'
+import { projectRoutes, savedFilterRoutes } from './resources/projects'
+import { focusSessionRoutes } from './resources/sessions'
+import { settingsRoutes } from './resources/settings'
+import { taskRoutes } from './resources/tasks'
 import { errorHandler, notFoundHandler } from './errors'
 import { healthRoutes, type ReadinessCheck } from './health'
 import { validatorCompiler } from './validation'
@@ -14,6 +19,8 @@ export interface AppOptions {
   readinessChecks?: ReadinessCheck[]
   /** Accounts and sessions; without it, only the unauthenticated routes are registered. */
   auth?: Auth
+  /** The database; with auth, enables the REST resources (tasks, projects, sessions, filters, settings). */
+  db?: Db
 }
 
 /** Incoming request ids are reused only if they're short and plain, so they can't inject into logs. */
@@ -29,7 +36,7 @@ function loggerOptions(config: Config): FastifyServerOptions['logger'] {
 }
 
 /** Builds the Fastify app without listening, so tests can drive it with `app.inject()`. */
-export async function buildApp({ config, readinessChecks = [], auth }: AppOptions) {
+export async function buildApp({ config, readinessChecks = [], auth, db }: AppOptions) {
   const app = Fastify({
     logger: loggerOptions(config),
     trustProxy: config.trustProxy,
@@ -51,6 +58,11 @@ export async function buildApp({ config, readinessChecks = [], auth }: AppOption
 
   await app.register(healthRoutes, { readinessChecks })
   if (auth) await app.register(authPlugin, { auth, publicUrl: config.publicUrl })
+  if (auth && db) {
+    for (const routes of [taskRoutes, projectRoutes, savedFilterRoutes, focusSessionRoutes, settingsRoutes]) {
+      await app.register(routes, { db })
+    }
+  }
 
   return app
 }
