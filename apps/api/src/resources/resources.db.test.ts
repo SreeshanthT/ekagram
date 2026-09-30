@@ -10,14 +10,10 @@ import {
   type Task
 } from '@ekagram/contract'
 import type { LightMyRequestResponse } from 'fastify'
-import { buildApp, type App } from '../app'
-import { createAuth } from '../auth/auth'
-import { loadConfig } from '../config'
-import { createMemoryMailer } from '../mail/mailer'
+import type { App } from '../app'
+import { createTestApp } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
-import { createAccount } from '../test/factories'
-
-const PASSWORD = 'resource-test-password'
+import { createSignedInUser } from '../test/factories'
 
 let t: TestDatabase
 let app: App
@@ -25,29 +21,11 @@ let app: App
 let alice: Record<string, string>
 let bob: Record<string, string>
 
-async function signIn(email: string): Promise<Record<string, string>> {
-  await createAccount(t.db, email, PASSWORD)
-  const res = await app.inject({
-    method: 'POST',
-    url: '/auth/sign-in/email',
-    payload: { email, password: PASSWORD },
-    headers: { origin: 'http://localhost:3000' }
-  })
-  expect(res.statusCode).toBe(200)
-  return { authorization: `Bearer ${res.headers['set-auth-token']}` }
-}
-
 beforeAll(async () => {
   t = await createTestDatabase()
-  const config = loadConfig({
-    NODE_ENV: 'test',
-    LOG_LEVEL: 'silent',
-    DATABASE_URL: t.url,
-    BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-characters'
-  })
-  app = await buildApp({ config, db: t.db, auth: createAuth({ config, db: t.db, mailer: createMemoryMailer() }) })
-  alice = await signIn('alice@example.com')
-  bob = await signIn('bob@example.com')
+  ;({ app } = await createTestApp(t))
+  alice = (await createSignedInUser(t.db)).headers
+  bob = (await createSignedInUser(t.db)).headers
 })
 
 afterAll(async () => {
@@ -163,7 +141,7 @@ describe('tasks', () => {
   })
 
   it('lists live tasks a page at a time', async () => {
-    const { t: fresh } = { t: await signIn(`pager-${Date.now()}@example.com`) }
+    const fresh = (await createSignedInUser(t.db)).headers
     const created: Task[] = []
     for (let i = 0; i < 5; i++) created.push(await createTask(fresh, { title: `T${i}` }))
     await call(fresh, 'DELETE', `/tasks/${created[4].id}`)
@@ -384,7 +362,7 @@ describe('focus sessions', () => {
 
 describe('settings', () => {
   it('returns defaults, saves only the keys sent, and rejects invalid values', async () => {
-    const carol = await signIn(`carol-${Date.now()}@example.com`)
+    const { id: carolId, headers: carol } = await createSignedInUser(t.db)
     expect((await call(carol, 'GET', '/settings')).json<Settings>()).toEqual(DEFAULT_SETTINGS)
 
     const saved = await call(carol, 'PATCH', '/settings', { workDurationMin: 50, dialBackground: 'ocean' })
@@ -392,7 +370,8 @@ describe('settings', () => {
     expect(saved.json<Settings>()).toEqual({ ...DEFAULT_SETTINGS, workDurationMin: 50, dialBackground: 'ocean' })
 
     const { rows } = await t.pool.query<{ key: string }>(
-      `SELECT key FROM user_settings us JOIN users u ON u.id = us.user_id WHERE u.email LIKE 'carol-%' ORDER BY key`
+      'SELECT key FROM user_settings WHERE user_id = $1 ORDER BY key',
+      [carolId]
     )
     expect(rows.map((r) => r.key)).toEqual(['dialBackground', 'workDurationMin'])
 
@@ -402,7 +381,7 @@ describe('settings', () => {
   })
 
   it("doesn't let a device with an old copy undo another device's change", async () => {
-    const dave = await signIn(`dave-${Date.now()}@example.com`)
+    const dave = (await createSignedInUser(t.db)).headers
     // Device A changes the work duration; device B, still holding the defaults, changes the chime.
     await call(dave, 'PATCH', '/settings', { workDurationMin: 40 })
     const afterB = await call(dave, 'PATCH', '/settings', { chimeSound: 'digital' })

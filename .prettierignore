@@ -3,6 +3,7 @@ out
 release
 dist
 .turbo
+coverage
 apps/desktop/build/icon*.ico
 apps/desktop/build/icon*.png
 apps/desktop/resources/icon.png

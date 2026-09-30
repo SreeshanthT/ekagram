@@ -5,6 +5,24 @@ import { defineConfig } from 'vitest/config'
 // migrated template. Run one project with `vitest run --project unit`.
 export default defineConfig({
   test: {
+    // `npm run test:coverage`: both projects together, so db-backed routes count. CI publishes the
+    // summary on the run page and the HTML report as an artifact.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: [
+        'src/**/*.test.ts',
+        'src/test/**',
+        // Thin process entry points; CI's image smoke test runs the server and migrations for real.
+        'src/server.ts',
+        'src/migrate.ts',
+        'src/seed.ts',
+        'src/openapi.ts'
+      ],
+      reporter: ['text-summary', 'json-summary', 'html', 'lcov'],
+      // A floor a little under current coverage (~96% lines, ~92% branches) so it can't quietly erode.
+      thresholds: { statements: 92, branches: 88, functions: 90, lines: 92 }
+    },
     projects: [
       {
         test: {

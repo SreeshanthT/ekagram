@@ -39,8 +39,9 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
-      - name: Unit tests
-        run: npm test
+      # The API's tests run in the api-tests job (they need Docker and report coverage).
+      - name: Tests (except the API)
+        run: npx turbo run test --filter=!@ekagram/api
 
       - name: Build renderer/main
         run: npm run build
@@ -70,6 +71,38 @@ jobs:
         with:
           name: core-fixtures
           path: packages/core/fixtures
+          if-no-files-found: error
+
+  api-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Unit and db tests; the db ones start Postgres 18 with Testcontainers (Docker is on the runner).
+      # Fails if coverage drops under the thresholds in apps/api/vitest.config.ts.
+      - name: API tests with coverage
+        run: npm run test:coverage -w @ekagram/api
+
+      - name: Coverage summary
+        if: ${{ !cancelled() && hashFiles('apps/api/coverage/coverage-summary.json') != '' }}
+        run: node scripts/coverage-summary.mjs apps/api/coverage/coverage-summary.json "API test coverage" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() && hashFiles('apps/api/coverage/index.html') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: apps/api/coverage
           if-no-files-found: error
 
   api-image:
