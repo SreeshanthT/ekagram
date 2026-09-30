@@ -1,4 +1,5 @@
 import type {
+  DeletableSyncEntity,
   SyncChange,
   SyncEntity,
   SyncMutation,
@@ -6,16 +7,15 @@ import type {
   SyncMutationStatus,
   SyncRejectionReason
 } from '@ekagram/contract'
-import { and, eq, inArray, lt, sql } from 'drizzle-orm'
-import type { Db } from '../db/client'
+import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
+import { excluded, type Db, type Tx } from '../db/client'
 import { syncMutations, userSettings } from '../db/schema'
 import { RECORD_ENTITIES, recordChange, settingChange, upsertSet } from './registry'
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
-
 /**
- * Plan limits on sync (#119). Asked only before a push would create a record the user doesn't have
- * yet; edits and deletes are always allowed. Without it, nothing is limited.
+ * Plan limits on sync (#119). Asked before a push would give the user a record they don't have live
+ * (a new one, or reviving a deleted one); edits and deletes are always allowed. Without it, nothing
+ * is limited.
  */
 export interface SyncEntitlements {
   canCreate(tx: Tx, userId: string, entity: SyncEntity): Promise<boolean>
@@ -33,10 +33,18 @@ interface Outcome {
   reason?: SyncRejectionReason
 }
 
+type RecordMutation = Extract<SyncMutation, { entity: DeletableSyncEntity }>
+
 /** The lock the version trigger takes per user (drizzle/0001): holding it for the whole push makes a
  *  user's pushes run one at a time, so the idempotency lookup below can't race a concurrent retry. */
 const lockUser = (tx: Tx, userId: string) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${'ekagram.sync:' + userId}, 0))`)
+
+/** The record a mutation targets: its id, or its key for a setting. */
+const targetId = (m: SyncMutation) =>
+  m.op === 'delete' ? m.id : m.entity === 'setting' ? m.data.key : (m.data as { id: string }).id
+
+const key = (entity: SyncEntity, id: string) => `${entity}\u0000${id}`
 
 /**
  * Applies a batch of mutations in order, in one transaction, and returns one result per mutation.
@@ -52,12 +60,16 @@ export async function pushMutations(
   return db.transaction(async (tx) => {
     await lockUser(tx, userId)
 
-    const ids = [...new Set(mutations.map((m) => m.mutationId))]
     const seen = new Map<string, Outcome>()
     const previous = await tx
       .select()
       .from(syncMutations)
-      .where(and(eq(syncMutations.userId, userId), inArray(syncMutations.mutationId, ids)))
+      .where(
+        and(
+          eq(syncMutations.userId, userId),
+          inArray(syncMutations.mutationId, [...new Set(mutations.map((m) => m.mutationId))])
+        )
+      )
     for (const row of previous) {
       seen.set(row.mutationId, {
         status: row.status as SyncMutationStatus,
@@ -66,10 +78,15 @@ export async function pushMutations(
       })
     }
 
+    const pending = mutations.filter((m) => !seen.has(m.mutationId))
+    // Which targeted records the user has live, kept current as the batch applies; only needed to
+    // decide when to ask the plan limits.
+    const live = entitlements ? await liveRecords(tx, userId, pending) : null
+
     const fresh = new Map<string, Outcome>()
-    for (const mutation of mutations) {
-      if (seen.has(mutation.mutationId)) continue
-      const outcome = await apply(tx, userId, mutation, now(), entitlements)
+    for (const mutation of pending) {
+      if (seen.has(mutation.mutationId)) continue // repeated within this batch
+      const outcome = await apply(tx, userId, mutation, now(), entitlements, live)
       seen.set(mutation.mutationId, outcome)
       fresh.set(mutation.mutationId, outcome)
     }
@@ -88,99 +105,139 @@ export async function pushMutations(
 
     // A stale mutation lost to a newer write the client may never pull (its cursor can already be past
     // it), so the result carries the record as it is now. Also for replays: the state may have moved on.
-    const results: SyncMutationResult[] = []
-    for (const m of mutations) {
+    const stale = mutations.filter((m) => seen.get(m.mutationId)!.status === 'stale')
+    const current = await currentRecords(tx, userId, stale)
+
+    return mutations.map((m) => {
       const o = seen.get(m.mutationId)!
-      results.push({
+      return {
         mutationId: m.mutationId,
         status: o.status,
         version: o.version === null ? null : o.version.toString(),
         ...(o.reason ? { reason: o.reason } : {}),
-        ...(o.status === 'stale' ? { current: await currentRecord(tx, userId, m) } : {})
-      })
-    }
-    return results
+        ...(o.status === 'stale' ? { current: current.get(key(m.entity, targetId(m))) ?? null } : {})
+      }
+    })
   })
 }
 
-/** The server's copy of the record a mutation targets, or null if it has none. */
-async function currentRecord(tx: Tx, userId: string, mutation: SyncMutation): Promise<SyncChange | null> {
-  if (mutation.entity === 'setting' && mutation.op === 'upsert') {
-    const [row] = await tx
+/** Keys of the targeted records the user currently has live (not deleted): one query per entity. */
+async function liveRecords(tx: Tx, userId: string, mutations: SyncMutation[]): Promise<Set<string>> {
+  const live = new Set<string>()
+  for (const entry of Object.values(RECORD_ENTITIES)) {
+    const ids = mutations.filter((m) => m.entity === entry.entity).map(targetId)
+    if (ids.length === 0) continue
+    const { table } = entry
+    const rows = await tx
+      .select({ id: table.id })
+      .from(table)
+      .where(and(eq(table.userId, userId), inArray(table.id, ids), isNull(table.deletedAt)))
+    for (const row of rows) live.add(key(entry.entity, row.id))
+  }
+  return live
+}
+
+/** The server's copy of each record the mutations target: one query per entity. */
+async function currentRecords(tx: Tx, userId: string, mutations: SyncMutation[]): Promise<Map<string, SyncChange>> {
+  const found = new Map<string, SyncChange>()
+  for (const entry of Object.values(RECORD_ENTITIES)) {
+    const ids = mutations.filter((m) => m.entity === entry.entity).map(targetId)
+    if (ids.length === 0) continue
+    const { table } = entry
+    const rows = await tx
+      .select()
+      .from(table)
+      .where(and(eq(table.userId, userId), inArray(table.id, ids)))
+    for (const row of rows) found.set(key(entry.entity, row.id), recordChange(entry, row))
+  }
+  const keys = mutations.filter((m) => m.entity === 'setting').map(targetId)
+  if (keys.length > 0) {
+    const rows = await tx
       .select()
       .from(userSettings)
-      .where(and(eq(userSettings.userId, userId), eq(userSettings.key, mutation.data.key)))
-    return row ? settingChange(row) : null
+      .where(and(eq(userSettings.userId, userId), inArray(userSettings.key, keys)))
+    for (const row of rows) {
+      const change = settingChange(row)
+      if (change) found.set(key('setting', row.key), change)
+    }
   }
-  const entry = RECORD_ENTITIES[mutation.entity as keyof typeof RECORD_ENTITIES]
-  const id = mutation.op === 'delete' ? mutation.id : (mutation.data as { id: string }).id
-  const [row] = await tx
-    .select()
-    .from(entry.table)
-    .where(and(eq(entry.table.userId, userId), eq(entry.table.id, id)))
-  return row ? recordChange(entry, row) : null
+  return found
 }
 
 /** A clock running ahead can't make an edit win forever: nothing is later than the server's now. */
 const clamp = (updatedAt: string, now: Date) => new Date(Math.min(Date.parse(updatedAt), now.getTime()))
+
+const outcome = (row: { version: bigint } | undefined): Outcome =>
+  row ? { status: 'applied', version: row.version } : { status: 'stale', version: null }
 
 async function apply(
   tx: Tx,
   userId: string,
   mutation: SyncMutation,
   now: Date,
-  entitlements: SyncEntitlements | undefined
+  entitlements: SyncEntitlements | undefined,
+  live: Set<string> | null
 ): Promise<Outcome> {
-  if (mutation.op === 'delete') {
-    const { table } = RECORD_ENTITIES[mutation.entity]
-    const at = clamp(mutation.updatedAt, now)
-    const [row] = await tx
-      .update(table)
-      .set({ deletedAt: at, updatedAt: at })
-      .where(and(eq(table.userId, userId), eq(table.id, mutation.id), lt(table.updatedAt, at)))
-      .returning({ version: table.serverVersion })
-    // Nothing updated: a newer edit exists, or the record was never here (nothing to delete).
-    return row ? { status: 'applied', version: row.version } : { status: 'stale', version: null }
+  if (mutation.entity === 'setting' && mutation.op === 'upsert') {
+    const { key: settingKey, value } = mutation.data
+    return outcome(
+      (
+        await tx
+          .insert(userSettings)
+          .values({ userId, key: settingKey, value, updatedAt: clamp(mutation.data.updatedAt, now) })
+          .onConflictDoUpdate({
+            target: [userSettings.userId, userSettings.key],
+            set: { value: excluded('value'), updatedAt: excluded('updated_at') },
+            setWhere: sql`${userSettings.updatedAt} < ${excluded('updated_at')}`
+          })
+          .returning({ version: userSettings.serverVersion })
+      )[0]
+    )
   }
 
-  if (mutation.entity === 'setting') {
-    const { key, value } = mutation.data
-    const at = clamp(mutation.data.updatedAt, now)
-    const [row] = await tx
-      .insert(userSettings)
-      .values({ userId, key, value, updatedAt: at })
-      .onConflictDoUpdate({
-        target: [userSettings.userId, userSettings.key],
-        set: { value: sql.raw('excluded."value"'), updatedAt: sql.raw('excluded."updated_at"') },
-        setWhere: sql`${userSettings.updatedAt} < excluded."updated_at"`
-      })
-      .returning({ version: userSettings.serverVersion })
-    return row ? { status: 'applied', version: row.version } : { status: 'stale', version: null }
-  }
-
-  const entry = RECORD_ENTITIES[mutation.entity]
+  const record = mutation as RecordMutation
+  const entry = RECORD_ENTITIES[record.entity]
   const { table } = entry
-  const data = { ...mutation.data, updatedAt: clamp(mutation.data.updatedAt, now).toISOString() }
+  const recordKey = key(record.entity, targetId(record))
 
-  if (entitlements) {
-    const [existing] = await tx
-      .select({ id: table.id })
-      .from(table)
-      .where(and(eq(table.userId, userId), eq(table.id, data.id)))
-    if (!existing && !(await entitlements.canCreate(tx, userId, mutation.entity))) {
-      return { status: 'rejected', version: null, reason: 'limit_reached' }
-    }
+  if (record.op === 'delete') {
+    const at = clamp(record.updatedAt, now)
+    const result = outcome(
+      (
+        await tx
+          .update(table)
+          // updated_at decides conflicts (the client's time); deleted_at is when the server learned of
+          // the delete, so retention counts from then even when the delete was made offline long ago.
+          .set({ deletedAt: now, updatedAt: at })
+          .where(and(eq(table.userId, userId), eq(table.id, record.id), lt(table.updatedAt, at)))
+          .returning({ version: table.serverVersion })
+      )[0]
+    )
+    // Nothing updated: a newer edit exists, or the record was never here (nothing to delete).
+    if (result.status === 'applied') live?.delete(recordKey)
+    return result
   }
 
+  // Creating a record, or reviving a deleted one, counts against the plan; editing a live one doesn't.
+  if (entitlements && live && !live.has(recordKey) && !(await entitlements.canCreate(tx, userId, record.entity))) {
+    return { status: 'rejected', version: null, reason: 'limit_reached' }
+  }
+
+  const data = { ...record.data, updatedAt: clamp(record.data.updatedAt, now).toISOString() }
   // Insert, or overwrite (reviving a tombstone) only if this edit is newer: one atomic statement.
-  const [row] = await tx
-    .insert(table)
-    .values(entry.toRow(userId, data as never) as never)
-    .onConflictDoUpdate({
-      target: [table.userId, table.id],
-      set: upsertSet(entry),
-      setWhere: sql`${table.updatedAt} < excluded."updated_at"`
-    })
-    .returning({ version: table.serverVersion })
-  return row ? { status: 'applied', version: row.version } : { status: 'stale', version: null }
+  const result = outcome(
+    (
+      await tx
+        .insert(table)
+        .values(entry.toRow(userId, data as never) as never)
+        .onConflictDoUpdate({
+          target: [table.userId, table.id],
+          set: upsertSet(entry),
+          setWhere: sql`${table.updatedAt} < ${excluded('updated_at')}`
+        })
+        .returning({ version: table.serverVersion })
+    )[0]
+  )
+  if (result.status === 'applied') live?.add(recordKey)
+  return result
 }

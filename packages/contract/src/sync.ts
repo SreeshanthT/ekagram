@@ -63,8 +63,11 @@ export const syncMutationSchema = z.union([
 ])
 export type SyncMutation = z.infer<typeof syncMutationSchema>
 
-/** Largest batch one push may carry; clients split bigger outboxes. */
+/** Largest batch one push may carry; clients split bigger outboxes by count and by size. */
 export const SYNC_PUSH_MAX_MUTATIONS = 500
+/** Largest push body in bytes (the JSON as sent). Even one record at every field's maximum is far
+ *  below it, so a client can always make progress by sending smaller batches. */
+export const SYNC_PUSH_MAX_BYTES = 4 * 1024 * 1024
 
 export const syncPushBodySchema = z.object({
   /** Applied in order. `mutationId` makes each one idempotent: a retried push returns the same results. */
@@ -86,8 +89,18 @@ export type SyncMutationStatus = z.infer<typeof syncMutationStatusSchema>
 export const syncRejectionReasonSchema = z.enum(['limit_reached'])
 export type SyncRejectionReason = z.infer<typeof syncRejectionReasonSchema>
 
-/** A sync cursor: the last version the client has seen, as a decimal string. "0" = from the start. */
-export const syncCursorSchema = z.string().regex(/^\d{1,19}$/, 'must be a cursor returned by /sync/pull')
+const MAX_VERSION = 2n ** 63n - 1n
+
+/**
+ * A sync cursor, opaque to clients: store the one each pull returns and send it back. "0" starts
+ * from the beginning. (It's the last version seen; an `r` prefix marks a resync still in progress.)
+ */
+const CURSOR = /^r?\d{1,19}$/
+
+export const syncCursorSchema = z
+  .string()
+  // One check: a refinement would also run on strings the pattern already rejected.
+  .refine((c) => CURSOR.test(c) && BigInt(c.replace('r', '')) <= MAX_VERSION, 'must be a cursor returned by /sync/pull')
 
 export const SYNC_PULL_DEFAULT_LIMIT = 500
 export const SYNC_PULL_MAX_LIMIT = 1000

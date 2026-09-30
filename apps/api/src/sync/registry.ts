@@ -7,7 +7,7 @@ import {
   type SyncChange,
   type Task
 } from '@ekagram/contract'
-import { getTableColumns, sql, type SQL } from 'drizzle-orm'
+import { getTableColumns, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import {
   focusSessionFromRow,
@@ -19,6 +19,7 @@ import {
   taskFromRow,
   taskToRow
 } from '../db/mappers'
+import { excluded } from '../db/client'
 import { focusSessions, projects, savedFilters, tasks, type userSettings } from '../db/schema'
 
 // The sync registry (ADR 0004): every entity that syncs as whole records is described once here, and
@@ -31,8 +32,6 @@ type SyncedTable = typeof tasks | typeof projects | typeof focusSessions | typeo
 export interface RecordEntity {
   entity: DeletableSyncEntity
   table: SyncedTable
-  /** Name in SQL, for the retention job. */
-  tableName: string
   toRow(userId: string, data: never): Record<string, unknown>
   fromRow(row: never): Extract<SyncChange, { entity: DeletableSyncEntity }>['data']
   /** Columns an update from sync never changes (e.g. a creation time the contract doesn't carry). */
@@ -43,7 +42,6 @@ export interface RecordEntity {
 function record<Table extends SyncedTable, Entity>(entry: {
   entity: DeletableSyncEntity
   table: Table
-  tableName: string
   toRow(userId: string, data: Entity): Table['$inferInsert']
   fromRow(row: Table['$inferSelect']): Entity
   keepOnUpdate?: (keyof Table['$inferInsert'] & string)[]
@@ -55,28 +53,24 @@ export const RECORD_ENTITIES: Record<DeletableSyncEntity, RecordEntity> = {
   task: record<typeof tasks, Task>({
     entity: 'task',
     table: tasks,
-    tableName: 'tasks',
     toRow: taskToRow,
     fromRow: taskFromRow
   }),
   project: record<typeof projects, Project>({
     entity: 'project',
     table: projects,
-    tableName: 'projects',
     toRow: projectToRow,
     fromRow: projectFromRow
   }),
   focusSession: record<typeof focusSessions, FocusSession>({
     entity: 'focusSession',
     table: focusSessions,
-    tableName: 'focus_sessions',
     toRow: focusSessionToRow,
     fromRow: focusSessionFromRow
   }),
   savedFilter: record<typeof savedFilters, SavedFilter>({
     entity: 'savedFilter',
     table: savedFilters,
-    tableName: 'saved_filters',
     toRow: (userId, filter) => savedFilterToRow(userId, filter),
     fromRow: savedFilterFromRow,
     // The contract has no creation time for filters; the first write's stays.
@@ -119,6 +113,6 @@ export function upsertSet(entry: RecordEntity): Record<string, SQL> {
   return Object.fromEntries(
     Object.entries(getTableColumns(entry.table as PgTable))
       .filter(([key]) => !skip.has(key))
-      .map(([key, column]) => [key, sql.raw(`excluded."${column.name}"`)])
+      .map(([key, column]) => [key, excluded(column.name)])
   )
 }

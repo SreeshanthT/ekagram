@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
@@ -5,6 +6,11 @@ import type { ReadinessCheck } from '../health'
 import * as schema from './schema'
 
 export type Db = ReturnType<typeof drizzle<typeof schema>>
+/** The handle inside `db.transaction(async (tx) => ...)`. */
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+
+/** A column of the row that conflicted in an upsert (Postgres' EXCLUDED pseudo-table), by SQL name. */
+export const excluded = (column: string) => sql.raw(`excluded."${column}"`)
 
 export interface Database {
   db: Db

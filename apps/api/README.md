@@ -93,7 +93,7 @@ Reads never return tombstones, and there's no "changed since" filter: tracking c
 
 The offline-first protocol from [ADR 0004](../../docs/adr/0004-sync-protocol.md), in `src/sync/`. Shapes are in `@ekagram/contract` (`sync.ts`).
 
-- **`POST /sync/push`** takes up to 500 mutations, applied in order in one transaction:
+- **`POST /sync/push`** takes up to 500 mutations and 4 MiB (`SYNC_PUSH_MAX_*` in the contract; clients split their outbox to fit), applied in order in one transaction:
   - A mutation is an **upsert** of a whole record, or a **delete** (a tombstone).
   - Entities: `task`, `project`, `focusSession`, `savedFilter`, and `setting`, which merges per key and can't be deleted.
   - Each record keeps the write with the newest `updatedAt` (**last write wins**). The comparison and the write happen in one statement (`INSERT … ON CONFLICT DO UPDATE … WHERE stored < incoming`).
@@ -101,10 +101,10 @@ The offline-first protocol from [ADR 0004](../../docs/adr/0004-sync-protocol.md)
 - **Results:** each mutation gets one, and every status is final, so the client drops the mutation from its outbox.
   - `applied`: comes with the record's new `version`.
   - `stale`: a newer write already won. It comes with **`current`**, the server's record: the client's cursor may already be past that version, so a pull wouldn't bring it back.
-  - `rejected`: comes with a `reason`. Plan limits (#119) plug in through `SyncEntitlements.canCreate`, which is asked only before creating a record.
+  - `rejected`: comes with a `reason`. Plan limits (#119) plug in through `SyncEntitlements.canCreate`, which is asked only before a push would add a live record (creating one, or reviving a deleted one).
 - **Idempotency:** results are stored by `mutationId` (`sync_mutations`), so a retried push returns the same results without applying anything again. Pushes for one user run one at a time (the same advisory lock the version trigger takes).
 - **`GET /sync/pull?since=<cursor>&limit=`** returns changes and tombstones in `version` order, with the next `cursor` and `hasMore`. All reads happen in one repeatable-read snapshot. The version trigger makes a user's versions visible in order, so a snapshot never has a gap that a cursor could skip.
-- **Retention:** every 6 hours (`src/server.ts`; one instance per round, through an advisory lock), tombstones and idempotency records older than 30 days are purged, and each affected user's **watermark** is raised to the highest purged version. A pull whose cursor is below the watermark would miss deletions, so it starts over from the beginning with `reset: true`; after its last page, the client drops every synced record it didn't receive.
+- **Retention:** every 6 hours (`src/server.ts`; one instance per round, through an advisory lock), tombstones and idempotency records older than 30 days are purged, and each affected user's **watermark** is raised to the highest purged version. Tombstones age from when the server received the delete, so a delete made offline long ago still gets the full window. A pull whose cursor is below the watermark would miss deletions, so it starts over from the beginning with `reset: true`. Its pages return `r…` cursors that continue the resync, the last page's cursor is past the watermark, and afterwards the client drops every synced record it didn't receive. Cursors are opaque to clients: store the one each pull returns and send it back.
 - **Adding an entity** (notes, events): a table with the sync columns and the version trigger, a contract schema, an entry in `src/sync/registry.ts`, and the entity name in `syncEntitySchema`.
 - **Known limits:**
   - Last write wins is per record, so concurrent edits to different fields of one task keep only the newer edit.
