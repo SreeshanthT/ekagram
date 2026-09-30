@@ -4,6 +4,10 @@ The Ekagram backend: accounts, sync and the REST API used by the desktop, web an
 
 ## Running locally
 
+**All in Docker (nothing else to install):** `npm run stack:up` from the repo root starts the services, applies migrations, loads the demo account and runs the API from source; edits reload automatically. See [deploy/docker](../../deploy/docker/README.md#full-stack-in-docker-dev-profile).
+
+**API on the host** (Node 22+), with only the services in Docker:
+
 ```bash
 npm run infra:up                         # Postgres, Mailpit and S3 storage in Docker (deploy/docker)
 cp apps/api/.env.example apps/api/.env   # DATABASE_URL for that stack; NODE_ENV=development

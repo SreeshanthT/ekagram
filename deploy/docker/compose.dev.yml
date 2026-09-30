@@ -1,9 +1,31 @@
-# Local development infrastructure. From the repo root:
-#   npm run infra:up      start Postgres, Mailpit and S3 storage (waits until healthy)
-#   npm run infra:down    stop everything, including the optional api profile (volumes are kept)
-# The API itself usually runs on the host (`npm run dev:api`); to run the production image here
-# as well, use: docker compose -f deploy/docker/compose.dev.yml --profile api up -d --build
+# Local development stack. From the repo root:
+#   npm run stack:up      everything in Docker: infrastructure, migrations + demo data, and the API
+#                         from source with hot reload (profile `dev`; Ctrl+C stops it)
+#   npm run infra:up      only Postgres, Mailpit and S3 storage, for running the API on the host
+#                         with `npm run dev:api`
+#   npm run stack:down    stop everything, every profile (volumes are kept; `-- -v` wipes them)
+# The `api` profile runs the production image instead:
+#   docker compose -f deploy/docker/compose.dev.yml --profile api up -d --build
+# `dev` and `api` both publish port 3000: run one or the other.
 name: ekagram-dev
+
+# Shared by the dev services: the development image and the settings from apps/api/.env.example,
+# pointed at the other containers.
+x-api-dev: &api-dev
+  build:
+    context: ../..
+    dockerfile: apps/api/Dockerfile.dev
+  image: ekagram-api-dev
+  environment:
+    NODE_ENV: development
+    LOG_LEVEL: info
+    DATABASE_URL: postgres://ekagram:ekagram@postgres:5432/ekagram
+    # Local-only values; real deployments set their own secret and SMTP relay.
+    BETTER_AUTH_SECRET: local-dev-secret-not-for-production-use
+    SMTP_URL: smtp://mailpit:1025
+    PUBLIC_URL: http://localhost:3000
+    # The web app's dev server, once it exists (v0.11.0).
+    TRUSTED_ORIGINS: http://localhost:5173
 
 services:
   postgres:
@@ -48,6 +70,51 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # Applies migrations and loads the demo account (demo@ekagram.local / ekagram-demo-1234), then
+  # exits. Both are idempotent, so every `stack:up` runs it again.
+  migrate:
+    <<: *api-dev
+    profiles: ['dev']
+    command: ['sh', '-c', 'npx tsx src/migrate.ts && npx tsx src/seed.ts']
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # The API from source (tsx watch). `stack:up` runs with --watch: edits to the files below are
+  # synced into the container and tsx restarts; dependency changes rebuild the image.
+  api-dev:
+    <<: *api-dev
+    profiles: ['dev']
+    ports:
+      - '3000:3000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+      s3:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    develop:
+      watch:
+        - action: sync
+          path: ../../apps/api/src
+          target: /app/apps/api/src
+        - action: sync
+          path: ../../apps/api/drizzle
+          target: /app/apps/api/drizzle
+        - action: sync
+          path: ../../packages/contract/src
+          target: /app/packages/contract/src
+        - action: rebuild
+          path: ../../package-lock.json
+        - action: rebuild
+          path: ../../apps/api/package.json
 
   api:
     profiles: ['api']

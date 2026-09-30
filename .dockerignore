@@ -5,6 +5,7 @@
 **/out
 **/release
 **/.turbo
+**/coverage
 .git
 .github
 docs
