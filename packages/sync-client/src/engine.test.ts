@@ -360,6 +360,122 @@ describe('scheduling', () => {
   })
 })
 
+describe('robustness', () => {
+  it('treats an answer from a proxy (not our error envelope) as a retryable error', async () => {
+    const { engine, network } = setup()
+    network.failNext({ kind: 'status', status: 502, body: '<html>Bad gateway</html>' })
+    await engine.syncNow()
+    expect(engine.getStatus()).toMatchObject({ state: 'error', error: 'Server responded 502' })
+    await engine.syncNow()
+    expect(engine.getStatus().state).toBe('idle')
+  })
+
+  it('keeps going when a storage call or a listener throws', async () => {
+    const { engine, storage } = setup()
+    engine.onStatus(() => {
+      throw new Error('broken UI')
+    })
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(storage, 'getCursor').mockRejectedValueOnce(new Error('disk full'))
+    await engine.syncNow()
+    expect(engine.getStatus()).toMatchObject({ state: 'error', error: 'disk full' })
+    await engine.syncNow()
+    expect(engine.getStatus().state).toBe('idle')
+    expect(error).toHaveBeenCalled()
+  })
+
+  it("takes the server's copy of an acknowledged record even when this device's clock ran ahead", async () => {
+    const { server, storage, engine } = setup()
+    // Written with a clock running ahead; the real server clamps it to its own time.
+    storage.write(upsert('x', 60 * 60_000, 'Fast clock'))
+    await engine.syncNow()
+    server.writeDirect(upsert('x', 2 * 60 * 60_000, 'Later elsewhere'))
+    // The other device's edit arrives with an earlier timestamp than the local record's.
+    const later = server.pull('0', 10).changes.find((c) => c.id === 'x')!
+    await storage.applyChanges([{ ...later, updatedAt: at(1000) }])
+    expect(titles(storage.live('task'))).toEqual({ x: 'Later elsewhere' })
+  })
+
+  it('reruns a syncNow() made while an attempt was ending unauthorized (signed in again meanwhile)', async () => {
+    const { engine, network, storage, server } = setup()
+    storage.write(upsert('a', 1))
+    let release!: () => void
+    const realPush = network.push.bind(network)
+    vi.spyOn(network, 'push')
+      .mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => (release = resolve))
+        return { ok: false, kind: 'http', status: 401 }
+      })
+      .mockImplementation(realPush)
+    const first = engine.syncNow()
+    await vi.advanceTimersByTimeAsync(0)
+    const again = engine.syncNow()
+    release()
+    await Promise.all([first, again])
+    expect(engine.getStatus().state).toBe('idle')
+    expect(server.live('task').size).toBe(1)
+  })
+
+  it('ends as stopped when stopped during a failing attempt, and runs normally after a restart', async () => {
+    const { engine, network } = setup()
+    let release!: () => void
+    vi.spyOn(network, 'pull').mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => (release = resolve))
+      return { ok: false, kind: 'http', status: 500 }
+    })
+    engine.start()
+    await vi.advanceTimersByTimeAsync(0)
+    engine.stop()
+    engine.start() // restarted before the attempt finished
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(engine.getStatus().state).not.toBe('stopped')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(engine.getStatus().state).toBe('idle')
+    engine.stop()
+
+    const second = setup()
+    vi.spyOn(second.network, 'pull').mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => (release = resolve))
+      return { ok: false, kind: 'http', status: 500 }
+    })
+    second.engine.start()
+    await vi.advanceTimersByTimeAsync(0)
+    second.engine.stop()
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(second.engine.getStatus()).toMatchObject({ state: 'stopped', retryAt: null })
+  })
+
+  it('stays unauthorized through network flaps without retrying the expired session', async () => {
+    const online = new FakeOnline(true)
+    const { engine, network } = setup({ online })
+    network.failNext({ kind: 'status', status: 401 })
+    engine.start()
+    await vi.advanceTimersByTimeAsync(0)
+    online.set(false)
+    online.set(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(engine.getStatus().state).toBe('unauthorized')
+    expect(network.requests).toHaveLength(1)
+    engine.stop()
+  })
+
+  it('remembers a batch size learned from a 413 for the rest of the push', async () => {
+    const { storage, engine, network } = setup({ maxMutations: 2 })
+    for (let i = 0; i < 6; i++) storage.write(upsert(`t${i}`, i + 1))
+    await engine.syncNow()
+    expect(network.requests.filter((r) => r.endpoint === 'push').map((r) => r.size)).toEqual([6, 3, 1, 1, 1, 1, 1, 1])
+  })
+
+  it('waits at most an hour for a Retry-After', async () => {
+    const { engine, network } = setup()
+    network.failNext({ kind: 'status', status: 503, retryAfterMs: 40 * 24 * 60 * 60_000 })
+    await engine.syncNow()
+    expect(Date.parse(engine.getStatus().retryAt!) - Date.now()).toBe(60 * 60_000)
+  })
+})
+
 describe('convergence', () => {
   function mulberry32(seed: number) {
     let a = seed

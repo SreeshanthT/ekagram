@@ -54,12 +54,13 @@ export class MemoryStorage implements SyncStorage {
     this.outbox = this.outbox.filter((m) => !done.has(m.mutationId))
   }
 
-  async applyChanges(changes: SyncChange[], cursor?: string) {
+  async applyChanges(changes: SyncChange[], cursor?: string, options: { completeReset?: boolean } = {}) {
+    const queued = this.queuedKeys()
     for (const change of changes) {
       const key = recordKey(change.entity, change.id)
       this.unconfirmed?.delete(key)
       const local = this.records.get(key)
-      if (local && newer(local.updatedAt, change.updatedAt)) continue
+      if (local && queued.has(key) && newer(local.updatedAt, change.updatedAt)) continue
       this.records.set(key, {
         entity: change.entity,
         id: change.id,
@@ -68,6 +69,10 @@ export class MemoryStorage implements SyncStorage {
         data: change.data
       })
     }
+    if (options.completeReset) {
+      for (const key of this.unconfirmed ?? []) if (!queued.has(key)) this.records.delete(key)
+      this.unconfirmed = null
+    }
     if (cursor !== undefined) this.cursor = cursor
   }
 
@@ -75,12 +80,8 @@ export class MemoryStorage implements SyncStorage {
     this.unconfirmed = new Set(this.records.keys())
   }
 
-  async finishReset() {
-    const queued = new Set(this.outbox.map((m) => recordKey(m.entity, mutationRecordId(m))))
-    for (const key of this.unconfirmed ?? []) {
-      if (!queued.has(key)) this.records.delete(key)
-    }
-    this.unconfirmed = null
+  private queuedKeys() {
+    return new Set(this.outbox.map((m) => recordKey(m.entity, mutationRecordId(m))))
   }
 
   private put(entity: SyncEntity, id: string, record: Omit<StoredRecord, 'entity' | 'id'>) {

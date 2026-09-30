@@ -49,7 +49,11 @@ export interface SyncEngineOptions {
   random?: () => number
 }
 
-/** A mutation the engine had to give up on: the server refused it (plan limit) or can't accept it. */
+/**
+ * A mutation the engine had to give up on: the server refused it (plan limit) or can't accept it.
+ * The local record still has the change the server never took, so the app decides what to do with
+ * it: undo it, or keep it and show it as not synced.
+ */
 export interface DroppedMutation {
   mutation: SyncMutation
   reason: SyncRejectionReason | 'invalid' | 'too_large'
@@ -64,8 +68,20 @@ class SyncFailure extends Error {
   }
 }
 
+/** The longest Retry-After the engine waits for. */
+const MAX_RETRY_AFTER_MS = 60 * 60_000
+
 const encoder = new TextEncoder()
 const byteLength = (value: unknown) => encoder.encode(JSON.stringify(value)).length
+
+/** A listener's error must not break syncing; it's reported, not thrown. */
+function safely(call: () => void) {
+  try {
+    call()
+  } catch (err) {
+    console.error('Sync listener failed', err)
+  }
+}
 
 /** The mutation indices a 400 validation error points at (`body.mutations[i]...`). */
 function invalidIndices(error: unknown): number[] {
@@ -106,7 +122,10 @@ export class SyncEngine {
   private readonly statusListeners = new Set<(status: SyncStatus) => void>()
   private readonly droppedListeners = new Set<(dropped: DroppedMutation) => void>()
   private running: Promise<void> | null = null
+  /** A local change arrived during an attempt: go again if that attempt succeeded. */
   private rerun = false
+  /** syncNow() was called during an attempt (e.g. after signing in again): go again regardless. */
+  private rerunRequested = false
   private started = false
   /** stop() was called while an attempt was running: it ends as `stopped`, not `idle`. */
   private stopRequested = false
@@ -147,10 +166,13 @@ export class SyncEngine {
   start(): void {
     if (this.started) return
     this.started = true
+    this.stopRequested = false
     this.unsubscribeOnline =
       this.online?.subscribe((isOnline) => {
+        // An expired session stays that way until syncNow(): reconnecting doesn't fix credentials.
+        if (this.status.state === 'unauthorized') return
         if (isOnline) void this.syncNow()
-        else this.update({ state: 'offline' })
+        else if (!this.running) this.update({ state: 'offline' })
       }) ?? null
     void this.syncNow()
   }
@@ -179,7 +201,7 @@ export class SyncEngine {
   /** Syncs now (e.g. a "Sync now" button, or after signing in again). Resolves when done. */
   syncNow(): Promise<void> {
     if (this.running) {
-      this.rerun = true
+      this.rerunRequested = true
       return this.running
     }
     this.clearTimer()
@@ -191,10 +213,13 @@ export class SyncEngine {
   }
 
   private async loop(): Promise<void> {
-    do {
+    for (;;) {
       this.rerun = false
+      this.rerunRequested = false
       await this.cycle()
-    } while (this.rerun && this.status.state === 'idle')
+      if (this.stopRequested) return
+      if (!this.rerunRequested && !(this.rerun && this.status.state === 'idle')) return
+    }
   }
 
   private async cycle(): Promise<void> {
@@ -208,7 +233,7 @@ export class SyncEngine {
       await this.pullAll()
       this.failures = 0
       this.update({
-        state: this.stopRequested ? 'stopped' : 'idle',
+        state: 'idle',
         pending: await this.storage.outboxSize(),
         lastSyncedAt: this.now().toISOString(),
         error: null,
@@ -216,9 +241,16 @@ export class SyncEngine {
       })
       if (this.started) this.schedule(this.pollIntervalMs)
     } catch (err) {
-      if (!(err instanceof SyncFailure)) throw err
-      await this.fail(err.failure)
+      // Anything unexpected (a storage error, a malformed answer) is retried like a server error:
+      // the engine must never stop without saying so.
+      await this.fail(
+        err instanceof SyncFailure
+          ? err.failure
+          : { kind: 'retry', message: err instanceof Error ? err.message : String(err) }
+      )
     }
+    // stop() was called while this attempt ran: whatever happened, it ends stopped.
+    if (this.stopRequested) this.update({ state: 'stopped', retryAt: null })
   }
 
   private async fail(failure: Failure) {
@@ -236,7 +268,10 @@ export class SyncEngine {
     const exponential = Math.min(this.backoff.maxMs, this.backoff.initialMs * 2 ** (this.failures - 1))
     // Jitter spreads out the clients that all failed at once (an outage) so they don't return at once.
     let delay = Math.round(exponential * (0.5 + this.random() / 2))
-    if (failure.kind === 'retry' && failure.retryAfterMs !== undefined) delay = Math.max(delay, failure.retryAfterMs)
+    if (failure.kind === 'retry' && failure.retryAfterMs !== undefined) {
+      // Honour the server's wish, within reason (and within what setTimeout can represent).
+      delay = Math.max(delay, Math.min(failure.retryAfterMs, MAX_RETRY_AFTER_MS))
+    }
     const error = failure.kind === 'network' ? 'Cannot reach the server' : failure.message
     this.update({ state: 'error', pending, error, retryAt: new Date(this.now().getTime() + delay).toISOString() })
     if (this.started) this.schedule(delay)
@@ -269,7 +304,7 @@ export class SyncEngine {
         await this.storage.removeFromOutbox(batch.map((m) => m.mutationId))
         for (const d of dropped) this.emitDropped(d)
         this.update({ pending: await this.storage.outboxSize() })
-        limit = this.maxBatch.mutations
+        // Keep the batch size that worked: a smaller limit found through 413s still applies.
         continue
       }
 
@@ -299,8 +334,9 @@ export class SyncEngine {
       const page = result.data
       // A resync that starts now (not one resumed from an `r` cursor after a restart).
       if (page.reset && !cursor.startsWith('r')) await this.storage.beginReset()
-      await this.storage.applyChanges(page.changes, page.cursor)
-      if (page.reset && !page.hasMore) await this.storage.finishReset()
+      // The last page of a resync finishes it in the same transaction as its cursor: a crash can't
+      // leave a normal cursor with the pruning undone.
+      await this.storage.applyChanges(page.changes, page.cursor, { completeReset: page.reset && !page.hasMore })
       cursor = page.cursor
       if (!page.hasMore) return
     }
@@ -322,7 +358,10 @@ export class SyncEngine {
   private failureOf(result: Exclude<TransportResult<unknown>, { ok: true }>): Failure {
     if (result.kind === 'network') return { kind: 'network' }
     if (result.status === 401) return { kind: 'unauthorized' }
-    const message = result.error?.error.message ?? `Server responded ${result.status}`
+    // The body is our error envelope, unless a proxy answered (HTML, text, anything).
+    const envelope = result.error as { error?: { message?: unknown } } | undefined
+    const message =
+      typeof envelope?.error?.message === 'string' ? envelope.error.message : `Server responded ${result.status}`
     return { kind: 'retry', message, retryAfterMs: result.retryAfterMs }
   }
 
@@ -332,7 +371,7 @@ export class SyncEngine {
   }
 
   private emitDropped(dropped: DroppedMutation) {
-    for (const listener of this.droppedListeners) listener(dropped)
+    for (const listener of this.droppedListeners) safely(() => listener(dropped))
   }
 
   private async refreshPending() {
@@ -355,6 +394,6 @@ export class SyncEngine {
 
   private update(patch: Partial<SyncStatus>) {
     this.status = { ...this.status, ...patch }
-    for (const listener of this.statusListeners) listener(this.status)
+    for (const listener of this.statusListeners) safely(() => listener(this.status))
   }
 }
