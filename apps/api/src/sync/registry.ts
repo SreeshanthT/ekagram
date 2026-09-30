@@ -79,12 +79,16 @@ export const RECORD_ENTITIES: Record<DeletableSyncEntity, RecordEntity> = {
 }
 
 /** A record row as a sync change (a tombstone carries no data). */
-export function recordChange(entry: RecordEntity, row: { id: string; serverVersion: bigint; deletedAt: Date | null }) {
+export function recordChange(
+  entry: RecordEntity,
+  row: { id: string; serverVersion: bigint; updatedAt: Date; deletedAt: Date | null }
+) {
   const deleted = row.deletedAt !== null
   return {
     entity: entry.entity,
     id: row.id,
     version: row.serverVersion.toString(),
+    updatedAt: row.updatedAt.toISOString(),
     deleted,
     data: deleted ? null : entry.fromRow(row as never)
   } as SyncChange
@@ -99,6 +103,7 @@ export function settingChange(row: typeof userSettings.$inferSelect): SyncChange
     entity: 'setting',
     id: row.key,
     version: row.serverVersion.toString(),
+    updatedAt: row.updatedAt.toISOString(),
     deleted: false,
     data: { key: row.key, value: row.value, updatedAt: row.updatedAt.toISOString() }
   } as SyncChange

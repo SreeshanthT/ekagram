@@ -23,7 +23,7 @@ export interface ApiClientOptions extends Omit<ClientOptions, 'baseUrl'> {
 export function createApiClient({ token, headers, ...options }: ApiClientOptions) {
   // Merge through Headers so every accepted form (plain object, Headers, [name, value] pairs) keeps
   // its entries; an explicit authorization header wins over `token`.
-  const merged = new Headers(headers as HeadersInit | undefined)
+  const merged = new Headers(headers as ConstructorParameters<typeof Headers>[0])
   if (token && !merged.has('authorization')) merged.set('authorization', `Bearer ${token}`)
   return createClient<paths>({ ...options, headers: merged })
 }

@@ -26,3 +26,12 @@ export const DEFAULT_SETTINGS: Settings = {
   countMode: 'countdown',
   autoOpenFocusWindow: false
 }
+
+/** Largest batch one sync push may carry; clients split bigger outboxes by count and by size. */
+export const SYNC_PUSH_MAX_MUTATIONS = 500
+/** Largest sync push body in bytes (the JSON as sent). Even one record at every field's maximum is far
+ *  below it, so a client can always make progress by sending smaller batches. */
+export const SYNC_PUSH_MAX_BYTES = 4 * 1024 * 1024
+
+export const SYNC_PULL_DEFAULT_LIMIT = 500
+export const SYNC_PULL_MAX_LIMIT = 1000

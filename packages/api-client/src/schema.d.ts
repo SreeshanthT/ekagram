@@ -2027,6 +2027,7 @@ export interface operations {
                                 entity: "task";
                                 id: string;
                                 version: string;
+                                updatedAt: string;
                                 deleted: boolean;
                                 data: {
                                     id: string;
@@ -2061,6 +2062,7 @@ export interface operations {
                                 entity: "project";
                                 id: string;
                                 version: string;
+                                updatedAt: string;
                                 deleted: boolean;
                                 data: {
                                     id: string;
@@ -2074,6 +2076,7 @@ export interface operations {
                                 entity: "focusSession";
                                 id: string;
                                 version: string;
+                                updatedAt: string;
                                 deleted: boolean;
                                 data: {
                                     id: string;
@@ -2087,6 +2090,7 @@ export interface operations {
                                 entity: "savedFilter";
                                 id: string;
                                 version: string;
+                                updatedAt: string;
                                 deleted: boolean;
                                 data: {
                                     id: string;
@@ -2099,6 +2103,7 @@ export interface operations {
                                 entity: "setting";
                                 id: string;
                                 version: string;
+                                updatedAt: string;
                                 deleted: boolean;
                                 data: {
                                     /** @enum {string} */
@@ -2171,6 +2176,7 @@ export interface operations {
                             entity: "task";
                             id: string;
                             version: string;
+                            updatedAt: string;
                             deleted: boolean;
                             data: {
                                 id: string;
@@ -2205,6 +2211,7 @@ export interface operations {
                             entity: "project";
                             id: string;
                             version: string;
+                            updatedAt: string;
                             deleted: boolean;
                             data: {
                                 id: string;
@@ -2218,6 +2225,7 @@ export interface operations {
                             entity: "focusSession";
                             id: string;
                             version: string;
+                            updatedAt: string;
                             deleted: boolean;
                             data: {
                                 id: string;
@@ -2231,6 +2239,7 @@ export interface operations {
                             entity: "savedFilter";
                             id: string;
                             version: string;
+                            updatedAt: string;
                             deleted: boolean;
                             data: {
                                 id: string;
@@ -2243,6 +2252,7 @@ export interface operations {
                             entity: "setting";
                             id: string;
                             version: string;
+                            updatedAt: string;
                             deleted: boolean;
                             data: {
                                 /** @enum {string} */
