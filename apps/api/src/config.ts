@@ -1,6 +1,19 @@
+import { isIP } from 'node:net'
 import { z } from 'zod'
 
 const isLoopback = (value: string) => ['localhost', '127.0.0.1', '[::1]'].includes(new URL(value).hostname)
+
+type TrustProxy = boolean | number | string[]
+
+const PROXY_KEYWORDS = new Set(['loopback', 'linklocal', 'uniquelocal'])
+/** An IP, an IP/prefix, or one of proxy-addr's named ranges. */
+function isTrustedProxyEntry(entry: string): boolean {
+  if (PROXY_KEYWORDS.has(entry)) return true
+  const [address, prefix, ...rest] = entry.split('/')
+  const version = isIP(address)
+  if (version === 0 || rest.length > 0) return false
+  return prefix === undefined || (/^\d+$/.test(prefix) && Number(prefix) <= (version === 4 ? 32 : 128))
+}
 
 /** scheme://host[:port] exactly, with nothing after it; no wildcards. */
 const isOrigin = (value: string) => !value.includes('*') && URL.canParse(value) && new URL(value).origin === value
@@ -21,11 +34,23 @@ const envSchema = z
     PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
     DATABASE_URL: databaseUrl(),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-    /** Trust X-Forwarded-* headers. Enable only behind a proxy you control (Fly.io, Caddy, an ingress). */
+    /** Which proxies' X-Forwarded-* headers to believe (the client IP drives rate limits):
+     *  - `false`: none, the socket address is the client (direct exposure)
+     *  - a hop count, e.g. `1`: the N nearest proxies (one ingress controller or platform edge)
+     *  - addresses/CIDRs, comma-separated, or `loopback`, `linklocal`, `uniquelocal`: only those
+     *  - `true`: every hop. Only safe when the proxy overwrites X-Forwarded-For; a proxy that appends
+     *    to it lets clients choose their own IP. */
     TRUST_PROXY: z
-      .enum(['true', 'false'])
+      .string()
       .default('false')
-      .transform((v) => v === 'true'),
+      .transform((v, ctx): TrustProxy => {
+        if (v === 'true' || v === 'false') return v === 'true'
+        if (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 10) return Number(v)
+        const entries = v.split(',').map((e) => e.trim())
+        if (entries.every(isTrustedProxyEntry)) return entries
+        ctx.addIssue({ code: 'custom', message: 'must be true, false, a hop count (1-10) or addresses/CIDRs' })
+        return z.NEVER
+      }),
 
     /** Where clients reach this API, including any path prefix; used for links in emails and OAuth
      *  callback URLs. Required (and https) in production; defaults to http://localhost:3000 elsewhere. */
@@ -105,7 +130,7 @@ export interface Config {
   port: number
   databaseUrl: string
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent'
-  trustProxy: boolean
+  trustProxy: TrustProxy
   publicUrl: string
   authSecret: string
   trustedOrigins: string[]

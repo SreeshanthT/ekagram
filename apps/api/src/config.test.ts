@@ -103,6 +103,24 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...required, NODE_ENV: 'development' }).smtpUrl).toBe('smtp://localhost:1025')
   })
 
+  it('accepts TRUST_PROXY as a switch, a hop count or trusted addresses', () => {
+    const trust = (TRUST_PROXY: string) => loadConfig({ ...base, TRUST_PROXY }).trustProxy
+    expect(trust('false')).toBe(false)
+    expect(trust('true')).toBe(true)
+    expect(trust('1')).toBe(1)
+    expect(trust('10.0.0.0/8, 192.168.1.7,fd00::/8,loopback')).toEqual([
+      '10.0.0.0/8',
+      '192.168.1.7',
+      'fd00::/8',
+      'loopback'
+    ])
+    for (const bad of ['0', '11', 'yes', '10.0.0.0/33', '300.1.1.1', '10.0.0.0/8,', 'example.com']) {
+      expect(issuesOf({ ...base, TRUST_PROXY: bad }), bad).toEqual([
+        'TRUST_PROXY: must be true, false, a hop count (1-10) or addresses/CIDRs'
+      ])
+    }
+  })
+
   it('fails fast listing every invalid variable', () => {
     const issues = issuesOf({ ...base, PORT: 'eighty', LOG_LEVEL: 'loud', TRUST_PROXY: 'yes' })
     expect(issues).toHaveLength(3)

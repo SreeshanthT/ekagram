@@ -19,15 +19,25 @@ for overlay in "$root"/*/; do
     -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' ||
     status=1
 
-  # Every overlay must map the base's placeholder image; staging and prod must pull from a registry.
-  if echo "$rendered" | grep -Eq 'image: ekagram-api(:latest)?$'; then
-    echo "error: $name leaves the placeholder image 'ekagram-api' unmapped" >&2
-    status=1
-  fi
-  if [ "$name" != kind ] && echo "$rendered" | grep -E '^\s+image: ' | grep -vq 'image: ghcr.io/'; then
-    echo "error: $name deploys an image that isn't from ghcr.io" >&2
-    status=1
-  fi
+  # Every overlay must map the base's placeholder image; staging and prod must pull from our registry.
+  # Matches `image:` whether or not it starts a list item. (Collected first rather than piped into
+  # grep -q, which can end the pipe early and, under pipefail, flip the result.)
+  images="$(echo "$rendered" | sed -nE 's/^[[:space:]-]*image:[[:space:]]*"?([^"[:space:]]+)"?.*$/\1/p' | sort -u)"
+  for image in $images; do
+    case "$image" in
+      ekagram-api | ekagram-api:latest)
+        echo "error: $name leaves the placeholder image '$image' unmapped" >&2
+        status=1
+        ;;
+      ghcr.io/sreeshantht/*) ;;
+      *)
+        if [ "$name" != kind ]; then
+          echo "error: $name deploys $image, which isn't from ghcr.io/sreeshantht" >&2
+          status=1
+        fi
+        ;;
+    esac
+  done
 done
 
 exit "$status"

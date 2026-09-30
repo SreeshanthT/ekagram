@@ -129,6 +129,8 @@ jobs:
 
   # Kubernetes path (deploy/k8s): schema-valid manifests for every overlay, and a real deploy to kind.
   k8s:
+    # After api-image: its layer cache makes the build below cheap, and a broken image stops here.
+    needs: api-image
     runs-on: ubuntu-latest
     env:
       KUBECONFORM_VERSION: v0.8.0
@@ -147,7 +149,6 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      # Shares the api-image job's layer cache, so this is mostly cache hits.
       - name: Build API image
         uses: docker/build-push-action@v7
         with:

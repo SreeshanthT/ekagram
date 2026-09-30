@@ -6,6 +6,7 @@ namespace: ekagram-staging
 
 resources:
   - ../../base
+  - namespace.yaml
 
 labels:
   - pairs:
@@ -22,10 +23,12 @@ configMapGenerator:
       - LOG_LEVEL=debug
       - DOCS_ENABLED=true
 
+# An immutable per-commit tag, set by the deploy pipeline (kustomize edit set image, see the README):
+# a moving tag like :main would neither roll the pods nor guarantee every node runs the same build.
 images:
   - name: ekagram-api
     newName: ghcr.io/sreeshantht/ekagram-api
-    newTag: main
+    newTag: sha-0000000
 
 patches:
   - target:

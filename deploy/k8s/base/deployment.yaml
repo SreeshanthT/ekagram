@@ -61,14 +61,15 @@ spec:
               port: http
             periodSeconds: 10
             timeoutSeconds: 3
-          # Takes traffic only while the database answers.
+          # Takes traffic only while the database answers, but rides out a short blip (a failover)
+          # rather than pulling every replica out of the Service at once.
           readinessProbe:
             httpGet:
               path: /readyz
               port: http
             periodSeconds: 5
             timeoutSeconds: 3
-            failureThreshold: 2
+            failureThreshold: 6
           lifecycle:
             # Keep serving while the endpoint removal reaches every node, then SIGTERM.
             preStop:
