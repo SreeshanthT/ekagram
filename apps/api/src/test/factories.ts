@@ -1,7 +1,19 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import type { FocusSession, Project, SavedFilter, Settings, Task } from '@ekagram/contract'
+import {
+  focusSessionSchema,
+  projectSchema,
+  savedFilterSchema,
+  settingsSchema,
+  taskSchema,
+  type FocusSession,
+  type Project,
+  type SavedFilter,
+  type Settings,
+  type Task
+} from '@ekagram/contract'
 import { hashPassword } from 'better-auth/crypto'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
+import { SESSION_EXPIRES_IN_SECONDS } from '../auth/auth'
 import type { Db } from '../db/client'
 import {
   focusSessionFromRow,
@@ -16,7 +28,10 @@ import {
 import { accounts, focusSessions, projects, savedFilters, sessions, tasks, users, userSettings } from '../db/schema'
 
 // Direct inserts for arranging test state quickly (no HTTP, no password hashing unless asked for).
-// Entity factories take any contract fields as overrides and return what the API would return.
+// Entity factories take any contract fields as overrides, validate the result against the contract
+// (so a bad override fails here, not as a 500 later) and return the entity as the API serializes it.
+// They insert exactly that state: route side effects (e.g. POST /sessions bumping the task's
+// completedPomodoros) are not applied.
 
 /** Inserts users directly (verified, role `user`); every app row needs one because of the FK. */
 export async function createUsers(db: Db, ...ids: string[]): Promise<void> {
@@ -33,7 +48,8 @@ export async function createUser(db: Db, id: string = randomUUID()): Promise<str
 
 /** Promotes an existing user to admin. */
 export async function makeAdmin(db: Db, userId: string): Promise<void> {
-  await db.update(users).set({ role: 'admin' }).where(eq(users.id, userId))
+  const updated = await db.update(users).set({ role: 'admin' }).where(eq(users.id, userId)).returning()
+  if (updated.length === 0) throw new Error(`makeAdmin: no user ${userId}`)
 }
 
 /** A verified email + password account, created directly (skipping the verification email). */
@@ -57,11 +73,16 @@ export interface TestSession {
   headers: { authorization: string }
 }
 
-/** A live session for `userId`, as if they had signed in. */
+/**
+ * A live session for `userId`, as if they had just signed in (same lifetime, so Better Auth doesn't
+ * treat it as due for renewal). The bearer token is the raw session token, which Better Auth's bearer
+ * plugin accepts alongside the signed form real clients get from sign-in (auth.db.test.ts covers
+ * that); if `requireSignature` is ever enabled, sign it here.
+ */
 export async function createSession(
   db: Db,
   userId: string,
-  { expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000) }: { expiresAt?: Date } = {}
+  { expiresAt = new Date(Date.now() + SESSION_EXPIRES_IN_SECONDS * 1000) }: { expiresAt?: Date } = {}
 ): Promise<TestSession> {
   const token = randomBytes(24).toString('base64url')
   await db.insert(sessions).values({ id: randomUUID(), userId, token, expiresAt, updatedAt: new Date() })
@@ -78,15 +99,20 @@ export async function createSignedInUser(
   return { id, ...(await createSession(db, id)) }
 }
 
-const now = () => new Date().toISOString()
+/** One timestamp per entity, like the routes use. */
+const timestamps = () => {
+  const at = new Date()
+  return { at, iso: at.toISOString() }
+}
 
 export async function createTask(db: Db, userId: string, overrides: Partial<Task> = {}): Promise<Task> {
-  const task: Task = {
+  const { at, iso } = timestamps()
+  const task = taskSchema.parse({
     id: randomUUID(),
     title: 'Test task',
     dueDate: '2026-01-14',
     completed: false,
-    createdAt: now(),
+    createdAt: iso,
     completedAt: null,
     estimatedPomodoros: 1,
     completedPomodoros: 0,
@@ -95,23 +121,25 @@ export async function createTask(db: Db, userId: string, overrides: Partial<Task
     recurrence: null,
     projectId: null,
     tags: [],
-    order: 0,
-    updatedAt: now(),
+    // Same default as POST /tasks: newest last.
+    order: at.getTime(),
+    updatedAt: iso,
     ...overrides
-  }
+  } satisfies Task)
   const [row] = await db.insert(tasks).values(taskToRow(userId, task)).returning()
   return taskFromRow(row)
 }
 
 export async function createProject(db: Db, userId: string, overrides: Partial<Project> = {}): Promise<Project> {
-  const project: Project = {
+  const { iso } = timestamps()
+  const project = projectSchema.parse({
     id: randomUUID(),
     name: 'Test project',
     color: '#4f46e5',
-    createdAt: now(),
-    updatedAt: now(),
+    createdAt: iso,
+    updatedAt: iso,
     ...overrides
-  }
+  } satisfies Project)
   const [row] = await db.insert(projects).values(projectToRow(userId, project)).returning()
   return projectFromRow(row)
 }
@@ -121,7 +149,13 @@ export async function createSavedFilter(
   userId: string,
   overrides: Partial<SavedFilter> = {}
 ): Promise<SavedFilter> {
-  const filter: SavedFilter = { id: randomUUID(), name: 'Test filter', tags: ['test'], updatedAt: now(), ...overrides }
+  const filter = savedFilterSchema.parse({
+    id: randomUUID(),
+    name: 'Test filter',
+    tags: ['test'],
+    updatedAt: timestamps().iso,
+    ...overrides
+  } satisfies SavedFilter)
   const [row] = await db.insert(savedFilters).values(savedFilterToRow(userId, filter)).returning()
   return savedFilterFromRow(row)
 }
@@ -131,21 +165,28 @@ export async function createFocusSession(
   userId: string,
   overrides: Partial<FocusSession> = {}
 ): Promise<FocusSession> {
-  const session: FocusSession = {
+  const { iso } = timestamps()
+  const session = focusSessionSchema.parse({
     id: randomUUID(),
     taskId: null,
-    startedAt: now(),
+    startedAt: iso,
     durationSeconds: 25 * 60,
-    updatedAt: now(),
+    updatedAt: iso,
     ...overrides
-  }
+  } satisfies FocusSession)
   const [row] = await db.insert(focusSessions).values(focusSessionToRow(userId, session)).returning()
   return focusSessionFromRow(row)
 }
 
-/** Stores the given settings for the user (the rest keep their defaults). */
+/** Stores the given settings for the user, replacing earlier values (the rest keep their defaults). */
 export async function setSettings(db: Db, userId: string, settings: Partial<Settings>): Promise<void> {
-  const entries = Object.entries(settings)
+  const entries = Object.entries(settingsSchema.partial().parse(settings)).filter(([, value]) => value !== undefined)
   if (entries.length === 0) return
-  await db.insert(userSettings).values(entries.map(([key, value]) => ({ userId, key, value, updatedAt: new Date() })))
+  await db
+    .insert(userSettings)
+    .values(entries.map(([key, value]) => ({ userId, key, value, updatedAt: new Date() })))
+    .onConflictDoUpdate({
+      target: [userSettings.userId, userSettings.key],
+      set: { value: sql`excluded.value`, updatedAt: sql`excluded.updated_at` }
+    })
 }

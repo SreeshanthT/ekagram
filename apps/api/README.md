@@ -122,11 +122,11 @@ Postgres through [Drizzle ORM](https://orm.drizzle.team); the schema is `src/db/
 - **`unit`** (`*.test.ts`): no dependencies. Run it alone with `npx vitest run --project unit` when Docker isn't available.
 - **`db`** (`*.db.test.ts`): needs Docker. [Testcontainers](https://testcontainers.com) starts one Postgres 18 per run and migrates a template database with the real migrations. Each test file then gets its own clone of that template through `createTestDatabase()` (`src/test/db.ts`), so files can't see each other's data and can run in parallel. Tests within a file share their database, so each one works with its own fresh users (the factories generate unique ids) rather than relying on an empty table.
 - **Helpers** (`src/test/`):
-  - `createTestApp(testDb)` builds the complete app (accounts and every resource) with test config and an in-memory mailer.
+  - `createTestApp(testDb)` builds the complete app (accounts and every resource) with test config, an in-memory mailer and rate limits no suite will reach (every `inject()` comes from one address). Rate-limit tests pass their own `rateLimits`. Unit tests use `testConfig(UNUSED_DATABASE_URL)`.
   - Factories arrange state directly in the database, with no HTTP calls and no password hashing:
-    - `createSignedInUser(db, { admin? })` returns `{ id, headers }`, ready for `app.inject({ headers })`. `createSession` adds a session (optionally expired) for an existing user.
-    - `createTask`, `createProject`, `createSavedFilter` and `createFocusSession` accept any contract fields as overrides, and return the entity as the API would.
-    - `setSettings` stores settings for a user.
+    - `createSignedInUser(db, { admin? })` returns `{ id, headers }`, ready for `app.inject({ headers })`. `createSession` adds a session (optionally expired) for an existing user. Sessions get the real lifetime, so Better Auth doesn't renew them on first use.
+    - `createTask`, `createProject`, `createSavedFilter` and `createFocusSession` accept any contract fields as overrides. They validate the result against the contract, so a bad override fails right there, and return the entity as the API serializes it. They insert exactly that state; route side effects aren't applied (e.g. recording a session doesn't bump the task's pomodoros).
+    - `setSettings` stores or replaces settings for a user.
     - `createAccount` makes an email + password account, for tests of the sign-in flow itself.
 - **CI** runs the API tests in their own `api-tests` job, with coverage. The totals appear on the run's summary page, the HTML report is uploaded as the `api-coverage` artifact, and the job fails if coverage drops below the thresholds in `vitest.config.ts`.
 

@@ -3,22 +3,16 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp, type App } from './app'
 import { createAuth } from './auth/auth'
-import { loadConfig } from './config'
 import { createDatabase } from './db/client'
 import { createMemoryMailer } from './mail/mailer'
 import { ROUTE_DOCS } from './openapi-spec'
+import { testConfig, UNUSED_DATABASE_URL } from './test/app'
 
 type Spec = { paths: Record<string, Record<string, { operationId?: string; summary?: string; security?: unknown[] }>> }
 
 // Builds the complete app without a database connection (the pool is lazy), like `npm run openapi`.
 async function fullApp(extra: NodeJS.ProcessEnv = {}) {
-  const config = loadConfig({
-    NODE_ENV: 'test',
-    LOG_LEVEL: 'silent',
-    DATABASE_URL: 'postgres://unused:unused@127.0.0.1:1/unused',
-    BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-characters',
-    ...extra
-  })
+  const config = testConfig(UNUSED_DATABASE_URL, extra)
   const database = createDatabase(config.databaseUrl)
   const app = await buildApp({
     config,

@@ -2,16 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import type { ApiError } from '@ekagram/contract'
 import { buildApp, type App } from './app'
-import { loadConfig } from './config'
+import { testConfig, UNUSED_DATABASE_URL } from './test/app'
 import { AppError } from './errors'
 import type { ReadinessCheck } from './health'
 
-const config = loadConfig({
-  NODE_ENV: 'test',
-  LOG_LEVEL: 'silent',
-  DATABASE_URL: 'postgres://unused:unused@127.0.0.1:1/unused',
-  BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-characters'
-})
+const config = testConfig(UNUSED_DATABASE_URL)
 let app: App | undefined
 
 async function start(readinessChecks: ReadinessCheck[] = []) {
