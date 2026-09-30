@@ -91,7 +91,24 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     signedIn: true
   },
   'GET /settings': { operationId: 'getSettings', summary: 'Get settings', tag: 'settings', signedIn: true },
-  'PATCH /settings': { operationId: 'updateSettings', summary: 'Change some settings', tag: 'settings', signedIn: true }
+  'PATCH /settings': {
+    operationId: 'updateSettings',
+    summary: 'Change some settings',
+    tag: 'settings',
+    signedIn: true
+  },
+  'POST /sync/push': {
+    operationId: 'syncPush',
+    summary: 'Apply a batch of changes (last write wins, idempotent)',
+    tag: 'sync',
+    signedIn: true
+  },
+  'GET /sync/pull': {
+    operationId: 'syncPull',
+    summary: 'Changes since a cursor, in order',
+    tag: 'sync',
+    signedIn: true
+  }
 }
 
 /** Where the interactive API reference is served. */
@@ -164,6 +181,10 @@ export async function registerOpenApi(app: FastifyInstance, config: Pick<Config,
         { name: 'filters', description: 'Saved tag filters' },
         { name: 'sessions', description: 'Completed focus (work) sessions' },
         { name: 'settings', description: 'Timer and sound preferences' },
+        {
+          name: 'sync',
+          description: 'Offline-first sync: push local changes, pull changes from other devices (ADR 0004)'
+        },
         { name: 'health', description: 'Liveness and readiness probes' }
       ],
       components: {

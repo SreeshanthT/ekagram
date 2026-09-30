@@ -89,6 +89,42 @@ All require a signed-in user (401 otherwise) and only ever see that user's own r
 
 Reads never return tombstones, and there's no "changed since" filter: tracking changes incrementally, deletions included, is what sync (v0.10.0) is for. Dates must be real calendar dates (`2026-02-30` is rejected) and timestamps ISO 8601.
 
+## Sync
+
+The offline-first protocol from [ADR 0004](../../docs/adr/0004-sync-protocol.md), in `src/sync/`. Shapes are in `@ekagram/contract` (`sync.ts`).
+
+- **`POST /sync/push`** takes up to 500 mutations, applied in order in one transaction:
+  - A mutation is an **upsert** of a whole record, or a **delete** (a tombstone).
+  - Entities: `task`, `project`, `focusSession`, `savedFilter`, and `setting`, which merges per key and can't be deleted.
+  - Each record keeps the write with the newest `updatedAt` (**last write wins**). The comparison and the write happen in one statement (`INSERT … ON CONFLICT DO UPDATE … WHERE stored < incoming`).
+  - Timestamps ahead of the server's clock are clamped to now, so a fast clock can't win forever.
+- **Results:** each mutation gets one, and every status is final, so the client drops the mutation from its outbox.
+  - `applied`: comes with the record's new `version`.
+  - `stale`: a newer write already won. It comes with **`current`**, the server's record: the client's cursor may already be past that version, so a pull wouldn't bring it back.
+  - `rejected`: comes with a `reason`. Plan limits (#119) plug in through `SyncEntitlements.canCreate`, which is asked only before creating a record.
+- **Idempotency:** results are stored by `mutationId` (`sync_mutations`), so a retried push returns the same results without applying anything again. Pushes for one user run one at a time (the same advisory lock the version trigger takes).
+- **`GET /sync/pull?since=<cursor>&limit=`** returns changes and tombstones in `version` order, with the next `cursor` and `hasMore`. All reads happen in one repeatable-read snapshot. The version trigger makes a user's versions visible in order, so a snapshot never has a gap that a cursor could skip.
+- **Retention:** every 6 hours (`src/server.ts`; one instance per round, through an advisory lock), tombstones and idempotency records older than 30 days are purged, and each affected user's **watermark** is raised to the highest purged version. A pull whose cursor is below the watermark would miss deletions, so it starts over from the beginning with `reset: true`; after its last page, the client drops every synced record it didn't receive.
+- **Adding an entity** (notes, events): a table with the sync columns and the version trigger, a contract schema, an entry in `src/sync/registry.ts`, and the entity name in `syncEntitySchema`.
+- **Known limits:**
+  - Last write wins is per record, so concurrent edits to different fields of one task keep only the newer edit.
+  - `completedPomodoros` is a plain field under last write wins, so two devices finishing sessions on one task at once can undercount (ADR 0004 suggests deriving it from sessions).
+  - A device offline for longer than the retention window can bring a deleted record back by pushing an old edit of it.
+
+**Tests** (`src/sync/sync.db.test.ts`) cover:
+
+- ordering, paging, isolation between accounts, last write wins, tombstones, stale results, clamping, settings, idempotency (including concurrent retries), validation, plan limits and retention
+- a model-based convergence test: two simulated devices make random interleaved edits, deletes, pushes (some concurrent) and pulls, and must end up identical to a reference model where the newest write wins (5 seeds in CI; 40 more passed locally)
+
+**Load baseline:** `npm run load:sync -w @ekagram/api` runs against the local database with rate limits lifted. On a Windows 11 dev machine with Docker Desktop and Postgres 18:
+
+| Scenario             | Push (50 mutations)    | Pull                 | Throughput                 |
+| -------------------- | ---------------------- | -------------------- | -------------------------- |
+| 1 user, 1 device     | p50 100 ms, p95 140 ms | p50 24 ms, p95 38 ms | ~400 mutations/s           |
+| 20 users × 2 devices | p50 1.3 s, p95 2.0 s   | p50 0.6 s, p95 1.0 s | ~990 mutations/s, 0 errors |
+
+Each mutation is currently its own statement. Under concurrency the 20-connection pool and each user's serialized pushes dominate, so set-based batching is the next step if this becomes a bottleneck.
+
 ## API reference (OpenAPI)
 
 The OpenAPI 3.1 document is generated from the same zod schemas the routes validate with, so it can't drift from what the API actually accepts and returns.

@@ -232,6 +232,40 @@ export interface paths {
         patch: operations["updateSettings"];
         trace?: never;
     };
+    "/sync/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a batch of changes (last write wins, idempotent) */
+        post: operations["syncPush"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sync/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Changes since a cursor, in order */
+        get: operations["syncPull"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1819,6 +1853,407 @@ export interface operations {
                         /** @enum {string} */
                         countMode: "countdown" | "countup";
                         autoOpenFocusWindow: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    syncPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    mutations: ({
+                        mutationId: string;
+                        /** @enum {string} */
+                        op: "upsert";
+                        /** @enum {string} */
+                        entity: "task";
+                        data: {
+                            id: string;
+                            title: string;
+                            notes?: string;
+                            /** Format: date */
+                            dueDate: string;
+                            completed: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                            completedAt: string | null;
+                            estimatedPomodoros: number;
+                            completedPomodoros: number;
+                            priority: boolean;
+                            subtasks: {
+                                id: string;
+                                title: string;
+                                completed: boolean;
+                            }[];
+                            recurrence: {
+                                /** @enum {string} */
+                                type: "daily" | "weekly" | "monthly" | "custom";
+                                intervalDays?: number;
+                                endDate?: string | null;
+                            } | null;
+                            projectId: string | null;
+                            tags: string[];
+                            order: number;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    } | {
+                        mutationId: string;
+                        /** @enum {string} */
+                        op: "upsert";
+                        /** @enum {string} */
+                        entity: "project";
+                        data: {
+                            id: string;
+                            name: string;
+                            color: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    } | {
+                        mutationId: string;
+                        /** @enum {string} */
+                        op: "upsert";
+                        /** @enum {string} */
+                        entity: "focusSession";
+                        data: {
+                            id: string;
+                            taskId: string | null;
+                            /** Format: date-time */
+                            startedAt: string;
+                            durationSeconds: number;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    } | {
+                        mutationId: string;
+                        /** @enum {string} */
+                        op: "upsert";
+                        /** @enum {string} */
+                        entity: "savedFilter";
+                        data: {
+                            id: string;
+                            name: string;
+                            tags: string[];
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    } | {
+                        mutationId: string;
+                        /** @enum {string} */
+                        op: "upsert";
+                        /** @enum {string} */
+                        entity: "setting";
+                        data: {
+                            /** @enum {string} */
+                            key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow";
+                            value: unknown;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    } | {
+                        mutationId: string;
+                        /** @enum {string} */
+                        op: "delete";
+                        /** @enum {string} */
+                        entity: "task" | "project" | "focusSession" | "savedFilter";
+                        id: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    })[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: {
+                            mutationId: string;
+                            /** @enum {string} */
+                            status: "applied" | "stale" | "rejected";
+                            version: string | null;
+                            /** @enum {string} */
+                            reason?: "limit_reached";
+                            current?: ({
+                                /** @enum {string} */
+                                entity: "task";
+                                id: string;
+                                version: string;
+                                deleted: boolean;
+                                data: {
+                                    id: string;
+                                    title: string;
+                                    notes?: string;
+                                    /** Format: date */
+                                    dueDate: string;
+                                    completed: boolean;
+                                    createdAt: string;
+                                    completedAt: string | null;
+                                    estimatedPomodoros: number;
+                                    completedPomodoros: number;
+                                    priority: boolean;
+                                    subtasks: {
+                                        id: string;
+                                        title: string;
+                                        completed: boolean;
+                                    }[];
+                                    recurrence: {
+                                        /** @enum {string} */
+                                        type: "daily" | "weekly" | "monthly" | "custom";
+                                        intervalDays?: number;
+                                        endDate?: string | null;
+                                    } | null;
+                                    projectId: string | null;
+                                    tags: string[];
+                                    order: number;
+                                    updatedAt: string;
+                                } | null;
+                            } | {
+                                /** @enum {string} */
+                                entity: "project";
+                                id: string;
+                                version: string;
+                                deleted: boolean;
+                                data: {
+                                    id: string;
+                                    name: string;
+                                    color: string;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                } | null;
+                            } | {
+                                /** @enum {string} */
+                                entity: "focusSession";
+                                id: string;
+                                version: string;
+                                deleted: boolean;
+                                data: {
+                                    id: string;
+                                    taskId: string | null;
+                                    startedAt: string;
+                                    durationSeconds: number;
+                                    updatedAt: string;
+                                } | null;
+                            } | {
+                                /** @enum {string} */
+                                entity: "savedFilter";
+                                id: string;
+                                version: string;
+                                deleted: boolean;
+                                data: {
+                                    id: string;
+                                    name: string;
+                                    tags: string[];
+                                    updatedAt: string;
+                                } | null;
+                            } | {
+                                /** @enum {string} */
+                                entity: "setting";
+                                id: string;
+                                version: string;
+                                deleted: boolean;
+                                data: {
+                                    /** @enum {string} */
+                                    key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow";
+                                    value: unknown;
+                                    updatedAt: string;
+                                } | null;
+                            }) | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    syncPull: {
+        parameters: {
+            query?: {
+                since?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changes: ({
+                            /** @enum {string} */
+                            entity: "task";
+                            id: string;
+                            version: string;
+                            deleted: boolean;
+                            data: {
+                                id: string;
+                                title: string;
+                                notes?: string;
+                                /** Format: date */
+                                dueDate: string;
+                                completed: boolean;
+                                createdAt: string;
+                                completedAt: string | null;
+                                estimatedPomodoros: number;
+                                completedPomodoros: number;
+                                priority: boolean;
+                                subtasks: {
+                                    id: string;
+                                    title: string;
+                                    completed: boolean;
+                                }[];
+                                recurrence: {
+                                    /** @enum {string} */
+                                    type: "daily" | "weekly" | "monthly" | "custom";
+                                    intervalDays?: number;
+                                    endDate?: string | null;
+                                } | null;
+                                projectId: string | null;
+                                tags: string[];
+                                order: number;
+                                updatedAt: string;
+                            } | null;
+                        } | {
+                            /** @enum {string} */
+                            entity: "project";
+                            id: string;
+                            version: string;
+                            deleted: boolean;
+                            data: {
+                                id: string;
+                                name: string;
+                                color: string;
+                                createdAt: string;
+                                updatedAt: string;
+                            } | null;
+                        } | {
+                            /** @enum {string} */
+                            entity: "focusSession";
+                            id: string;
+                            version: string;
+                            deleted: boolean;
+                            data: {
+                                id: string;
+                                taskId: string | null;
+                                startedAt: string;
+                                durationSeconds: number;
+                                updatedAt: string;
+                            } | null;
+                        } | {
+                            /** @enum {string} */
+                            entity: "savedFilter";
+                            id: string;
+                            version: string;
+                            deleted: boolean;
+                            data: {
+                                id: string;
+                                name: string;
+                                tags: string[];
+                                updatedAt: string;
+                            } | null;
+                        } | {
+                            /** @enum {string} */
+                            entity: "setting";
+                            id: string;
+                            version: string;
+                            deleted: boolean;
+                            data: {
+                                /** @enum {string} */
+                                key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow";
+                                value: unknown;
+                                updatedAt: string;
+                            } | null;
+                        })[];
+                        cursor: string;
+                        hasMore: boolean;
+                        reset: boolean;
                     };
                 };
             };

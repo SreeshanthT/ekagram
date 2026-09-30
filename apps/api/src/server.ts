@@ -4,6 +4,10 @@ import { ConfigError, loadConfig } from './config'
 import { createAuth } from './auth/auth'
 import { createDatabase, databaseReadinessCheck } from './db/client'
 import { createSmtpMailer } from './mail/mailer'
+import { purgeExpiredSyncData } from './sync/retention'
+
+/** How often expired sync tombstones and idempotency records are purged. */
+const RETENTION_INTERVAL_MS = 6 * 60 * 60 * 1000
 
 async function main() {
   const config = loadConfig()
@@ -24,11 +28,21 @@ async function main() {
   })
   database.pool.on('error', (err) => app.log.error({ err }, 'Idle database connection failed'))
 
+  // Sync retention (ADR 0004). Every instance schedules it; an advisory lock lets one run per round.
+  const purge = () =>
+    purgeExpiredSyncData(database.db)
+      .then((result) => result && app.log.info(result, 'Purged expired sync data'))
+      .catch((err: unknown) => app.log.error({ err }, 'Sync retention failed'))
+  const firstPurge = setTimeout(purge, 60_000).unref()
+  const purgeTimer = setInterval(purge, RETENTION_INTERVAL_MS).unref()
+
   // On SIGTERM/SIGINT (deploys, Ctrl+C) stop accepting connections and let in-flight requests finish,
   // giving up after 10s; an uncaught error takes the same path after being logged.
   closeWithGrace({ delay: 10_000 }, async ({ err, signal }) => {
     if (err) app.log.error({ err }, 'Shutting down after an unhandled error')
     else app.log.info({ signal }, 'Shutting down')
+    clearTimeout(firstPurge)
+    clearInterval(purgeTimer)
     await app.close()
     await database.close()
   })
