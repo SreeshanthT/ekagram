@@ -55,16 +55,28 @@ npm run dev
 
 `npm run dev` starts the desktop app with [electron-vite](https://electron-vite.org/) in watch mode with hot reload for the renderer.
 
+### Backend (runs entirely on your machine)
+
+The API and everything it needs run locally in Docker, with no cloud accounts:
+
+```bash
+npm run stack:up     # Postgres, Mailpit, S3 storage, migrations + demo data, and the API with hot reload
+npm run stack:down   # stop it (add `-- -v` to wipe the data)
+```
+
+Then open the API at http://localhost:3000 (reference at http://localhost:3000/docs) and read the emails it sends at http://localhost:8025. Sign in as `demo@ekagram.local` / `ekagram-demo-1234`. See [deploy/docker](deploy/docker/README.md) for details, or [apps/api](apps/api/README.md) to run the API with Node on your machine instead.
+
 ### Useful scripts
 
-| Script                 | Description                                 |
-| ---------------------- | ------------------------------------------- |
-| `npm run dev`          | Run the desktop app in development mode     |
-| `npm run typecheck`    | Type-check every workspace                  |
-| `npm test`             | Run every workspace's unit tests (Vitest)   |
-| `npm run lint`         | Lint every workspace                        |
-| `npm run build`        | Production build of every workspace         |
-| `npm run format:check` | Check formatting across the repo (Prettier) |
+| Script                 | Description                                  |
+| ---------------------- | -------------------------------------------- |
+| `npm run dev`          | Run the desktop app in development mode      |
+| `npm run stack:up`     | Run the backend stack in Docker (hot reload) |
+| `npm run typecheck`    | Type-check every workspace                   |
+| `npm test`             | Run every workspace's unit tests (Vitest)    |
+| `npm run lint`         | Lint every workspace                         |
+| `npm run build`        | Production build of every workspace          |
+| `npm run format:check` | Check formatting across the repo (Prettier)  |
 
 Workspace-specific scripts run with `-w`, e.g. `npm start -w apps/desktop` to preview a production desktop build.
 

@@ -1,0 +1,33 @@
+# Development image for @ekagram/api: runs from source with tsx and reloads on change. Used by the
+# `dev` profile of deploy/docker/compose.dev.yml (`npm run stack:up`), which syncs edits into the
+# container. Not for production; that is apps/api/Dockerfile.
+ARG NODE_VERSION=24
+
+FROM node:${NODE_VERSION}-alpine
+ENV NODE_ENV=development
+# Everything is owned by the unprivileged `node` user: compose watch writes synced edits as that user.
+WORKDIR /app
+RUN chown node:node /app
+USER node
+
+# Workspace manifests first, so dependencies stay cached until they change. Every workspace's
+# package.json must be present for `npm ci` to accept the shared lockfile (as in the production
+# Dockerfile); only the API's dependency tree is installed, dev dependencies included (tsx,
+# pino-pretty, drizzle-kit). Installed here, for Linux, never copied from the host.
+COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node apps/api/package.json apps/api/
+COPY --chown=node:node apps/desktop/package.json apps/desktop/
+COPY --chown=node:node packages/contract/package.json packages/contract/
+COPY --chown=node:node packages/core/package.json packages/core/
+COPY --chown=node:node packages/ui/package.json packages/ui/
+RUN npm ci --workspace=@ekagram/api --ignore-scripts --no-audit --no-fund \
+  && mkdir -p apps/api/node_modules \
+  && npm cache clean --force
+
+COPY --chown=node:node tsconfig.base.json ./
+COPY --chown=node:node packages/contract packages/contract
+COPY --chown=node:node apps/api apps/api
+
+WORKDIR /app/apps/api
+EXPOSE 3000
+CMD ["npx", "tsx", "watch", "src/server.ts"]
