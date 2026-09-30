@@ -77,6 +77,37 @@ describe('OpenAPI document', () => {
   })
 })
 
+describe('deployment-dependent parts of the spec', () => {
+  type Deployed = Spec & {
+    servers: { url: string; variables: Record<string, { default: string }> }[]
+    components: { securitySchemes: { sessionCookie: { name: string } } }
+  }
+  async function specFor(extra: NodeJS.ProcessEnv) {
+    const built = await fullApp(extra)
+    try {
+      await built.app.ready()
+      return built.app.swagger() as unknown as Deployed
+    } finally {
+      await built.close()
+    }
+  }
+
+  it('points the server at PUBLIC_URL, keeping a path prefix, as an overridable variable', async () => {
+    const deployed = await specFor({ PUBLIC_URL: 'https://ekagram.example/api' })
+    expect(deployed.servers[0].url).toBe('{apiBaseUrl}')
+    expect(deployed.servers[0].variables.apiBaseUrl.default).toBe('https://ekagram.example/api')
+  })
+
+  it('names the session cookie the way Better Auth sets it (__Secure- prefix over https)', async () => {
+    expect((await specFor({ PUBLIC_URL: 'http://localhost:3000' })).components.securitySchemes.sessionCookie.name).toBe(
+      'better-auth.session_token'
+    )
+    expect(
+      (await specFor({ PUBLIC_URL: 'https://ekagram.example' })).components.securitySchemes.sessionCookie.name
+    ).toBe('__Secure-better-auth.session_token')
+  })
+})
+
 describe('/docs', () => {
   const get = (app: App, url: string) => app.inject({ method: 'GET', url })
 

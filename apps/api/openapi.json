@@ -5397,8 +5397,14 @@
   },
   "servers": [
     {
-      "url": "/",
-      "description": "The server this document is served from"
+      "url": "{apiBaseUrl}",
+      "description": "The Ekagram API",
+      "variables": {
+        "apiBaseUrl": {
+          "default": "http://localhost:3000",
+          "description": "Where the API is served, including any path prefix"
+        }
+      }
     }
   ],
   "tags": [
