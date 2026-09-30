@@ -1,0 +1,42 @@
+# Production: pinned to a release tag. TODO(#109): replace example.com once the domain is chosen.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ekagram
+
+resources:
+  - ../../base
+
+labels:
+  - pairs:
+      app.kubernetes.io/instance: prod
+    includeSelectors: false
+
+configMapGenerator:
+  - name: ekagram-api-config
+    behavior: merge
+    literals:
+      - PUBLIC_URL=https://api.example.com
+      - TRUSTED_ORIGINS=https://app.example.com,https://admin.example.com
+      - MAIL_FROM=Ekagram <no-reply@example.com>
+
+# Bump on each release (the image is tagged from the git tag).
+images:
+  - name: ekagram-api
+    newName: ghcr.io/sreeshantht/ekagram-api
+    newTag: v0.0.0
+
+patches:
+  - target:
+      kind: ExternalSecret
+      name: ekagram-api-secrets
+    patch: |-
+      - op: replace
+        path: /spec/data/0/remoteRef/key
+        value: ekagram-prod/api/DATABASE_URL
+      - op: replace
+        path: /spec/data/1/remoteRef/key
+        value: ekagram-prod/api/BETTER_AUTH_SECRET
+      - op: replace
+        path: /spec/data/2/remoteRef/key
+        value: ekagram-prod/api/SMTP_URL

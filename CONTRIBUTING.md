@@ -32,7 +32,7 @@ npm run build
   - `src/preload` — the context-bridge API exposed to the renderer.
   - `src/renderer` — the window entry points and `electronAdapter`, which implements `PlatformApi` over the preload bridge.
 - `apps/api` — the backend (Fastify). `npm run infra:up` starts its local services in Docker and `npm run dev:api` runs it; see its [README](apps/api/README.md).
-- `deploy/` — Docker images and the local development stack ([deploy/docker](deploy/docker/README.md)).
+- `deploy/` — the local development stack ([deploy/docker](deploy/docker/README.md)) and Kubernetes manifests ([deploy/k8s](deploy/k8s/README.md)).
 - `packages/api-client` — `@ekagram/api-client`, the typed HTTP client for the API, generated from `apps/api/openapi.json`. After changing an API route, run `npm run openapi -w @ekagram/api && npm run generate -w @ekagram/api-client` (CI fails otherwise).
 - `packages/contract` — `@ekagram/contract`, the shared zod schemas and types every app and the API use. Change a data shape or limit here, never locally; see its [README](packages/contract/README.md).
 - `packages/core` — `@ekagram/core`, pure platform-independent logic: the timer state machine, date bucketing, recurrence and stats. No I/O, and time is always injectable. Its [golden fixtures](packages/core/fixtures/README.md) define behaviour for every platform.

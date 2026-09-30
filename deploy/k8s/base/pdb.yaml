@@ -1,0 +1,11 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ekagram-api
+spec:
+  # Node drains and upgrades never take the last ready pod.
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ekagram-api
+      app.kubernetes.io/component: api

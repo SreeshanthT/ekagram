@@ -1,0 +1,51 @@
+# Applies pending migrations with the release's image, the Kubernetes counterpart of the managed
+# platform's release command. Jobs are immutable: delete the previous one before applying a release
+# (../README.md#deploying).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ekagram-api-migrate
+  labels:
+    # Lets a release apply this Job on its own first (-l app.kubernetes.io/component=migrate).
+    app.kubernetes.io/component: migrate
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      serviceAccountName: ekagram-api
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: ekagram-api
+          command: ['node', 'dist/migrate.js']
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ekagram-api-secrets
+                  key: DATABASE_URL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ['ALL']

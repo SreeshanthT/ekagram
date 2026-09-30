@@ -1,0 +1,77 @@
+# A throwaway cluster (kind) for CI and local trials: an in-cluster Postgres, plain Secrets instead
+# of External Secrets, no Ingress (reach the API with port-forward). Not for real deployments.
+# Used by scripts/smoke-k8s.sh.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ekagram
+
+resources:
+  - ../../base
+  - namespace.yaml
+  - postgres.yaml
+
+configMapGenerator:
+  - name: ekagram-api-config
+    behavior: merge
+    literals:
+      # Loopback is allowed over plain http even in production mode.
+      - PUBLIC_URL=http://localhost:8080
+      - TRUSTED_ORIGINS=
+      - TRUST_PROXY=false
+
+# Dev-only values; nothing here protects anything.
+secretGenerator:
+  - name: ekagram-api-secrets
+    literals:
+      - DATABASE_URL=postgres://ekagram:ekagram@postgres:5432/ekagram
+      - BETTER_AUTH_SECRET=kind-only-secret-that-is-at-least-32-characters
+      # Nothing listens here; the smoke test sends no email.
+      - SMTP_URL=smtp://localhost:1025
+
+# Loaded into the cluster with `kind load docker-image ekagram-api:ci`.
+images:
+  - name: ekagram-api
+    newTag: ci
+
+patches:
+  - target:
+      kind: ExternalSecret
+    patch: |-
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: ekagram-api-secrets
+  - target:
+      kind: Ingress
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: ekagram-api
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: ekagram-api
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+  # Postgres starts alongside everything else here; don't spend the Job's retries waiting for it.
+  - target:
+      kind: Job
+      name: ekagram-api-migrate
+    patch: |-
+      - op: add
+        path: /spec/template/spec/initContainers
+        value:
+          - name: wait-for-db
+            image: postgres:18-alpine
+            # -U: the pod's user (uid 1000) has no account in this image to default to.
+            command: ["sh", "-c", "until pg_isready -h postgres -p 5432 -U ekagram; do sleep 1; done"]
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
