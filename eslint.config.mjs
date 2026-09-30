@@ -8,7 +8,14 @@ import reactHooks from 'eslint-plugin-react-hooks'
 // Electron-specific config.
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/**', '**/dist/**', '**/out/**', 'apps/desktop/**', 'packages/api-client/src/schema.d.ts']
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/out/**',
+      '**/coverage/**',
+      'apps/desktop/**',
+      'packages/api-client/src/schema.d.ts'
+    ]
   },
   tseslint.configs.recommended,
   {

@@ -2,13 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import type { Account, ApiError } from '@ekagram/contract'
 import { buildApp, type App } from '../app'
-import { loadConfig, type Config } from '../config'
+import type { Config } from '../config'
 import { users } from '../db/schema'
 import { createMemoryMailer } from '../mail/mailer'
+import { TEST_PUBLIC_URL as PUBLIC_URL, testConfig } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
 import { createAuth } from './auth'
 
-const PUBLIC_URL = 'http://localhost:3000'
 const PASSWORD = 'correct horse battery'
 
 let t: TestDatabase
@@ -16,25 +16,14 @@ let app: App
 let config: Config
 const mailer = createMemoryMailer()
 
-function configFor(url: string, extra: NodeJS.ProcessEnv = {}): Config {
-  return loadConfig({
-    NODE_ENV: 'test',
-    LOG_LEVEL: 'silent',
-    DATABASE_URL: url,
-    BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-characters',
-    PUBLIC_URL,
-    ...extra
-  })
-}
-
 async function appWith(extra: NodeJS.ProcessEnv = {}) {
-  const cfg = configFor(t.url, extra)
+  const cfg = testConfig(t.url, extra)
   return buildApp({ config: cfg, auth: createAuth({ config: cfg, db: t.db, mailer }) })
 }
 
 beforeAll(async () => {
   t = await createTestDatabase()
-  config = configFor(t.url)
+  config = testConfig(t.url)
   app = await buildApp({ config, auth: createAuth({ config, db: t.db, mailer }) })
 })
 
@@ -253,7 +242,7 @@ describe('roles', () => {
 
 describe('deployment details', () => {
   it('serves the auth routes and links under a PUBLIC_URL path prefix', async () => {
-    const prefixed = configFor(t.url, { PUBLIC_URL: 'http://localhost:3000/api' })
+    const prefixed = testConfig(t.url, { PUBLIC_URL: 'http://localhost:3000/api' })
     const a = await buildApp({ config: prefixed, auth: createAuth({ config: prefixed, db: t.db, mailer }) })
     try {
       const email = uniqueEmail('prefix')

@@ -3,6 +3,7 @@ dist
 out
 release
 .turbo
+coverage
 *.log
 .DS_Store
 .vscode/*
