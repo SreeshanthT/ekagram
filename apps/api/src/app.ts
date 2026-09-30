@@ -9,6 +9,8 @@ import { projectRoutes, savedFilterRoutes } from './resources/projects'
 import { focusSessionRoutes } from './resources/sessions'
 import { settingsRoutes } from './resources/settings'
 import { taskRoutes } from './resources/tasks'
+import { syncRoutes } from './sync/routes'
+import type { SyncEntitlements } from './sync/push'
 import { errorHandler, notFoundHandler } from './errors'
 import { healthRoutes, type ReadinessCheck } from './health'
 import { registerOpenApi } from './openapi-spec'
@@ -25,6 +27,8 @@ export interface AppOptions {
   db?: Db
   /** Replaces the rate-limit budgets (tests that make many requests from one address). */
   rateLimits?: RateLimits
+  /** Plan limits applied to sync pushes (#119); unlimited without. */
+  syncEntitlements?: SyncEntitlements
   /** Called for every route as it's registered (tests use it to sweep all routes). */
   onRoute?: (route: RouteOptions) => void
 }
@@ -42,7 +46,15 @@ function loggerOptions(config: Config): FastifyServerOptions['logger'] {
 }
 
 /** Builds the Fastify app without listening, so tests can drive it with `app.inject()`. */
-export async function buildApp({ config, readinessChecks = [], auth, db, rateLimits, onRoute }: AppOptions) {
+export async function buildApp({
+  config,
+  readinessChecks = [],
+  auth,
+  db,
+  rateLimits,
+  onRoute,
+  syncEntitlements
+}: AppOptions) {
   const app = Fastify({
     logger: loggerOptions(config),
     // A hop count means "trust the N nearest proxies", which is proxy-addr's rule for numbers.
@@ -76,6 +88,7 @@ export async function buildApp({ config, readinessChecks = [], auth, db, rateLim
     for (const routes of [taskRoutes, projectRoutes, savedFilterRoutes, focusSessionRoutes, settingsRoutes]) {
       await app.register(routes, { db })
     }
+    await app.register(syncRoutes, { db, entitlements: syncEntitlements })
   }
 
   return app

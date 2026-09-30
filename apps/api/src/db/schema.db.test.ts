@@ -60,6 +60,8 @@ describe('migrations', () => {
       'rate_limits',
       'saved_filters',
       'sessions',
+      'sync_mutations',
+      'sync_watermarks',
       'tasks',
       'user_settings',
       'users',

@@ -12,7 +12,8 @@ import {
   pgTable,
   primaryKey,
   text,
-  timestamp
+  timestamp,
+  type AnyPgColumn
 } from 'drizzle-orm/pg-core'
 import { users } from './auth-schema'
 
@@ -38,6 +39,12 @@ const userIdColumn = () =>
   text('user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' })
+
+/** Finds tombstones old enough to purge without scanning live rows. */
+const tombstones = (table: string, t: { deletedAt: AnyPgColumn }) =>
+  index(`${table}_tombstones_idx`)
+    .on(t.deletedAt)
+    .where(sql`deleted_at IS NOT NULL`)
 
 /** Columns every synced table shares. */
 const syncColumns = () => ({
@@ -69,7 +76,11 @@ export const tasks = pgTable(
     tags: text('tags').array().notNull().default([]),
     sortOrder: doublePrecision('sort_order').notNull().default(0)
   },
-  (t) => [primaryKey({ columns: [t.userId, t.id] }), index('tasks_sync_idx').on(t.userId, t.serverVersion)]
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('tasks_sync_idx').on(t.userId, t.serverVersion),
+    tombstones('tasks', t)
+  ]
 )
 
 export const projects = pgTable(
@@ -80,7 +91,11 @@ export const projects = pgTable(
     color: text('color').notNull(),
     createdAt: timestamptz('created_at').notNull()
   },
-  (t) => [primaryKey({ columns: [t.userId, t.id] }), index('projects_sync_idx').on(t.userId, t.serverVersion)]
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('projects_sync_idx').on(t.userId, t.serverVersion),
+    tombstones('projects', t)
+  ]
 )
 
 export const focusSessions = pgTable(
@@ -94,7 +109,8 @@ export const focusSessions = pgTable(
   (t) => [
     primaryKey({ columns: [t.userId, t.id] }),
     index('focus_sessions_sync_idx').on(t.userId, t.serverVersion),
-    index('focus_sessions_started_idx').on(t.userId, t.startedAt)
+    index('focus_sessions_started_idx').on(t.userId, t.startedAt),
+    tombstones('focus_sessions', t)
   ]
 )
 
@@ -106,7 +122,11 @@ export const savedFilters = pgTable(
     tags: text('tags').array().notNull(),
     createdAt: timestamptz('created_at').notNull()
   },
-  (t) => [primaryKey({ columns: [t.userId, t.id] }), index('saved_filters_sync_idx').on(t.userId, t.serverVersion)]
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('saved_filters_sync_idx').on(t.userId, t.serverVersion),
+    tombstones('saved_filters', t)
+  ]
 )
 
 /** One row per changed setting (absent = default), mirroring the desktop store so edits to different
@@ -138,6 +158,32 @@ export const devices = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.id] })]
 )
+
+/**
+ * Results of applied sync mutations, by the client's mutation id, so a retried push returns the same
+ * results instead of re-applying (ADR 0004). Not synced; purged after the retention window.
+ */
+export const syncMutations = pgTable(
+  'sync_mutations',
+  {
+    userId: userIdColumn(),
+    mutationId: text('mutation_id').notNull(),
+    status: text('status').notNull(),
+    version: bigint('version', { mode: 'bigint' }),
+    reason: text('reason'),
+    createdAt: timestamptz('created_at').notNull().defaultNow()
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.mutationId] }), index('sync_mutations_created_idx').on(t.createdAt)]
+)
+
+/**
+ * The highest server_version among a user's purged tombstones. A pull cursor below it can't see
+ * those deletions any more, so the client is told to resync from scratch.
+ */
+export const syncWatermarks = pgTable('sync_watermarks', {
+  userId: userIdColumn().primaryKey(),
+  purgedVersion: bigint('purged_version', { mode: 'bigint' }).notNull()
+})
 
 /** Tables that take part in sync, i.e. carry server_version and get the bump trigger. */
 export const SYNCED_TABLES = ['tasks', 'projects', 'focus_sessions', 'saved_filters', 'user_settings'] as const

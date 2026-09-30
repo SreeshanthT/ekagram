@@ -22,6 +22,7 @@
     "db:seed": "tsx --env-file-if-exists=.env src/seed.ts",
     "db:studio": "drizzle-kit studio",
     "openapi": "tsx src/openapi.ts",
+    "load:sync": "tsx --env-file-if-exists=.env src/load-sync.ts",
     "openapi:lint": "redocly lint openapi.json"
   },
   "dependencies": {

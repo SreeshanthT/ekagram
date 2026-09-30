@@ -17,7 +17,8 @@ export default defineConfig({
         'src/server.ts',
         'src/migrate.ts',
         'src/seed.ts',
-        'src/openapi.ts'
+        'src/openapi.ts',
+        'src/load-sync.ts'
       ],
       reporter: ['text-summary', 'json-summary', 'html', 'lcov'],
       // A floor a little under current coverage (~96% lines, ~92% branches) so it can't quietly erode.
