@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import Fastify, { type FastifyServerOptions } from 'fastify'
+import Fastify, { type FastifyServerOptions, type RouteOptions } from 'fastify'
 import { serializerCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod'
 import type { Auth } from './auth/auth'
 import { authPlugin } from './auth/plugin'
@@ -12,6 +12,7 @@ import { taskRoutes } from './resources/tasks'
 import { errorHandler, notFoundHandler } from './errors'
 import { healthRoutes, type ReadinessCheck } from './health'
 import { registerOpenApi } from './openapi-spec'
+import { BODY_LIMIT_BYTES, registerSecurity, type RateLimits } from './security'
 import { validatorCompiler } from './validation'
 
 export interface AppOptions {
@@ -22,6 +23,10 @@ export interface AppOptions {
   auth?: Auth
   /** The database; with auth, enables the REST resources (tasks, projects, sessions, filters, settings). */
   db?: Db
+  /** Replaces the rate-limit budgets (tests that make many requests from one address). */
+  rateLimits?: RateLimits
+  /** Called for every route as it's registered (tests use it to sweep all routes). */
+  onRoute?: (route: RouteOptions) => void
 }
 
 /** Incoming request ids are reused only if they're short and plain, so they can't inject into logs. */
@@ -37,10 +42,11 @@ function loggerOptions(config: Config): FastifyServerOptions['logger'] {
 }
 
 /** Builds the Fastify app without listening, so tests can drive it with `app.inject()`. */
-export async function buildApp({ config, readinessChecks = [], auth, db }: AppOptions) {
+export async function buildApp({ config, readinessChecks = [], auth, db, rateLimits, onRoute }: AppOptions) {
   const app = Fastify({
     logger: loggerOptions(config),
     trustProxy: config.trustProxy,
+    bodyLimit: BODY_LIMIT_BYTES,
     requestIdHeader: false,
     genReqId: (req) => {
       const incoming = req.headers['x-request-id']
@@ -48,6 +54,7 @@ export async function buildApp({ config, readinessChecks = [], auth, db }: AppOp
     }
   }).withTypeProvider<ZodTypeProvider>()
 
+  if (onRoute) app.addHook('onRoute', onRoute)
   app.setValidatorCompiler(validatorCompiler)
   app.setSerializerCompiler(serializerCompiler)
   app.setErrorHandler(errorHandler)
@@ -57,6 +64,7 @@ export async function buildApp({ config, readinessChecks = [], auth, db }: AppOp
     reply.header('x-request-id', request.id)
   })
 
+  await registerSecurity(app, config, rateLimits)
   await registerOpenApi(app, config)
   await app.register(healthRoutes, { readinessChecks })
   if (auth) await app.register(authPlugin, { auth, publicUrl: config.publicUrl })

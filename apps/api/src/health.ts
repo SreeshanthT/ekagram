@@ -40,7 +40,13 @@ export const healthRoutes: FastifyPluginAsyncZod<{ readinessChecks: ReadinessChe
 ) => {
   app.get(
     '/healthz',
-    { schema: { response: { 200: z.object({ status: z.literal('ok') }) } }, logLevel: 'warn' },
+    {
+      schema: { response: { 200: z.object({ status: z.literal('ok') }) } },
+      logLevel: 'warn',
+      // Polled by the platform and touches nothing, so it isn't rate limited. /readyz (which reaches
+      // the database) keeps the default budget, far above any health checker's rate.
+      config: { rateLimitBudget: false }
+    },
     async () => ({ status: 'ok' as const })
   )
 

@@ -2,6 +2,9 @@ import { z } from 'zod'
 
 const isLoopback = (value: string) => ['localhost', '127.0.0.1', '[::1]'].includes(new URL(value).hostname)
 
+/** scheme://host[:port] exactly, with nothing after it; no wildcards. */
+const isOrigin = (value: string) => !value.includes('*') && URL.canParse(value) && new URL(value).origin === value
+
 const url = (protocols: RegExp, what: string) =>
   z.url({ protocol: protocols, error: (issue) => (issue.input === undefined ? 'is required' : `must be ${what}`) })
 
@@ -31,7 +34,8 @@ const envSchema = z
     BETTER_AUTH_SECRET: z
       .string({ error: 'is required' })
       .min(32, 'must be at least 32 characters (use `openssl rand -base64 32`)'),
-    /** Browser origins allowed to call the auth endpoints with cookies (web app, admin), comma-separated. */
+    /** Browser origins allowed to call the API with cookies (web app, admin), comma-separated, e.g.
+     *  https://app.ekagram.app,https://admin.ekagram.app. Each environment lists its own. */
     TRUSTED_ORIGINS: z
       .string()
       .default('')
@@ -40,6 +44,13 @@ const envSchema = z
           .split(',')
           .map((o) => o.trim())
           .filter(Boolean)
+      )
+      .pipe(
+        z.array(
+          z
+            .string()
+            .refine(isOrigin, { error: (issue) => `"${issue.input}" is not an origin like https://app.example.com` })
+        )
       ),
 
     /** Outgoing mail. Local default is Mailpit from `npm run infra:up`; in production e.g. Resend's
@@ -73,6 +84,15 @@ const envSchema = z
       } else if (!e.PUBLIC_URL.startsWith('https://') && !isLoopback(e.PUBLIC_URL)) {
         // Loopback is exempt so the production image can still be run locally over plain http.
         ctx.addIssue({ code: 'custom', path: ['PUBLIC_URL'], message: 'must use https in production' })
+      }
+      for (const origin of e.TRUSTED_ORIGINS) {
+        if (!origin.startsWith('https://') && !isLoopback(origin)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['TRUSTED_ORIGINS'],
+            message: `"${origin}" must use https in production`
+          })
+        }
       }
     }
   })

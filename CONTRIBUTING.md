@@ -48,6 +48,18 @@ Add a dependency to the workspace that uses it, e.g. `npm install <pkg> -w apps/
 - Add or update tests next to the code you change. Pure logic belongs in `packages/core`; if you change its behaviour on purpose, regenerate the fixtures with `npm run fixtures:update -w @ekagram/core` and commit the JSON diff.
 - Use the PR template's test plan checklist to describe how you verified your change.
 
+## Adding an API route
+
+Every route in `apps/api` is reviewed against this checklist (the PR template asks for it):
+
+- **Signed in?** Register it in a plugin that adds `app.requireUser` (or `app.requireAdmin`) as an `onRequest` hook, and read the user with `currentUser(request)`. A route anyone may call must be added to `PUBLIC` in `apps/api/src/security.test.ts` with a reason; that test fails for any other route that answers anonymous requests.
+- **Owned?** Every query on user data filters by the signed-in user's id (`ownedLive()`, `pageConditions()`), including lookups by id and every row a write touches. Never take a user id from the path, query or body. Another user's row must look exactly like a missing one (`404`), never `403`.
+- **Admin only?** Use `requireAdmin`; don't check `role` in the handler.
+- **Validated?** A zod schema for params, query and body (with length and count limits from `@ekagram/contract`) and for every response status, so nothing undeclared leaks.
+- **Budget?** Rate limiting defaults to `read` for GET and `write` otherwise. Pick `auth`, or add a new budget in `RATE_LIMITS`, for anything that sends email, checks secrets or is expensive. Raise `bodyLimit` only on the route that needs it.
+- **Errors?** Throw `AppError` with a message that's safe to show; anything else becomes a generic message.
+- **Documented?** Add it to `ROUTE_DOCS` and regenerate `openapi.json` and the client.
+
 ## Reporting bugs / requesting features
 
 Open an issue using the appropriate template — it'll prompt you for the details that make triage faster.

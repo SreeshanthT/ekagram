@@ -1,6 +1,6 @@
 import { accountSchema, type UserRole } from '@ekagram/contract'
 import { fromNodeHeaders } from 'better-auth/node'
-import type { FastifyReply, FastifyRequest } from 'fastify'
+import type { FastifyRequest } from 'fastify'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import fp from 'fastify-plugin'
 import { AppError } from '../errors'
@@ -18,9 +18,9 @@ declare module 'fastify' {
   interface FastifyInstance {
     /** Hook (use as onRequest, so it runs before body parsing and validation): 401 unless the request
      *  carries a valid session cookie or bearer token. */
-    requireUser: (request: FastifyRequest, reply: FastifyReply) => Promise<void>
+    requireUser: (request: FastifyRequest) => Promise<void>
     /** Hook (onRequest): like requireUser, and 403 unless the user's role is admin. */
-    requireAdmin: (request: FastifyRequest, reply: FastifyReply) => Promise<void>
+    requireAdmin: (request: FastifyRequest) => Promise<void>
   }
 }
 
@@ -38,6 +38,9 @@ const plugin: FastifyPluginAsyncZod<{ auth: Auth; publicUrl: string }> = async (
     url: `${AUTH_BASE_PATH}/*`,
     // Better Auth's endpoints are documented by Better Auth; the catch-all stays out of our spec.
     schema: { hide: true },
+    config: { rateLimitBudget: 'auth' },
+    // Credentials, names and tokens: nothing Better Auth accepts comes close.
+    bodyLimit: 16 * 1024,
     async handler(request, reply) {
       const headers = fromNodeHeaders(request.headers)
       // Rate limits key on this header: replace whatever the client sent with the IP Fastify
