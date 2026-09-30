@@ -1,0 +1,76 @@
+# Staging: follows main. TODO(#109): replace example.com once the domain is chosen.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ekagram-staging
+
+resources:
+  - ../../base
+
+labels:
+  - pairs:
+      app.kubernetes.io/instance: staging
+    includeSelectors: false
+
+configMapGenerator:
+  - name: ekagram-api-config
+    behavior: merge
+    literals:
+      - PUBLIC_URL=https://api.staging.example.com
+      - TRUSTED_ORIGINS=https://app.staging.example.com,https://admin.staging.example.com
+      - MAIL_FROM=Ekagram Staging <no-reply@staging.example.com>
+      - LOG_LEVEL=debug
+      - DOCS_ENABLED=true
+
+images:
+  - name: ekagram-api
+    newName: ghcr.io/sreeshantht/ekagram-api
+    newTag: main
+
+patches:
+  - target:
+      kind: Ingress
+      name: ekagram-api
+    patch: |-
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: api.staging.example.com
+      - op: replace
+        path: /spec/rules/0/host
+        value: api.staging.example.com
+      - op: replace
+        path: /metadata/annotations/cert-manager.io~1cluster-issuer
+        value: letsencrypt-staging
+  # One replica is enough; the budget then allows a drain instead of blocking it.
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: ekagram-api
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 2
+  - target:
+      kind: PodDisruptionBudget
+      name: ekagram-api
+    patch: |-
+      - op: remove
+        path: /spec/minAvailable
+      - op: add
+        path: /spec/maxUnavailable
+        value: 1
+  - target:
+      kind: ExternalSecret
+      name: ekagram-api-secrets
+    patch: |-
+      - op: replace
+        path: /spec/data/0/remoteRef/key
+        value: ekagram-staging/api/DATABASE_URL
+      - op: replace
+        path: /spec/data/1/remoteRef/key
+        value: ekagram-staging/api/BETTER_AUTH_SECRET
+      - op: replace
+        path: /spec/data/2/remoteRef/key
+        value: ekagram-staging/api/SMTP_URL

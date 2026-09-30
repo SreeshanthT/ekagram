@@ -1,0 +1,40 @@
+# The Ekagram API on Kubernetes (ADR 0005: the managed platform is primary; this path stays ready).
+# Overlays set the namespace, image tag, public URLs, secret source and scaling. See ../README.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: ekagram-api
+      app.kubernetes.io/part-of: ekagram
+    # Metadata and pod templates only: selectors are spelled out per resource (component: api), so the
+    # migration Job's pods never match the Service or the disruption budget.
+    includeSelectors: false
+    includeTemplates: true
+
+resources:
+  - serviceaccount.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - hpa.yaml
+  - pdb.yaml
+  - migrate-job.yaml
+  - externalsecret.yaml
+
+# Non-secret settings (apps/api/README.md#configuration). The generated name carries a content hash,
+# so changing a value rolls the pods.
+configMapGenerator:
+  - name: ekagram-api-config
+    literals:
+      - NODE_ENV=production
+      - PORT=3000
+      - LOG_LEVEL=info
+      # Behind the ingress controller, which sets X-Forwarded-For; rate limits key on the client IP.
+      - TRUST_PROXY=true
+      - PUBLIC_URL=https://api.example.com
+      - TRUSTED_ORIGINS=https://app.example.com
+      - MAIL_FROM=Ekagram <no-reply@example.com>
+      - DOCS_ENABLED=false
+
+# The containers use the placeholder image `ekagram-api`; each overlay maps it to a registry and tag.

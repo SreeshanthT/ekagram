@@ -126,3 +126,44 @@ jobs:
 
       - name: Smoke test (health, non-root, graceful shutdown)
         run: scripts/smoke-api-image.sh ekagram-api:ci
+
+  # Kubernetes path (deploy/k8s): schema-valid manifests for every overlay, and a real deploy to kind.
+  k8s:
+    runs-on: ubuntu-latest
+    env:
+      KUBECONFORM_VERSION: v0.8.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install kubeconform
+        run: |
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" |
+            sudo tar -xz -C /usr/local/bin kubeconform
+
+      - name: Validate manifests
+        run: scripts/validate-k8s.sh
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Shares the api-image job's layer cache, so this is mostly cache hits.
+      - name: Build API image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          tags: ekagram-api:ci
+          load: true
+          cache-from: type=gha,scope=api-image
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          version: v0.33.0
+          cluster_name: ekagram
+
+      - name: Deploy to kind and smoke test
+        run: scripts/smoke-k8s.sh ekagram-api:ci
+        env:
+          KIND_CLUSTER: ekagram
