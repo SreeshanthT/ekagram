@@ -1,0 +1,7 @@
+# Applied in the migrate step, so a first deploy works: see ../../README.md#deploying.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ekagram-staging
+  labels:
+    ekagram.app/step: migrate

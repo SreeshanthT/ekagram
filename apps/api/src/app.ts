@@ -45,7 +45,11 @@ function loggerOptions(config: Config): FastifyServerOptions['logger'] {
 export async function buildApp({ config, readinessChecks = [], auth, db, rateLimits, onRoute }: AppOptions) {
   const app = Fastify({
     logger: loggerOptions(config),
-    trustProxy: config.trustProxy,
+    // A hop count means "trust the N nearest proxies", which is proxy-addr's rule for numbers.
+    trustProxy:
+      typeof config.trustProxy === 'number'
+        ? (_address: string, hop: number) => hop < (config.trustProxy as number)
+        : config.trustProxy,
     bodyLimit: BODY_LIMIT_BYTES,
     requestIdHeader: false,
     genReqId: (req) => {

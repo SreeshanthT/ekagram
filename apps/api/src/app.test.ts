@@ -233,3 +233,27 @@ describe('request ids', () => {
     expect(res.headers['x-request-id']).not.toContain('evil')
   })
 })
+
+describe('client address behind proxies (TRUST_PROXY)', () => {
+  async function ipSeen(TRUST_PROXY: string, headers: Record<string, string>) {
+    app = await buildApp({ config: testConfig(UNUSED_DATABASE_URL, { TRUST_PROXY }) })
+    app.get('/ip', async (request) => ({ ip: request.ip }))
+    const res = await app.inject({ method: 'GET', url: '/ip', headers, remoteAddress: '10.0.0.5' })
+    return res.json().ip
+  }
+  // The client forged the first entry; the proxy (10.0.0.5) appended the address it really saw.
+  const forwarded = { 'x-forwarded-for': '198.51.100.66, 203.0.113.9' }
+
+  it('uses the socket address when proxies are not trusted', async () => {
+    expect(await ipSeen('false', forwarded)).toBe('10.0.0.5')
+  })
+
+  it('with a hop count, takes the address the nearest proxy saw, not what the client claimed', async () => {
+    expect(await ipSeen('1', forwarded)).toBe('203.0.113.9')
+  })
+
+  it('with trusted addresses, believes only those proxies', async () => {
+    expect(await ipSeen('10.0.0.0/8', forwarded)).toBe('203.0.113.9')
+    expect(await ipSeen('192.168.0.0/16', forwarded)).toBe('10.0.0.5')
+  })
+})

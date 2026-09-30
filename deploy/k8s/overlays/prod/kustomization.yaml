@@ -6,6 +6,7 @@ namespace: ekagram
 
 resources:
   - ../../base
+  - namespace.yaml
 
 labels:
   - pairs:
@@ -20,7 +21,7 @@ configMapGenerator:
       - TRUSTED_ORIGINS=https://app.example.com,https://admin.example.com
       - MAIL_FROM=Ekagram <no-reply@example.com>
 
-# Bump on each release (the image is tagged from the git tag).
+# The release's tag (images are tagged from git tags), set by the deploy pipeline.
 images:
   - name: ekagram-api
     newName: ghcr.io/sreeshantht/ekagram-api

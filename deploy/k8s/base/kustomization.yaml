@@ -30,8 +30,9 @@ configMapGenerator:
       - NODE_ENV=production
       - PORT=3000
       - LOG_LEVEL=info
-      # Behind the ingress controller, which sets X-Forwarded-For; rate limits key on the client IP.
-      - TRUST_PROXY=true
+      # One proxy hop (the ingress controller): the client IP, which rate limits key on, is the address
+      # it appended to X-Forwarded-For. Add hops if a load balancer in front also appends.
+      - TRUST_PROXY=1
       - PUBLIC_URL=https://api.example.com
       - TRUSTED_ORIGINS=https://app.example.com
       - MAIL_FROM=Ekagram <no-reply@example.com>

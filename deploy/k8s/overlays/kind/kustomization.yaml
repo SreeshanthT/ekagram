@@ -23,6 +23,9 @@ configMapGenerator:
 # Dev-only values; nothing here protects anything.
 secretGenerator:
   - name: ekagram-api-secrets
+    options:
+      labels:
+        ekagram.app/step: migrate
     literals:
       - DATABASE_URL=postgres://ekagram:ekagram@postgres:5432/ekagram
       - BETTER_AUTH_SECRET=kind-only-secret-that-is-at-least-32-characters

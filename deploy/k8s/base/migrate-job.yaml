@@ -6,8 +6,9 @@ kind: Job
 metadata:
   name: ekagram-api-migrate
   labels:
-    # Lets a release apply this Job on its own first (-l app.kubernetes.io/component=migrate).
     app.kubernetes.io/component: migrate
+    # Applied, with what it needs, before the rollout: -l ekagram.app/step=migrate.
+    ekagram.app/step: migrate
 spec:
   backoffLimit: 2
   activeDeadlineSeconds: 600
