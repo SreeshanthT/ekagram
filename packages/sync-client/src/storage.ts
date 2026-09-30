@@ -17,9 +17,10 @@ export const mutationRecordId = (m: SyncMutation) =>
  *   answered). A crash before that means a retry, which the server recognises by mutation id.
  * - **Pulled changes and their cursor are stored together** (`applyChanges` with a cursor), so after
  *   a crash the next pull neither skips nor re-applies anything.
- * - **Local last write wins.** A change is applied unless the local record was written later
- *   (`updatedAt`), which happens when a local edit is still waiting to be pushed; that edit wins on
- *   the server too.
+ * - **Queued local edits win locally.** A pulled change is skipped only if the record has a queued
+ *   mutation written later (that edit will win on the server too). Otherwise the server's copy is
+ *   applied even if its timestamp is older: the server clamps clocks that run ahead, so a local
+ *   timestamp means nothing once its edit was acknowledged.
  */
 export interface SyncStorage {
   /** The cursor after the last applied pull page: "0" before the first. */
@@ -33,17 +34,17 @@ export interface SyncStorage {
   removeFromOutbox(mutationIds: string[]): Promise<void>
 
   /**
-   * Applies changes (last write wins against local records) and, with a cursor, stores it in the same
-   * transaction. Without a cursor: records returned by a push, which don't move the cursor.
-   * During a resync, every change applied also confirms its record (see `beginReset`).
+   * Applies changes and, with a cursor, stores it in the same transaction. Without a cursor: records
+   * returned by a push, which don't move the cursor. A change is skipped only when the record has a
+   * queued local change written later. During a resync, each change also confirms its record, and
+   * `completeReset` finishes the resync in the same transaction: records still unconfirmed are
+   * deleted, except those with queued mutations.
    */
-  applyChanges(changes: SyncChange[], cursor?: string): Promise<void>
+  applyChanges(changes: SyncChange[], cursor?: string, options?: { completeReset?: boolean }): Promise<void>
 
   /**
    * The server is resending everything (its record of deletions is gone): mark every synced record
    * unconfirmed. Durable, so a resync interrupted by a crash resumes where it stopped.
    */
   beginReset(): Promise<void>
-  /** The resync is complete: delete records still unconfirmed, except those with queued mutations. */
-  finishReset(): Promise<void>
 }
