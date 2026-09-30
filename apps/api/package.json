@@ -24,6 +24,9 @@
     "openapi:lint": "redocly lint openapi.json"
   },
   "dependencies": {
+    "@fastify/cors": "^11.3.0",
+    "@fastify/helmet": "^13.1.1",
+    "@fastify/rate-limit": "^11.2.0",
     "@fastify/swagger": "^9.9.0",
     "@scalar/fastify-api-reference": "^1.72.1",
     "better-auth": "^1.7.6",

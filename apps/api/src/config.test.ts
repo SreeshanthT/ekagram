@@ -80,6 +80,18 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...base, PUBLIC_URL: 'https://ekagram.app/api/' }).publicUrl).toBe('https://ekagram.app/api')
   })
 
+  it('accepts only exact origins in TRUSTED_ORIGINS, and only https ones in production', () => {
+    expect(issuesOf({ ...base, TRUSTED_ORIGINS: 'https://app.ekagram.app,http://localhost:5173' })).toEqual([])
+    for (const bad of ['*', 'https://app.ekagram.app/', 'https://*.ekagram.app', 'app.ekagram.app']) {
+      expect(issuesOf({ ...base, TRUSTED_ORIGINS: bad }), bad).toEqual([
+        `TRUSTED_ORIGINS.0: "${bad}" is not an origin like https://app.example.com`
+      ])
+    }
+    expect(issuesOf({ ...production, TRUSTED_ORIGINS: 'http://app.ekagram.app,http://localhost:5173' })).toEqual([
+      'TRUSTED_ORIGINS: "http://app.ekagram.app" must use https in production'
+    ])
+  })
+
   it('serves API docs by default except in production', () => {
     expect(loadConfig(base).docsEnabled).toBe(true)
     expect(loadConfig(production).docsEnabled).toBe(false)

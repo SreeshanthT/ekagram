@@ -31,21 +31,21 @@ The server listens on `http://localhost:3000` by default.
 
 Environment variables, validated at startup (`src/config.ts`). Invalid values stop the server with a list of every problem.
 
-| Variable                                   | Default                            | Notes                                                                             |
-| ------------------------------------------ | ---------------------------------- | --------------------------------------------------------------------------------- |
-| `NODE_ENV`                                 | `production`                       | `development` enables pretty logs. Unset means production, the safe choice.       |
-| `HOST`                                     | `0.0.0.0`                          |                                                                                   |
-| `PORT`                                     | `3000`                             |                                                                                   |
-| `DATABASE_URL`                             | _required_                         | `postgres://…`; the local stack's URL is in `.env.example`                        |
-| `LOG_LEVEL`                                | `info`                             | `fatal` … `trace`, or `silent`                                                    |
-| `TRUST_PROXY`                              | `false`                            | `true` only behind a proxy you control, so client IPs come from `X-Forwarded-For` |
-| `BETTER_AUTH_SECRET`                       | _required_                         | At least 32 random characters (`openssl rand -base64 32`)                         |
-| `PUBLIC_URL`                               | `http://localhost:3000`            | Where clients reach the API; used in email links and OAuth callbacks              |
-| `TRUSTED_ORIGINS`                          | _(none)_                           | Browser origins allowed cookie sessions (web app, admin), comma-separated         |
-| `SMTP_URL`                                 | Mailpit, `smtp://localhost:1025`   | Required in production, e.g. `smtps://resend:<key>@smtp.resend.com:465`           |
-| `MAIL_FROM`                                | `Ekagram <no-reply@ekagram.local>` |                                                                                   |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | _(off)_                            | Google sign-in; set both. Redirect URI: `<PUBLIC_URL>/auth/callback/google`       |
-| `DOCS_ENABLED`                             | on, except production              | Serve the API reference at `/docs`                                                |
+| Variable                                   | Default                            | Notes                                                                                                        |
+| ------------------------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `NODE_ENV`                                 | `production`                       | `development` enables pretty logs. Unset means production, the safe choice.                                  |
+| `HOST`                                     | `0.0.0.0`                          |                                                                                                              |
+| `PORT`                                     | `3000`                             |                                                                                                              |
+| `DATABASE_URL`                             | _required_                         | `postgres://…`; the local stack's URL is in `.env.example`                                                   |
+| `LOG_LEVEL`                                | `info`                             | `fatal` … `trace`, or `silent`                                                                               |
+| `TRUST_PROXY`                              | `false`                            | `true` only behind a proxy you control, so client IPs come from `X-Forwarded-For`                            |
+| `BETTER_AUTH_SECRET`                       | _required_                         | At least 32 random characters (`openssl rand -base64 32`)                                                    |
+| `PUBLIC_URL`                               | `http://localhost:3000`            | Where clients reach the API; used in email links and OAuth callbacks                                         |
+| `TRUSTED_ORIGINS`                          | _(none)_                           | Browser origins (web app, admin) allowed to call the API, comma-separated exact origins; https in production |
+| `SMTP_URL`                                 | Mailpit, `smtp://localhost:1025`   | Required in production, e.g. `smtps://resend:<key>@smtp.resend.com:465`                                      |
+| `MAIL_FROM`                                | `Ekagram <no-reply@ekagram.local>` |                                                                                                              |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | _(off)_                            | Google sign-in; set both. Redirect URI: `<PUBLIC_URL>/auth/callback/google`                                  |
+| `DOCS_ENABLED`                             | on, except production              | Serve the API reference at `/docs`                                                                           |
 
 ## Accounts
 
@@ -104,6 +104,16 @@ Postgres through [Drizzle ORM](https://orm.drizzle.team); the schema is `src/db/
 - **Deploys** run `node dist/migrate.js` as the release command, so a failing migration stops the release before the new version takes traffic.
 - **Resetting locally:** `npm run infra:down -- -v && npm run infra:up`, then `db:migrate` (Drizzle has no down migrations).
 - `src/db/mappers.ts` converts rows ⇄ contract entities (Date ⇄ ISO strings); sync and tombstone columns never leave the database layer.
+
+## Security
+
+`src/security.ts`, registered before every route:
+
+- **Rate limits** per client IP (IPv6 by /64), by budget: `auth` 60/min for `/auth/*` (in front of Better Auth's own stricter limits on sign-in, sign-up and emails, which are stored in Postgres), `read` 300/min for GET, `write` 120/min for everything else. A route picks another budget, or opts out, with `config: { rateLimitBudget }`; only `/healthz` opts out. Limits run before the auth guards, so a flood never costs session lookups. Over budget is `429 rate_limited` with `Retry-After`. Counters are in memory, per instance.
+- **CORS:** only the API's own origin and `TRUSTED_ORIGINS`, with credentials. Requests without an `Origin` (desktop, Android, servers) aren't affected. A state-changing request from any other origin is refused with `403` before it runs; CORS alone would only hide the response.
+- **Headers** (helmet): a CSP that allows nothing (the API serves JSON), `nosniff`, HSTS, no referrer, framing denied. `/docs` drops only the CSP.
+- **Body size:** 512 KiB by default, 16 KiB on `/auth/*`; oversized is `413 payload_too_large`. Routes that need more (uploads, sync) set their own `bodyLimit`.
+- **Authorization:** a test sweeps every registered route and expects `401` without a session, except an explicit public list in `src/security.test.ts`. See the checklist in [CONTRIBUTING](../../CONTRIBUTING.md#adding-an-api-route).
 
 ## Tests
 
