@@ -3,6 +3,7 @@ import swagger from '@fastify/swagger'
 import scalar from '@scalar/fastify-api-reference'
 import type { FastifyInstance } from 'fastify'
 import { jsonSchemaTransform, jsonSchemaTransformObject } from 'fastify-type-provider-zod'
+import { sessionCookieName } from './auth/auth'
 import type { Config } from './config'
 
 /** Security requirement for routes that need a signed-in user: a session cookie or a bearer token. */
@@ -124,7 +125,7 @@ function documentRoutes(app: FastifyInstance) {
  * so the spec can't drift from the behaviour) and, when enabled, serves the interactive reference at
  * /docs. Must be registered before the routes.
  */
-export async function registerOpenApi(app: FastifyInstance, config: Pick<Config, 'docsEnabled'>) {
+export async function registerOpenApi(app: FastifyInstance, config: Pick<Config, 'docsEnabled' | 'publicUrl'>) {
   documentRoutes(app)
   await app.register(swagger, {
     openapi: {
@@ -139,7 +140,20 @@ export async function registerOpenApi(app: FastifyInstance, config: Pick<Config,
         license: { name: 'MIT', identifier: 'MIT' }
       },
       // Relative, so the spec works wherever it's served; clients pass their base URL at runtime.
-      servers: [{ url: '/', description: 'The server this document is served from' }],
+      // A variable, not a fixed URL: clients point it at their API (which may sit under a path prefix,
+      // e.g. https://host/api); it defaults to this server's PUBLIC_URL.
+      servers: [
+        {
+          url: '{apiBaseUrl}',
+          description: 'The Ekagram API',
+          variables: {
+            apiBaseUrl: {
+              default: config.publicUrl,
+              description: 'Where the API is served, including any path prefix'
+            }
+          }
+        }
+      ],
       tags: [
         { name: 'account', description: 'The signed-in account' },
         { name: 'tasks', description: 'Tasks, including recurring ones' },
@@ -159,7 +173,8 @@ export async function registerOpenApi(app: FastifyInstance, config: Pick<Config,
           sessionCookie: {
             type: 'apiKey',
             in: 'cookie',
-            name: 'better-auth.session_token',
+            // Over https Better Auth names it __Secure-better-auth.session_token.
+            name: sessionCookieName(config),
             description: 'Web and admin: the HTTP-only session cookie set when signing in.'
           }
         }

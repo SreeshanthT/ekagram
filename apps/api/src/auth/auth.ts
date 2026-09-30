@@ -12,6 +12,13 @@ export const AUTH_BASE_PATH = '/auth'
 
 export const PASSWORD_MIN_LENGTH = 10
 
+/** Cookies are marked Secure whenever the API is served over https. */
+export const usesSecureCookies = (config: Pick<Config, 'publicUrl'>) => config.publicUrl.startsWith('https://')
+
+/** The session cookie's name; Better Auth adds the __Secure- prefix when cookies are Secure. */
+export const sessionCookieName = (config: Pick<Config, 'publicUrl'>) =>
+  `${usesSecureCookies(config) ? '__Secure-' : ''}better-auth.session_token`
+
 export interface AuthOptions {
   config: Config
   db: Db
@@ -110,7 +117,7 @@ export function createAuth({ config, db, mailer, onMailError }: AuthOptions) {
       // The Fastify route overwrites this header with the client IP Fastify computed (which honours
       // TRUST_PROXY), so a client can't spoof its way around the rate limits.
       ipAddress: { ipAddressHeaders: ['x-forwarded-for'] },
-      useSecureCookies: config.publicUrl.startsWith('https://')
+      useSecureCookies: usesSecureCookies(config)
     },
 
     plugins: [admin({ defaultRole: 'user', adminRoles: ['admin'] }), bearer()]
