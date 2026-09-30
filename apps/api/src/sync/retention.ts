@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm'
+import { getTableName, sql } from 'drizzle-orm'
 import type { Db } from '../db/client'
 import { RECORD_ENTITIES } from './registry'
 
@@ -12,7 +12,8 @@ export interface RetentionResult {
 }
 
 /**
- * Deletes tombstones and idempotency records older than the retention window. For each user whose
+ * Deletes tombstones and idempotency records older than the retention window. A tombstone's age is
+ * counted from when the server received the delete (`deleted_at`), not from the client's clock. For each user whose
  * tombstones go, it raises their watermark to the highest purged version in the same statement, so a
  * pull can never see the deletion gone without also seeing the watermark that reports it.
  *
@@ -30,10 +31,10 @@ export async function purgeExpiredSyncData(
     if (!lock.rows[0]?.locked) return null
 
     let tombstones = 0
-    for (const { tableName } of Object.values(RECORD_ENTITIES)) {
+    for (const { table } of Object.values(RECORD_ENTITIES)) {
       const result = await tx.execute<{ purged: string }>(sql`
         WITH purged AS (
-          DELETE FROM ${sql.identifier(tableName)} WHERE deleted_at < ${cutoff}
+          DELETE FROM ${sql.identifier(getTableName(table))} WHERE deleted_at < ${cutoff}
           RETURNING user_id, server_version
         ), marks AS (
           INSERT INTO sync_watermarks (user_id, purged_version)

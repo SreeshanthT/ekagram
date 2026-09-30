@@ -339,7 +339,11 @@ describe('validation and limits', () => {
       }
     })
     expect(res.statusCode).toBe(400)
-    expect((await app.inject({ method: 'GET', url: '/sync/pull?since=abc', headers })).statusCode).toBe(400)
+    for (const since of ['abc', '9223372036854775808', 'r', '-1']) {
+      expect((await app.inject({ method: 'GET', url: `/sync/pull?since=${since}`, headers })).statusCode, since).toBe(
+        400
+      )
+    }
   })
 
   it('asks the plan limits before creating records, never before edits or deletes', async () => {
@@ -369,6 +373,15 @@ describe('validation and limits', () => {
         ['applied', undefined]
       ])
       expect(asked).toEqual(['task'])
+
+      // Bringing a deleted record back counts as creating one.
+      const revived = await push(
+        user.headers,
+        [upsertTask({ ...existing, title: 'Back', updatedAt: at(4) })],
+        limited.app
+      )
+      expect(revived[0]).toMatchObject({ status: 'rejected', reason: 'limit_reached' })
+      expect(asked).toEqual(['task', 'task'])
     } finally {
       await limited.app.close()
     }
@@ -400,6 +413,47 @@ describe('retention', () => {
     // A device that saw the delete carries on normally.
     const current = await pull(user.headers, afterDelete)
     expect(current).toMatchObject({ reset: false, changes: [] })
+  })
+
+  it('finishes a multi-page resync and then continues normally, even when the newest write was purged', async () => {
+    const user = await createSignedInUser(t.db)
+    const ids = Array.from({ length: 5 }, () => randomUUID())
+    await push(
+      user.headers,
+      ids.map((id, i) => upsertTask(task(id, at(i + 1))))
+    )
+    const oldCursor = (await pull(user.headers)).cursor
+    const doomed = randomUUID()
+    await push(user.headers, [upsertTask(task(doomed, at(10))), deleteTask(doomed, at(11))])
+    await purgeExpiredSyncData(t.db, { now: new Date(Date.now() + 40 * 24 * 60 * 60 * 1000) })
+
+    const pages: SyncPullResult[] = []
+    let cursor = oldCursor
+    for (let i = 0; i < 10; i++) {
+      const page = await pull(user.headers, cursor, 2)
+      pages.push(page)
+      cursor = page.cursor
+      if (!page.hasMore) break
+    }
+    expect(pages.map((p) => p.changes.length)).toEqual([2, 2, 1])
+    expect(pages.every((p) => p.reset)).toBe(true)
+    expect(pages.flatMap((p) => p.changes.map((c) => c.id))).toEqual(ids)
+
+    const [mark] = await t.db.select().from(syncWatermarks).where(eq(syncWatermarks.userId, user.id))
+    expect(BigInt(cursor)).toBeGreaterThanOrEqual(mark.purgedVersion)
+    expect(await pull(user.headers, cursor)).toMatchObject({ reset: false, changes: [], hasMore: false })
+  })
+
+  it('keeps a tombstone for the full window when the delete was made offline long ago', async () => {
+    const user = await createSignedInUser(t.db)
+    const id = randomUUID()
+    const monthsAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString()
+    await push(user.headers, [upsertTask(task(id, monthsAgo))])
+    // Deleted offline three months ago, pushed just now.
+    await push(user.headers, [deleteTask(id, new Date(Date.parse(monthsAgo) + 1000).toISOString())])
+    await purgeExpiredSyncData(t.db)
+    const { changes } = await pull(user.headers)
+    expect(changes).toEqual([expect.objectContaining({ id, deleted: true })])
   })
 
   it('runs on one instance at a time', async () => {

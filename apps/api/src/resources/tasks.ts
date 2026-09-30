@@ -15,13 +15,12 @@ import { and, eq, isNotNull } from 'drizzle-orm'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
-import type { Db } from '../db/client'
+import type { Db, Tx } from '../db/client'
 import { taskFromRow } from '../db/mappers'
 import { tasks } from '../db/schema'
 import { AppError, notFound } from '../errors'
 import { ownedLive, pageConditions, pageOrder, toPage } from './common'
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type TaskRow = typeof tasks.$inferSelect
 
 function newTaskRow(userId: string, input: CreateTask, now: Date): typeof tasks.$inferInsert {

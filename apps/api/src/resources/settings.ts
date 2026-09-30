@@ -1,12 +1,9 @@
 import { DEFAULT_SETTINGS, settingsSchema, type Settings } from '@ekagram/contract'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { currentUser } from '../auth/plugin'
-import type { Db } from '../db/client'
+import { excluded, type Db } from '../db/client'
 import { userSettings } from '../db/schema'
-
-/** The value from the row that conflicted in an upsert (Postgres' EXCLUDED pseudo-table). */
-const excluded = (column: string) => sql.raw(`excluded."${column}"`)
 
 type SettingKey = keyof Settings
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as SettingKey[]
