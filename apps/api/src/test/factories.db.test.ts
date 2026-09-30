@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { sessions } from '../db/schema'
 import type { App } from '../app'
 import { createTestApp } from './app'
 import { createTestDatabase, type TestDatabase } from './db'
@@ -10,6 +12,7 @@ import {
   createSignedInUser,
   createTask,
   createUser,
+  makeAdmin,
   setSettings
 } from './factories'
 
@@ -44,6 +47,18 @@ describe('sessions', () => {
     expect((await get('/me', admin.headers)).json().role).toBe('admin')
   })
 
+  it('look freshly signed in, so the first request does not renew them', async () => {
+    const user = await createSignedInUser(t.db)
+    const before = await t.db.select().from(sessions).where(eq(sessions.token, user.token))
+    await get('/me', user.headers)
+    const after = await t.db.select().from(sessions).where(eq(sessions.token, user.token))
+    expect(after[0].expiresAt).toEqual(before[0].expiresAt)
+  })
+
+  it('refuse to promote a user that does not exist', async () => {
+    await expect(makeAdmin(t.db, 'no-such-user')).rejects.toThrow('no user no-such-user')
+  })
+
   it('stop working once expired', async () => {
     const id = await createUser(t.db)
     const expired = await createSession(t.db, id, { expiresAt: new Date(Date.now() - 1000) })
@@ -69,9 +84,17 @@ describe('entities', () => {
     expect((await get('/projects', other.headers)).json().items).toEqual([])
   })
 
-  it('store settings over the defaults', async () => {
+  it('store settings over the defaults, replacing earlier values', async () => {
     const user = await createSignedInUser(t.db)
     await setSettings(t.db, user.id, { workDurationMin: 50 })
-    expect((await get('/settings', user.headers)).json()).toMatchObject({ workDurationMin: 50 })
+    await setSettings(t.db, user.id, { workDurationMin: 40 })
+    expect((await get('/settings', user.headers)).json()).toMatchObject({ workDurationMin: 40 })
+  })
+
+  it('reject overrides the contract would reject, instead of storing them', async () => {
+    const id = await createUser(t.db)
+    await expect(createProject(t.db, id, { color: 'red' })).rejects.toThrow()
+    await expect(createTask(t.db, id, { estimatedPomodoros: 0 })).rejects.toThrow()
+    await expect(setSettings(t.db, id, { workDurationMin: 999 })).rejects.toThrow()
   })
 })

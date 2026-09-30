@@ -5,7 +5,7 @@ import { buildApp, type App } from '../app'
 import type { Config } from '../config'
 import { users } from '../db/schema'
 import { createMemoryMailer } from '../mail/mailer'
-import { TEST_PUBLIC_URL as PUBLIC_URL, testConfig } from '../test/app'
+import { TEST_PUBLIC_URL as PUBLIC_URL, createTestApp } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
 import { createAuth } from './auth'
 
@@ -16,15 +16,13 @@ let app: App
 let config: Config
 const mailer = createMemoryMailer()
 
-async function appWith(extra: NodeJS.ProcessEnv = {}) {
-  const cfg = testConfig(t.url, extra)
-  return buildApp({ config: cfg, auth: createAuth({ config: cfg, db: t.db, mailer }) })
+async function appWith(env: NodeJS.ProcessEnv = {}) {
+  return (await createTestApp(t, { env, mailer })).app
 }
 
 beforeAll(async () => {
   t = await createTestDatabase()
-  config = testConfig(t.url)
-  app = await buildApp({ config, auth: createAuth({ config, db: t.db, mailer }) })
+  ;({ app, config } = await createTestApp(t, { mailer }))
 })
 
 afterAll(async () => {
@@ -242,8 +240,7 @@ describe('roles', () => {
 
 describe('deployment details', () => {
   it('serves the auth routes and links under a PUBLIC_URL path prefix', async () => {
-    const prefixed = testConfig(t.url, { PUBLIC_URL: 'http://localhost:3000/api' })
-    const a = await buildApp({ config: prefixed, auth: createAuth({ config: prefixed, db: t.db, mailer }) })
+    const a = await appWith({ PUBLIC_URL: 'http://localhost:3000/api' })
     try {
       const email = uniqueEmail('prefix')
       const res = await a.inject({
@@ -270,6 +267,7 @@ describe('deployment details', () => {
       mailer: failing,
       onMailError: (_err, subject) => failures.push(subject)
     })
+    // Wired by hand: the failing mailer and its error callback are the point of this test.
     const a = await buildApp({ config, auth })
     try {
       const res = await a.inject({

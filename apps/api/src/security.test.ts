@@ -1,16 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildApp, type App, type AppOptions } from './app'
 import { createAuth } from './auth/auth'
-import { loadConfig } from './config'
 import { createDatabase } from './db/client'
 import { createMemoryMailer } from './mail/mailer'
 import { BODY_LIMIT_BYTES, RATE_LIMITS, type RateLimits } from './security'
+import { testConfig, UNUSED_DATABASE_URL } from './test/app'
 
-const config = loadConfig({
-  NODE_ENV: 'test',
-  LOG_LEVEL: 'silent',
-  DATABASE_URL: 'postgres://unused:unused@127.0.0.1:1/unused',
-  BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-characters',
+const config = testConfig(UNUSED_DATABASE_URL, {
   PUBLIC_URL: 'https://api.ekagram.test',
   TRUSTED_ORIGINS: 'https://app.ekagram.test'
 })

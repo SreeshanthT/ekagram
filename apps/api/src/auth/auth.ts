@@ -12,6 +12,9 @@ export const AUTH_BASE_PATH = '/auth'
 
 export const PASSWORD_MIN_LENGTH = 10
 
+/** How long a session lasts; it's extended on use once a day (updateAge). */
+export const SESSION_EXPIRES_IN_SECONDS = 60 * 60 * 24 * 30
+
 /** Cookies are marked Secure whenever the API is served over https. */
 export const usesSecureCookies = (config: Pick<Config, 'publicUrl'>) => config.publicUrl.startsWith('https://')
 
@@ -93,7 +96,7 @@ export function createAuth({ config, db, mailer, onMailError }: AuthOptions) {
       : {},
 
     session: {
-      expiresIn: 60 * 60 * 24 * 30,
+      expiresIn: SESSION_EXPIRES_IN_SECONDS,
       updateAge: 60 * 60 * 24
     },
 
