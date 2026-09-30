@@ -39,8 +39,9 @@ const plugin: FastifyPluginAsyncZod<{ auth: Auth; publicUrl: string }> = async (
     // Better Auth's endpoints are documented by Better Auth; the catch-all stays out of our spec.
     schema: { hide: true },
     config: { rateLimitBudget: 'auth' },
-    // Credentials, names and tokens: nothing Better Auth accepts comes close.
-    bodyLimit: 16 * 1024,
+    // Credentials, names, tokens and profile fields (an avatar is a URL to uploaded storage, not
+    // inline data): far below the default, which leaves less to parse for requests nobody signed.
+    bodyLimit: 64 * 1024,
     async handler(request, reply) {
       const headers = fromNodeHeaders(request.headers)
       // Rate limits key on this header: replace whatever the client sent with the IP Fastify
