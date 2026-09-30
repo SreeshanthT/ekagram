@@ -28,6 +28,29 @@ describe('createApiClient', () => {
     expect(stub.calls[0].headers.get('authorization')).toBe('Bearer tok')
   })
 
+  it('keeps extra headers in any form, and lets an explicit authorization header win', async () => {
+    for (const headers of [{ 'x-client': 'web' }, new Headers({ 'x-client': 'web' }), [['x-client', 'web']]]) {
+      const stub = stubFetch(200, {})
+      const api = createApiClient({
+        baseUrl: 'https://api.example.test',
+        token: 'tok',
+        headers: headers as HeadersInit,
+        fetch: stub.fetch
+      })
+      await api.GET('/me')
+      expect(stub.calls[0].headers.get('x-client')).toBe('web')
+      expect(stub.calls[0].headers.get('authorization')).toBe('Bearer tok')
+    }
+    const stub = stubFetch(200, {})
+    await createApiClient({
+      baseUrl: 'https://api.example.test',
+      token: 'tok',
+      headers: { authorization: 'Bearer other' },
+      fetch: stub.fetch
+    }).GET('/me')
+    expect(stub.calls[0].headers.get('authorization')).toBe('Bearer other')
+  })
+
   it('surfaces the error envelope on failures', async () => {
     const envelope: ApiErrorBody = { error: { code: 'not_found', message: 'Task not found', requestId: 'r1' } }
     const stub = stubFetch(404, envelope)

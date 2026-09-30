@@ -21,10 +21,11 @@ export interface ApiClientOptions extends Omit<ClientOptions, 'baseUrl'> {
  *   const { data, error } = await api.GET('/tasks/{id}', { params: { path: { id } } })
  */
 export function createApiClient({ token, headers, ...options }: ApiClientOptions) {
-  return createClient<paths>({
-    ...options,
-    headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(headers as Record<string, string>) }
-  })
+  // Merge through Headers so every accepted form (plain object, Headers, [name, value] pairs) keeps
+  // its entries; an explicit authorization header wins over `token`.
+  const merged = new Headers(headers as HeadersInit | undefined)
+  if (token && !merged.has('authorization')) merged.set('authorization', `Bearer ${token}`)
+  return createClient<paths>({ ...options, headers: merged })
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>
