@@ -10,7 +10,7 @@ npm run stack:down           # remove them (data volumes are kept)
 npm run stack:down -- -v     # remove them and wipe the database and storage
 ```
 
-`stack:up` starts the services below, runs the one-off `migrate` container (migrations, then the demo account; both are safe to repeat), and then starts `api-dev`: the API from source (`apps/api/Dockerfile.dev`, `tsx watch`) with the settings from `apps/api/.env.example`.
+`stack:up` starts the services below, runs the one-off `migrate` container (migrations, then the demo account; both are safe to repeat), and then starts `api-dev`: the API from source (the `dev` target of `apps/api/Dockerfile`, `tsx watch`) with the settings from `apps/api/.env.example`.
 
 | What           | Where                                                                |
 | -------------- | -------------------------------------------------------------------- |
@@ -20,7 +20,7 @@ npm run stack:down -- -v     # remove them and wipe the database and storage
 | Database       | `postgres://ekagram:ekagram@localhost:5432/ekagram` (any SQL client) |
 | Object storage | http://localhost:8333                                                |
 
-**Hot reload:** `stack:up` runs Compose in watch mode. Saving a file in `apps/api/src`, `apps/api/drizzle` or `packages/contract/src` copies it into the container and the API restarts within a few seconds. Changing `package.json` or `package-lock.json` rebuilds the image. (Files are synced rather than mounted because file-change events from a Windows or macOS folder don't reliably reach a container.) After adding a migration, restart with `stack:up` so the `migrate` container applies it.
+**Hot reload:** `stack:up` runs Compose in watch mode. Saving a file in `apps/api/src` or `packages/contract/src` copies it into the container and the API restarts within a few seconds. Changing a `package.json`, the lockfile or a `tsconfig` rebuilds the image. (Files are synced rather than mounted because file-change events from a Windows or macOS folder don't reliably reach a container.) After adding a migration (`npm run db:generate -w @ekagram/api`), apply it with `npm run stack:migrate` while the stack is running.
 
 Prefer running Node on your machine instead? Use `npm run infra:up` below and `npm run dev:api`.
 

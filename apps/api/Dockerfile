@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1.7
-# Production image for @ekagram/api. Build from the repository root:
+# Production image for @ekagram/api (the default, last stage). Build from the repository root:
 #   docker build -f apps/api/Dockerfile -t ekagram-api .
+# The `dev` target runs the API from source with hot reload, for `npm run stack:up`:
+#   docker build -f apps/api/Dockerfile --target dev -t ekagram-api-dev .
 ARG NODE_VERSION=24
 
 FROM node:${NODE_VERSION}-alpine AS base
@@ -17,8 +19,11 @@ COPY packages/contract/package.json packages/contract/
 COPY packages/core/package.json packages/core/
 COPY packages/ui/package.json packages/ui/
 
-FROM manifests AS build
+# The API's full dependency tree, dev dependencies included: for building, and for the dev target.
+FROM manifests AS deps
 RUN npm ci --workspace=@ekagram/api --ignore-scripts --no-audit --no-fund
+
+FROM deps AS build
 COPY tsconfig.base.json ./
 COPY packages/contract packages/contract
 COPY apps/api apps/api
@@ -31,6 +36,19 @@ FROM manifests AS prod-deps
 RUN npm ci --workspace=@ekagram/api --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund \
   && mkdir -p apps/api/node_modules \
   && npm cache clean --force
+
+# Development: the source runs with `tsx watch` (pretty logs, restarts on change). compose.dev.yml
+# syncs edits into the container, so the source is owned by the unprivileged user it runs as.
+# Dependencies were installed for Linux above; the host's node_modules is never used.
+FROM deps AS dev
+ENV NODE_ENV=development     PATH=/app/node_modules/.bin:/app/apps/api/node_modules/.bin:$PATH
+COPY --chown=node:node tsconfig.base.json ./
+COPY --chown=node:node packages/contract packages/contract
+COPY --chown=node:node apps/api apps/api
+USER node
+WORKDIR /app/apps/api
+EXPOSE 3000
+CMD ["tsx", "watch", "src/server.ts"]
 
 FROM node:${NODE_VERSION}-alpine AS runtime
 ENV NODE_ENV=production \
