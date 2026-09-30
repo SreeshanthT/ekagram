@@ -44,7 +44,9 @@
     "zod": "^4.5.4"
   },
   "devDependencies": {
+    "@ekagram/api-client": "*",
     "@ekagram/contract": "*",
+    "@ekagram/sync-client": "*",
     "@redocly/cli": "^2.54.3",
     "@testcontainers/postgresql": "^12.1.0",
     "@types/node": "^26.2.0",

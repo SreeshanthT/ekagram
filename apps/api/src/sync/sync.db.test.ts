@@ -211,7 +211,7 @@ describe('last write wins', () => {
     const [deleted] = await push(headers, [deleteTask(id, at(2000))])
     expect(deleted.status).toBe('applied')
     expect((await pull(headers)).changes).toEqual([
-      { entity: 'task', id, version: deleted.version, deleted: true, data: null }
+      { entity: 'task', id, version: deleted.version, updatedAt: at(2000), deleted: true, data: null }
     ])
 
     const [earlierEdit] = await push(headers, [upsertTask(task(id, at(1500), { title: 'Edited offline' }))])

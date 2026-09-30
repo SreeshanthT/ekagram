@@ -33,9 +33,9 @@ export default tseslint.config(
     }
   },
   {
-    // core and ui run inside UI bundles; a value import from the contract's main entry would drag
-    // zod (and its CSP-unfriendly `new Function` probe) along with it.
-    files: ['packages/core/src/**/*.ts', 'packages/ui/src/**/*.{ts,tsx}'],
+    // core, ui and sync-client run inside UI bundles; a value import from the contract's main entry
+    // would drag zod (and its CSP-unfriendly `new Function` probe) along with it.
+    files: ['packages/core/src/**/*.ts', 'packages/ui/src/**/*.{ts,tsx}', 'packages/sync-client/src/**/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [

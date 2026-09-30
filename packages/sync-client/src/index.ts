@@ -1,0 +1,8 @@
+export { SyncEngine } from './engine'
+export type { DroppedMutation, OnlineMonitor, SyncEngineOptions, SyncState, SyncStatus } from './engine'
+export { MemoryStorage } from './memory-storage'
+export type { StoredRecord } from './memory-storage'
+export { mutationRecordId, recordKey } from './storage'
+export type { SyncStorage } from './storage'
+export { createHttpTransport, parseRetryAfter } from './transport'
+export type { SyncTransport, TransportResult } from './transport'

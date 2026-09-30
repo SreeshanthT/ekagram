@@ -35,6 +35,7 @@ npm run build
 - `deploy/` — the local development stack ([deploy/docker](deploy/docker/README.md)) and Kubernetes manifests ([deploy/k8s](deploy/k8s/README.md)).
 - `packages/api-client` — `@ekagram/api-client`, the typed HTTP client for the API, generated from `apps/api/openapi.json`. After changing an API route, run `npm run openapi -w @ekagram/api && npm run generate -w @ekagram/api-client` (CI fails otherwise).
 - `packages/contract` — `@ekagram/contract`, the shared zod schemas and types every app and the API use. Change a data shape or limit here, never locally; see its [README](packages/contract/README.md).
+- `packages/sync-client` — `@ekagram/sync-client`, the offline-first sync engine (outbox, pull loop, storage adapter interface) that desktop and web use to sync with the API; see its [README](packages/sync-client/README.md).
 - `packages/core` — `@ekagram/core`, pure platform-independent logic: the timer state machine, date bucketing, recurrence and stats. No I/O, and time is always injectable. Its [golden fixtures](packages/core/fixtures/README.md) define behaviour for every platform.
 - `packages/ui` — `@ekagram/ui`, the React UI shared by desktop and web: screens, Zustand stores, hooks, i18n and sounds/backgrounds. It reaches the platform only through `PlatformApi` (registered by each app with `configurePlatform`), and hides desktop-only controls based on `platform.capabilities`.
 - `branding/` — logo sources shared by every app; `npm run build:icons -w apps/desktop` regenerates the desktop icons from it.

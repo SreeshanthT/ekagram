@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { idSchema, isoDateTimeSchema } from './common'
+import { SYNC_PULL_DEFAULT_LIMIT, SYNC_PULL_MAX_LIMIT, SYNC_PUSH_MAX_MUTATIONS } from './constants'
 import { createFocusSessionSchema } from './resources'
 import { projectSchema, savedFilterSchema } from './project'
 import { settingsSchema, type Settings } from './settings'
@@ -63,11 +64,7 @@ export const syncMutationSchema = z.union([
 ])
 export type SyncMutation = z.infer<typeof syncMutationSchema>
 
-/** Largest batch one push may carry; clients split bigger outboxes by count and by size. */
-export const SYNC_PUSH_MAX_MUTATIONS = 500
-/** Largest push body in bytes (the JSON as sent). Even one record at every field's maximum is far
- *  below it, so a client can always make progress by sending smaller batches. */
-export const SYNC_PUSH_MAX_BYTES = 4 * 1024 * 1024
+// Size limits (SYNC_PUSH_MAX_*, SYNC_PULL_*) live in ./constants, readable without zod.
 
 export const syncPushBodySchema = z.object({
   /** Applied in order. `mutationId` makes each one idempotent: a retried push returns the same results. */
@@ -102,9 +99,6 @@ export const syncCursorSchema = z
   // One check: a refinement would also run on strings the pattern already rejected.
   .refine((c) => CURSOR.test(c) && BigInt(c.replace('r', '')) <= MAX_VERSION, 'must be a cursor returned by /sync/pull')
 
-export const SYNC_PULL_DEFAULT_LIMIT = 500
-export const SYNC_PULL_MAX_LIMIT = 1000
-
 export const syncPullQuerySchema = z.object({
   since: syncCursorSchema.default('0'),
   limit: z.coerce.number().int().min(1).max(SYNC_PULL_MAX_LIMIT).default(SYNC_PULL_DEFAULT_LIMIT)
@@ -116,6 +110,8 @@ const change = <E extends SyncEntity, T extends z.ZodType>(entity: E, data: T) =
     entity: z.literal(entity),
     id: idSchema,
     version: z.string(),
+    /** When the record (or its deletion) was last written: compare with local edits (last write wins). */
+    updatedAt: z.string(),
     /** A tombstone: the record was deleted, `data` is null. */
     deleted: z.boolean(),
     data: data.nullable()

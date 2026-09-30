@@ -5993,6 +5993,9 @@
                                       "version": {
                                         "type": "string"
                                       },
+                                      "updatedAt": {
+                                        "type": "string"
+                                      },
                                       "deleted": {
                                         "type": "boolean"
                                       },
@@ -6178,6 +6181,7 @@
                                       "entity",
                                       "id",
                                       "version",
+                                      "updatedAt",
                                       "deleted",
                                       "data"
                                     ],
@@ -6198,6 +6202,9 @@
                                         "maxLength": 200
                                       },
                                       "version": {
+                                        "type": "string"
+                                      },
+                                      "updatedAt": {
                                         "type": "string"
                                       },
                                       "deleted": {
@@ -6248,6 +6255,7 @@
                                       "entity",
                                       "id",
                                       "version",
+                                      "updatedAt",
                                       "deleted",
                                       "data"
                                     ],
@@ -6268,6 +6276,9 @@
                                         "maxLength": 200
                                       },
                                       "version": {
+                                        "type": "string"
+                                      },
+                                      "updatedAt": {
                                         "type": "string"
                                       },
                                       "deleted": {
@@ -6318,6 +6329,7 @@
                                       "entity",
                                       "id",
                                       "version",
+                                      "updatedAt",
                                       "deleted",
                                       "data"
                                     ],
@@ -6338,6 +6350,9 @@
                                         "maxLength": 200
                                       },
                                       "version": {
+                                        "type": "string"
+                                      },
+                                      "updatedAt": {
                                         "type": "string"
                                       },
                                       "deleted": {
@@ -6390,6 +6405,7 @@
                                       "entity",
                                       "id",
                                       "version",
+                                      "updatedAt",
                                       "deleted",
                                       "data"
                                     ],
@@ -6410,6 +6426,9 @@
                                         "maxLength": 200
                                       },
                                       "version": {
+                                        "type": "string"
+                                      },
+                                      "updatedAt": {
                                         "type": "string"
                                       },
                                       "deleted": {
@@ -6458,6 +6477,7 @@
                                       "entity",
                                       "id",
                                       "version",
+                                      "updatedAt",
                                       "deleted",
                                       "data"
                                     ],
@@ -6657,6 +6677,9 @@
                               "version": {
                                 "type": "string"
                               },
+                              "updatedAt": {
+                                "type": "string"
+                              },
                               "deleted": {
                                 "type": "boolean"
                               },
@@ -6842,6 +6865,7 @@
                               "entity",
                               "id",
                               "version",
+                              "updatedAt",
                               "deleted",
                               "data"
                             ],
@@ -6862,6 +6886,9 @@
                                 "maxLength": 200
                               },
                               "version": {
+                                "type": "string"
+                              },
+                              "updatedAt": {
                                 "type": "string"
                               },
                               "deleted": {
@@ -6912,6 +6939,7 @@
                               "entity",
                               "id",
                               "version",
+                              "updatedAt",
                               "deleted",
                               "data"
                             ],
@@ -6932,6 +6960,9 @@
                                 "maxLength": 200
                               },
                               "version": {
+                                "type": "string"
+                              },
+                              "updatedAt": {
                                 "type": "string"
                               },
                               "deleted": {
@@ -6982,6 +7013,7 @@
                               "entity",
                               "id",
                               "version",
+                              "updatedAt",
                               "deleted",
                               "data"
                             ],
@@ -7002,6 +7034,9 @@
                                 "maxLength": 200
                               },
                               "version": {
+                                "type": "string"
+                              },
+                              "updatedAt": {
                                 "type": "string"
                               },
                               "deleted": {
@@ -7054,6 +7089,7 @@
                               "entity",
                               "id",
                               "version",
+                              "updatedAt",
                               "deleted",
                               "data"
                             ],
@@ -7074,6 +7110,9 @@
                                 "maxLength": 200
                               },
                               "version": {
+                                "type": "string"
+                              },
+                              "updatedAt": {
                                 "type": "string"
                               },
                               "deleted": {
@@ -7122,6 +7161,7 @@
                               "entity",
                               "id",
                               "version",
+                              "updatedAt",
                               "deleted",
                               "data"
                             ],
