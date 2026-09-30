@@ -65,7 +65,7 @@ describe('security headers', () => {
     )
     expect(res.headers['x-content-type-options']).toBe('nosniff')
     expect(res.headers['strict-transport-security']).toContain('max-age=')
-    expect(res.headers['x-frame-options']).toBe('SAMEORIGIN')
+    expect(res.headers['x-frame-options']).toBe('DENY')
     expect(res.headers['referrer-policy']).toBe('no-referrer')
     expect(res.headers['cross-origin-resource-policy']).toBe('same-site')
     expect(res.headers['x-powered-by']).toBeUndefined()
@@ -132,6 +132,13 @@ describe('CORS', () => {
 
     const allowed = await app.inject({ method: 'POST', url: '/thing', headers: { origin: WEB }, payload: { a: 1 } })
     expect(allowed.statusCode).toBe(200)
+  })
+
+  it('counts refused cross-origin requests against the budget', async () => {
+    const { app } = await start({ rateLimits: tight({ write: { max: 1, windowMs: 60_000 } }) })
+    const post = () => app.inject({ method: 'POST', url: '/thing', headers: { origin: EVIL }, payload: {} })
+    expect((await post()).statusCode).toBe(403)
+    expect((await post()).statusCode).toBe(429)
   })
 
   it('leaves requests without an Origin (desktop, Android, servers) alone', async () => {
@@ -234,7 +241,7 @@ describe('body limits', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/auth/sign-in/email',
-      payload: { email: 'a@example.com', password: 'x'.repeat(20 * 1024) }
+      payload: { email: 'a@example.com', password: 'x'.repeat(65 * 1024) }
     })
     expect(res.statusCode).toBe(413)
   })

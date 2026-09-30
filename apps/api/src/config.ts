@@ -85,8 +85,10 @@ const envSchema = z
         // Loopback is exempt so the production image can still be run locally over plain http.
         ctx.addIssue({ code: 'custom', path: ['PUBLIC_URL'], message: 'must use https in production' })
       }
+      // No loopback exemption here (unlike PUBLIC_URL): trusting http://localhost in production would
+      // hand cookie sessions and Better Auth redirects to whatever runs on the user's machine.
       for (const origin of e.TRUSTED_ORIGINS) {
-        if (!origin.startsWith('https://') && !isLoopback(origin)) {
+        if (!origin.startsWith('https://')) {
           ctx.addIssue({
             code: 'custom',
             path: ['TRUSTED_ORIGINS'],

@@ -88,7 +88,8 @@ describe('loadConfig', () => {
       ])
     }
     expect(issuesOf({ ...production, TRUSTED_ORIGINS: 'http://app.ekagram.app,http://localhost:5173' })).toEqual([
-      'TRUSTED_ORIGINS: "http://app.ekagram.app" must use https in production'
+      'TRUSTED_ORIGINS: "http://app.ekagram.app" must use https in production',
+      'TRUSTED_ORIGINS: "http://localhost:5173" must use https in production'
     ])
   })
 

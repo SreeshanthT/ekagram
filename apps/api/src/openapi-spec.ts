@@ -94,10 +94,13 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
   'PATCH /settings': { operationId: 'updateSettings', summary: 'Change some settings', tag: 'settings', signedIn: true }
 }
 
+/** Where the interactive API reference is served. */
+const DOCS_PREFIX = '/docs'
+
 /** Adds each route's documentation and the shared error responses as routes are registered. */
 function documentRoutes(app: FastifyInstance) {
   app.addHook('onRoute', (route) => {
-    if (route.schema?.hide || route.url.startsWith('/docs')) return
+    if (route.schema?.hide || route.url === DOCS_PREFIX || route.url.startsWith(`${DOCS_PREFIX}/`)) return
     // Fastify adds a HEAD twin for every GET; keep it working but out of the spec.
     if (route.method === 'HEAD') {
       route.schema = { ...route.schema, hide: true }
@@ -185,6 +188,13 @@ export async function registerOpenApi(app: FastifyInstance, config: Pick<Config,
   })
 
   if (config.docsEnabled) {
-    await app.register(scalar, { routePrefix: '/docs' })
+    await app.register(async (docs) => {
+      // The reference page runs scripts and styles, so it keeps every security header but the CSP.
+      // (Set in config directly: helmet has already seen the route by the time this hook runs.)
+      docs.addHook('onRoute', (route) => {
+        route.config = { ...route.config, helmet: { contentSecurityPolicy: false } } as typeof route.config
+      })
+      await docs.register(scalar, { routePrefix: DOCS_PREFIX })
+    })
   }
 }

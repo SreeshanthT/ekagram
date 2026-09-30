@@ -110,9 +110,9 @@ Postgres through [Drizzle ORM](https://orm.drizzle.team); the schema is `src/db/
 `src/security.ts`, registered before every route:
 
 - **Rate limits** per client IP (IPv6 by /64), by budget: `auth` 60/min for `/auth/*` (in front of Better Auth's own stricter limits on sign-in, sign-up and emails, which are stored in Postgres), `read` 300/min for GET, `write` 120/min for everything else. A route picks another budget, or opts out, with `config: { rateLimitBudget }`; only `/healthz` opts out. Limits run before the auth guards, so a flood never costs session lookups. Over budget is `429 rate_limited` with `Retry-After`. Counters are in memory, per instance.
-- **CORS:** only the API's own origin and `TRUSTED_ORIGINS`, with credentials. Requests without an `Origin` (desktop, Android, servers) aren't affected. A state-changing request from any other origin is refused with `403` before it runs; CORS alone would only hide the response.
-- **Headers** (helmet): a CSP that allows nothing (the API serves JSON), `nosniff`, HSTS, no referrer, framing denied. `/docs` drops only the CSP.
-- **Body size:** 512 KiB by default, 16 KiB on `/auth/*`; oversized is `413 payload_too_large`. Routes that need more (uploads, sync) set their own `bodyLimit`.
+- **CORS:** only the API's own origin and `TRUSTED_ORIGINS` (exact http(s) origins; https only in production), with credentials. Requests without an `Origin` (Android, the desktop main process, servers) aren't affected. A state-changing request from any other origin, including `Origin: null` from a `file://` page such as the desktop renderer, is refused with `403` before it runs, since CORS alone would only hide the response. So desktop API calls belong in the main process. Custom-scheme origins (e.g. app deep links for OAuth) aren't supported yet. Preflights aren't rate limited: like `/healthz`, they touch nothing.
+- **Headers** (helmet): a CSP that allows nothing (the API serves JSON), `nosniff`, HSTS, no referrer, framing denied (CSP `frame-ancestors` and `X-Frame-Options: DENY`). `/docs` drops only the CSP.
+- **Body size:** 512 KiB by default, 64 KiB on `/auth/*`; oversized is `413 payload_too_large`. Routes that need more (uploads, sync) set their own `bodyLimit`.
 - **Authorization:** a test sweeps every registered route and expects `401` without a session, except an explicit public list in `src/security.test.ts`. See the checklist in [CONTRIBUTING](../../CONTRIBUTING.md#adding-an-api-route).
 
 ## Tests

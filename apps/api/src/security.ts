@@ -73,20 +73,19 @@ export async function registerSecurity(
         formAction: ["'none'"]
       }
     },
+    // frame-ancestors for browsers that predate CSP.
+    frameguard: { action: 'deny' },
     // Other sites' pages use the API through CORS, which this header does not affect.
     crossOriginResourcePolicy: { policy: 'same-site' }
   })
-  // The API reference page runs scripts and styles, so it keeps every header but the CSP (and is off
-  // in production unless DOCS_ENABLED is set).
-  app.addHook('onRoute', (route) => {
-    if (route.url.startsWith('/docs')) {
-      route.config = { ...route.config, helmet: { contentSecurityPolicy: false } } as typeof route.config
-    }
-  })
+
+  // (The /docs page relaxes only the CSP; see registerOpenApi.)
 
   const origins = allowedOrigins(config)
+  // Registered before the rate limiter so 429s carry CORS headers and the web app can read them and
+  // back off. Preflights are answered here and aren't counted: like /healthz they touch nothing.
   await app.register(cors, {
-    // Requests without an Origin (desktop, Android, curl, server-to-server) aren't CORS requests.
+    // Requests without an Origin (native apps, the desktop main process, servers) aren't CORS requests.
     origin: (origin, callback) => callback(null, origin === undefined || origins.has(origin)),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
@@ -102,36 +101,40 @@ export async function registerSecurity(
     maxAge: 600
   })
 
-  // CORS only stops a browser from reading the response; the request itself still runs. Reject
-  // state-changing requests from pages outside the allowlist outright (defence in depth on top of
-  // SameSite cookies and the JSON-only body parser).
-  app.addHook('onRequest', async (request) => {
-    const origin = request.headers.origin
-    if (origin !== undefined && !SAFE_METHODS.has(request.method) && !origins.has(origin)) {
-      throw new AppError(403, 'forbidden', 'Origin not allowed')
-    }
-  })
-
   await app.register(rateLimit, {
     // Applied by the hook below rather than per route, so it runs before route-level guards.
     global: false,
-    cache: 10_000,
     errorResponseBuilder: (_request, context) =>
       new AppError(429, 'rate_limited', `Too many requests, retry in ${context.after}`)
   })
+  // Each limiter keeps its own counters, so a key only needs to identify the client.
   const limiters = Object.fromEntries(
     Object.entries(limits).map(([budget, { max, windowMs }]) => [
       budget,
       app.rateLimit({
         max,
         timeWindow: windowMs,
-        keyGenerator: (request) => `${budget}:${normalizeIP(request.ip)}`
+        // Clients tracked per window before the oldest are forgotten (the library default is 5000).
+        cache: 20_000,
+        // request.ip is undefined once the socket has closed; count those together instead of failing.
+        keyGenerator: (request) => (request.ip ? normalizeIP(request.ip) : 'unknown')
       })
     ])
   ) as Record<RateLimitBudget, ReturnType<FastifyInstance['rateLimit']>>
 
-  app.addHook('onRequest', async function (request, reply) {
+  app.addHook('onRequest', async (request, reply) => {
     const budget = budgetFor(request)
-    if (budget !== false) await limiters[budget].call(this, request, reply)
+    // Typed as a hook bound to the instance (the implementation ignores `this`).
+    if (budget !== false) await limiters[budget].call(app, request, reply)
+  })
+
+  // CORS only stops a browser from reading the response; the request itself still runs. Reject
+  // state-changing requests from pages outside the allowlist outright (defence in depth on top of
+  // SameSite cookies and the JSON-only body parser). After the limiter, so these count too.
+  app.addHook('onRequest', async (request) => {
+    const origin = request.headers.origin
+    if (origin !== undefined && !SAFE_METHODS.has(request.method) && !origins.has(origin)) {
+      throw new AppError(403, 'forbidden', 'Origin not allowed')
+    }
   })
 }
