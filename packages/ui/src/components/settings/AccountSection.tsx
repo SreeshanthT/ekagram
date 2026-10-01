@@ -1,0 +1,192 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { AccountFailure, DeviceSyncStatus } from '@ekagram/contract'
+import { PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
+import { useAccountStore } from '../../state/accountStore'
+import { Button } from '../shared/Button'
+import { ConfirmDialog } from '../shared/ConfirmDialog'
+
+type Mode = 'signIn' | 'signUp'
+
+/** "Synced 5 minutes ago", "3 changes waiting", "Offline - changes sync when you're back", ... */
+function syncSummary(sync: DeviceSyncStatus, t: (key: string, options?: Record<string, unknown>) => string) {
+  if (sync.state === 'syncing') return t('account.status.syncing')
+  if (sync.state === 'offline') return t('account.status.offline', { count: sync.pending })
+  if (sync.state === 'error') return t('account.status.error', { error: sync.error ?? '' })
+  if (sync.state === 'unauthorized') return t('account.status.unauthorized')
+  if (sync.pending > 0) return t('account.status.pending', { count: sync.pending })
+  if (!sync.lastSyncedAt) return t('account.status.notYet')
+  const minutes = Math.round((Date.now() - Date.parse(sync.lastSyncedAt)) / 60_000)
+  return minutes < 1 ? t('account.status.justNow') : t('account.status.syncedAgo', { count: minutes })
+}
+
+/** Settings → Account: sign in to sync across devices, or keep everything on this computer. */
+export function AccountSection() {
+  const { t } = useTranslation()
+  const status = useAccountStore((s) => s.status)
+  const connect = useAccountStore((s) => s.connect)
+  const signIn = useAccountStore((s) => s.signIn)
+  const signUp = useAccountStore((s) => s.signUp)
+  const signOut = useAccountStore((s) => s.signOut)
+  const syncNow = useAccountStore((s) => s.syncNow)
+
+  const [mode, setMode] = useState<Mode>('signIn')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null)
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false)
+  const [, setTick] = useState(0)
+
+  useEffect(() => connect(), [connect])
+  // Keeps "Synced 3 minutes ago" current.
+  useEffect(() => {
+    const timer = setInterval(() => setTick((n) => n + 1), 30_000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const user = status.user
+  const sync = status.sync
+  // Signing in again after the session expired: start from the account's email.
+  const userEmail = user?.email
+  useEffect(() => {
+    if (userEmail) setEmail(userEmail)
+  }, [userEmail])
+  const needsSignIn = !user || sync?.state === 'unauthorized'
+
+  const failure = (reason: AccountFailure) => setMessage({ kind: 'error', text: t(`account.errors.${reason}`) })
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setBusy(true)
+    setMessage(null)
+    try {
+      if (mode === 'signUp') {
+        const result = await signUp({ name: name.trim(), email: email.trim(), password })
+        if (!result.ok) return failure(result.reason)
+        setMode('signIn')
+        setMessage({ kind: 'info', text: t('account.verificationSent', { email: email.trim() }) })
+      } else {
+        const result = await signIn({ email: email.trim(), password })
+        if (!result.ok) return failure(result.reason)
+        setPassword('')
+      }
+    } catch (err) {
+      console.error('Account request failed', err)
+      failure('unavailable')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="settings-section">
+      <h2>{t('account.title')}</h2>
+
+      {user && (
+        <>
+          <p className="settings-data-hint">{t('account.signedInAs', { email: user.email })}</p>
+          {sync && (
+            <p className={`account-sync-status account-sync-${sync.state}`} role="status">
+              {syncSummary(sync, t)}
+            </p>
+          )}
+          {!needsSignIn && (
+            <div className="settings-data-actions">
+              <Button variant="secondary" onClick={() => void syncNow()} disabled={sync?.state === 'syncing'}>
+                {t('account.syncNow')}
+              </Button>
+              <Button variant="ghost" onClick={() => setConfirmingSignOut(true)}>
+                {t('account.signOut')}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+
+      {needsSignIn && (
+        <form className="account-form" onSubmit={submit}>
+          {!user && <p className="settings-data-hint">{t('account.hint')}</p>}
+          {mode === 'signUp' && (
+            <label>
+              {t('account.name')}
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+                required
+                maxLength={100}
+              />
+            </label>
+          )}
+          <label>
+            {t('account.email')}
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              required
+            />
+          </label>
+          <label>
+            {t('account.password')}
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
+              minLength={mode === 'signUp' ? PASSWORD_MIN_LENGTH : 1}
+              required
+            />
+          </label>
+          {mode === 'signUp' && (
+            <p className="account-form-note">{t('account.passwordRule', { count: PASSWORD_MIN_LENGTH })}</p>
+          )}
+          <div className="settings-data-actions">
+            <Button variant="primary" type="submit" disabled={busy}>
+              {busy ? t('account.working') : mode === 'signUp' ? t('account.createAccount') : t('account.signIn')}
+            </Button>
+            {!user && (
+              <Button
+                variant="ghost"
+                type="button"
+                onClick={() => {
+                  setMode(mode === 'signIn' ? 'signUp' : 'signIn')
+                  setMessage(null)
+                }}
+              >
+                {mode === 'signIn' ? t('account.needAccount') : t('account.haveAccount')}
+              </Button>
+            )}
+            {user && (
+              <Button variant="ghost" type="button" onClick={() => setConfirmingSignOut(true)}>
+                {t('account.signOut')}
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
+
+      {message && (
+        <p className={message.kind === 'error' ? 'account-form-error' : 'settings-data-status'} role="alert">
+          {message.text}
+        </p>
+      )}
+
+      {confirmingSignOut && (
+        <ConfirmDialog
+          title={t('account.signOutConfirm.title')}
+          message={t('account.signOutConfirm.message')}
+          confirmLabel={t('account.signOut')}
+          onConfirm={() => {
+            setConfirmingSignOut(false)
+            void signOut()
+          }}
+          onCancel={() => setConfirmingSignOut(false)}
+        />
+      )}
+    </section>
+  )
+}

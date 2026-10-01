@@ -9,6 +9,8 @@ import { FakeNetwork, FakeServer } from '@ekagram/sync-client/testing'
 vi.mock('electron', () => ({
   app: { getPath: vi.fn() }
 }))
+// Keep the deliberate failures below out of the real app log.
+vi.mock('../logger', () => ({ log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }))
 
 import { app } from 'electron'
 import * as db from '../db'

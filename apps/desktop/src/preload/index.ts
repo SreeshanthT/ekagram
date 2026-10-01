@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
+  AccountResult,
+  AccountStatus,
   BackupResult,
   ExportFormat,
   ExportResult,
@@ -11,6 +13,9 @@ import type {
   SavedFilter,
   SessionCompleteEvent,
   Settings,
+  SignInInput,
+  SignUpInput,
+  SignUpResult,
   Task,
   TaskUpdate,
   TimerState
@@ -58,6 +63,26 @@ const api = {
   },
   dataExport: {
     run: (format: ExportFormat): Promise<ExportResult> => ipcRenderer.invoke('export:data', format)
+  },
+  account: {
+    getStatus: (): Promise<AccountStatus> => ipcRenderer.invoke('account:getStatus'),
+    signIn: (input: SignInInput): Promise<AccountResult> => ipcRenderer.invoke('account:signIn', input),
+    signUp: (input: SignUpInput): Promise<SignUpResult> => ipcRenderer.invoke('account:signUp', input),
+    signOut: (): Promise<void> => ipcRenderer.invoke('account:signOut'),
+    syncNow: (): Promise<void> => ipcRenderer.invoke('account:syncNow'),
+    onStatus: (callback: (status: AccountStatus) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, status: AccountStatus): void => callback(status)
+      ipcRenderer.on('account:status', listener)
+      return () => ipcRenderer.removeListener('account:status', listener)
+    }
+  },
+  data: {
+    /** Records changed outside this window (pulled from the server): reload what's shown. */
+    onChanged: (callback: () => void): (() => void) => {
+      const listener = (): void => callback()
+      ipcRenderer.on('data:changed', listener)
+      return () => ipcRenderer.removeListener('data:changed', listener)
+    }
   },
   onboarding: {
     getCompleted: (): Promise<boolean> => ipcRenderer.invoke('onboarding:getCompleted'),

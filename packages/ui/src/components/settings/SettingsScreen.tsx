@@ -8,6 +8,7 @@ import { platform } from '../../platform'
 import { Select } from '../shared/Select'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { Button } from '../shared/Button'
+import { AccountSection } from './AccountSection'
 import './settings.css'
 
 const AMBIENT_OPTION_KEYS: { value: Settings['ambientSound']; labelKey: string }[] = [
@@ -288,6 +289,8 @@ export function SettingsScreen() {
           />
         </label>
       </section>
+
+      {platform.capabilities.accounts && <AccountSection />}
 
       {platform.capabilities.fileBackup && (
         <section className="settings-section">

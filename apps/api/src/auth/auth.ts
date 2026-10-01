@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { admin, bearer } from 'better-auth/plugins'
@@ -9,8 +10,6 @@ import { actionEmail, type MailMessage, type Mailer } from '../mail/mailer'
 
 /** Mount point of the auth endpoints, e.g. POST /auth/sign-in/email. */
 export const AUTH_BASE_PATH = '/auth'
-
-export const PASSWORD_MIN_LENGTH = 10
 
 /** How long a session lasts; it's extended on use once a day (updateAge). */
 export const SESSION_EXPIRES_IN_SECONDS = 60 * 60 * 24 * 30
@@ -57,7 +56,7 @@ export function createAuth({ config, db, mailer, onMailError }: AuthOptions) {
       enabled: true,
       requireEmailVerification: true,
       minPasswordLength: PASSWORD_MIN_LENGTH,
-      maxPasswordLength: 128,
+      maxPasswordLength: PASSWORD_MAX_LENGTH,
       resetPasswordTokenExpiresIn: 60 * 60,
       // A reset usually means the password may be known to someone else: sign out everywhere.
       revokeSessionsOnPasswordReset: true,
