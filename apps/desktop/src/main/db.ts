@@ -16,6 +16,7 @@ import type {
   TaskUpdate
 } from '@ekagram/contract'
 import { DEFAULT_SETTINGS } from '@ekagram/contract'
+import { mutationRecordId } from '@ekagram/sync-client'
 import { log } from './logger'
 
 // Sync-ready storage (ADR 0004). Every synced row carries `updatedAt`, stamped on each write, and a
@@ -163,9 +164,19 @@ function getDbPath(): string {
   return join(app.getPath('userData'), 'data.sqlite')
 }
 
+let lastStamp = 0
+
+/** Now, as an ISO timestamp, strictly later than any this process handed out before: two writes in
+ *  the same millisecond must not tie, since sync keeps only a strictly newer edit (last write wins). */
 function nowIso(): string {
-  return new Date().toISOString()
+  lastStamp = Math.max(Date.now(), lastStamp + 1)
+  return new Date(lastStamp).toISOString()
 }
+
+/** SQL for an update's new updatedAt: the given now, but always after the row's current value. A record
+ *  pulled from a device whose clock runs ahead can carry a later time than this clock; an edit made
+ *  here must still be newer, or the server would discard it. */
+const STAMP = "MAX(?, strftime('%Y-%m-%dT%H:%M:%fZ', updatedAt, '+0.001 seconds'))"
 
 /** Runs fn inside BEGIN/COMMIT, rolling back if it throws, so a mid-operation crash can't leave partial
  *  writes. Nested calls join the outer transaction. */
@@ -190,7 +201,11 @@ export function getDatabase(): DatabaseSync {
 // --- remote mode: the outbox ------------------------------------------------------------------
 
 const SYNC_ENABLED_KEY = 'sync.enabled'
+/** Where the sync adapter keeps its pull position (sync/storage.ts). */
+export const SYNC_CURSOR_KEY = 'sync.cursor'
 
+/** Cached: checked on every write. */
+let syncEnabled = false
 let localChangeListener: (() => void) | null = null
 
 /** Called after every local write that queued a mutation (the sync engine pushes soon after). */
@@ -198,36 +213,105 @@ export function setLocalChangeListener(listener: (() => void) | null): void {
   localChangeListener = listener
 }
 
-export function isSyncEnabled(): boolean {
+function readSyncEnabled(): boolean {
   const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(SYNC_ENABLED_KEY) as { value: string } | undefined
   return row?.value === 'true'
 }
 
-/** Starts queueing local writes for sync (on sign-in). */
-export function enableSync(): void {
-  db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SYNC_ENABLED_KEY, 'true')
+export function isSyncEnabled(): boolean {
+  return syncEnabled
 }
 
-/** Back to local mode (on sign-out): stops queueing and forgets the sync position and pending pushes.
- *  The records themselves stay as they are. */
-export function disableSync(): void {
-  runInTransaction(() => {
-    db.prepare("DELETE FROM kv WHERE key IN (?, 'sync.cursor')").run(SYNC_ENABLED_KEY)
-    db.exec('DELETE FROM outbox')
-    db.exec('DELETE FROM sync_unconfirmed')
+/**
+ * Starts remote mode (on sign-in). Every record on this device is queued for upload, deletions as
+ * tombstones, so the account gets everything made in local mode. The server keeps whichever copy of
+ * each record is newer, so this merges with what the account already has. Until it's pushed, a
+ * queued record also wins locally over older pulled copies and survives a resync.
+ */
+export function enableSync(): void {
+  write(() => {
+    db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SYNC_ENABLED_KEY, 'true')
+    syncEnabled = true
+    queue(...everyRecord())
   })
 }
 
-/** The record a mutation writes: its id, or a setting's key. */
-function mutationRecordId(m: SyncMutation): string {
-  return m.op === 'delete' ? m.id : m.entity === 'setting' ? m.data.key : (m.data as { id: string }).id
+/** Back to local mode (on sign-out): stops queueing and forgets the sync position and pending pushes.
+ *  Every record stays as it is; signing in again uploads them all (see enableSync). */
+export function disableSync(): void {
+  runInTransaction(() => {
+    db.prepare('DELETE FROM kv WHERE key IN (?, ?)').run(SYNC_ENABLED_KEY, SYNC_CURSOR_KEY)
+    db.exec('DELETE FROM outbox')
+    db.exec('DELETE FROM sync_unconfirmed')
+  })
+  syncEnabled = false
+}
+
+/** A mutation for every record, live or deleted, as of now. */
+function everyRecord(): SyncMutation[] {
+  const mutations: SyncMutation[] = []
+  for (const row of db.prepare('SELECT * FROM tasks').all() as unknown as TaskRow[]) {
+    mutations.push(row.deletedAt ? deleteRecord('task', row.id, row.updatedAt) : upsertTask(rowToTask(row)))
+  }
+  const projects = db.prepare('SELECT * FROM projects').all() as unknown as (Project & { deletedAt: string | null })[]
+  for (const { deletedAt, ...p } of projects) {
+    mutations.push(
+      deletedAt
+        ? deleteRecord('project', p.id, p.updatedAt)
+        : { mutationId: randomUUID(), op: 'upsert', entity: 'project', data: p }
+    )
+  }
+  const sessions = db.prepare('SELECT * FROM sessions').all() as unknown as (FocusSession & {
+    deletedAt: string | null
+  })[]
+  for (const { deletedAt, ...s } of sessions) {
+    mutations.push(
+      deletedAt
+        ? deleteRecord('focusSession', s.id, s.updatedAt)
+        : { mutationId: randomUUID(), op: 'upsert', entity: 'focusSession', data: s }
+    )
+  }
+  const filters = db.prepare('SELECT id, name, tags, updatedAt, deletedAt FROM saved_filters').all() as {
+    id: string
+    name: string
+    tags: string
+    updatedAt: string
+    deletedAt: string | null
+  }[]
+  for (const f of filters) {
+    mutations.push(
+      f.deletedAt
+        ? deleteRecord('savedFilter', f.id, f.updatedAt)
+        : {
+            mutationId: randomUUID(),
+            op: 'upsert',
+            entity: 'savedFilter',
+            data: { id: f.id, name: f.name, tags: JSON.parse(f.tags), updatedAt: f.updatedAt }
+          }
+    )
+  }
+  const known = new Set<string>(SETTING_KEYS)
+  for (const r of db.prepare('SELECT key, value, updatedAt FROM settings').all() as {
+    key: string
+    value: string
+    updatedAt: string
+  }[]) {
+    if (!known.has(r.key)) continue
+    mutations.push({
+      mutationId: randomUUID(),
+      op: 'upsert',
+      entity: 'setting',
+      data: { key: r.key, value: JSON.parse(r.value), updatedAt: r.updatedAt }
+    } as SyncMutation)
+  }
+  return mutations
 }
 
 let queuedThisWrite = false
 
 /** Queues mutations for sync when remote mode is on. Call inside the write's transaction. */
 function queue(...mutations: SyncMutation[]): void {
-  if (mutations.length === 0 || !isSyncEnabled()) return
+  if (mutations.length === 0 || !syncEnabled) return
   const insert = db.prepare('INSERT INTO outbox (mutationId, entity, recordId, mutation) VALUES (?, ?, ?, ?)')
   for (const m of mutations) insert.run(m.mutationId, m.entity, mutationRecordId(m), JSON.stringify(m))
   queuedThisWrite = true
@@ -239,7 +323,12 @@ function write<T>(fn: () => T): T {
   const result = runInTransaction(fn)
   if (queuedThisWrite) {
     queuedThisWrite = false
-    localChangeListener?.()
+    // The write is committed: a failing listener must not make it look like it failed (and be retried).
+    try {
+      localChangeListener?.()
+    } catch (err) {
+      log.error('Sync change listener failed', err)
+    }
   }
   return result
 }
@@ -458,9 +547,11 @@ export async function initDb(): Promise<void> {
   const isNewDb = !existsSync(dbPath)
 
   undoableTaskIds.clear()
+  lastStamp = 0
   db = new DatabaseSync(dbPath)
   db.exec(SCHEMA)
   runMigrations(isNewDb)
+  syncEnabled = readSyncEnabled()
   purgeExpiredTombstones()
 
   if (isNewDb) migrateFromLegacyJson()
@@ -538,7 +629,7 @@ export async function completeRecurringTask(
   if (!getTaskRow(id)) return null
 
   return write(() => {
-    db.prepare('UPDATE tasks SET completed = 1, completedAt = ?, updatedAt = ? WHERE id = ?').run(
+    db.prepare(`UPDATE tasks SET completed = 1, completedAt = ?, updatedAt = ${STAMP} WHERE id = ?`).run(
       completedAt,
       nowIso(),
       id
@@ -585,7 +676,7 @@ export async function updateTask(id: string, updates: TaskUpdate): Promise<Task 
 
   return write(() => {
     if (sets.length > 0) {
-      sets.push('updatedAt = ?')
+      sets.push(`updatedAt = ${STAMP}`)
       values.push(nowIso(), id)
       db.prepare(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`).run(...(values as (string | number | null)[]))
     }
@@ -600,12 +691,14 @@ export async function updateTask(id: string, updates: TaskUpdate): Promise<Task 
 export async function softDeleteTask(id: string): Promise<void> {
   const now = nowIso()
   write(() => {
-    const { changes } = db
-      .prepare('UPDATE tasks SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL')
-      .run(now, now, id)
-    if (changes > 0) {
+    const deleted = db
+      .prepare(
+        `UPDATE tasks SET deletedAt = ?, updatedAt = ${STAMP} WHERE id = ? AND deletedAt IS NULL RETURNING updatedAt`
+      )
+      .get(now, now, id) as { updatedAt: string } | undefined
+    if (deleted) {
       undoableTaskIds.add(id)
-      queue(deleteRecord('task', id, now))
+      queue(deleteRecord('task', id, deleted.updatedAt))
     }
   })
 }
@@ -615,7 +708,7 @@ export async function softDeleteTask(id: string): Promise<void> {
 export async function restoreTask(id: string): Promise<Task | null> {
   if (!undoableTaskIds.delete(id)) return null
   return write(() => {
-    db.prepare('UPDATE tasks SET deletedAt = NULL, updatedAt = ? WHERE id = ?').run(nowIso(), id)
+    db.prepare(`UPDATE tasks SET deletedAt = NULL, updatedAt = ${STAMP} WHERE id = ?`).run(nowIso(), id)
     const row = getTaskRow(id)
     if (!row) return null
     const task = rowToTask(row)
@@ -631,17 +724,19 @@ export async function deleteTask(id: string): Promise<void> {
   undoableTaskIds.delete(id)
   const now = nowIso()
   write(() => {
-    const { changes } = db
-      .prepare('UPDATE tasks SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL')
-      .run(now, now, id)
-    if (changes > 0) queue(deleteRecord('task', id, now))
+    const deleted = db
+      .prepare(
+        `UPDATE tasks SET deletedAt = ?, updatedAt = ${STAMP} WHERE id = ? AND deletedAt IS NULL RETURNING updatedAt`
+      )
+      .get(now, now, id) as { updatedAt: string } | undefined
+    if (deleted) queue(deleteRecord('task', id, deleted.updatedAt))
   })
 }
 
 export async function incrementCompletedPomodoro(id: string): Promise<Task | null> {
   return write(() => {
     db.prepare(
-      'UPDATE tasks SET completedPomodoros = completedPomodoros + 1, updatedAt = ? WHERE id = ? AND deletedAt IS NULL'
+      `UPDATE tasks SET completedPomodoros = completedPomodoros + 1, updatedAt = ${STAMP} WHERE id = ? AND deletedAt IS NULL`
     ).run(nowIso(), id)
     const row = getTaskRow(id)
     if (!row) return null
@@ -659,17 +754,22 @@ const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as SettingKey[]
  *  is kept as an explicit row so the change syncs. */
 function writeChangedSettings(input: Partial<Settings>, now: string): void {
   const stored = readStoredSettings()
-  const upsert = db.prepare('INSERT OR REPLACE INTO settings (key, value, updatedAt) VALUES (?, ?, ?)')
+  const upsert = db.prepare(
+    `INSERT INTO settings (key, value, updatedAt) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+       updatedAt = MAX(excluded.updatedAt, strftime('%Y-%m-%dT%H:%M:%fZ', settings.updatedAt, '+0.001 seconds'))
+     RETURNING updatedAt`
+  )
   for (const key of SETTING_KEYS) {
     if (input[key] === undefined) continue
     const current = key in stored ? stored[key] : DEFAULT_SETTINGS[key]
     if (JSON.stringify(input[key]) === JSON.stringify(current)) continue
-    upsert.run(key, JSON.stringify(input[key]), now)
+    const { updatedAt } = upsert.get(key, JSON.stringify(input[key]), now) as { updatedAt: string }
     queue({
       mutationId: randomUUID(),
       op: 'upsert',
       entity: 'setting',
-      data: { key, value: input[key], updatedAt: now }
+      data: { key, value: input[key], updatedAt }
     } as SyncMutation)
   }
 }
@@ -738,16 +838,17 @@ export async function createProject(input: NewProject): Promise<Project> {
 export async function deleteProject(id: string): Promise<void> {
   const now = nowIso()
   write(() => {
-    const { changes } = db
-      .prepare('UPDATE projects SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL')
-      .run(now, now, id)
-    if (changes > 0) queue(deleteRecord('project', id, now))
+    const deleted = db
+      .prepare(
+        `UPDATE projects SET deletedAt = ?, updatedAt = ${STAMP} WHERE id = ? AND deletedAt IS NULL RETURNING updatedAt`
+      )
+      .get(now, now, id) as { updatedAt: string } | undefined
+    if (deleted) queue(deleteRecord('project', id, deleted.updatedAt))
     const unlinked = db
-      .prepare('SELECT * FROM tasks WHERE projectId = ? AND deletedAt IS NULL')
-      .all(id) as unknown as TaskRow[]
-    db.prepare('UPDATE tasks SET projectId = NULL, updatedAt = ? WHERE projectId = ?').run(now, id)
+      .prepare(`UPDATE tasks SET projectId = NULL, updatedAt = ${STAMP} WHERE projectId = ? RETURNING *`)
+      .all(now, id) as unknown as TaskRow[]
     // Only live tasks are pushed: an upsert of a deleted one would bring it back.
-    queue(...unlinked.map((row) => upsertTask({ ...rowToTask(row), projectId: null, updatedAt: now })))
+    queue(...unlinked.filter((row) => !row.deletedAt).map((row) => upsertTask(rowToTask(row))))
   })
 }
 
@@ -777,10 +878,12 @@ export async function createSavedFilter(input: NewSavedFilter): Promise<SavedFil
 export async function deleteSavedFilter(id: string): Promise<void> {
   const now = nowIso()
   write(() => {
-    const { changes } = db
-      .prepare('UPDATE saved_filters SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL')
-      .run(now, now, id)
-    if (changes > 0) queue(deleteRecord('savedFilter', id, now))
+    const deleted = db
+      .prepare(
+        `UPDATE saved_filters SET deletedAt = ?, updatedAt = ${STAMP} WHERE id = ? AND deletedAt IS NULL RETURNING updatedAt`
+      )
+      .get(now, now, id) as { updatedAt: string } | undefined
+    if (deleted) queue(deleteRecord('savedFilter', id, deleted.updatedAt))
   })
 }
 
