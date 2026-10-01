@@ -35,3 +35,7 @@ export const SYNC_PUSH_MAX_BYTES = 4 * 1024 * 1024
 
 export const SYNC_PULL_DEFAULT_LIMIT = 500
 export const SYNC_PULL_MAX_LIMIT = 1000
+
+/** Password length rules for accounts, enforced by the API and checked early by sign-up forms. */
+export const PASSWORD_MIN_LENGTH = 10
+export const PASSWORD_MAX_LENGTH = 128

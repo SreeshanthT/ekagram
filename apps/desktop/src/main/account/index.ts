@@ -1,0 +1,69 @@
+import { net, powerMonitor } from 'electron'
+import { createApiClient } from '@ekagram/api-client'
+import { createHttpTransport, type OnlineMonitor } from '@ekagram/sync-client'
+import { disableSync, enableSync, isSyncEnabled, setLocalChangeListener } from '../db'
+import { log } from '../logger'
+import { createSqliteSyncStorage } from '../sync/storage'
+import { broadcast } from '../windowManager'
+import { AccountService } from './accountService'
+import { createAuthApi } from './authApi'
+import { clearSession, loadSession, saveSession } from './tokenStore'
+
+/**
+ * Where the Ekagram API is. Local development by default (`npm run stack:up`); set EKAGRAM_API_URL
+ * to point elsewhere. TODO(#109): the production URL once the API is deployed.
+ */
+export const API_URL = (process.env.EKAGRAM_API_URL ?? 'http://localhost:3000').replace(/\/+$/, '')
+
+/** Electron's view of connectivity, polled (it has no change event) and re-checked on wake. */
+function electronOnlineMonitor(): OnlineMonitor {
+  return {
+    isOnline: () => net.isOnline(),
+    subscribe(listener) {
+      let last = net.isOnline()
+      const check = () => {
+        const now = net.isOnline()
+        if (now !== last) listener((last = now))
+      }
+      const timer = setInterval(check, 10_000)
+      const onResume = () => {
+        last = net.isOnline()
+        listener(last)
+      }
+      powerMonitor.on('resume', onResume)
+      return () => {
+        clearInterval(timer)
+        powerMonitor.off('resume', onResume)
+      }
+    }
+  }
+}
+
+let service: AccountService | null = null
+
+/** The app's account service, created on first use (after the database is open). */
+export function accountService(): AccountService {
+  service ??= new AccountService({
+    auth: createAuthApi(API_URL),
+    session: { load: loadSession, save: saveSession, clear: clearSession },
+    db: { isSyncEnabled, enableSync, disableSync, setLocalChangeListener },
+    // Records pulled from the server: every window reloads what it shows.
+    storage: createSqliteSyncStorage(() => broadcast('data:changed', null)),
+    transport: (token) =>
+      createHttpTransport(
+        createApiClient({
+          baseUrl: API_URL,
+          fetch: (request: Request) => {
+            const current = token()
+            if (current) request.headers.set('authorization', `Bearer ${current}`)
+            return fetch(request)
+          }
+        })
+      ),
+    online: electronOnlineMonitor(),
+    onStatus: (status) => broadcast('account:status', status),
+    onDropped: ({ mutation, reason }) =>
+      log.warn(`Sync dropped a ${mutation.entity} change the server won't take (${reason})`)
+  })
+  return service
+}

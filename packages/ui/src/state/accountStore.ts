@@ -1,0 +1,36 @@
+import { create } from 'zustand'
+import type { AccountResult, AccountStatus, SignInInput, SignUpInput, SignUpResult } from '@ekagram/contract'
+import { platform } from '../platform'
+
+interface AccountStore {
+  status: AccountStatus
+  loaded: boolean
+  /** Loads the current status and follows changes; returns the unsubscribe function. */
+  connect: () => () => void
+  signIn: (input: SignInInput) => Promise<AccountResult>
+  signUp: (input: SignUpInput) => Promise<SignUpResult>
+  signOut: () => Promise<void>
+  syncNow: () => Promise<void>
+}
+
+const SIGNED_OUT: AccountStatus = { user: null, sync: null }
+
+/** The account and sync status, owned by the platform (the desktop main process). */
+export const useAccountStore = create<AccountStore>((set) => ({
+  status: SIGNED_OUT,
+  loaded: false,
+
+  connect: () => {
+    const unsubscribe = platform.account.onStatus((status) => set({ status, loaded: true }))
+    platform.account
+      .getStatus()
+      .then((status) => set({ status, loaded: true }))
+      .catch((err) => console.error('Failed to load account status', err))
+    return unsubscribe
+  },
+
+  signIn: (input) => platform.account.signIn(input),
+  signUp: (input) => platform.account.signUp(input),
+  signOut: () => platform.account.signOut(),
+  syncNow: () => platform.account.syncNow()
+}))

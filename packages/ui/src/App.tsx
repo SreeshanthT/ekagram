@@ -10,6 +10,12 @@ import { OnboardingWalkthrough } from './components/onboarding/OnboardingWalkthr
 import { BarChartIcon, ChecklistIcon, SettingsIcon } from './components/shared/icons'
 import { useTimerSounds } from './hooks/useTimerSounds'
 import { useOnboardingStore } from './state/onboardingStore'
+import { useTaskStore } from './state/taskStore'
+import { useProjectStore } from './state/projectStore'
+import { useSessionStore } from './state/sessionStore'
+import { useFilterStore } from './state/filterStore'
+import { useSettingsStore } from './state/settingsStore'
+import { platform } from './platform'
 
 type Screen = 'timer' | 'todo' | 'stats' | 'settings'
 
@@ -35,6 +41,19 @@ export function App() {
   useEffect(() => {
     if (!onboardingLoaded) loadOnboarding()
   }, [onboardingLoaded, loadOnboarding])
+
+  // Records pulled from the server (or changed by another window): reload everything shown.
+  useEffect(
+    () =>
+      platform.data.onChanged(() => {
+        void useTaskStore.getState().load()
+        void useProjectStore.getState().load()
+        void useSessionStore.getState().load()
+        void useFilterStore.getState().load()
+        void useSettingsStore.getState().load()
+      }),
+    []
+  )
 
   const showingFullTimer = screen === 'timer' && !timerMinimized
   const showRail = !showingFullTimer

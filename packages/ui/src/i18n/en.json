@@ -210,6 +210,50 @@
       "midnight": "Midnight"
     }
   },
+  "account": {
+    "title": "Account & sync",
+    "hint": "Sign in to sync your tasks, sessions and settings across your devices. Without an account, everything stays on this computer.",
+    "signedInAs": "Signed in as {{email}}",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "passwordRule_one": "At least {{count}} character.",
+    "passwordRule_other": "At least {{count}} characters.",
+    "signIn": "Sign in",
+    "createAccount": "Create account",
+    "needAccount": "Create an account",
+    "haveAccount": "I have an account",
+    "working": "Working…",
+    "syncNow": "Sync now",
+    "signOut": "Sign out",
+    "verificationSent": "We sent a confirmation link to {{email}}. Open it, then sign in here.",
+    "status": {
+      "syncing": "Syncing…",
+      "justNow": "Synced just now",
+      "syncedAgo_one": "Synced {{count}} minute ago",
+      "syncedAgo_other": "Synced {{count}} minutes ago",
+      "notYet": "Not synced yet",
+      "pending_one": "{{count}} change waiting to sync",
+      "pending_other": "{{count}} changes waiting to sync",
+      "offline_one": "Offline. {{count}} change will sync when you're back online.",
+      "offline_other": "Offline. {{count}} changes will sync when you're back online.",
+      "error": "Couldn't sync: {{error}}. Retrying automatically.",
+      "unauthorized": "Your session expired. Sign in again to keep syncing."
+    },
+    "errors": {
+      "invalid_credentials": "That email and password don't match.",
+      "email_not_verified": "Confirm your email first: open the link we sent you, then sign in.",
+      "email_taken": "An account with that email already exists. Sign in instead.",
+      "invalid_input": "Check the details you entered.",
+      "offline": "Can't reach the Ekagram server. Check your connection and try again.",
+      "rate_limited": "Too many attempts. Wait a minute and try again.",
+      "unavailable": "Something went wrong on our side. Try again in a moment."
+    },
+    "signOutConfirm": {
+      "title": "Sign out?",
+      "message": "This computer goes back to local-only mode. Everything stays here; changes made from now on won't sync until you sign in again."
+    }
+  },
   "stats": {
     "title": "Statistics",
     "currentStreak": "Current Streak",

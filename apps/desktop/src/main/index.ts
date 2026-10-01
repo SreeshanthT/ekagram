@@ -14,6 +14,8 @@ import { registerFilterHandlers } from './ipc/filterHandlers'
 import { registerBackupHandlers } from './ipc/backupHandlers'
 import { registerExportHandlers } from './ipc/exportHandlers'
 import { registerOnboardingHandlers } from './ipc/onboardingHandlers'
+import { registerAccountHandlers } from './ipc/accountHandlers'
+import { accountService } from './account'
 import { createTray } from './tray'
 import { registerGlobalShortcuts, unregisterGlobalShortcuts } from './globalShortcuts'
 import { initAutoUpdater } from './autoUpdate'
@@ -45,8 +47,11 @@ app.whenReady().then(async () => {
     registerBackupHandlers()
     registerExportHandlers()
     registerOnboardingHandlers()
+    registerAccountHandlers()
 
     createMainWindow()
+    // After the window exists, so its first status broadcast has somewhere to go.
+    accountService().init()
     createTray()
     registerGlobalShortcuts()
     initAutoUpdater()
@@ -67,4 +72,5 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', () => {
   unregisterGlobalShortcuts()
+  accountService().shutdown()
 })

@@ -1,4 +1,6 @@
 import type {
+  AccountResult,
+  AccountStatus,
   BackupResult,
   ExportFormat,
   ExportResult,
@@ -10,6 +12,9 @@ import type {
   SavedFilter,
   SessionCompleteEvent,
   Settings,
+  SignInInput,
+  SignUpInput,
+  SignUpResult,
   Task,
   TaskUpdate,
   TimerState
@@ -28,6 +33,8 @@ export interface PlatformCapabilities {
   fileBackup: boolean
   /** Exporting tasks and focus history as CSV/JSON (`dataExport.*`). */
   dataExport: boolean
+  /** Signing in to an Ekagram account and syncing (`account.*`); otherwise local-only. */
+  accounts: boolean
 }
 
 /**
@@ -77,6 +84,18 @@ export interface PlatformApi {
   }
   dataExport: {
     run(format: ExportFormat): Promise<ExportResult>
+  }
+  account: {
+    getStatus(): Promise<AccountStatus>
+    signIn(input: SignInInput): Promise<AccountResult>
+    signUp(input: SignUpInput): Promise<SignUpResult>
+    signOut(): Promise<void>
+    syncNow(): Promise<void>
+    onStatus(callback: (status: AccountStatus) => void): () => void
+  }
+  data: {
+    /** Records changed outside this window (e.g. pulled from the server): reload what's shown. */
+    onChanged(callback: () => void): () => void
   }
   onboarding: {
     getCompleted(): Promise<boolean>
