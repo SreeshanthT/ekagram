@@ -11,12 +11,14 @@ type Mode = 'signIn' | 'signUp'
 /** "Synced 5 minutes ago", "3 changes waiting", "Offline - changes sync when you're back", ... */
 function syncSummary(sync: DeviceSyncStatus, t: (key: string, options?: Record<string, unknown>) => string) {
   if (sync.state === 'syncing') return t('account.status.syncing')
-  if (sync.state === 'offline') return t('account.status.offline', { count: sync.pending })
+  if (sync.state === 'offline') {
+    return sync.pending > 0 ? t('account.status.offline', { count: sync.pending }) : t('account.status.offlineIdle')
+  }
   if (sync.state === 'error') return t('account.status.error', { error: sync.error ?? '' })
   if (sync.state === 'unauthorized') return t('account.status.unauthorized')
   if (sync.pending > 0) return t('account.status.pending', { count: sync.pending })
   if (!sync.lastSyncedAt) return t('account.status.notYet')
-  const minutes = Math.round((Date.now() - Date.parse(sync.lastSyncedAt)) / 60_000)
+  const minutes = Math.floor((Date.now() - Date.parse(sync.lastSyncedAt)) / 60_000)
   return minutes < 1 ? t('account.status.justNow') : t('account.status.syncedAgo', { count: minutes })
 }
 
