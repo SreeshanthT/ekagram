@@ -1,7 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
-  AccountResult,
   AccountStatus,
+  CompleteSignInResult,
+  FirstSyncChoice,
   BackupResult,
   ExportFormat,
   ExportResult,
@@ -14,6 +15,7 @@ import type {
   SessionCompleteEvent,
   Settings,
   SignInInput,
+  SignInResult,
   SignUpInput,
   SignUpResult,
   Task,
@@ -66,7 +68,10 @@ const api = {
   },
   account: {
     getStatus: (): Promise<AccountStatus> => ipcRenderer.invoke('account:getStatus'),
-    signIn: (input: SignInInput): Promise<AccountResult> => ipcRenderer.invoke('account:signIn', input),
+    signIn: (input: SignInInput): Promise<SignInResult> => ipcRenderer.invoke('account:signIn', input),
+    completeSignIn: (choice: FirstSyncChoice): Promise<CompleteSignInResult> =>
+      ipcRenderer.invoke('account:completeSignIn', choice),
+    cancelSignIn: (): Promise<void> => ipcRenderer.invoke('account:cancelSignIn'),
     signUp: (input: SignUpInput): Promise<SignUpResult> => ipcRenderer.invoke('account:signUp', input),
     signOut: (): Promise<void> => ipcRenderer.invoke('account:signOut'),
     syncNow: (): Promise<void> => ipcRenderer.invoke('account:syncNow'),

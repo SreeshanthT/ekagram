@@ -1,5 +1,13 @@
 import { create } from 'zustand'
-import type { AccountResult, AccountStatus, SignInInput, SignUpInput, SignUpResult } from '@ekagram/contract'
+import type {
+  AccountStatus,
+  CompleteSignInResult,
+  FirstSyncChoice,
+  SignInInput,
+  SignInResult,
+  SignUpInput,
+  SignUpResult
+} from '@ekagram/contract'
 import { platform } from '../platform'
 
 interface AccountStore {
@@ -7,7 +15,9 @@ interface AccountStore {
   loaded: boolean
   /** Loads the current status and follows changes; returns the unsubscribe function. */
   connect: () => () => void
-  signIn: (input: SignInInput) => Promise<AccountResult>
+  signIn: (input: SignInInput) => Promise<SignInResult>
+  completeSignIn: (choice: FirstSyncChoice) => Promise<CompleteSignInResult>
+  cancelSignIn: () => Promise<void>
   signUp: (input: SignUpInput) => Promise<SignUpResult>
   signOut: () => Promise<void>
   syncNow: () => Promise<void>
@@ -30,6 +40,8 @@ export const useAccountStore = create<AccountStore>((set) => ({
   },
 
   signIn: (input) => platform.account.signIn(input),
+  completeSignIn: (choice) => platform.account.completeSignIn(choice),
+  cancelSignIn: () => platform.account.cancelSignIn(),
   signUp: (input) => platform.account.signUp(input),
   signOut: () => platform.account.signOut(),
   syncNow: () => platform.account.syncNow()

@@ -13,6 +13,8 @@ export interface DeviceSyncStatus {
   pending: number
   lastSyncedAt: string | null
   error: string | null
+  /** The first upload after signing in, while it runs: how much there was and how much is left. */
+  upload: { total: number; remaining: number } | null
 }
 
 export interface AccountStatus {
@@ -27,14 +29,34 @@ export type AccountFailure =
   | 'invalid_credentials'
   | 'email_not_verified'
   | 'email_taken'
-  /** This device holds another account's synced data (it must not be mixed into this one). */
-  | 'other_account'
   | 'invalid_input'
   | 'offline'
   | 'rate_limited'
   | 'unavailable'
 
 export type AccountResult = { ok: true } | { ok: false; reason: AccountFailure }
+
+/**
+ * Signing in found data on this computer that needs a decision before syncing starts:
+ * - `existing_data`: records made before ever signing in. Merge them into the account, or replace them
+ *   with the account's data.
+ * - `other_account`: records that belong to a different account. They can only be replaced (merging
+ *   would mix two people's data).
+ * Either way, this computer's data is backed up first.
+ */
+export interface SignInChoice {
+  kind: 'existing_data' | 'other_account'
+  /** Tasks, projects, focus sessions and saved filters on this computer. */
+  localRecords: number
+}
+
+export type SignInResult = AccountResult | { ok: 'choose'; choice: SignInChoice }
+
+export const firstSyncChoiceSchema = z.enum(['merge', 'replace'])
+export type FirstSyncChoice = z.infer<typeof firstSyncChoiceSchema>
+
+/** `backupPath`: where this computer's data was saved before the choice was applied (null if it had none). */
+export type CompleteSignInResult = { ok: true; backupPath: string | null } | { ok: false; reason: AccountFailure }
 
 /** Signing up sends a verification email; the user signs in after confirming it. */
 export type SignUpResult = { ok: true; verificationSent: true } | { ok: false; reason: AccountFailure }

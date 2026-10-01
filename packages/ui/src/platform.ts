@@ -1,6 +1,7 @@
 import type {
-  AccountResult,
   AccountStatus,
+  CompleteSignInResult,
+  FirstSyncChoice,
   BackupResult,
   ExportFormat,
   ExportResult,
@@ -13,6 +14,7 @@ import type {
   SessionCompleteEvent,
   Settings,
   SignInInput,
+  SignInResult,
   SignUpInput,
   SignUpResult,
   Task,
@@ -87,7 +89,10 @@ export interface PlatformApi {
   }
   account: {
     getStatus(): Promise<AccountStatus>
-    signIn(input: SignInInput): Promise<AccountResult>
+    /** May ask what to do with this device's data first (`ok: 'choose'`): answer with completeSignIn. */
+    signIn(input: SignInInput): Promise<SignInResult>
+    completeSignIn(choice: FirstSyncChoice): Promise<CompleteSignInResult>
+    cancelSignIn(): Promise<void>
     signUp(input: SignUpInput): Promise<SignUpResult>
     signOut(): Promise<void>
     syncNow(): Promise<void>

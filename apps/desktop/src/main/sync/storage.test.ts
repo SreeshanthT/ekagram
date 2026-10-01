@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import type { SyncChange, SyncMutation, Task } from '@ekagram/contract'
+import { DEFAULT_SETTINGS, type SyncChange, type SyncMutation, type Task } from '@ekagram/contract'
 import { MemoryStorage, SyncEngine, mutationRecordId } from '@ekagram/sync-client'
 import { FakeNetwork, FakeServer } from '@ekagram/sync-client/testing'
 
@@ -372,4 +372,73 @@ describe('syncing through the engine', () => {
     expect(db.getSettings().workDurationMin).toBe(45)
     expect(await outbox()).toEqual([])
   })
+})
+
+describe('first sign-in helpers', () => {
+  it('counts what a user would lose, and resets everything but device-local state', async () => {
+    await db.createTask({ title: 'One', dueDate: '2026-01-01' })
+    const gone = await db.createTask({ title: 'Deleted', dueDate: '2026-01-01' })
+    await db.deleteTask(gone.id)
+    await db.createProject({ name: 'P', color: '#4f46e5' })
+    await db.saveSettings({ ...db.getSettings(), workDurationMin: 50 })
+    await db.setOnboardingCompleted()
+    expect(db.countLocalRecords()).toBe(2)
+
+    db.enableSync('alice')
+    db.resetLocalData()
+    expect(db.countLocalRecords()).toBe(0)
+    expect(db.getSettings()).toEqual(DEFAULT_SETTINGS)
+    expect(db.isSyncEnabled()).toBe(false)
+    expect(db.getSyncAccountId()).toBeNull()
+    expect(await outbox()).toEqual([])
+    expect(db.getOnboardingCompleted()).toBe(true)
+  })
+})
+
+describe('migrating a large local database', () => {
+  it('uploads 10,000 tasks exactly once, through a lost response and an app restart', async () => {
+    // Setup in one transaction: 10,000 separate commits would measure the disk, not the migration.
+    db.runInTransaction(() => {
+      for (let i = 0; i < 10_000; i++) void db.createTask({ title: `Task ${i}`, dueDate: '2026-01-01' })
+    })
+    expect(db.countLocalRecords()).toBe(10_000)
+    const started = Date.now()
+    db.enableSync('alice')
+    const queueing = Date.now() - started
+    expect(await storage().outboxSize()).toBe(10_000)
+
+    const server = new FakeServer()
+    const network = new FakeNetwork(server)
+    // The third batch reaches the server but its answer is lost; then the app "quits".
+    const first = new SyncEngine({ storage: storage(), transport: network })
+    let pushes = 0
+    const realPush = network.push.bind(network)
+    network.push = async (mutations) => {
+      pushes++
+      if (pushes === 3) {
+        await realPush(mutations)
+        return { ok: false, kind: 'network' }
+      }
+      return realPush(mutations)
+    }
+    await first.syncNow()
+    first.stop()
+    expect(await storage().outboxSize()).toBe(9_000) // two batches acknowledged, the third not
+
+    // Restart: a new engine over the same database picks up the outbox where it was.
+    const second = new SyncEngine({ storage: storage(), transport: network })
+    await second.syncNow()
+    const migration = Date.now() - started
+    console.log(`10k migration: queued in ${queueing} ms, uploaded and pulled back in ${migration} ms`)
+
+    expect(await storage().outboxSize()).toBe(0)
+    const uploaded = server.applied.filter((m) => m.entity === 'task')
+    expect(uploaded).toHaveLength(10_000)
+    expect(new Set(uploaded.map(mutationRecordId)).size).toBe(10_000)
+    expect(server.live('task').size).toBe(10_000)
+    expect(db.getTasks()).toHaveLength(10_000)
+    expect(second.getStatus().state).toBe('idle')
+    expect(queueing).toBeLessThan(10_000)
+    expect(migration).toBeLessThan(60_000)
+  }, 120_000)
 })

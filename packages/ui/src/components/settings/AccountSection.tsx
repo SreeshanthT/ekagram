@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AccountFailure, DeviceSyncStatus } from '@ekagram/contract'
+import type { AccountFailure, DeviceSyncStatus, FirstSyncChoice, SignInChoice } from '@ekagram/contract'
 import { PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
 import { useAccountStore } from '../../state/accountStore'
 import { Button } from '../shared/Button'
@@ -10,6 +10,12 @@ type Mode = 'signIn' | 'signUp'
 
 /** "Synced 5 minutes ago", "3 changes waiting", "Offline - changes sync when you're back", ... */
 function syncSummary(sync: DeviceSyncStatus, t: (key: string, options?: Record<string, unknown>) => string) {
+  if (sync.upload && sync.state !== 'offline' && sync.state !== 'unauthorized') {
+    return t('account.status.uploading', {
+      done: (sync.upload.total - sync.upload.remaining).toLocaleString(),
+      total: sync.upload.total.toLocaleString()
+    })
+  }
   if (sync.state === 'syncing') return t('account.status.syncing')
   if (sync.state === 'offline') {
     return sync.pending > 0 ? t('account.status.offline', { count: sync.pending }) : t('account.status.offlineIdle')
@@ -31,6 +37,8 @@ export function AccountSection() {
   const signUp = useAccountStore((s) => s.signUp)
   const signOut = useAccountStore((s) => s.signOut)
   const syncNow = useAccountStore((s) => s.syncNow)
+  const completeSignIn = useAccountStore((s) => s.completeSignIn)
+  const cancelSignIn = useAccountStore((s) => s.cancelSignIn)
 
   const [mode, setMode] = useState<Mode>('signIn')
   const [name, setName] = useState('')
@@ -39,6 +47,8 @@ export function AccountSection() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null)
   const [confirmingSignOut, setConfirmingSignOut] = useState(false)
+  /** Signed in on the server; waiting for what to do with this computer's data. */
+  const [choice, setChoice] = useState<SignInChoice | null>(null)
   const [, setTick] = useState(0)
 
   useEffect(() => connect(), [connect])
@@ -71,8 +81,9 @@ export function AccountSection() {
         setMessage({ kind: 'info', text: t('account.verificationSent', { email: email.trim() }) })
       } else {
         const result = await signIn({ email: email.trim(), password })
-        if (!result.ok) return failure(result.reason)
         setPassword('')
+        if (result.ok === 'choose') return setChoice(result.choice)
+        if (!result.ok) return failure(result.reason)
       }
     } catch (err) {
       console.error('Account request failed', err)
@@ -80,6 +91,28 @@ export function AccountSection() {
     } finally {
       setBusy(false)
     }
+  }
+
+  const choose = async (picked: FirstSyncChoice) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      const result = await completeSignIn(picked)
+      if (!result.ok) return failure(result.reason)
+      setChoice(null)
+      if (result.backupPath)
+        setMessage({ kind: 'info', text: t('account.choice.backedUp', { path: result.backupPath }) })
+    } catch (err) {
+      console.error('Completing sign-in failed', err)
+      failure('unavailable')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const cancelChoice = () => {
+    setChoice(null)
+    void cancelSignIn()
   }
 
   return (
@@ -94,6 +127,14 @@ export function AccountSection() {
               {syncSummary(sync, t)}
             </p>
           )}
+          {sync?.upload && (
+            <progress
+              className="account-upload-progress"
+              max={sync.upload.total}
+              value={sync.upload.total - sync.upload.remaining}
+              aria-label={t('account.status.uploadLabel')}
+            />
+          )}
           {!needsSignIn && (
             <div className="settings-data-actions">
               <Button variant="secondary" onClick={() => void syncNow()} disabled={sync?.state === 'syncing'}>
@@ -107,7 +148,36 @@ export function AccountSection() {
         </>
       )}
 
-      {needsSignIn && (
+      {choice && (
+        <div className="account-choice" role="group" aria-labelledby="account-choice-title">
+          <h3 id="account-choice-title">{t(`account.choice.${choice.kind}.title`)}</h3>
+          <p className="settings-data-hint">
+            {t(`account.choice.${choice.kind}.message`, { count: choice.localRecords })}
+          </p>
+          <div className="settings-data-actions">
+            {choice.kind === 'existing_data' ? (
+              <>
+                <Button variant="primary" onClick={() => void choose('merge')} disabled={busy}>
+                  {t('account.choice.merge')}
+                </Button>
+                <Button variant="secondary" onClick={() => void choose('replace')} disabled={busy}>
+                  {t('account.choice.replace')}
+                </Button>
+              </>
+            ) : (
+              <Button variant="primary" onClick={() => void choose('replace')} disabled={busy}>
+                {t('account.choice.startFresh')}
+              </Button>
+            )}
+            <Button variant="ghost" onClick={cancelChoice} disabled={busy}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+          <p className="account-form-note">{t('account.choice.backupNote')}</p>
+        </div>
+      )}
+
+      {needsSignIn && !choice && (
         <form className="account-form" onSubmit={submit}>
           {!user && <p className="settings-data-hint">{t('account.hint')}</p>}
           {mode === 'signUp' && (

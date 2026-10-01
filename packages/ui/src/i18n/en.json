@@ -239,13 +239,14 @@
       "offline_one": "Offline. {{count}} change will sync when you're back online.",
       "offline_other": "Offline. {{count}} changes will sync when you're back online.",
       "error": "Couldn't sync: {{error}}. Retrying automatically.",
-      "unauthorized": "Your session expired. Sign in again to keep syncing."
+      "unauthorized": "Your session expired. Sign in again to keep syncing.",
+      "uploading": "Uploading this computer's data… {{done}} of {{total}}",
+      "uploadLabel": "Upload progress"
     },
     "errors": {
       "invalid_credentials": "That email and password don't match.",
       "email_not_verified": "Confirm your email first: open the link we sent you, then sign in.",
       "email_taken": "An account with that email already exists. Sign in instead.",
-      "other_account": "This computer has data from a different Ekagram account. Sign in with that account to keep syncing it.",
       "invalid_input": "Check the details you entered.",
       "offline": "Can't reach the Ekagram server. Check your connection and try again.",
       "rate_limited": "Too many attempts. Wait a minute and try again.",
@@ -254,6 +255,23 @@
     "signOutConfirm": {
       "title": "Sign out?",
       "message": "This computer goes back to local-only mode. Everything stays here; changes made from now on won't sync until you sign in again."
+    },
+    "choice": {
+      "existing_data": {
+        "title": "This computer already has data",
+        "message_one": "There is {{count}} task, project, session or filter here from before you signed in. What should happen to it?",
+        "message_other": "There are {{count}} tasks, projects, sessions and filters here from before you signed in. What should happen to them?"
+      },
+      "other_account": {
+        "title": "This computer has another account's data",
+        "message_one": "The {{count}} item here belongs to a different Ekagram account, so it can't be merged into this one. Start fresh to use this account on this computer.",
+        "message_other": "The {{count}} items here belong to a different Ekagram account, so they can't be merged into this one. Start fresh to use this account on this computer."
+      },
+      "merge": "Merge into my account",
+      "replace": "Replace with my account's data",
+      "startFresh": "Start fresh with this account",
+      "backupNote": "Either way, a backup of this computer's data is saved first. You can restore it from Settings → Data.",
+      "backedUp": "Signed in. This computer's previous data was backed up to {{path}}"
     }
   },
   "stats": {

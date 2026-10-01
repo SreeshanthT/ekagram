@@ -43,6 +43,14 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
       storage.outbox = []
       storage.cursor = '0'
     }),
+    countLocalRecords: () => [...storage.records.values()].filter((r) => !r.deleted && r.entity !== 'setting').length,
+    resetLocalData: vi.fn(() => {
+      storage.records.clear()
+      storage.outbox = []
+      storage.cursor = '0'
+      syncEnabled = false
+      owner = null
+    }),
     setLocalChangeListener: (listener: (() => void) | null) => {
       changeListener = listener
     }
@@ -59,6 +67,7 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
       }
     },
     db,
+    backup: vi.fn(() => '/backups/before-sync.sqlite'),
     storage,
     transport: (token) => ({
       push: (m) => {
@@ -124,17 +133,18 @@ describe('AccountService', () => {
     expect(db.enableSync).not.toHaveBeenCalled()
   })
 
-  it('signs in, switches the database to sync mode and syncs', async () => {
+  it('signs in on an empty computer without asking anything, and syncs', async () => {
     const t = setup()
     t.service.init()
-    t.storage.write(task('t1', 'Made before signing in'))
+    t.server.writeDirect(task('t1', 'Already in the account'))
 
     expect(await t.service.signIn({ email: alice.email, password: 'pw' })).toEqual({ ok: true })
     await t.service.syncNow()
 
     expect(t.db.enableSync).toHaveBeenCalledOnce()
+    expect(t.deps.backup).not.toHaveBeenCalled()
     expect(t.stored()).toEqual({ token: 'alice-token-1', user: alice })
-    expect([...t.server.live('task').keys()]).toEqual(['t1'])
+    expect([...t.storage.live('task').keys()]).toEqual(['t1'])
     expect(t.tokensSeen.every((tok) => tok === 'alice-token-1')).toBe(true)
     expect(t.statuses.at(-1)).toMatchObject({ user: alice, sync: { state: 'idle', pending: 0 } })
     t.service.shutdown()
@@ -192,22 +202,101 @@ describe('AccountService', () => {
     t.service.shutdown()
   })
 
-  it("refuses another account while this device holds the first one's data, signed in or not", async () => {
-    const t = setup()
-    t.service.init()
-    await t.service.signIn({ email: alice.email, password: 'pw' })
-    expect(await t.service.signIn({ email: bob.email, password: 'pw' })).toEqual({ ok: false, reason: 'other_account' })
-    expect(t.auth.signOut).toHaveBeenCalledWith('bob-token') // the session just created is ended
-    expect(t.stored()?.user).toEqual(alice)
+  describe('first sign-in with data on this computer', () => {
+    it('asks first, and cancelling ends the waiting session without touching anything', async () => {
+      const t = setup()
+      t.service.init()
+      t.storage.write(task('mine', 'Made before signing in'))
+      expect(await t.service.signIn({ email: alice.email, password: 'pw' })).toEqual({
+        ok: 'choose',
+        choice: { kind: 'existing_data', localRecords: 1 }
+      })
+      expect(t.db.enableSync).not.toHaveBeenCalled()
+      expect(t.statuses.at(-1)).toEqual({ user: null, sync: null })
 
-    await t.service.signOut()
-    expect(await t.service.signIn({ email: bob.email, password: 'pw' })).toEqual({ ok: false, reason: 'other_account' })
-    expect(t.db.enableSync).toHaveBeenCalledOnce()
-    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null })
+      t.service.cancelSignIn()
+      expect(t.auth.signOut).toHaveBeenCalledWith('alice-token-1')
+      expect(await t.service.completeSignIn('merge')).toEqual({ ok: false, reason: 'invalid_input' })
+      expect(t.deps.backup).not.toHaveBeenCalled()
+    })
 
-    // The account the data belongs to can always come back.
-    expect(await t.service.signIn({ email: alice.email, password: 'pw' })).toEqual({ ok: true })
-    t.service.shutdown()
+    it('merges: backs up, then uploads this computer’s records into the account', async () => {
+      const t = setup()
+      t.service.init()
+      t.server.writeDirect(task('theirs', 'Already in the account'))
+      t.storage.write(task('mine', 'Made before signing in'))
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+
+      expect(await t.service.completeSignIn('merge')).toEqual({ ok: true, backupPath: '/backups/before-sync.sqlite' })
+      await t.service.syncNow()
+      expect(t.deps.backup).toHaveBeenCalledOnce()
+      expect([...t.server.live('task').keys()].sort()).toEqual(['mine', 'theirs'])
+      expect([...t.storage.live('task').keys()].sort()).toEqual(['mine', 'theirs'])
+      t.service.shutdown()
+    })
+
+    it("replaces: backs up, then takes the account's data instead", async () => {
+      const t = setup()
+      t.service.init()
+      t.server.writeDirect(task('theirs', 'Already in the account'))
+      t.storage.write(task('mine', 'Made before signing in'))
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+
+      await t.service.completeSignIn('replace')
+      await t.service.syncNow()
+      expect(t.deps.backup).toHaveBeenCalledOnce()
+      expect(t.db.resetLocalData).toHaveBeenCalledOnce()
+      expect([...t.server.live('task').keys()]).toEqual(['theirs'])
+      expect([...t.storage.live('task').keys()]).toEqual(['theirs'])
+      t.service.shutdown()
+    })
+
+    it("only lets another account start fresh, never merge, and ends the first account's session", async () => {
+      const t = setup()
+      t.service.init()
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      t.storage.write(task('alices', 'Alice’s task'))
+      await t.service.syncNow()
+
+      const result = await t.service.signIn({ email: bob.email, password: 'pw' })
+      expect(result).toEqual({ ok: 'choose', choice: { kind: 'other_account', localRecords: 1 } })
+      expect(t.stored()?.user).toEqual(alice) // nothing changes until the choice
+      expect(await t.service.completeSignIn('merge')).toEqual({ ok: false, reason: 'invalid_input' })
+
+      await t.service.signIn({ email: bob.email, password: 'pw' })
+      await t.service.completeSignIn('replace')
+      expect(t.auth.signOut).toHaveBeenCalledWith('alice-token-1')
+      expect(t.db.resetLocalData).toHaveBeenCalledOnce()
+      expect(t.stored()?.user).toEqual(bob)
+      // Nothing of Alice's is queued for Bob's account. (This fake server keeps one dataset for
+      // everyone, so the pull that follows isn't meaningful here; per-account isolation is the API's.)
+      expect(t.storage.outbox).toEqual([])
+      expect(t.storage.records.size).toBe(0)
+      t.service.shutdown()
+    })
+
+    it('starts fresh silently when the other account left no records behind', async () => {
+      const t = setup({ owner: alice.id })
+      t.service.init()
+      expect(await t.service.signIn({ email: bob.email, password: 'pw' })).toEqual({ ok: true })
+      expect(t.db.resetLocalData).toHaveBeenCalledOnce()
+      expect(t.deps.backup).not.toHaveBeenCalled()
+      t.service.shutdown()
+    })
+
+    it('shows upload progress for the first upload, then stops showing it', async () => {
+      const t = setup()
+      t.service.init()
+      for (let i = 0; i < 3; i++) t.storage.write(task(`t${i}`, `Local ${i}`))
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      await t.service.completeSignIn('merge')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(t.statuses.some((s) => s.sync?.upload?.total === 3)).toBe(true)
+      await t.service.syncNow()
+      expect(t.statuses.at(-1)?.sync?.upload).toBeNull()
+      expect(t.service.getStatus().sync?.upload).toBeNull()
+      t.service.shutdown()
+    })
   })
 
   it("drops a stored session that doesn't match the account owning the data", () => {
