@@ -1,7 +1,18 @@
-import { net, powerMonitor } from 'electron'
+import { app, net, powerMonitor } from 'electron'
+import { mkdirSync } from 'fs'
+import { join } from 'path'
 import { createApiClient } from '@ekagram/api-client'
 import { createHttpTransport, type OnlineMonitor } from '@ekagram/sync-client'
-import { disableSync, enableSync, getSyncAccountId, isSyncEnabled, setLocalChangeListener } from '../db'
+import {
+  backupDatabaseTo,
+  countLocalRecords,
+  disableSync,
+  enableSync,
+  getSyncAccountId,
+  isSyncEnabled,
+  resetLocalData,
+  setLocalChangeListener
+} from '../db'
 import { log } from '../logger'
 import { createSqliteSyncStorage } from '../sync/storage'
 import { broadcast } from '../windowManager'
@@ -52,6 +63,16 @@ function coalesced(fn: () => void, ms = 300): () => void {
   }
 }
 
+/** A snapshot of the database taken before first syncing, in userData/backups (restorable from
+ *  Settings → Data like any backup). */
+function backupBeforeSync(): string {
+  const dir = join(app.getPath('userData'), 'backups')
+  mkdirSync(dir, { recursive: true })
+  const path = join(dir, `before-sync-${new Date().toISOString().replace(/[:.]/g, '-')}.sqlite`)
+  backupDatabaseTo(path)
+  return path
+}
+
 let service: AccountService | null = null
 
 /** The app's account service, created on first use (after the database is open). */
@@ -59,7 +80,16 @@ export function accountService(): AccountService {
   service ??= new AccountService({
     auth: createAuthApi(API_URL),
     session: { load: loadSession, save: saveSession, clear: clearSession },
-    db: { isSyncEnabled, enableSync, disableSync, getSyncAccountId, setLocalChangeListener },
+    db: {
+      isSyncEnabled,
+      enableSync,
+      disableSync,
+      getSyncAccountId,
+      countLocalRecords,
+      resetLocalData,
+      setLocalChangeListener
+    },
+    backup: backupBeforeSync,
     // Records pulled from the server: every window reloads what it shows.
     storage: createSqliteSyncStorage(coalesced(() => broadcast('data:changed', null))),
     transport: (token) =>

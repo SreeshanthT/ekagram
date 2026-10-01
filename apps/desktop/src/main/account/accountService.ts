@@ -1,4 +1,13 @@
-import type { AccountResult, AccountStatus, SignInInput, SignUpInput, SignUpResult } from '@ekagram/contract'
+import type {
+  AccountStatus,
+  CompleteSignInResult,
+  FirstSyncChoice,
+  SignInChoice,
+  SignInInput,
+  SignInResult,
+  SignUpInput,
+  SignUpResult
+} from '@ekagram/contract'
 import {
   SyncEngine,
   type DroppedMutation,
@@ -15,9 +24,12 @@ import type { StoredSession } from './tokenStore'
 // every local record for upload, and starts the sync engine. Signing out pushes what it can, ends
 // the session, and returns to local mode with every record kept.
 //
-// Those kept records belong to the account that synced them, so this device only signs in to that
-// account again; another account would get them uploaded into it. (Starting fresh, or deciding
-// what to do with them, is #121.) Records made before the first sign-in belong to no one yet.
+// First sign-in (#121): if this computer already has records, the user decides before anything
+// syncs. Records made before ever signing in can be merged into the account (uploaded; the newest
+// edit of each record wins) or replaced by the account's data. Records that belong to a different
+// account can only be replaced: merging would mix two people's data. Either way this computer's
+// data is backed up first. The upload itself is the outbox: persistent, pushed in batches, and
+// idempotent by mutation id, so an interrupted upload resumes without duplicates.
 
 export interface AccountDeps {
   auth: AuthApi
@@ -33,8 +45,14 @@ export interface AccountDeps {
     disableSync(): void
     /** The account this device's data belongs to, or null if it never synced. */
     getSyncAccountId(): string | null
+    /** Tasks, projects, sessions and filters on this device. */
+    countLocalRecords(): number
+    /** Empties this device's data and sync state (after a backup). */
+    resetLocalData(): void
     setLocalChangeListener(listener: (() => void) | null): void
   }
+  /** Saves a copy of this device's data and returns where. */
+  backup(): string
   storage: SyncStorage
   /** Builds the transport; requests read their token through `token()` on every call. */
   transport(token: () => string | null): SyncTransport
@@ -75,6 +93,10 @@ export class AccountService {
   private syncStatus: SyncStatus | null = null
   /** Bumped whenever an engine stops: anything an older engine still does is ignored. */
   private generation = 0
+  /** Signed in on the server, waiting for the user's choice about this computer's data. */
+  private pending: { session: StoredSession; choice: SignInChoice } | null = null
+  /** Size of the first upload after signing in, while it runs. */
+  private uploadTotal: number | null = null
 
   constructor(private readonly deps: AccountDeps) {}
 
@@ -99,43 +121,70 @@ export class AccountService {
   getStatus(): AccountStatus {
     if (!this.session) return { user: null, sync: null }
     const s = this.syncStatus
+    if (s && this.uploadTotal !== null && s.pending === 0 && s.state === 'idle') this.uploadTotal = null
+    const upload =
+      this.uploadTotal !== null && s
+        ? { total: this.uploadTotal, remaining: Math.min(s.pending, this.uploadTotal) }
+        : null
     return {
       user: this.session.user,
       sync: s
-        ? { state: s.state, pending: s.pending, lastSyncedAt: s.lastSyncedAt, error: s.error }
-        : { state: 'stopped', pending: 0, lastSyncedAt: null, error: null }
+        ? { state: s.state, pending: s.pending, lastSyncedAt: s.lastSyncedAt, error: s.error, upload }
+        : { state: 'stopped', pending: 0, lastSyncedAt: null, error: null, upload }
     }
   }
 
-  async signIn(input: SignInInput): Promise<AccountResult> {
+  async signIn(input: SignInInput): Promise<SignInResult> {
     const result = await this.deps.auth.signIn(input)
     if (!result.ok) return result
+    this.cancelPending()
 
-    const { token, user } = result.value
-    const owner = this.session?.user.id ?? this.deps.db.getSyncAccountId()
-    if (owner && owner !== user.id) {
-      // This device holds another account's data: don't mix it into this one.
-      void this.deps.auth.signOut(token)
-      return { ok: false, reason: 'other_account' }
-    }
-
-    const session = { token, user }
-    try {
-      this.deps.session.save(session)
-    } catch (err) {
-      this.deps.onSessionNotSaved?.(err)
-    }
-    const resuming = this.session !== null && this.engine !== null
-    this.session = session
-    if (resuming) {
+    const session = result.value
+    if (this.session?.user.id === session.user.id && this.engine) {
       // Signed in again after the session expired: carry on where sync stopped, with the new token.
-      void this.engine!.syncNow()
-    } else {
-      this.deps.db.enableSync(user.id)
-      this.startEngine()
+      this.adopt(session)
+      void this.engine.syncNow()
+      this.emit()
+      return { ok: true }
     }
-    this.emit()
+
+    const owner = this.session?.user.id ?? this.deps.db.getSyncAccountId()
+    const localRecords = this.deps.db.countLocalRecords()
+    const choice: SignInChoice | null =
+      owner && owner !== session.user.id
+        ? { kind: 'other_account', localRecords }
+        : !owner && localRecords > 0
+          ? { kind: 'existing_data', localRecords }
+          : null
+    if (choice && localRecords > 0) {
+      this.pending = { session, choice }
+      return { ok: 'choose', choice }
+    }
+    // Nothing that needs asking: a returning account (edits made while signed out are uploaded), an
+    // empty computer, or another account's leftovers with no records left in them.
+    if (choice) this.leaveCurrentAccount()
+    if (owner && owner !== session.user.id) this.deps.db.resetLocalData()
+    this.start(session)
     return { ok: true }
+  }
+
+  /** Applies the user's choice for this computer's data, then starts syncing. */
+  async completeSignIn(choice: FirstSyncChoice): Promise<CompleteSignInResult> {
+    const pending = this.pending
+    if (!pending) return { ok: false, reason: 'invalid_input' }
+    if (pending.choice.kind === 'other_account' && choice === 'merge') return { ok: false, reason: 'invalid_input' }
+    this.pending = null
+
+    const backupPath = this.deps.backup()
+    this.leaveCurrentAccount()
+    if (choice === 'replace') this.deps.db.resetLocalData()
+    this.start(pending.session)
+    return { ok: true, backupPath }
+  }
+
+  /** The user backed out of the choice: end the session that was waiting for it. */
+  cancelSignIn(): void {
+    this.cancelPending()
   }
 
   async signUp(input: SignUpInput): Promise<SignUpResult> {
@@ -174,6 +223,47 @@ export class AccountService {
   /** Stops syncing (app quitting); the session and sync mode stay for the next launch. */
   shutdown(): void {
     this.stopEngine()
+  }
+
+  private cancelPending() {
+    if (this.pending) void this.deps.auth.signOut(this.pending.session.token)
+    this.pending = null
+  }
+
+  /** Before switching to another account's session: stop syncing and end the current session. */
+  private leaveCurrentAccount() {
+    if (!this.session) return
+    this.stopEngine()
+    void this.deps.auth.signOut(this.session.token)
+    this.deps.db.disableSync()
+    this.deps.session.clear()
+    this.session = null
+  }
+
+  private adopt(session: StoredSession) {
+    try {
+      this.deps.session.save(session)
+    } catch (err) {
+      this.deps.onSessionNotSaved?.(err)
+    }
+    this.session = session
+  }
+
+  /** Signs in for real: sync mode on (queueing this computer's records for upload), engine started. */
+  private start(session: StoredSession) {
+    this.adopt(session)
+    this.deps.db.enableSync(session.user.id)
+    this.uploadTotal = null
+    this.startEngine()
+    // The first status from the engine carries the outbox size: that's the upload to show progress for.
+    const generation = this.generation
+    void this.deps.storage.outboxSize().then((total) => {
+      if (generation === this.generation && total > 0) {
+        this.uploadTotal = total
+        this.emit()
+      }
+    })
+    this.emit()
   }
 
   private startEngine() {

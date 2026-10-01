@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import { signInInputSchema, signUpInputSchema } from '@ekagram/contract'
+import { firstSyncChoiceSchema, signInInputSchema, signUpInputSchema } from '@ekagram/contract'
 import { accountService } from '../account'
 
 // Account and sync controls for Settings → Account. Credentials are validated here like any other
@@ -17,6 +17,12 @@ export function registerAccountHandlers(): void {
     if (!parsed.success) return { ok: false, reason: 'invalid_input' }
     return accountService().signUp(parsed.data)
   })
+  ipcMain.handle('account:completeSignIn', (_event, choice: unknown) => {
+    const parsed = firstSyncChoiceSchema.safeParse(choice)
+    if (!parsed.success) return { ok: false, reason: 'invalid_input' }
+    return accountService().completeSignIn(parsed.data)
+  })
+  ipcMain.handle('account:cancelSignIn', () => accountService().cancelSignIn())
   ipcMain.handle('account:signOut', () => accountService().signOut())
   ipcMain.handle('account:syncNow', () => accountService().syncNow())
 }

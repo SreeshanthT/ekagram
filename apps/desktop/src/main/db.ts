@@ -256,6 +256,31 @@ export function disableSync(): void {
   syncEnabled = false
 }
 
+/** Live tasks, projects, focus sessions and saved filters on this device (what a user would lose). */
+export function countLocalRecords(): number {
+  const tables = ['tasks', 'projects', 'sessions', 'saved_filters']
+  return tables.reduce(
+    (sum, table) =>
+      sum + (db.prepare(`SELECT count(*) AS n FROM ${table} WHERE deletedAt IS NULL`).get() as { n: number }).n,
+    0
+  )
+}
+
+/**
+ * Empties this device's data, settings and sync state, for starting over with an account's data
+ * (take a backup first). Device-local state in kv, such as onboarding, is kept.
+ */
+export function resetLocalData(): void {
+  runInTransaction(() => {
+    for (const table of ['tasks', 'projects', 'sessions', 'saved_filters', 'settings', 'outbox', 'sync_unconfirmed']) {
+      db.exec(`DELETE FROM ${table}`)
+    }
+    db.prepare("DELETE FROM kv WHERE key LIKE 'sync.%'").run()
+  })
+  undoableTaskIds.clear()
+  syncEnabled = false
+}
+
 /** A mutation for every record, live or deleted, as of now. */
 function everyRecord(): SyncMutation[] {
   const mutations: SyncMutation[] = []
