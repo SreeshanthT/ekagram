@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import type { SyncChange, SyncMutation, Task } from '@ekagram/contract'
-import { MemoryStorage, SyncEngine } from '@ekagram/sync-client'
+import { MemoryStorage, SyncEngine, mutationRecordId } from '@ekagram/sync-client'
 import { FakeNetwork, FakeServer } from '@ekagram/sync-client/testing'
 
 vi.mock('electron', () => ({
@@ -36,11 +36,9 @@ afterEach(() => {
 
 const storage = () => createSqliteSyncStorage(() => remoteChanges++)
 const outbox = async () => (await storage().peekOutbox(1000)) as SyncMutation[]
-const summary = (ms: SyncMutation[]) =>
-  ms.map(
-    (m) =>
-      `${m.op} ${m.entity} ${m.op === 'delete' ? m.id : m.entity === 'setting' ? m.data.key : (m.data as { id: string }).id}`
-  )
+const summary = (ms: SyncMutation[]) => ms.map((m) => `${m.op} ${m.entity} ${mutationRecordId(m)}`)
+/** Acknowledges everything queued so far, as a successful push would. */
+const drainOutbox = async () => storage().removeFromOutbox((await outbox()).map((m) => m.mutationId))
 
 describe('queueing local writes', () => {
   it('queues nothing in local mode', async () => {
@@ -112,6 +110,7 @@ describe('queueing local writes', () => {
     const gone = await db.createTask({ title: 'Gone', dueDate: '2026-01-01', projectId: project.id })
     await db.deleteTask(gone.id)
     db.enableSync()
+    await drainOutbox() // the initial upload of everything (tested separately)
     await db.deleteProject(project.id)
     const queued = await outbox()
     expect(summary(queued)).toEqual([`delete project ${project.id}`, `upsert task ${live.id}`])
@@ -157,6 +156,101 @@ const change = (data: Task, version = '1'): SyncChange => ({
   updatedAt: data.updatedAt,
   deleted: false,
   data
+})
+
+describe('signing in and out', () => {
+  it('uploads everything made in local mode when sync is switched on, deletions included', async () => {
+    const task = await db.createTask({ title: 'Made offline', dueDate: '2026-01-01' })
+    const gone = await db.createTask({ title: 'Deleted offline', dueDate: '2026-01-01' })
+    await db.deleteTask(gone.id)
+    const project = await db.createProject({ name: 'Thesis', color: '#4f46e5' })
+    const session = await db.addFocusSession({
+      taskId: task.id,
+      startedAt: '2026-01-01T09:00:00.000Z',
+      durationSeconds: 60
+    })
+    const filter = await db.createSavedFilter({ name: 'Writing', tags: ['writing'] })
+    await db.saveSettings({ ...db.getSettings(), workDurationMin: 50 })
+    const notified = vi.fn()
+    db.setLocalChangeListener(notified)
+
+    db.enableSync()
+
+    expect(summary(await outbox()).sort()).toEqual(
+      [
+        `upsert task ${task.id}`,
+        `delete task ${gone.id}`,
+        `upsert project ${project.id}`,
+        `upsert focusSession ${session.id}`,
+        `upsert savedFilter ${filter.id}`,
+        'upsert setting workDurationMin'
+      ].sort()
+    )
+    expect(notified).toHaveBeenCalledOnce()
+  })
+
+  it('keeps edits made while signed out when signing in again, even against older server copies', async () => {
+    db.enableSync()
+    const task = await db.createTask({ title: 'Synced', dueDate: '2026-01-01' })
+    await drainOutbox()
+    db.disableSync()
+    await db.updateTask(task.id, { title: 'Edited while signed out' })
+
+    db.enableSync()
+    // The full pull after signing in brings the server's older copy.
+    await storage().applyChanges(
+      [change({ ...db.getTasks()[0], title: 'Synced', updatedAt: '2026-01-01T00:00:00.000Z' })],
+      '9'
+    )
+    expect(db.getTasks()[0].title).toBe('Edited while signed out')
+    expect(summary(await outbox())).toContain(`upsert task ${task.id}`)
+  })
+
+  it('ignores an engine that is still finishing after sign-out', async () => {
+    db.enableSync()
+    const s = storage()
+    db.disableSync()
+    await s.applyChanges([change(remoteTask('late', '2026-01-02T00:00:00.000Z'))], '77')
+    await s.beginReset()
+    expect(db.getTasks()).toEqual([])
+    expect(await s.getCursor()).toBe('0')
+  })
+
+  it("doesn't fail a committed write when the change listener throws", async () => {
+    db.enableSync()
+    db.setLocalChangeListener(() => {
+      throw new Error('engine not ready')
+    })
+    const task = await db.createTask({ title: 'Saved anyway', dueDate: '2026-01-01' })
+    expect(db.getTasks().map((t) => t.id)).toEqual([task.id])
+  })
+})
+
+describe('edit timestamps', () => {
+  it('never gives two writes to a record the same time', async () => {
+    db.enableSync()
+    const task = await db.createTask({ title: 'Fast', dueDate: '2026-01-01' })
+    const a = await db.updateTask(task.id, { completed: true })
+    const b = await db.incrementCompletedPomodoro(task.id)
+    expect(Date.parse(a!.updatedAt)).toBeGreaterThan(Date.parse(task.updatedAt))
+    expect(Date.parse(b!.updatedAt)).toBeGreaterThan(Date.parse(a!.updatedAt))
+  })
+
+  it('stamps a local edit after a pulled copy from a device whose clock runs ahead', async () => {
+    db.enableSync()
+    await drainOutbox()
+    const future = new Date(Date.now() + 60 * 60_000).toISOString()
+    await storage().applyChanges([change(remoteTask('t1', future))], '1')
+    const edited = await db.updateTask('t1', { title: 'Edited here' })
+    expect(Date.parse(edited!.updatedAt)).toBeGreaterThan(Date.parse(future))
+
+    await db.softDeleteTask('t1')
+    const queued = await outbox()
+    expect(summary(queued)).toEqual(['upsert task t1', 'delete task t1'])
+    expect(Date.parse((queued[1] as Extract<SyncMutation, { op: 'delete' }>).updatedAt)).toBeGreaterThan(
+      Date.parse(edited!.updatedAt)
+    )
+  })
 })
 
 describe('applying pulled changes', () => {
