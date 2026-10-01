@@ -40,8 +40,10 @@
     "zod": "^4.5.4"
   },
   "devDependencies": {
+    "@ekagram/api-client": "*",
     "@ekagram/contract": "*",
     "@ekagram/core": "*",
+    "@ekagram/sync-client": "*",
     "@ekagram/ui": "*",
     "@electron-toolkit/eslint-config-prettier": "^3.0.0",
     "@electron-toolkit/eslint-config-ts": "^3.1.0",

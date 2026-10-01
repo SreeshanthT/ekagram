@@ -11,6 +11,7 @@ import type {
   Project,
   SavedFilter,
   Settings,
+  SyncMutation,
   Task,
   TaskUpdate
 } from '@ekagram/contract'
@@ -21,6 +22,10 @@ import { log } from './logger'
 // `deletedAt` tombstone instead of being removed, so a deletion can later be pushed to the server.
 // Reads never return tombstones. Tombstones older than TOMBSTONE_RETENTION_DAYS are purged at
 // startup. `kv` holds device-local state that is never synced (e.g. onboarding).
+//
+// Remote mode (#120): while sync is enabled, every local write also queues its sync mutation in the
+// `outbox`, in the same transaction, for the sync engine to push (see sync/storage.ts). Changes
+// pulled from the server are written by the sync adapter directly and are not queued.
 
 // Table definitions shared by SCHEMA (new databases) and the migrations that rebuild tables, so a
 // migrated database ends up with exactly the same shape as a fresh one.
@@ -88,6 +93,20 @@ CREATE TABLE IF NOT EXISTS kv (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+-- Local changes waiting to be pushed, in order. entity + recordId identify the record the mutation
+-- writes, so pulled changes can tell whether a local edit is still pending.
+CREATE TABLE IF NOT EXISTS outbox (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  mutationId TEXT NOT NULL UNIQUE,
+  entity TEXT NOT NULL,
+  recordId TEXT NOT NULL,
+  mutation TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS outbox_record ON outbox (entity, recordId);
+-- Records not yet received again during a resync (ADR 0004); see sync/storage.ts.
+CREATE TABLE IF NOT EXISTS sync_unconfirmed (
+  key TEXT PRIMARY KEY
+);
 `
 
 /** Tombstones are kept this long (for sync to pick up) before being purged for good. */
@@ -148,8 +167,10 @@ function nowIso(): string {
   return new Date().toISOString()
 }
 
-/** Runs fn inside BEGIN/COMMIT, rolling back if it throws, so a mid-operation crash can't leave partial writes. */
-function runInTransaction<T>(fn: () => T): T {
+/** Runs fn inside BEGIN/COMMIT, rolling back if it throws, so a mid-operation crash can't leave partial
+ *  writes. Nested calls join the outer transaction. */
+export function runInTransaction<T>(fn: () => T): T {
+  if (db.isTransaction) return fn()
   db.exec('BEGIN')
   try {
     const result = fn()
@@ -160,6 +181,80 @@ function runInTransaction<T>(fn: () => T): T {
     throw err
   }
 }
+
+/** The open database, for the sync adapter (sync/storage.ts). */
+export function getDatabase(): DatabaseSync {
+  return db
+}
+
+// --- remote mode: the outbox ------------------------------------------------------------------
+
+const SYNC_ENABLED_KEY = 'sync.enabled'
+
+let localChangeListener: (() => void) | null = null
+
+/** Called after every local write that queued a mutation (the sync engine pushes soon after). */
+export function setLocalChangeListener(listener: (() => void) | null): void {
+  localChangeListener = listener
+}
+
+export function isSyncEnabled(): boolean {
+  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(SYNC_ENABLED_KEY) as { value: string } | undefined
+  return row?.value === 'true'
+}
+
+/** Starts queueing local writes for sync (on sign-in). */
+export function enableSync(): void {
+  db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SYNC_ENABLED_KEY, 'true')
+}
+
+/** Back to local mode (on sign-out): stops queueing and forgets the sync position and pending pushes.
+ *  The records themselves stay as they are. */
+export function disableSync(): void {
+  runInTransaction(() => {
+    db.prepare("DELETE FROM kv WHERE key IN (?, 'sync.cursor')").run(SYNC_ENABLED_KEY)
+    db.exec('DELETE FROM outbox')
+    db.exec('DELETE FROM sync_unconfirmed')
+  })
+}
+
+/** The record a mutation writes: its id, or a setting's key. */
+function mutationRecordId(m: SyncMutation): string {
+  return m.op === 'delete' ? m.id : m.entity === 'setting' ? m.data.key : (m.data as { id: string }).id
+}
+
+let queuedThisWrite = false
+
+/** Queues mutations for sync when remote mode is on. Call inside the write's transaction. */
+function queue(...mutations: SyncMutation[]): void {
+  if (mutations.length === 0 || !isSyncEnabled()) return
+  const insert = db.prepare('INSERT INTO outbox (mutationId, entity, recordId, mutation) VALUES (?, ?, ?, ?)')
+  for (const m of mutations) insert.run(m.mutationId, m.entity, mutationRecordId(m), JSON.stringify(m))
+  queuedThisWrite = true
+}
+
+/** Runs a write in a transaction and tells the sync engine if it queued anything. */
+function write<T>(fn: () => T): T {
+  queuedThisWrite = false
+  const result = runInTransaction(fn)
+  if (queuedThisWrite) {
+    queuedThisWrite = false
+    localChangeListener?.()
+  }
+  return result
+}
+
+const upsertTask = (task: Task): SyncMutation => ({
+  mutationId: randomUUID(),
+  op: 'upsert',
+  entity: 'task',
+  data: task
+})
+const deleteRecord = (
+  entity: 'task' | 'project' | 'focusSession' | 'savedFilter',
+  id: string,
+  updatedAt: string
+): SyncMutation => ({ mutationId: randomUUID(), op: 'delete', entity, id, updatedAt })
 
 /** Replaces `table` with a copy in the latest shape: creates it under a temporary name, copies rows
  *  with `select` (which must yield the new table's columns in order), then swaps it in. */
@@ -421,11 +516,12 @@ function insertTaskRow(input: NewTask): Task {
     task.order,
     task.updatedAt
   )
+  queue(upsertTask(task))
   return task
 }
 
 export async function createTask(input: NewTask): Promise<Task> {
-  return insertTaskRow(input)
+  return write(() => insertTaskRow(input))
 }
 
 export interface CompleteRecurringResult {
@@ -441,15 +537,16 @@ export async function completeRecurringTask(
 ): Promise<CompleteRecurringResult | null> {
   if (!getTaskRow(id)) return null
 
-  return runInTransaction(() => {
+  return write(() => {
     db.prepare('UPDATE tasks SET completed = 1, completedAt = ?, updatedAt = ? WHERE id = ?').run(
       completedAt,
       nowIso(),
       id
     )
-    const completedRow = getTaskRow(id)!
+    const completedTask = rowToTask(getTaskRow(id)!)
+    queue(upsertTask(completedTask))
     const nextTask = insertTaskRow(nextOccurrence)
-    return { completedTask: rowToTask(completedRow), nextTask }
+    return { completedTask, nextTask }
   })
 }
 
@@ -486,32 +583,46 @@ export async function updateTask(id: string, updates: TaskUpdate): Promise<Task 
     else values.push(value ?? null)
   }
 
-  if (sets.length > 0) {
-    sets.push('updatedAt = ?')
-    values.push(nowIso(), id)
-    db.prepare(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`).run(...(values as (string | number | null)[]))
-  }
-
-  return rowToTask(getTaskRow(id)!)
+  return write(() => {
+    if (sets.length > 0) {
+      sets.push('updatedAt = ?')
+      values.push(nowIso(), id)
+      db.prepare(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`).run(...(values as (string | number | null)[]))
+    }
+    const task = rowToTask(getTaskRow(id)!)
+    if (sets.length > 0) queue(upsertTask(task))
+    return task
+  })
 }
 
 /** Deletes a task (as a tombstone) while keeping it restorable by `restoreTask` for the rest of this
  *  run - same id, same completedPomodoros, and any FocusSession rows that reference it stay valid. */
 export async function softDeleteTask(id: string): Promise<void> {
   const now = nowIso()
-  const { changes } = db
-    .prepare('UPDATE tasks SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL')
-    .run(now, now, id)
-  if (changes > 0) undoableTaskIds.add(id)
+  write(() => {
+    const { changes } = db
+      .prepare('UPDATE tasks SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL')
+      .run(now, now, id)
+    if (changes > 0) {
+      undoableTaskIds.add(id)
+      queue(deleteRecord('task', id, now))
+    }
+  })
 }
 
 /** Reverses `softDeleteTask` while its undo window is open. Returns the restored task, or null if
  *  the task doesn't exist or its delete is final. */
 export async function restoreTask(id: string): Promise<Task | null> {
   if (!undoableTaskIds.delete(id)) return null
-  db.prepare('UPDATE tasks SET deletedAt = NULL, updatedAt = ? WHERE id = ?').run(nowIso(), id)
-  const row = getTaskRow(id)
-  return row ? rowToTask(row) : null
+  return write(() => {
+    db.prepare('UPDATE tasks SET deletedAt = NULL, updatedAt = ? WHERE id = ?').run(nowIso(), id)
+    const row = getTaskRow(id)
+    if (!row) return null
+    const task = rowToTask(row)
+    // A newer write than the delete, so it brings the task back everywhere.
+    queue(upsertTask(task))
+    return task
+  })
 }
 
 /** Makes a delete final: closes any open undo window and leaves the task as a tombstone. Used for
@@ -519,15 +630,25 @@ export async function restoreTask(id: string): Promise<Task | null> {
 export async function deleteTask(id: string): Promise<void> {
   undoableTaskIds.delete(id)
   const now = nowIso()
-  db.prepare('UPDATE tasks SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL').run(now, now, id)
+  write(() => {
+    const { changes } = db
+      .prepare('UPDATE tasks SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL')
+      .run(now, now, id)
+    if (changes > 0) queue(deleteRecord('task', id, now))
+  })
 }
 
 export async function incrementCompletedPomodoro(id: string): Promise<Task | null> {
-  db.prepare(
-    'UPDATE tasks SET completedPomodoros = completedPomodoros + 1, updatedAt = ? WHERE id = ? AND deletedAt IS NULL'
-  ).run(nowIso(), id)
-  const row = getTaskRow(id)
-  return row ? rowToTask(row) : null
+  return write(() => {
+    db.prepare(
+      'UPDATE tasks SET completedPomodoros = completedPomodoros + 1, updatedAt = ? WHERE id = ? AND deletedAt IS NULL'
+    ).run(nowIso(), id)
+    const row = getTaskRow(id)
+    if (!row) return null
+    const task = rowToTask(row)
+    queue(upsertTask(task))
+    return task
+  })
 }
 
 type SettingKey = keyof Settings
@@ -544,6 +665,12 @@ function writeChangedSettings(input: Partial<Settings>, now: string): void {
     const current = key in stored ? stored[key] : DEFAULT_SETTINGS[key]
     if (JSON.stringify(input[key]) === JSON.stringify(current)) continue
     upsert.run(key, JSON.stringify(input[key]), now)
+    queue({
+      mutationId: randomUUID(),
+      op: 'upsert',
+      entity: 'setting',
+      data: { key, value: input[key], updatedAt: now }
+    } as SyncMutation)
   }
 }
 
@@ -560,7 +687,7 @@ export function getSettings(): Settings {
 }
 
 export async function saveSettings(settings: Settings): Promise<Settings> {
-  runInTransaction(() => writeChangedSettings(settings, nowIso()))
+  write(() => writeChangedSettings(settings, nowIso()))
   return getSettings()
 }
 
@@ -572,13 +699,16 @@ export function getSessions(): FocusSession[] {
 
 export async function addFocusSession(input: Omit<FocusSession, 'id' | 'updatedAt'>): Promise<FocusSession> {
   const session: FocusSession = { id: randomUUID(), ...input, updatedAt: nowIso() }
-  db.prepare('INSERT INTO sessions (id, taskId, startedAt, durationSeconds, updatedAt) VALUES (?, ?, ?, ?, ?)').run(
-    session.id,
-    session.taskId,
-    session.startedAt,
-    session.durationSeconds,
-    session.updatedAt
-  )
+  write(() => {
+    db.prepare('INSERT INTO sessions (id, taskId, startedAt, durationSeconds, updatedAt) VALUES (?, ?, ?, ?, ?)').run(
+      session.id,
+      session.taskId,
+      session.startedAt,
+      session.durationSeconds,
+      session.updatedAt
+    )
+    queue({ mutationId: randomUUID(), op: 'upsert', entity: 'focusSession', data: session })
+  })
   return session
 }
 
@@ -591,22 +721,33 @@ export function getProjects(): Project[] {
 export async function createProject(input: NewProject): Promise<Project> {
   const now = nowIso()
   const project: Project = { id: randomUUID(), name: input.name, color: input.color, createdAt: now, updatedAt: now }
-  db.prepare('INSERT INTO projects (id, name, color, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)').run(
-    project.id,
-    project.name,
-    project.color,
-    project.createdAt,
-    project.updatedAt
-  )
+  write(() => {
+    db.prepare('INSERT INTO projects (id, name, color, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)').run(
+      project.id,
+      project.name,
+      project.color,
+      project.createdAt,
+      project.updatedAt
+    )
+    queue({ mutationId: randomUUID(), op: 'upsert', entity: 'project', data: project })
+  })
   return project
 }
 
 /** Tombstones the project and unlinks every task (including deleted ones) that referenced it. */
 export async function deleteProject(id: string): Promise<void> {
   const now = nowIso()
-  runInTransaction(() => {
-    db.prepare('UPDATE projects SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL').run(now, now, id)
+  write(() => {
+    const { changes } = db
+      .prepare('UPDATE projects SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL')
+      .run(now, now, id)
+    if (changes > 0) queue(deleteRecord('project', id, now))
+    const unlinked = db
+      .prepare('SELECT * FROM tasks WHERE projectId = ? AND deletedAt IS NULL')
+      .all(id) as unknown as TaskRow[]
     db.prepare('UPDATE tasks SET projectId = NULL, updatedAt = ? WHERE projectId = ?').run(now, id)
+    // Only live tasks are pushed: an upsert of a deleted one would bring it back.
+    queue(...unlinked.map((row) => upsertTask({ ...rowToTask(row), projectId: null, updatedAt: now })))
   })
 }
 
@@ -620,23 +761,27 @@ export function getSavedFilters(): SavedFilter[] {
 export async function createSavedFilter(input: NewSavedFilter): Promise<SavedFilter> {
   const now = nowIso()
   const filter: SavedFilter = { id: randomUUID(), name: input.name, tags: input.tags, updatedAt: now }
-  db.prepare('INSERT INTO saved_filters (id, name, tags, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)').run(
-    filter.id,
-    filter.name,
-    JSON.stringify(filter.tags),
-    now,
-    now
-  )
+  write(() => {
+    db.prepare('INSERT INTO saved_filters (id, name, tags, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)').run(
+      filter.id,
+      filter.name,
+      JSON.stringify(filter.tags),
+      now,
+      now
+    )
+    queue({ mutationId: randomUUID(), op: 'upsert', entity: 'savedFilter', data: filter })
+  })
   return filter
 }
 
 export async function deleteSavedFilter(id: string): Promise<void> {
   const now = nowIso()
-  db.prepare('UPDATE saved_filters SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL').run(
-    now,
-    now,
-    id
-  )
+  write(() => {
+    const { changes } = db
+      .prepare('UPDATE saved_filters SET deletedAt = ?, updatedAt = ? WHERE id = ? AND deletedAt IS NULL')
+      .run(now, now, id)
+    if (changes > 0) queue(deleteRecord('savedFilter', id, now))
+  })
 }
 
 const ONBOARDING_KV_KEY = 'onboardingCompleted'
