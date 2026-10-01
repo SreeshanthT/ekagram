@@ -50,7 +50,7 @@ describe('queueing local writes', () => {
   })
 
   it('queues every kind of write once sync is on, in order', async () => {
-    db.enableSync()
+    db.enableSync('alice')
     const notified = vi.fn()
     db.setLocalChangeListener(notified)
 
@@ -89,7 +89,7 @@ describe('queueing local writes', () => {
   })
 
   it('queues both tasks of a recurring completion, and nothing for no-op writes', async () => {
-    db.enableSync()
+    db.enableSync('alice')
     const task = await db.createTask({ title: 'Water plants', dueDate: '2026-01-01', recurrence: { type: 'daily' } })
     const result = await db.completeRecurringTask(task.id, '2026-01-01T10:00:00.000Z', {
       title: 'Water plants',
@@ -111,7 +111,7 @@ describe('queueing local writes', () => {
     const live = await db.createTask({ title: 'Live', dueDate: '2026-01-01', projectId: project.id })
     const gone = await db.createTask({ title: 'Gone', dueDate: '2026-01-01', projectId: project.id })
     await db.deleteTask(gone.id)
-    db.enableSync()
+    db.enableSync('alice')
     await drainOutbox() // the initial upload of everything (tested separately)
     await db.deleteProject(project.id)
     const queued = await outbox()
@@ -120,7 +120,7 @@ describe('queueing local writes', () => {
   })
 
   it('returns to local mode on sign-out, keeping every record', async () => {
-    db.enableSync()
+    db.enableSync('alice')
     await db.createTask({ title: 'Kept', dueDate: '2026-01-01' })
     await storage().applyChanges([], '42')
     db.disableSync()
@@ -176,7 +176,7 @@ describe('signing in and out', () => {
     const notified = vi.fn()
     db.setLocalChangeListener(notified)
 
-    db.enableSync()
+    db.enableSync('alice')
 
     expect(summary(await outbox()).sort()).toEqual(
       [
@@ -192,13 +192,13 @@ describe('signing in and out', () => {
   })
 
   it('keeps edits made while signed out when signing in again, even against older server copies', async () => {
-    db.enableSync()
+    db.enableSync('alice')
     const task = await db.createTask({ title: 'Synced', dueDate: '2026-01-01' })
     await drainOutbox()
     db.disableSync()
     await db.updateTask(task.id, { title: 'Edited while signed out' })
 
-    db.enableSync()
+    db.enableSync('alice')
     // The full pull after signing in brings the server's older copy.
     await storage().applyChanges(
       [change({ ...db.getTasks()[0], title: 'Synced', updatedAt: '2026-01-01T00:00:00.000Z' })],
@@ -209,7 +209,7 @@ describe('signing in and out', () => {
   })
 
   it('ignores an engine that is still finishing after sign-out', async () => {
-    db.enableSync()
+    db.enableSync('alice')
     const s = storage()
     db.disableSync()
     await s.applyChanges([change(remoteTask('late', '2026-01-02T00:00:00.000Z'))], '77')
@@ -219,7 +219,7 @@ describe('signing in and out', () => {
   })
 
   it("doesn't fail a committed write when the change listener throws", async () => {
-    db.enableSync()
+    db.enableSync('alice')
     db.setLocalChangeListener(() => {
       throw new Error('engine not ready')
     })
@@ -230,7 +230,7 @@ describe('signing in and out', () => {
 
 describe('edit timestamps', () => {
   it('never gives two writes to a record the same time', async () => {
-    db.enableSync()
+    db.enableSync('alice')
     const task = await db.createTask({ title: 'Fast', dueDate: '2026-01-01' })
     const a = await db.updateTask(task.id, { completed: true })
     const b = await db.incrementCompletedPomodoro(task.id)
@@ -239,7 +239,7 @@ describe('edit timestamps', () => {
   })
 
   it('stamps a local edit after a pulled copy from a device whose clock runs ahead', async () => {
-    db.enableSync()
+    db.enableSync('alice')
     await drainOutbox()
     const future = new Date(Date.now() + 60 * 60_000).toISOString()
     await storage().applyChanges([change(remoteTask('t1', future))], '1')
@@ -257,7 +257,7 @@ describe('edit timestamps', () => {
 
 describe('applying pulled changes', () => {
   it('writes every entity, tombstones deletions and stores the cursor, without queueing', async () => {
-    db.enableSync()
+    db.enableSync('alice')
     const t = remoteTask('t1', '2026-01-02T00:00:00.000Z')
     await storage().applyChanges(
       [
@@ -314,7 +314,7 @@ describe('applying pulled changes', () => {
   })
 
   it('keeps a newer local edit that is still queued, but not one already pushed', async () => {
-    db.enableSync()
+    db.enableSync('alice')
     const local = await db.createTask({ title: 'Local', dueDate: '2026-01-01' })
     const older = remoteTask(local.id, '2000-01-01T00:00:00.000Z', 'Older remote')
     await storage().applyChanges([change(older)], '1')
@@ -327,7 +327,7 @@ describe('applying pulled changes', () => {
   })
 
   it('removes what a resync did not confirm, except records with queued changes', async () => {
-    db.enableSync()
+    db.enableSync('alice')
     await storage().applyChanges(
       [change(remoteTask('kept', '2026-01-02T00:00:00.000Z')), change(remoteTask('gone', '2026-01-02T00:00:00.000Z'))],
       '2'
@@ -347,7 +347,7 @@ describe('applying pulled changes', () => {
 
 describe('syncing through the engine', () => {
   it('converges with another device through a server', async () => {
-    db.enableSync()
+    db.enableSync('alice')
     const server = new FakeServer()
     const desktop = new SyncEngine({ storage: storage(), transport: new FakeNetwork(server) })
     const phoneStorage = new MemoryStorage()

@@ -201,6 +201,8 @@ export function getDatabase(): DatabaseSync {
 // --- remote mode: the outbox ------------------------------------------------------------------
 
 const SYNC_ENABLED_KEY = 'sync.enabled'
+/** The account this device's synced data belongs to. Kept after sign-out, with the data itself. */
+const SYNC_ACCOUNT_KEY = 'sync.accountId'
 /** Where the sync adapter keeps its pull position (sync/storage.ts). */
 export const SYNC_CURSOR_KEY = 'sync.cursor'
 
@@ -222,15 +224,22 @@ export function isSyncEnabled(): boolean {
   return syncEnabled
 }
 
+/** The account whose data this device holds, or null if it has never synced with one. */
+export function getSyncAccountId(): string | null {
+  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(SYNC_ACCOUNT_KEY) as { value: string } | undefined
+  return row?.value ?? null
+}
+
 /**
  * Starts remote mode (on sign-in). Every record on this device is queued for upload, deletions as
  * tombstones, so the account gets everything made in local mode. The server keeps whichever copy of
  * each record is newer, so this merges with what the account already has. Until it's pushed, a
  * queued record also wins locally over older pulled copies and survives a resync.
  */
-export function enableSync(): void {
+export function enableSync(accountId: string): void {
   write(() => {
     db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SYNC_ENABLED_KEY, 'true')
+    db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SYNC_ACCOUNT_KEY, accountId)
     syncEnabled = true
     queue(...everyRecord())
   })

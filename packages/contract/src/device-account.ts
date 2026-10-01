@@ -27,6 +27,8 @@ export type AccountFailure =
   | 'invalid_credentials'
   | 'email_not_verified'
   | 'email_taken'
+  /** This device holds another account's synced data (it must not be mixed into this one). */
+  | 'other_account'
   | 'invalid_input'
   | 'offline'
   | 'rate_limited'

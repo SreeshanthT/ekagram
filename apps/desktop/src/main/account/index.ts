@@ -1,7 +1,7 @@
 import { net, powerMonitor } from 'electron'
 import { createApiClient } from '@ekagram/api-client'
 import { createHttpTransport, type OnlineMonitor } from '@ekagram/sync-client'
-import { disableSync, enableSync, isSyncEnabled, setLocalChangeListener } from '../db'
+import { disableSync, enableSync, getSyncAccountId, isSyncEnabled, setLocalChangeListener } from '../db'
 import { log } from '../logger'
 import { createSqliteSyncStorage } from '../sync/storage'
 import { broadcast } from '../windowManager'
@@ -39,6 +39,19 @@ function electronOnlineMonitor(): OnlineMonitor {
   }
 }
 
+/** One data:changed broadcast for a burst of pulled pages, not one per page (each makes the window
+ *  reload every store). */
+function coalesced(fn: () => void, ms = 300): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  return () => {
+    if (timer) return
+    timer = setTimeout(() => {
+      timer = null
+      fn()
+    }, ms)
+  }
+}
+
 let service: AccountService | null = null
 
 /** The app's account service, created on first use (after the database is open). */
@@ -46,9 +59,9 @@ export function accountService(): AccountService {
   service ??= new AccountService({
     auth: createAuthApi(API_URL),
     session: { load: loadSession, save: saveSession, clear: clearSession },
-    db: { isSyncEnabled, enableSync, disableSync, setLocalChangeListener },
+    db: { isSyncEnabled, enableSync, disableSync, getSyncAccountId, setLocalChangeListener },
     // Records pulled from the server: every window reloads what it shows.
-    storage: createSqliteSyncStorage(() => broadcast('data:changed', null)),
+    storage: createSqliteSyncStorage(coalesced(() => broadcast('data:changed', null))),
     transport: (token) =>
       createHttpTransport(
         createApiClient({
@@ -63,7 +76,8 @@ export function accountService(): AccountService {
     online: electronOnlineMonitor(),
     onStatus: (status) => broadcast('account:status', status),
     onDropped: ({ mutation, reason }) =>
-      log.warn(`Sync dropped a ${mutation.entity} change the server won't take (${reason})`)
+      log.warn(`Sync dropped a ${mutation.entity} change the server won't take (${reason})`),
+    onSessionNotSaved: (err) => log.warn('Could not save the session; it lasts for this run only', err)
   })
   return service
 }

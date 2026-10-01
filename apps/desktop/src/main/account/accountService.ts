@@ -14,6 +14,10 @@ import type { StoredSession } from './tokenStore'
 // Signing in stores the session (encrypted), switches the database into sync mode, which queues
 // every local record for upload, and starts the sync engine. Signing out pushes what it can, ends
 // the session, and returns to local mode with every record kept.
+//
+// Those kept records belong to the account that synced them, so this device only signs in to that
+// account again; another account would get them uploaded into it. (Starting fresh, or deciding
+// what to do with them, is #121.) Records made before the first sign-in belong to no one yet.
 
 export interface AccountDeps {
   auth: AuthApi
@@ -24,37 +28,70 @@ export interface AccountDeps {
   }
   db: {
     isSyncEnabled(): boolean
-    enableSync(): void
+    /** Starts sync mode for an account, queueing every local record for upload. */
+    enableSync(accountId: string): void
     disableSync(): void
+    /** The account this device's data belongs to, or null if it never synced. */
+    getSyncAccountId(): string | null
     setLocalChangeListener(listener: (() => void) | null): void
   }
   storage: SyncStorage
-  /** Builds the transport; requests read the current token through `token()` on every call. */
+  /** Builds the transport; requests read their token through `token()` on every call. */
   transport(token: () => string | null): SyncTransport
   online?: OnlineMonitor
-  /** Tells every window something changed (status, or records pulled from the server). */
+  /** Tells every window the account status changed. */
   onStatus(status: AccountStatus): void
   onDropped?(dropped: DroppedMutation): void
+  /** Persisting the session failed: it lasts for this run only. */
+  onSessionNotSaved?(err: unknown): void
 }
 
 /** How long sign-out waits for a last push before giving up on it. */
 const SIGN_OUT_PUSH_TIMEOUT_MS = 5000
 
+/** A SyncStorage that does nothing once its engine has been replaced or stopped. An engine stopped
+ *  mid-attempt finishes that attempt; this keeps it from writing records, cursors or acknowledgements
+ *  into a database that has since moved on (signed out, or signed in again). */
+function fenced(storage: SyncStorage, live: () => boolean): SyncStorage {
+  return {
+    getCursor: () => storage.getCursor(),
+    peekOutbox: async (limit) => (live() ? storage.peekOutbox(limit) : []),
+    outboxSize: () => storage.outboxSize(),
+    removeFromOutbox: async (ids) => {
+      if (live()) await storage.removeFromOutbox(ids)
+    },
+    applyChanges: async (changes, cursor, options) => {
+      if (live()) await storage.applyChanges(changes, cursor, options)
+    },
+    beginReset: async () => {
+      if (live()) await storage.beginReset()
+    }
+  }
+}
+
 export class AccountService {
   private session: StoredSession | null = null
   private engine: SyncEngine | null = null
   private syncStatus: SyncStatus | null = null
+  /** Bumped whenever an engine stops: anything an older engine still does is ignored. */
+  private generation = 0
 
   constructor(private readonly deps: AccountDeps) {}
 
   /** Resumes remote mode after a restart. */
   init(): void {
     this.session = this.deps.session.load()
-    if (this.session && this.deps.db.isSyncEnabled()) this.startEngine()
-    else if (this.session) {
-      // A session without sync mode (e.g. a database restored from a local-mode backup): resume it.
-      this.deps.db.enableSync()
-      this.startEngine()
+    if (this.session) {
+      // A session without sync mode (e.g. a database restored from a local-mode backup) resumes too,
+      // unless that database belongs to someone else.
+      const owner = this.deps.db.getSyncAccountId()
+      if (owner && owner !== this.session.user.id) {
+        this.deps.session.clear()
+        this.session = null
+      } else {
+        if (!this.deps.db.isSyncEnabled()) this.deps.db.enableSync(this.session.user.id)
+        this.startEngine()
+      }
     }
     this.emit()
   }
@@ -75,16 +112,26 @@ export class AccountService {
     if (!result.ok) return result
 
     const { token, user } = result.value
-    const sameAccount = this.session?.user.id === user.id
-    if (this.session && !sameAccount) await this.signOut()
+    const owner = this.session?.user.id ?? this.deps.db.getSyncAccountId()
+    if (owner && owner !== user.id) {
+      // This device holds another account's data: don't mix it into this one.
+      void this.deps.auth.signOut(token)
+      return { ok: false, reason: 'other_account' }
+    }
 
-    this.session = { token, user }
-    this.deps.session.save(this.session)
-    if (sameAccount && this.engine) {
-      // Signed in again after the session expired: carry on where sync stopped.
-      void this.engine.syncNow()
+    const session = { token, user }
+    try {
+      this.deps.session.save(session)
+    } catch (err) {
+      this.deps.onSessionNotSaved?.(err)
+    }
+    const resuming = this.session !== null && this.engine !== null
+    this.session = session
+    if (resuming) {
+      // Signed in again after the session expired: carry on where sync stopped, with the new token.
+      void this.engine!.syncNow()
     } else {
-      this.deps.db.enableSync()
+      this.deps.db.enableSync(user.id)
       this.startEngine()
     }
     this.emit()
@@ -99,19 +146,25 @@ export class AccountService {
   async signOut(): Promise<void> {
     const session = this.session
     if (!session) return
-    if (this.engine) {
-      // Push what's pending first, if the server answers quickly; local records are kept either way.
-      await Promise.race([
-        this.engine.syncNow(),
-        new Promise((resolve) => setTimeout(resolve, SIGN_OUT_PUSH_TIMEOUT_MS))
-      ])
+    try {
+      if (this.engine) {
+        // Push what's pending first, if the server answers quickly; local records are kept either way.
+        let timer: ReturnType<typeof setTimeout> | undefined
+        await Promise.race([
+          this.engine.syncNow(),
+          new Promise((resolve) => (timer = setTimeout(resolve, SIGN_OUT_PUSH_TIMEOUT_MS)))
+        ]).finally(() => clearTimeout(timer))
+      }
+    } catch {
+      // A failed last push doesn't stop the sign-out.
+    } finally {
       this.stopEngine()
+      void this.deps.auth.signOut(session.token)
+      this.deps.db.disableSync()
+      this.deps.session.clear()
+      this.session = null
+      this.emit()
     }
-    void this.deps.auth.signOut(session.token)
-    this.deps.db.disableSync()
-    this.deps.session.clear()
-    this.session = null
-    this.emit()
   }
 
   async syncNow(): Promise<void> {
@@ -125,22 +178,30 @@ export class AccountService {
 
   private startEngine() {
     this.stopEngine()
+    const generation = this.generation
+    const live = () => generation === this.generation
+    // A stopped engine keeps its own (old) token: it must never act for the current session.
+    const startToken = this.session?.token ?? null
     const engine = new SyncEngine({
-      storage: this.deps.storage,
-      transport: this.deps.transport(() => this.session?.token ?? null),
+      storage: fenced(this.deps.storage, live),
+      transport: this.deps.transport(() => (live() ? (this.session?.token ?? null) : startToken)),
       online: this.deps.online
     })
     engine.onStatus((status) => {
+      if (!live()) return
       this.syncStatus = status
       this.emit()
     })
-    if (this.deps.onDropped) engine.onDropped(this.deps.onDropped)
+    engine.onDropped((dropped) => {
+      if (live()) this.deps.onDropped?.(dropped)
+    })
     this.deps.db.setLocalChangeListener(() => engine.notifyChange())
     this.engine = engine
     engine.start()
   }
 
   private stopEngine() {
+    this.generation++
     this.deps.db.setLocalChangeListener(null)
     this.engine?.stop()
     this.engine = null

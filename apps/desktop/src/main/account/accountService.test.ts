@@ -9,13 +9,14 @@ import type { StoredSession } from './tokenStore'
 const alice = { id: 'alice', email: 'alice@example.com', name: 'Alice' }
 const bob = { id: 'bob', email: 'bob@example.com', name: 'Bob' }
 
-function setup(options: { stored?: StoredSession; syncEnabled?: boolean } = {}) {
+function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?: string } = {}) {
   const server = new FakeServer()
   const network = new FakeNetwork(server)
   const storage = new MemoryStorage()
   const statuses: AccountStatus[] = []
   let stored = options.stored ?? null
   let syncEnabled = options.syncEnabled ?? false
+  let owner: string | null = options.owner ?? null
   let changeListener: (() => void) | null = null
   const tokensSeen: (string | null)[] = []
 
@@ -32,8 +33,10 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean } = {}) 
   }
   const db = {
     isSyncEnabled: () => syncEnabled,
-    enableSync: vi.fn(() => {
+    getSyncAccountId: () => owner,
+    enableSync: vi.fn((accountId: string) => {
       syncEnabled = true
+      owner = accountId
     }),
     disableSync: vi.fn(() => {
       syncEnabled = false
@@ -67,11 +70,13 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean } = {}) 
         return network.pull(since, limit)
       }
     }),
-    onStatus: (s) => statuses.push(s)
+    onStatus: (s) => statuses.push(s),
+    onSessionNotSaved: vi.fn()
   }
   const service = new AccountService(deps)
   return {
     service,
+    deps,
     server,
     network,
     storage,
@@ -187,16 +192,78 @@ describe('AccountService', () => {
     t.service.shutdown()
   })
 
-  it('signs the previous account out before signing in as someone else', async () => {
+  it("refuses another account while this device holds the first one's data, signed in or not", async () => {
     const t = setup()
     t.service.init()
     await t.service.signIn({ email: alice.email, password: 'pw' })
-    await t.service.signIn({ email: bob.email, password: 'pw' })
-    expect(t.db.disableSync).toHaveBeenCalledOnce()
-    expect(t.db.enableSync).toHaveBeenCalledTimes(2)
-    expect(t.auth.signOut).toHaveBeenCalledWith('alice-token-1')
-    expect(t.stored()?.user).toEqual(bob)
+    expect(await t.service.signIn({ email: bob.email, password: 'pw' })).toEqual({ ok: false, reason: 'other_account' })
+    expect(t.auth.signOut).toHaveBeenCalledWith('bob-token') // the session just created is ended
+    expect(t.stored()?.user).toEqual(alice)
+
+    await t.service.signOut()
+    expect(await t.service.signIn({ email: bob.email, password: 'pw' })).toEqual({ ok: false, reason: 'other_account' })
+    expect(t.db.enableSync).toHaveBeenCalledOnce()
+    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null })
+
+    // The account the data belongs to can always come back.
+    expect(await t.service.signIn({ email: alice.email, password: 'pw' })).toEqual({ ok: true })
     t.service.shutdown()
+  })
+
+  it("drops a stored session that doesn't match the account owning the data", () => {
+    const t = setup({ stored: { token: 'bob-token', user: bob }, owner: alice.id })
+    t.service.init()
+    expect(t.stored()).toBeNull()
+    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null })
+  })
+
+  it('stays signed in for this run when the session cannot be saved', async () => {
+    const t = setup()
+    t.deps.session.save = () => {
+      throw new Error('disk full')
+    }
+    t.service.init()
+    expect(await t.service.signIn({ email: alice.email, password: 'pw' })).toEqual({ ok: true })
+    await t.service.syncNow()
+    expect(t.deps.onSessionNotSaved).toHaveBeenCalled()
+    expect(t.statuses.at(-1)).toMatchObject({ user: alice, sync: { state: 'idle' } })
+    t.service.shutdown()
+  })
+
+  it('ignores an engine still finishing after sign-out: no writes, no status', async () => {
+    const t = setup()
+    t.service.init()
+    await t.service.signIn({ email: alice.email, password: 'pw' })
+    await t.service.syncNow()
+    t.server.writeDirect(task('late', 'Arrives after sign-out'))
+    let release!: () => void
+    const realPull = t.network.pull.bind(t.network)
+    vi.spyOn(t.network, 'pull').mockImplementationOnce(async (since, limit) => {
+      await new Promise<void>((resolve) => (release = resolve))
+      return realPull(since, limit)
+    })
+    const inFlight = t.service.syncNow()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    vi.useFakeTimers()
+    const signingOut = t.service.signOut()
+    await vi.advanceTimersByTimeAsync(5000)
+    await signingOut
+    vi.useRealTimers()
+    release()
+    await inFlight
+    expect(t.storage.records.has('task:late')).toBe(false)
+    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null })
+  })
+
+  it('completes sign-out even if the last push fails outright', async () => {
+    const t = setup()
+    t.service.init()
+    await t.service.signIn({ email: alice.email, password: 'pw' })
+    await t.service.syncNow()
+    vi.spyOn(t.storage, 'outboxSize').mockRejectedValue(new Error('database locked'))
+    await t.service.signOut()
+    expect(t.stored()).toBeNull()
+    expect(t.db.disableSync).toHaveBeenCalled()
   })
 
   it('signs out: pushes what it can, ends the session and returns to local mode', async () => {
