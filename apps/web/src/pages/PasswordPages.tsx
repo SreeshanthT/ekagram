@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import type { AccountFailure } from '@ekagram/contract'
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
-import { auth } from '../auth/session'
+import { auth, useSession } from '../auth/session'
 import { AuthLayout, Field, Notice } from '../components/AuthLayout'
 
 /** Asks for a reset link. The answer is the same whether or not the address has an account. */
@@ -54,9 +54,11 @@ export function ResetPasswordPage() {
   const { t } = useTranslation()
   const [params] = useSearchParams()
   const token = params.get('token')
+  const forget = useSession((s) => s.forget)
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<AccountFailure | null>(null)
+  const [linkInvalid, setLinkInvalid] = useState(false)
   const [done, setDone] = useState(false)
 
   const submit = async (e: FormEvent) => {
@@ -66,11 +68,18 @@ export function ResetPasswordPage() {
     setFailure(null)
     const result = await auth.resetPassword(token, password)
     setBusy(false)
-    if (result.ok) setDone(true)
-    else setFailure(result.reason)
+    if (result.ok) {
+      // The API signed out every session, this browser's too.
+      forget()
+      setDone(true)
+    } else if (result.code === 'INVALID_TOKEN') {
+      setLinkInvalid(true)
+    } else {
+      setFailure(result.reason)
+    }
   }
 
-  if (!token || params.has('error') || failure === 'invalid_input') {
+  if (!token || params.has('error') || linkInvalid) {
     return (
       <AuthLayout
         title={t('web.auth.resetTitle')}

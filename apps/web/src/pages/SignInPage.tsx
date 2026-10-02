@@ -1,39 +1,47 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import type { AccountFailure } from '@ekagram/contract'
 import { auth, useSession } from '../auth/session'
 import { AuthLayout, Field, Notice } from '../components/AuthLayout'
 
 export function SignInPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const refresh = useSession((s) => s.refresh)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<AccountFailure | null>(null)
-  const [resent, setResent] = useState(false)
+  /** The address that couldn't sign in because it isn't confirmed yet (a new link goes there). */
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null)
+  const [resend, setResend] = useState<'idle' | 'sending' | 'sent'>('idle')
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    const address = email.trim()
     setBusy(true)
     setFailure(null)
-    setResent(false)
-    const result = await auth.signIn(email.trim(), password)
-    if (result.ok) {
-      await refresh()
-      navigate('/', { replace: true })
-    } else {
-      setFailure(result.reason)
-      setBusy(false)
+    setResend('idle')
+    const result = await auth.signIn(address, password)
+    // Signed in: once the session is known, the sign-in route itself sends the user home.
+    const known = result.ok ? await refresh() : result
+    setBusy(false)
+    if (!known.ok) {
+      setFailure(known.reason)
+      setUnconfirmed(known.reason === 'email_not_verified' ? address : null)
     }
   }
 
-  const resend = async () => {
-    const result = await auth.resendVerification(email.trim())
-    if (result.ok) setResent(true)
-    else setFailure(result.reason)
+  const sendLink = async () => {
+    if (!unconfirmed || resend !== 'idle') return
+    setResend('sending')
+    const result = await auth.resendVerification(unconfirmed)
+    if (result.ok) {
+      setResend('sent')
+    } else {
+      setResend('idle')
+      setFailure(result.reason)
+    }
   }
 
   return (
@@ -64,12 +72,17 @@ export function SignInPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
         {failure && <Notice kind="error">{t(`account.errors.${failure}`)}</Notice>}
-        {failure === 'email_not_verified' && !resent && (
-          <button type="button" className="auth-link-button" onClick={() => void resend()}>
+        {unconfirmed && resend !== 'sent' && (
+          <button
+            type="button"
+            className="auth-link-button"
+            onClick={() => void sendLink()}
+            disabled={resend === 'sending'}
+          >
             {t('web.auth.resend')}
           </button>
         )}
-        {resent && <Notice kind="info">{t('web.auth.resent', { email: email.trim() })}</Notice>}
+        {resend === 'sent' && <Notice kind="info">{t('web.auth.resent', { email: unconfirmed })}</Notice>}
         <button className="auth-submit" type="submit" disabled={busy}>
           {busy ? t('account.working') : t('account.signIn')}
         </button>

@@ -2,24 +2,52 @@ import { useEffect } from 'react'
 import { createBrowserRouter, Navigate, Outlet } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useSession } from './auth/session'
+import { AuthLayout, Notice } from './components/AuthLayout'
 import { RouteError } from './components/RouteError'
 
-/** Checks the session once, then renders its routes; shows a quiet placeholder until it knows. */
+/**
+ * Checks the session, then renders its routes. Until the server has answered once, nobody is treated
+ * as signed out: if it can't be reached, this says so and retries (on demand, when the browser comes
+ * back online, or when the tab is shown again). A later failure keeps the page and shows a banner.
+ */
 function SessionGate() {
   const { t } = useTranslation()
   const user = useSession((s) => s.user)
-  const offline = useSession((s) => s.offline)
+  const problem = useSession((s) => s.problem)
   const refresh = useSession((s) => s.refresh)
-  useEffect(() => {
-    if (user === undefined) void refresh()
-  }, [user, refresh])
 
-  if (user === undefined) return <div className="app-loading" aria-busy="true" />
+  useEffect(() => {
+    void useSession.getState().refresh()
+  }, [])
+  useEffect(() => {
+    if (!problem) return
+    const retry = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    window.addEventListener('online', retry)
+    document.addEventListener('visibilitychange', retry)
+    return () => {
+      window.removeEventListener('online', retry)
+      document.removeEventListener('visibilitychange', retry)
+    }
+  }, [problem, refresh])
+
+  if (user === undefined && !problem) return <div className="app-loading" aria-busy="true" />
+  if (user === undefined) {
+    return (
+      <AuthLayout title={t('web.unreachable.title')}>
+        <Notice kind="error">{t(`account.errors.${problem}`)}</Notice>
+        <button className="auth-submit" type="button" onClick={() => void refresh()}>
+          {t('web.unreachable.retry')}
+        </button>
+      </AuthLayout>
+    )
+  }
   return (
     <>
-      {offline && (
+      {problem && (
         <p className="app-offline" role="status">
-          {t('account.errors.offline')}
+          {t(`account.errors.${problem}`)}
         </p>
       )}
       <Outlet />
@@ -44,6 +72,8 @@ export const router = createBrowserRouter([
   {
     element: <SessionGate />,
     errorElement: <RouteError />,
+    // Shown while the first page's chunk loads.
+    hydrateFallbackElement: <div className="app-loading" aria-busy="true" />,
     children: [
       {
         element: <SignedIn />,
