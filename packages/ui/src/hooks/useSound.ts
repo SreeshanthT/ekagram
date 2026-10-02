@@ -20,11 +20,23 @@ export function useSound(url: string | null, options: UseSoundOptions = {}): Sou
       audioRef.current = null
       return
     }
-    const audio = new Audio(url)
+    const audio = new Audio()
     audio.loop = options.loop ?? false
     audio.volume = options.volume ?? 1
+    // Fetched once the page is idle, not while it's still loading: a sound plays minutes later at the
+    // earliest (when a phase ends), and on the web its download would compete with the first paint.
+    audio.preload = 'none'
+    audio.src = url
+    const load = () => {
+      audio.preload = 'auto'
+      audio.load()
+    }
+    const idle = typeof requestIdleCallback === 'function' ? requestIdleCallback(load) : null
+    const timer = idle === null ? setTimeout(load, 2000) : null
     audioRef.current = audio
     return () => {
+      if (idle !== null) cancelIdleCallback(idle)
+      if (timer !== null) clearTimeout(timer)
       audio.pause()
       audioRef.current = null
     }

@@ -30,6 +30,22 @@ Email links come back to the app's own pages:
 
 `src/auth/authClient.ts` wraps the endpoints and maps failures to the same reasons the desktop shows (`account.errors.*`).
 
+## Without an account (local mode)
+
+Signed out, `/` runs the whole app on this browser's own storage (#125). `src/local/` holds that mode:
+
+- **`db.ts`:** the IndexedDB database (Dexie). Records keep the contract's shapes plus a `deletedAt` tombstone, the same as the desktop's SQLite, so signing in can later upload them as they are (#124).
+- **`store.ts`:** every read and write, with the desktop's rules:
+  - deletes leave tombstones, purged after 30 days
+  - a deleted task can be restored while its undo window is open
+  - each edit is stamped later than the last
+  - settings are stored per key, only where they differ from the defaults
+  - deleting a project unlinks its tasks
+- **`timerHost.ts`:** the shared `TimerMachine` (`@ekagram/core`), ticking in the page. Moving it to a worker, with notifications, is #126.
+- **`localPlatform.ts`:** the `PlatformApi` the shared UI runs on. Features the browser doesn't have yet are reported unavailable, so the UI hides them: separate windows, global shortcuts, backup and export files (#127). Changes reach the app's other tabs over a `BroadcastChannel`.
+
+If the browser won't store data (some private windows), the page says so instead of failing silently.
+
 ## Structure
 
 - `src/router.tsx`: routes. Each page is its own chunk. `SessionGate` checks the session once; `SignedIn` and `SignedOut` redirect.
@@ -39,4 +55,7 @@ Email links come back to the app's own pages:
 
 The first load imports only translations and the theme (`@ekagram/ui/i18n`, `@ekagram/ui/styles/theme.css`). The timer, tasks and stats arrive with the web platform layer (#124 signed in, #125 local).
 
-Lighthouse on a local production build (`/sign-in`, mobile emulation): performance 98, accessibility 100, best practices 100, SEO 100.
+Lighthouse on a local production build (mobile emulation):
+
+- **`/sign-in`:** performance 98, accessibility 100, best practices 100, SEO 100.
+- **`/` (the full app):** performance 84, the rest 100. LCP is 4.1 s, waiting on the chain from app chunk to IndexedDB to settings to the timer background.

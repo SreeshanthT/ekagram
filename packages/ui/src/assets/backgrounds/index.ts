@@ -2,7 +2,7 @@ import forestUrl from './forest.svg'
 import duskUrl from './dusk.svg'
 import oceanUrl from './ocean.svg'
 import midnightUrl from './midnight.svg'
-import blueGalaxyUrl from './dark_blue_galaxy.png'
+import blueGalaxyUrl from './dark_blue_galaxy.webp'
 import ambientUrl from './ambient.svg'
 import type { DialBackground } from '@ekagram/contract'
 

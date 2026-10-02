@@ -12,6 +12,8 @@ export function SessionDots({ sessionsCompleted, sessionsBeforeLongBreak, color 
   return (
     <div
       className="session-dots"
+      // An image of the progress to the long break; the label says it (aria-label needs a role).
+      role="img"
       aria-label={t('timer.sessionDots', { position: positionInCycle, total: sessionsBeforeLongBreak })}
     >
       {Array.from({ length: sessionsBeforeLongBreak }).map((_, i) => (
