@@ -29,6 +29,13 @@
       "when": 1790735580145,
       "tag": "0003_sync_protocol",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1790912605999,
+      "tag": "0004_account_deletion",
+      "breakpoints": true
     }
   ]
 }

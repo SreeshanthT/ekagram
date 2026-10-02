@@ -15,7 +15,7 @@ async function storedSettings(db: Db, userId: string): Promise<Partial<Settings>
 }
 
 /** Stored values over the defaults; unknown keys (from older or newer clients) are ignored. */
-async function effectiveSettings(db: Db, userId: string): Promise<Settings> {
+export async function effectiveSettings(db: Db, userId: string): Promise<Settings> {
   return { ...DEFAULT_SETTINGS, ...(await storedSettings(db, userId)) }
 }
 

@@ -39,3 +39,6 @@ export const SYNC_PULL_MAX_LIMIT = 1000
 /** Password length rules for accounts, enforced by the API and checked early by sign-up forms. */
 export const PASSWORD_MIN_LENGTH = 10
 export const PASSWORD_MAX_LENGTH = 128
+
+/** How long a deletion request waits (and can be cancelled) before the account is erased for good. */
+export const ACCOUNT_DELETION_GRACE_DAYS = 14

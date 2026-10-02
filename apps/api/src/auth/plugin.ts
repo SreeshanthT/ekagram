@@ -1,4 +1,3 @@
-import { accountSchema, type UserRole } from '@ekagram/contract'
 import { fromNodeHeaders } from 'better-auth/node'
 import type { FastifyRequest } from 'fastify'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
@@ -14,6 +13,8 @@ export type AuthUser = Session['user']
 declare module 'fastify' {
   interface FastifyRequest {
     user?: AuthUser
+    /** The id of the session that authenticated the request (set with `user`). */
+    sessionId?: string
   }
   interface FastifyInstance {
     /** Hook (use as onRequest, so it runs before body parsing and validation): 401 unless the request
@@ -72,28 +73,15 @@ const plugin: FastifyPluginAsyncZod<{ auth: Auth; publicUrl: string }> = async (
     const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) })
     if (!session) throw new AppError(401, 'unauthorized', 'Authentication required')
     request.user = session.user
+    request.sessionId = session.session.id
   }
   app.decorate('requireUser', requireUser)
   app.decorate('requireAdmin', async (request: FastifyRequest) => {
     await requireUser(request)
     if (currentUser(request).role !== 'admin') throw new AppError(403, 'forbidden', 'Admin access required')
   })
-
-  app.get('/me', { onRequest: app.requireUser, schema: { response: { 200: accountSchema } } }, async (request) => {
-    const user = currentUser(request)
-    // Better Auth types role as a free string; anything that isn't exactly "admin" is a regular user.
-    const role: UserRole = user.role === 'admin' ? 'admin' : 'user'
-    return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      emailVerified: user.emailVerified,
-      image: user.image ?? null,
-      role,
-      createdAt: user.createdAt.toISOString()
-    }
-  })
 }
 
-/** Auth endpoints under /auth, the requireUser/requireAdmin guards, and GET /me. */
+/** Auth endpoints under /auth and the requireUser/requireAdmin guards. (GET /me and the other account
+ *  routes are in src/account, which has the database.) */
 export const authPlugin = fp(plugin, { name: 'auth' })
