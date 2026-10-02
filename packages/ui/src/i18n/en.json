@@ -455,7 +455,8 @@
     },
     "home": {
       "title": "Welcome, {{name}}",
-      "comingSoon": "Your timer, tasks and statistics are coming to the web soon. Meanwhile, they sync to the desktop app."
+      "comingSoon": "Your timer, tasks and statistics are coming to the web soon. Meanwhile, they sync to the desktop app.",
+      "signOutFailed": "Couldn't sign out: {{reason}} You're still signed in."
     },
     "error": {
       "title": "Something went wrong",
@@ -464,6 +465,10 @@
       "notFoundTitle": "Page not found",
       "notFound": "There's nothing at this address.",
       "home": "Go to Ekagram"
+    },
+    "unreachable": {
+      "title": "Can't reach Ekagram",
+      "retry": "Try again"
     }
   }
 }

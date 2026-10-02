@@ -155,3 +155,15 @@ describe('plan limits', () => {
     expect(planLimitsPatchSchema.safeParse({ 'no.such.limit': 1 }).success).toBe(false)
   })
 })
+
+describe('account failures', () => {
+  it('maps Better Auth codes first, then statuses', async () => {
+    const { authFailure } = await import('./auth-failures')
+    expect(authFailure(403, 'EMAIL_NOT_VERIFIED')).toBe('email_not_verified')
+    expect(authFailure(422, 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL')).toBe('email_taken')
+    expect(authFailure(401, undefined)).toBe('invalid_credentials')
+    expect(authFailure(429, undefined)).toBe('rate_limited')
+    expect(authFailure(400, 'INVALID_TOKEN')).toBe('invalid_input')
+    expect(authFailure(502, undefined)).toBe('unavailable')
+  })
+})

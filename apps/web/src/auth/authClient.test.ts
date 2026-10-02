@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createAuthClient, failureOf } from './authClient'
+import { createAuthClient } from './authClient'
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -59,17 +59,22 @@ describe('auth client', () => {
       json(429, { message: 'Too many requests' }),
       new TypeError('Failed to fetch')
     )
-    expect(await auth.signIn('a@example.com', 'x')).toEqual({ ok: false, reason: 'invalid_credentials' })
-    expect(await auth.signIn('a@example.com', 'x')).toEqual({ ok: false, reason: 'email_not_verified' })
-    expect(await auth.signUp('A', 'a@example.com', 'x')).toEqual({ ok: false, reason: 'email_taken' })
-    expect(await auth.signIn('a@example.com', 'x')).toEqual({ ok: false, reason: 'rate_limited' })
-    expect(await auth.signIn('a@example.com', 'x')).toEqual({ ok: false, reason: 'offline' })
+    const reason = async (p: Promise<{ ok: boolean; reason?: string }>) => (await p).reason
+    expect(await reason(auth.signIn('a@example.com', 'x'))).toBe('invalid_credentials')
+    expect(await reason(auth.signIn('a@example.com', 'x'))).toBe('email_not_verified')
+    expect(await reason(auth.signUp('A', 'a@example.com', 'x'))).toBe('email_taken')
+    expect(await reason(auth.signIn('a@example.com', 'x'))).toBe('rate_limited')
+    expect(await reason(auth.signIn('a@example.com', 'x'))).toBe('offline')
   })
 
-  it('treats an expired reset token as invalid input, and a server error as unavailable', () => {
-    expect(failureOf(400, 'INVALID_TOKEN')).toBe('invalid_input')
-    expect(failureOf(500, undefined)).toBe('unavailable')
-    // A proxy's HTML error page has no code.
-    expect(failureOf(502, undefined)).toBe('unavailable')
+  it("keeps Better Auth's code for pages that need it (an expired reset token)", async () => {
+    const { auth } = client(json(400, { message: 'Invalid token', code: 'INVALID_TOKEN' }), json(502, '<html>'))
+    expect(await auth.resetPassword('t', 'new-password-1')).toEqual({
+      ok: false,
+      reason: 'invalid_input',
+      code: 'INVALID_TOKEN'
+    })
+    // A proxy's error page has no code.
+    expect(await auth.signIn('a@example.com', 'x')).toEqual({ ok: false, reason: 'unavailable', code: undefined })
   })
 })

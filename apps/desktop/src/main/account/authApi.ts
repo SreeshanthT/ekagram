@@ -1,5 +1,5 @@
 import type { AccountFailure, SignInInput, SignUpInput } from '@ekagram/contract'
-import { statusFailure } from './failures'
+import { authFailure } from './failures'
 
 // The account endpoints the desktop calls from its main process (Better Auth under /auth). No cookies:
 // the bearer token from sign-in is the session (ADR 0003).
@@ -18,15 +18,6 @@ export interface SignedInUser {
 export type AuthOutcome<T> = { ok: true; value: T } | { ok: false; reason: AccountFailure }
 
 type Fetch = typeof fetch
-
-/** Better Auth's error codes mapped to what the UI explains; the rest by status. */
-function failureOf(status: number, code: string | undefined): AccountFailure {
-  if (code === 'EMAIL_NOT_VERIFIED') return 'email_not_verified'
-  if (code === 'USER_ALREADY_EXISTS' || code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL') return 'email_taken'
-  // On sign-in, a 401 means the email and password don't match.
-  if (status === 401 || code === 'INVALID_EMAIL_OR_PASSWORD') return 'invalid_credentials'
-  return statusFailure(status)
-}
 
 async function post(fetchImpl: Fetch, url: string, body: unknown, token?: string) {
   return fetchImpl(url, {
@@ -58,7 +49,7 @@ export function createAuthApi(apiUrl: string, fetchImpl: Fetch = fetch) {
       } catch {
         return { ok: false, reason: 'offline' }
       }
-      if (!res.ok) return { ok: false, reason: failureOf(res.status, await errorCode(res)) }
+      if (!res.ok) return { ok: false, reason: authFailure(res.status, await errorCode(res)) }
       const body = (await res.json()) as { token?: string; user?: SignedInUser }
       // The bearer plugin hands the (signed) token over in this header.
       const token = res.headers.get('set-auth-token') ?? body.token
@@ -74,7 +65,7 @@ export function createAuthApi(apiUrl: string, fetchImpl: Fetch = fetch) {
       } catch {
         return { ok: false, reason: 'offline' }
       }
-      if (!res.ok) return { ok: false, reason: failureOf(res.status, await errorCode(res)) }
+      if (!res.ok) return { ok: false, reason: authFailure(res.status, await errorCode(res)) }
       return { ok: true, value: null }
     },
 

@@ -1,4 +1,5 @@
 import type { AccountFailure } from '@ekagram/contract'
+import { authFailure } from '@ekagram/contract/auth'
 
 // The account endpoints (Better Auth, under /auth on the API) as the browser calls them. The session
 // is an HttpOnly cookie the API sets, sent along on every request (credentials: 'include'); this code
@@ -11,19 +12,8 @@ export interface SessionUser {
   emailVerified: boolean
 }
 
-export type AuthResult<T = null> = { ok: true; value: T } | { ok: false; reason: AccountFailure }
-
-/** Better Auth's error codes mapped to what the UI explains; the rest by status (as on the desktop). */
-export function failureOf(status: number, code: string | undefined): AccountFailure {
-  if (code === 'EMAIL_NOT_VERIFIED') return 'email_not_verified'
-  if (code === 'USER_ALREADY_EXISTS' || code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL') return 'email_taken'
-  if (code === 'INVALID_TOKEN') return 'invalid_input'
-  // On sign-in, a 401 means the email and password don't match.
-  if (status === 401 || code === 'INVALID_EMAIL_OR_PASSWORD') return 'invalid_credentials'
-  if (status === 429) return 'rate_limited'
-  if (status === 400 || status === 422) return 'invalid_input'
-  return 'unavailable'
-}
+/** A failure keeps Better Auth's own `code` (e.g. INVALID_TOKEN) for pages that need the detail. */
+export type AuthResult<T = null> = { ok: true; value: T } | { ok: false; reason: AccountFailure; code?: string }
 
 export function createAuthClient(apiUrl: string, origin: string, fetchImpl: typeof fetch = fetch) {
   async function call<T>(path: string, init: RequestInit = {}): Promise<AuthResult<T>> {
@@ -39,8 +29,9 @@ export function createAuthClient(apiUrl: string, origin: string, fetchImpl: type
     }
     const body = (await res.json().catch(() => null)) as unknown
     if (!res.ok) {
-      const code = (body as { code?: unknown } | null)?.code
-      return { ok: false, reason: failureOf(res.status, typeof code === 'string' ? code : undefined) }
+      const raw = (body as { code?: unknown } | null)?.code
+      const code = typeof raw === 'string' ? raw : undefined
+      return { ok: false, reason: authFailure(res.status, code), code }
     }
     return { ok: true, value: body as T }
   }
