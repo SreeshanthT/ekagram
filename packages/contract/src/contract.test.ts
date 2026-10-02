@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  LIMIT_CATALOG,
+  LIMIT_KEYS,
+  isValidLimitValue,
+  planLimitsPatchSchema,
   DEFAULT_SETTINGS,
   SETTINGS_LIMITS,
   completeRecurringSchema,
@@ -130,5 +134,24 @@ describe('settings schema', () => {
   it('rejects unknown enum values', () => {
     expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, ambientSound: 'thunder' }).success).toBe(false)
     expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, countMode: 'sideways' }).success).toBe(false)
+  })
+})
+
+describe('plan limits', () => {
+  it('gives every limit defaults that fit its kind', () => {
+    for (const key of LIMIT_KEYS) {
+      for (const plan of ['free', 'pro'] as const) {
+        expect(isValidLimitValue(key, LIMIT_CATALOG[key].defaults[plan]), `${key} ${plan}`).toBe(true)
+      }
+    }
+  })
+
+  it('accepts a partial update and rejects values of the wrong kind or unknown keys', () => {
+    expect(planLimitsPatchSchema.safeParse({ 'projects.active': 10, 'tasks.active': null }).success).toBe(true)
+    expect(planLimitsPatchSchema.safeParse({ 'ads.shown': false }).success).toBe(true)
+    expect(planLimitsPatchSchema.safeParse({ 'projects.active': false }).success).toBe(false)
+    expect(planLimitsPatchSchema.safeParse({ 'ads.shown': null }).success).toBe(false)
+    expect(planLimitsPatchSchema.safeParse({ 'projects.active': 1.5 }).success).toBe(false)
+    expect(planLimitsPatchSchema.safeParse({ 'no.such.limit': 1 }).success).toBe(false)
   })
 })

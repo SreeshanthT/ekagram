@@ -72,6 +72,54 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'account',
     signedIn: true
   },
+  'GET /me/entitlements': {
+    operationId: 'getEntitlements',
+    summary: "The account's plan, its limits and current use",
+    tag: 'account',
+    signedIn: true
+  },
+  'GET /admin/plans': {
+    operationId: 'adminListPlanLimits',
+    summary: "Every limit with each plan's value and default",
+    tag: 'admin',
+    signedIn: true
+  },
+  'PATCH /admin/plans/:plan/limits': {
+    operationId: 'adminUpdatePlanLimits',
+    summary: "Change some of a plan's limits",
+    tag: 'admin',
+    signedIn: true
+  },
+  'GET /admin/users/:id/entitlements': {
+    operationId: 'adminGetUserEntitlements',
+    summary: "An account's plan, limits and use",
+    tag: 'admin',
+    signedIn: true
+  },
+  'PUT /admin/users/:id/entitlement': {
+    operationId: 'adminGrantPro',
+    summary: 'Give an account Pro without payment',
+    tag: 'admin',
+    signedIn: true
+  },
+  'DELETE /admin/users/:id/entitlement': {
+    operationId: 'adminRevokePro',
+    summary: 'End Pro given without payment',
+    tag: 'admin',
+    signedIn: true
+  },
+  'PUT /admin/users/:id/limits/:key': {
+    operationId: 'adminSetLimitOverride',
+    summary: 'Set one limit for one account',
+    tag: 'admin',
+    signedIn: true
+  },
+  'DELETE /admin/users/:id/limits/:key': {
+    operationId: 'adminRemoveLimitOverride',
+    summary: "Return one account's limit to its plan's",
+    tag: 'admin',
+    signedIn: true
+  },
   'GET /tasks': { operationId: 'listTasks', summary: 'List tasks', tag: 'tasks', signedIn: true },
   'GET /tasks/:id': { operationId: 'getTask', summary: 'Get a task', tag: 'tasks', signedIn: true },
   'POST /tasks': {
@@ -227,6 +275,7 @@ export async function registerOpenApi(app: FastifyInstance, config: Pick<Config,
           name: 'sync',
           description: 'Offline-first sync: push local changes, pull changes from other devices (ADR 0004)'
         },
+        { name: 'admin', description: 'Administration (admin accounts only): plans and limits' },
         { name: 'health', description: 'Liveness and readiness probes' }
       ],
       components: {
