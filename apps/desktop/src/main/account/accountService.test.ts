@@ -61,8 +61,25 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
       changeListener = listener
     }
   }
+  // The server side of /me: one account's deletion date, shared by every token.
+  let deletionScheduledFor: string | null = null
+  const accountApi = {
+    getMe: vi.fn(async () => ({ ok: true as const, value: { deletionScheduledFor } })),
+    exportData: vi.fn(async () => ({ ok: true as const, value: { format: 'ekagram-export' } })),
+    listDevices: vi.fn(async () => ({ ok: true as const, value: [{ id: 's1', current: true }] })),
+    revokeDevice: vi.fn(async () => ({ ok: true as const, value: null })),
+    requestDeletion: vi.fn(async () => {
+      deletionScheduledFor ??= '2026-10-16T00:00:00.000Z'
+      return { ok: true as const, value: { deletionScheduledFor } }
+    }),
+    cancelDeletion: vi.fn(async () => {
+      deletionScheduledFor = null
+      return { ok: true as const, value: null }
+    })
+  }
   const deps: AccountDeps = {
     auth: auth as unknown as AuthApi,
+    accountApi: () => accountApi as never,
     session: {
       load: () => stored,
       save: (s) => {
@@ -93,6 +110,10 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
   return {
     service,
     deps,
+    accountApi,
+    scheduleDeletionOnServer: (date: string | null) => {
+      deletionScheduledFor = date
+    },
     server,
     network,
     storage,
@@ -207,6 +228,38 @@ describe('AccountService', () => {
     expect(t.tokensSeen.at(-1)).toBe('alice-token-2')
     expect(t.statuses.at(-1)?.sync?.state).toBe('idle')
     t.service.shutdown()
+  })
+
+  describe('account management', () => {
+    it("shows a deletion scheduled elsewhere as soon as it's signed in, and lets it be cancelled", async () => {
+      const t = setup()
+      t.scheduleDeletionOnServer('2026-10-16T00:00:00.000Z')
+      t.service.init()
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(t.service.getStatus().user?.deletionScheduledFor).toBe('2026-10-16T00:00:00.000Z')
+
+      expect(await t.service.cancelDeletion()).toEqual({ ok: true })
+      expect(t.statuses.at(-1)?.user?.deletionScheduledFor).toBeNull()
+      expect(await t.service.requestDeletion()).toEqual({ ok: true })
+      expect(t.statuses.at(-1)?.user?.deletionScheduledFor).toBe('2026-10-16T00:00:00.000Z')
+      t.service.shutdown()
+    })
+
+    it('passes export and devices through as the current session, and refuses when signed out', async () => {
+      const t = setup()
+      t.service.init()
+      expect(await t.service.exportData()).toEqual({ ok: false, reason: 'unavailable' })
+      expect(await t.service.listDevices()).toEqual({ ok: false, reason: 'unavailable' })
+      expect(await t.service.requestDeletion()).toEqual({ ok: false, reason: 'unavailable' })
+
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      expect(await t.service.exportData()).toMatchObject({ ok: true, value: { format: 'ekagram-export' } })
+      expect(await t.service.listDevices()).toEqual({ ok: true, devices: [{ id: 's1', current: true }] })
+      expect(await t.service.revokeDevice('s2')).toEqual({ ok: true })
+      expect(t.accountApi.revokeDevice).toHaveBeenCalledWith('s2')
+      t.service.shutdown()
+    })
   })
 
   describe('first sign-in with data on this computer', () => {

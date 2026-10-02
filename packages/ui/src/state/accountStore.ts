@@ -1,6 +1,9 @@
 import { create } from 'zustand'
 import type {
+  AccountResult,
   AccountStatus,
+  DevicesResult,
+  ExportResult,
   CompleteSignInResult,
   FirstSyncChoice,
   SignInInput,
@@ -21,6 +24,11 @@ interface AccountStore {
   signUp: (input: SignUpInput) => Promise<SignUpResult>
   signOut: () => Promise<void>
   syncNow: () => Promise<void>
+  exportData: () => Promise<ExportResult>
+  listDevices: () => Promise<DevicesResult>
+  revokeDevice: (id: string) => Promise<AccountResult>
+  requestDeletion: () => Promise<AccountResult>
+  cancelDeletion: () => Promise<AccountResult>
 }
 
 const SIGNED_OUT: AccountStatus = { user: null, sync: null, choice: null }
@@ -44,5 +52,10 @@ export const useAccountStore = create<AccountStore>((set) => ({
   cancelSignIn: () => platform.account.cancelSignIn(),
   signUp: (input) => platform.account.signUp(input),
   signOut: () => platform.account.signOut(),
-  syncNow: () => platform.account.syncNow()
+  syncNow: () => platform.account.syncNow(),
+  exportData: () => platform.account.exportData(),
+  listDevices: () => platform.account.listDevices(),
+  revokeDevice: (id) => platform.account.revokeDevice(id),
+  requestDeletion: () => platform.account.requestDeletion(),
+  cancelDeletion: () => platform.account.cancelDeletion()
 }))
