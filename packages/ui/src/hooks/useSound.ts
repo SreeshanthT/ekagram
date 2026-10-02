@@ -28,6 +28,8 @@ export function useSound(url: string | null, options: UseSoundOptions = {}): Sou
     audio.preload = 'none'
     audio.src = url
     const load = () => {
+      // Already loading or playing (a sound played before the page went idle): load() would cut it off.
+      if (audio.readyState > 0 || audio.networkState === audio.NETWORK_LOADING || !audio.paused) return
       audio.preload = 'auto'
       audio.load()
     }

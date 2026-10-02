@@ -134,3 +134,19 @@ describe('local store', () => {
     expect(await store.onboarding.getCompleted()).toBe(true)
   })
 })
+
+describe('change notices', () => {
+  it('tells other tabs only when a write changed something', async () => {
+    const { store, onWrite } = setup()
+    const t = await store.tasks.create({ title: 'A', dueDate: '2026-10-02' })
+    onWrite.mockClear()
+    await store.tasks.update('missing', { title: 'x' })
+    await store.tasks.purge('missing')
+    await store.filters.delete('missing')
+    await store.settings.save({ ...DEFAULT_SETTINGS })
+    expect(onWrite).not.toHaveBeenCalled()
+    await store.tasks.purge(t.id)
+    await store.tasks.purge(t.id) // already deleted
+    expect(onWrite).toHaveBeenCalledOnce()
+  })
+})
