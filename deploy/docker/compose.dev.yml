@@ -12,7 +12,10 @@ name: ekagram-dev
 
 # Local-only settings shared by both ways of running the API in this stack (`dev` and `api`),
 # pointed at the other containers. Real deployments set their own secret and SMTP relay.
-x-api-env: &api-env
+x-api-env: &api-env # Pinned, so host-only values in apps/api/.env (read by the dev services) can't move the server.
+  HOST: 0.0.0.0
+  PORT: '3000'
+  TRUST_PROXY: 'false'
   LOG_LEVEL: info
   DATABASE_URL: postgres://ekagram:ekagram@postgres:5432/ekagram
   BETTER_AUTH_SECRET: local-dev-secret-not-for-production-use
@@ -35,6 +38,7 @@ x-api-dev: &api-dev
       required: false
   environment:
     <<: *api-env
+    NODE_ENV: development
     # The web app's dev server, once it exists (v0.11.0).
     TRUSTED_ORIGINS: http://localhost:5173
 

@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto'
 import { eq, like } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { App } from '../app'
@@ -25,12 +26,34 @@ afterAll(async () => {
   await t?.destroy()
 })
 
-const STATE = 'abcdefghijklmnop0123'
 const PASSWORD = 'desktop-sign-in-pw'
 let n = 0
 
-/** A browser signed in with a session cookie, as Better Auth leaves it after the Google callback. */
-async function signedInBrowser() {
+const cookiesOf = (setCookie: unknown) =>
+  [setCookie]
+    .flat()
+    .filter(Boolean)
+    .map((c) => String(c).split(';')[0])
+const sha256 = (v: string) => createHash('sha256').update(v).digest('base64url')
+
+/** What the app does: a state, a verifier and its challenge. */
+function appSecrets() {
+  const verifier = randomBytes(32).toString('base64url')
+  return { state: randomBytes(16).toString('base64url'), verifier, challenge: sha256(verifier) }
+}
+
+/** The app opens start in the browser; returns the browser's cookies afterwards. */
+async function start(secrets: ReturnType<typeof appSecrets>, port = 49152) {
+  const res = await withGoogle.inject({
+    method: 'GET',
+    url: `/desktop-sign-in/start?${new URLSearchParams({ provider: 'google', port: String(port), state: secrets.state, challenge: secrets.challenge })}`
+  })
+  expect(res.statusCode).toBe(302)
+  return { res, cookies: cookiesOf(res.headers['set-cookie']) }
+}
+
+/** The browser after Google: signed in with a session cookie, as Better Auth's callback leaves it. */
+async function signInBrowser() {
   const email = `browser-${++n}@example.com`
   await createAccount(t.db, email, PASSWORD)
   const res = await app.inject({
@@ -41,15 +64,24 @@ async function signedInBrowser() {
     remoteAddress: `10.9.0.${n}`
   })
   expect(res.statusCode).toBe(200)
-  const cookie = [res.headers['set-cookie']]
-    .flat()
-    .map((c) => String(c).split(';')[0])
-    .join('; ')
-  return { email, cookie }
+  return { email, cookies: cookiesOf(res.headers['set-cookie']) }
 }
 
-const finish = (cookie: string, query = `port=49152&state=${STATE}`) =>
-  app.inject({ method: 'GET', url: `/desktop-sign-in/finish?${query}`, headers: { cookie } })
+const finish = (cookies: string[], query = '') =>
+  withGoogle.inject({ method: 'GET', url: `/desktop-sign-in/finish${query}`, headers: { cookie: cookies.join('; ') } })
+
+const exchange = (code: string, verifier: string) =>
+  app.inject({ method: 'POST', url: '/desktop-sign-in/exchange', payload: { code, verifier } })
+
+/** Start, Google, finish: the code the app's loopback receives. */
+async function fullFlow(secrets = appSecrets()) {
+  const started = await start(secrets)
+  const browser = await signInBrowser()
+  const res = await finish([...started.cookies, ...browser.cookies])
+  expect(res.statusCode).toBe(302)
+  const callback = new URL(res.headers.location as string)
+  return { secrets, browser, res, callback, code: callback.searchParams.get('code')! }
+}
 
 describe('starting', () => {
   it('says whether Google is available', async () => {
@@ -59,84 +91,114 @@ describe('starting', () => {
     })
   })
 
-  it("sends the browser to Google, back to this API, and sets Better Auth's state cookie", async () => {
-    const res = await withGoogle.inject({
-      method: 'GET',
-      url: `/desktop-sign-in/start?provider=google&port=49152&state=${STATE}`
-    })
-    expect(res.statusCode).toBe(302)
+  it('sends the browser to Google and ties it to this request with a cookie', async () => {
+    const { res, cookies } = await start(appSecrets())
     const google = new URL(res.headers.location as string)
     expect(google.hostname).toBe('accounts.google.com')
     expect(google.searchParams.get('redirect_uri')).toBe(`${TEST_PUBLIC_URL}/auth/callback/google`)
-    expect(res.headers['set-cookie']).toBeTruthy()
+    expect(cookies.some((c) => c.startsWith('ekagram.desktop_sign_in='))).toBe(true)
+    expect(String(res.headers['set-cookie'])).toMatch(
+      /ekagram\.desktop_sign_in=[^;]+; Path=\/desktop-sign-in;[^,]*HttpOnly/
+    )
   })
 
-  it('refuses without Google configured, or with a bad port or state', async () => {
+  it('refuses without Google configured, or with a bad port, state or challenge', async () => {
+    const s = appSecrets()
+    const url = (q: Record<string, string>) =>
+      `/desktop-sign-in/start?${new URLSearchParams({ provider: 'google', ...q })}`
     expect(
-      (await app.inject({ method: 'GET', url: `/desktop-sign-in/start?provider=google&port=49152&state=${STATE}` }))
+      (await app.inject({ method: 'GET', url: url({ port: '49152', state: s.state, challenge: s.challenge }) }))
         .statusCode
     ).toBe(404)
-    for (const query of [`port=80&state=${STATE}`, `port=49152&state=short`, `port=49152&state=${STATE}%2Fx`]) {
-      const res = await withGoogle.inject({ method: 'GET', url: `/desktop-sign-in/start?provider=google&${query}` })
-      expect(res.statusCode, query).toBe(400)
+    for (const q of [
+      { port: '80', state: s.state, challenge: s.challenge },
+      { port: '49152', state: 'short', challenge: s.challenge },
+      { port: '49152', state: s.state, challenge: 'not-a-challenge' }
+    ]) {
+      expect((await withGoogle.inject({ method: 'GET', url: url(q) })).statusCode, JSON.stringify(q)).toBe(400)
     }
   })
 })
 
 describe('finishing and exchanging', () => {
-  it('gives the app its own session through a one-time code, and signs the browser out', async () => {
-    const browser = await signedInBrowser()
-    const res = await finish(browser.cookie)
-    expect(res.statusCode).toBe(302)
-    const callback = new URL(res.headers.location as string)
+  it('hands the app a code on its loopback only, signs the browser out, and creates the session on exchange', async () => {
+    const { secrets, browser, res, callback, code } = await fullFlow()
     expect(callback.origin).toBe('http://127.0.0.1:49152')
     expect(callback.pathname).toBe('/callback')
-    expect(callback.searchParams.get('state')).toBe(STATE)
-    const code = callback.searchParams.get('code')!
-    expect(code.length).toBeGreaterThanOrEqual(40)
-    // Only the hash of the code is stored.
-    const [stored] = await t.db.select().from(verifications).where(like(verifications.identifier, 'desktop-sign-in:%'))
-    expect(stored.identifier).not.toContain(code)
+    expect(callback.searchParams.get('state')).toBe(secrets.state)
+    // Only a hash of the code is stored, and no session exists until it's claimed.
+    const stored = await t.db.select().from(verifications).where(like(verifications.identifier, 'desktop-code:%'))
+    expect(stored.some((v) => v.identifier.includes(code))).toBe(false)
+    const desktopBefore = await t.db.select().from(sessions).where(eq(sessions.userAgent, DESKTOP_USER_AGENT))
 
     // The browser's session is over.
-    expect((await app.inject({ method: 'GET', url: '/me', headers: { cookie: browser.cookie } })).statusCode).toBe(401)
+    expect(
+      (await app.inject({ method: 'GET', url: '/me', headers: { cookie: browser.cookies.join('; ') } })).statusCode
+    ).toBe(401)
     expect(String(res.headers['set-cookie'])).toContain('Max-Age=0')
 
-    const exchanged = await app.inject({ method: 'POST', url: '/desktop-sign-in/exchange', payload: { code } })
+    const exchanged = await exchange(code, secrets.verifier)
     expect(exchanged.statusCode).toBe(200)
     const { token, user } = exchanged.json()
     expect(user.email).toBe(browser.email)
     const me = await app.inject({ method: 'GET', url: '/me', headers: { authorization: `Bearer ${token}` } })
     expect(me.json().email).toBe(browser.email)
-    const [desktop] = await t.db.select().from(sessions).where(eq(sessions.token, token))
-    expect(desktop.userAgent).toBe(DESKTOP_USER_AGENT)
+    const desktopAfter = await t.db.select().from(sessions).where(eq(sessions.userAgent, DESKTOP_USER_AGENT))
+    expect(desktopAfter.length).toBe(desktopBefore.length + 1)
 
     // Single use.
-    const again = await app.inject({ method: 'POST', url: '/desktop-sign-in/exchange', payload: { code } })
-    expect(again.statusCode).toBe(400)
+    expect((await exchange(code, secrets.verifier)).statusCode).toBe(400)
+  })
+
+  it('is useless without the app’s verifier (another program catching the redirect gets nothing)', async () => {
+    const { code, secrets } = await fullFlow()
+    expect((await exchange(code, randomBytes(32).toString('base64url'))).statusCode).toBe(400)
+    // A wrong verifier burns the code.
+    expect((await exchange(code, secrets.verifier)).statusCode).toBe(400)
   })
 
   it('refuses an expired code', async () => {
-    const browser = await signedInBrowser()
-    const code = new URL((await finish(browser.cookie)).headers.location as string).searchParams.get('code')!
+    const { code, secrets } = await fullFlow()
     await t.db.update(verifications).set({ expiresAt: new Date(Date.now() - 1000) })
-    const res = await app.inject({ method: 'POST', url: '/desktop-sign-in/exchange', payload: { code } })
+    const res = await exchange(code, secrets.verifier)
     expect(res.statusCode).toBe(400)
     expect(res.json().error.message).toMatch(/invalid or has expired/)
   })
 
-  it('tells the waiting app when sign-in was cancelled or had no session', async () => {
-    const cancelled = await finish('', `port=49152&state=${STATE}&error=access_denied`)
-    expect(new URL(cancelled.headers.location as string).searchParams.get('error')).toBe('cancelled')
-    const noSession = await finish('')
-    const url = new URL(noSession.headers.location as string)
-    expect(url.origin).toBe('http://127.0.0.1:49152')
-    expect(url.searchParams.get('error')).toBe('failed')
-    expect(url.searchParams.has('code')).toBe(false)
+  it('does nothing for a browser sent to finish without starting from the app', async () => {
+    const browser = await signInBrowser()
+    const res = await finish(browser.cookies, '?port=4444&state=AAAAAAAAAAAAAAAA')
+    expect(res.statusCode).toBe(400)
+    expect(res.headers.location).toBeUndefined()
+    // Still signed in; no code issued.
+    expect(
+      (await app.inject({ method: 'GET', url: '/me', headers: { cookie: browser.cookies.join('; ') } })).statusCode
+    ).toBe(200)
   })
 
-  it('only ever redirects to the loopback address', async () => {
-    const res = await finish('', `port=49152&state=${STATE}&host=evil.example`)
-    expect(new URL(res.headers.location as string).hostname).toBe('127.0.0.1')
+  it('tells the waiting app when sign-in was cancelled, failed, or erred inside Better Auth', async () => {
+    const cancelled = await start(appSecrets())
+    const c = new URL((await finish(cancelled.cookies, '?error=access_denied')).headers.location as string)
+    expect(c.searchParams.get('error')).toBe('cancelled')
+
+    const noSession = await start(appSecrets())
+    const f = new URL((await finish(noSession.cookies)).headers.location as string)
+    expect(f.searchParams.get('error')).toBe('failed')
+    expect(f.searchParams.has('code')).toBe(false)
+
+    const erred = await start(appSecrets())
+    const e = await withGoogle.inject({
+      method: 'GET',
+      url: '/desktop-sign-in/error?error=state_not_found',
+      headers: { cookie: erred.cookies.join('; ') }
+    })
+    expect(new URL(e.headers.location as string).searchParams.get('error')).toBe('failed')
+  })
+
+  it('takes the port from the recorded request, never from the URL', async () => {
+    const started = await start(appSecrets(), 50000)
+    const browser = await signInBrowser()
+    const res = await finish([...started.cookies, ...browser.cookies], '?port=4444')
+    expect(new URL(res.headers.location as string).port).toBe('50000')
   })
 })
