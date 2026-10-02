@@ -1,5 +1,6 @@
 import { getTableName, sql } from 'drizzle-orm'
 import type { Db } from '../db/client'
+import { tryMaintenanceLock } from '../maintenance'
 import { RECORD_ENTITIES } from './registry'
 
 /** How long tombstones and pushed mutation ids are kept (ADR 0004). A device that hasn't synced for
@@ -17,7 +18,7 @@ export interface RetentionResult {
  * tombstones go, it raises their watermark to the highest purged version in the same statement, so a
  * pull can never see the deletion gone without also seeing the watermark that reports it.
  *
- * Several API instances may run this: an advisory lock makes all but one skip the round.
+ * Several API instances may run this: the maintenance lock makes all but one skip the round.
  */
 export async function purgeExpiredSyncData(
   db: Db,
@@ -25,10 +26,7 @@ export async function purgeExpiredSyncData(
 ): Promise<RetentionResult | null> {
   const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000)
   return db.transaction(async (tx) => {
-    const lock = await tx.execute<{ locked: boolean }>(
-      sql`SELECT pg_try_advisory_xact_lock(hashtextextended('ekagram.sync-retention', 0)) AS locked`
-    )
-    if (!lock.rows[0]?.locked) return null
+    if (!(await tryMaintenanceLock(tx))) return null
 
     let tombstones = 0
     for (const { table } of Object.values(RECORD_ENTITIES)) {

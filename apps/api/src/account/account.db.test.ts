@@ -15,6 +15,7 @@ import {
   setSettings
 } from '../test/factories'
 import { pushMutations } from '../sync/push'
+import { RECORD_ENTITIES } from '../sync/registry'
 import { purgeDeletedAccounts } from './deletion'
 
 let t: TestDatabase
@@ -71,20 +72,20 @@ describe('GET /me/export', () => {
     expect(data.focusSessions).toEqual([session])
     expect(data.savedFilters).toEqual([filter])
     expect(data.settings.workDurationMin).toBe(50)
-    // Every entity type the account can hold is in the export (keep this list in step with sync).
-    expect(Object.keys(data).sort()).toEqual(
-      [
-        'account',
-        'exportedAt',
-        'focusSessions',
-        'format',
-        'projects',
-        'savedFilters',
-        'settings',
-        'tasks',
-        'version'
-      ].sort()
-    )
+    // Every synced entity type is in the export (it's built from the sync registry), plus devices and
+    // sign-ins, never with a session token.
+    const exportKeys: Record<string, keyof AccountExport> = {
+      task: 'tasks',
+      project: 'projects',
+      focusSession: 'focusSessions',
+      savedFilter: 'savedFilters'
+    }
+    for (const entity of Object.keys(RECORD_ENTITIES)) {
+      expect(Array.isArray(data[exportKeys[entity]]), entity).toBe(true)
+    }
+    expect(data.signIns).toHaveLength(1)
+    expect(data.devices).toEqual([])
+    expect(JSON.stringify(data)).not.toContain(user.token)
   })
 })
 
@@ -178,8 +179,39 @@ describe('account deletion', () => {
     expect((await call('GET', '/me', kept.headers)).statusCode).toBe(200)
   })
 
-  it('runs on one instance at a time', async () => {
-    const results = await Promise.all([purgeDeletedAccounts(t.db), purgeDeletedAccounts(t.db)])
-    expect(results.filter((r) => r === null).length).toBeLessThanOrEqual(1)
+  it('skips the round while other maintenance holds the lock', async () => {
+    const holder = await t.pool.connect()
+    try {
+      await holder.query('BEGIN')
+      await holder.query("SELECT pg_advisory_xact_lock(hashtextextended('ekagram.maintenance', 0))")
+      expect(await purgeDeletedAccounts(t.db)).toBeNull()
+      await holder.query('COMMIT')
+    } finally {
+      holder.release()
+    }
+    expect(await purgeDeletedAccounts(t.db)).not.toBeNull()
+  })
+
+  it('also removes leftovers Better Auth keeps without a foreign key (pending password resets)', async () => {
+    const user = await createSignedInUser(t.db)
+    await t.pool.query(
+      "INSERT INTO verifications (id, identifier, value, expires_at) VALUES ('v1', 'reset-password:abc', $1, now() + interval '1 hour')",
+      [user.id]
+    )
+    await t.db
+      .update(users)
+      .set({ deletionRequestedAt: new Date(Date.now() - (ACCOUNT_DELETION_GRACE_DAYS + 1) * DAY) })
+      .where(eq(users.id, user.id))
+    await purgeDeletedAccounts(t.db)
+    expect((await t.pool.query("SELECT 1 FROM verifications WHERE id = 'v1'")).rowCount).toBe(0)
+  })
+
+  it("can't be requested while an admin is acting as the user", async () => {
+    const user = await createSignedInUser(t.db)
+    await t.pool.query('UPDATE sessions SET impersonated_by = $1 WHERE token = $2', ['admin-1', user.token])
+    const res = await call('POST', '/me/deletion', user.headers)
+    expect(res.statusCode).toBe(403)
+    const [session] = (await call('GET', '/me/sessions', user.headers)).json() as { impersonated: boolean }[]
+    expect(session.impersonated).toBe(true)
   })
 })

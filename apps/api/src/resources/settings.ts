@@ -2,20 +2,20 @@ import { DEFAULT_SETTINGS, settingsSchema, type Settings } from '@ekagram/contra
 import { eq } from 'drizzle-orm'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { currentUser } from '../auth/plugin'
-import { excluded, type Db } from '../db/client'
+import { excluded, type Db, type Tx } from '../db/client'
 import { userSettings } from '../db/schema'
 
 type SettingKey = keyof Settings
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as SettingKey[]
 const KNOWN = new Set<string>(SETTING_KEYS)
 
-async function storedSettings(db: Db, userId: string): Promise<Partial<Settings>> {
+async function storedSettings(db: Db | Tx, userId: string): Promise<Partial<Settings>> {
   const rows = await db.select().from(userSettings).where(eq(userSettings.userId, userId))
   return Object.fromEntries(rows.filter((r) => KNOWN.has(r.key)).map((r) => [r.key, r.value])) as Partial<Settings>
 }
 
 /** Stored values over the defaults; unknown keys (from older or newer clients) are ignored. */
-export async function effectiveSettings(db: Db, userId: string): Promise<Settings> {
+export async function effectiveSettings(db: Db | Tx, userId: string): Promise<Settings> {
   return { ...DEFAULT_SETTINGS, ...(await storedSettings(db, userId)) }
 }
 

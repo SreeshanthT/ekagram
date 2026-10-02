@@ -642,6 +642,21 @@ export interface operations {
                             countMode: "countdown" | "countup";
                             autoOpenFocusWindow: boolean;
                         };
+                        devices: {
+                            id: string;
+                            name: string;
+                            platform: string;
+                            createdAt: string;
+                            lastSeenAt: string;
+                        }[];
+                        signIns: {
+                            id: string;
+                            createdAt: string;
+                            lastActiveAt: string;
+                            expiresAt: string;
+                            userAgent: string | null;
+                            ipAddress: string | null;
+                        }[];
                     };
                 };
             };
@@ -703,6 +718,7 @@ export interface operations {
                         expiresAt: string;
                         userAgent: string | null;
                         current: boolean;
+                        impersonated: boolean;
                     }[];
                 };
             };

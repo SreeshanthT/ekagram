@@ -983,6 +983,78 @@
                         "autoOpenFocusWindow"
                       ],
                       "additionalProperties": false
+                    },
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "platform": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "lastSeenAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "platform",
+                          "createdAt",
+                          "lastSeenAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "signIns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "lastActiveAt": {
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "type": "string"
+                          },
+                          "userAgent": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ipAddress": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "createdAt",
+                          "lastActiveAt",
+                          "expiresAt",
+                          "userAgent",
+                          "ipAddress"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -994,7 +1066,9 @@
                     "projects",
                     "focusSessions",
                     "savedFilters",
-                    "settings"
+                    "settings",
+                    "devices",
+                    "signIns"
                   ],
                   "additionalProperties": false
                 }
@@ -1149,6 +1223,9 @@
                       },
                       "current": {
                         "type": "boolean"
+                      },
+                      "impersonated": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -1157,7 +1234,8 @@
                       "lastActiveAt",
                       "expiresAt",
                       "userAgent",
-                      "current"
+                      "current",
+                      "impersonated"
                     ],
                     "additionalProperties": false
                   }
