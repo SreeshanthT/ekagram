@@ -106,6 +106,8 @@ export interface PlatformApi {
     /** Schedules the account's deletion (after a grace period); the date shows in the status. */
     requestDeletion(): Promise<AccountResult>
     cancelDeletion(): Promise<AccountResult>
+    /** Re-reads the account's server-side state (a deletion scheduled elsewhere). */
+    refresh(): Promise<void>
     onStatus(callback: (status: AccountStatus) => void): () => void
   }
   data: {

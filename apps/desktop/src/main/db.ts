@@ -278,6 +278,13 @@ export function setUploadTotal(total: number | null): void {
   else db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SYNC_UPLOAD_TOTAL_KEY, String(total))
 }
 
+/** The account this device's data belonged to no longer exists: the data is this device's again
+ *  (local mode, no owner), so a later sign-in can merge it into any account. */
+export function releaseSyncAccount(): void {
+  disableSync()
+  db.prepare('DELETE FROM kv WHERE key = ?').run(SYNC_ACCOUNT_KEY)
+}
+
 /** Live tasks, projects, focus sessions and saved filters on this device (what a user would lose). */
 export function countLocalRecords(): number {
   const tables = ['tasks', 'projects', 'sessions', 'saved_filters']

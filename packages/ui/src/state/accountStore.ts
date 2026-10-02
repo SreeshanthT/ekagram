@@ -29,6 +29,7 @@ interface AccountStore {
   revokeDevice: (id: string) => Promise<AccountResult>
   requestDeletion: () => Promise<AccountResult>
   cancelDeletion: () => Promise<AccountResult>
+  refresh: () => Promise<void>
 }
 
 const SIGNED_OUT: AccountStatus = { user: null, sync: null, choice: null }
@@ -57,5 +58,6 @@ export const useAccountStore = create<AccountStore>((set) => ({
   listDevices: () => platform.account.listDevices(),
   revokeDevice: (id) => platform.account.revokeDevice(id),
   requestDeletion: () => platform.account.requestDeletion(),
-  cancelDeletion: () => platform.account.cancelDeletion()
+  cancelDeletion: () => platform.account.cancelDeletion(),
+  refresh: () => platform.account.refresh()
 }))

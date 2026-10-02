@@ -1,4 +1,5 @@
 import type { AccountFailure, SignInInput, SignUpInput } from '@ekagram/contract'
+import { statusFailure } from './failures'
 
 // The account endpoints the desktop calls from its main process (Better Auth under /auth). No cookies:
 // the bearer token from sign-in is the session (ADR 0003).
@@ -18,14 +19,13 @@ export type AuthOutcome<T> = { ok: true; value: T } | { ok: false; reason: Accou
 
 type Fetch = typeof fetch
 
-/** Better Auth's error codes (and our API's statuses) mapped to what the UI explains. */
+/** Better Auth's error codes mapped to what the UI explains; the rest by status. */
 function failureOf(status: number, code: string | undefined): AccountFailure {
-  if (status === 429) return 'rate_limited'
   if (code === 'EMAIL_NOT_VERIFIED') return 'email_not_verified'
   if (code === 'USER_ALREADY_EXISTS' || code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL') return 'email_taken'
+  // On sign-in, a 401 means the email and password don't match.
   if (status === 401 || code === 'INVALID_EMAIL_OR_PASSWORD') return 'invalid_credentials'
-  if (status === 400 || status === 422) return 'invalid_input'
-  return 'unavailable'
+  return statusFailure(status)
 }
 
 async function post(fetchImpl: Fetch, url: string, body: unknown, token?: string) {

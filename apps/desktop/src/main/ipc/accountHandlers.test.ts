@@ -76,15 +76,21 @@ describe('account management IPC', () => {
     expect(service.revokeDevice).toHaveBeenCalledWith('s1')
   })
 
-  it('saves the export where the user picks, and writes nothing if they cancel', async () => {
-    service.exportData.mockResolvedValue({ ok: true, value: { format: 'ekagram-export' } })
+  it('asks where to save first, so cancelling fetches nothing', async () => {
     dialog.showSaveDialog.mockResolvedValueOnce({ canceled: true })
     expect(await handlers.get('account:exportData')!(null)).toEqual({ success: false })
+    expect(service.exportData).not.toHaveBeenCalled()
     expect(writeFile).not.toHaveBeenCalled()
+  })
 
-    dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: 'C:/out.json' })
+  it('saves the export, and explains a fetch or a save that failed', async () => {
+    service.exportData.mockResolvedValue({ ok: true, value: { format: 'ekagram-export' } })
+    dialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: 'C:/out.json' })
     expect(await handlers.get('account:exportData')!(null)).toEqual({ success: true, paths: ['C:/out.json'] })
     expect(writeFile).toHaveBeenCalledWith('C:/out.json', JSON.stringify({ format: 'ekagram-export' }, null, 2))
+
+    writeFile.mockRejectedValueOnce(new Error('EACCES'))
+    expect(await handlers.get('account:exportData')!(null)).toEqual({ success: false, error: 'save_failed' })
 
     service.exportData.mockResolvedValue({ ok: false, reason: 'offline' })
     expect(await handlers.get('account:exportData')!(null)).toEqual({ success: false, error: 'offline' })

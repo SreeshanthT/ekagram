@@ -31,6 +31,11 @@ describe('createAccountApi', () => {
     expect(requests[0].url).toBe('http://api.test/me/sessions/s%201')
   })
 
+  it('treats signing out a device that is already gone as done, and a 401 as an expired session', async () => {
+    expect(await api(404, { error: { code: 'not_found' } }).client.revokeDevice('gone')).toMatchObject({ ok: true })
+    expect(await api(401, {}).client.listDevices()).toEqual({ ok: false, reason: 'session_expired' })
+  })
+
   it('reports failures without throwing', async () => {
     expect(await api(429, {}).client.listDevices()).toEqual({ ok: false, reason: 'rate_limited' })
     expect(await api(500, {}).client.exportData()).toEqual({ ok: false, reason: 'unavailable' })

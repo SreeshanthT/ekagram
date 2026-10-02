@@ -32,19 +32,24 @@ export function registerAccountHandlers(): void {
   ipcMain.handle('account:cancelSignIn', () => accountService().cancelSignIn())
   ipcMain.handle('account:signOut', () => accountService().signOut())
   ipcMain.handle('account:syncNow', () => accountService().syncNow())
-  // GDPR export: fetched from the API, then saved where the user picks.
+  // GDPR export: where to save first (cancelling costs nothing), then fetched from the API.
   ipcMain.handle('account:exportData', async (): Promise<ExportResult> => {
-    const data = await accountService().exportData()
-    if (!data.ok) return { success: false, error: data.reason }
     const { canceled, filePath } = await dialog.showSaveDialog({
       title: 'Export your Ekagram account data',
       defaultPath: `ekagram-account-${new Date().toISOString().slice(0, 10)}.json`,
       filters: [{ name: 'JSON', extensions: ['json'] }]
     })
     if (canceled || !filePath) return { success: false }
-    await writeFile(filePath, JSON.stringify(data.value, null, 2))
+    const data = await accountService().exportData()
+    if (!data.ok) return { success: false, error: data.reason }
+    try {
+      await writeFile(filePath, JSON.stringify(data.value, null, 2))
+    } catch {
+      return { success: false, error: 'save_failed' }
+    }
     return { success: true, paths: [filePath] }
   })
+  ipcMain.handle('account:refresh', () => accountService().refresh())
   ipcMain.handle('account:listDevices', () => accountService().listDevices())
   ipcMain.handle('account:revokeDevice', (_event, id: unknown) => {
     const parsed = idSchema.safeParse(id)

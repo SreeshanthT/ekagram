@@ -57,6 +57,8 @@ export interface AccountDeps {
     hasLocalData(): boolean
     /** Empties this device's data and sync state (after a backup). */
     resetLocalData(): void
+    /** Back to local mode with no owning account (that account was erased). */
+    releaseSyncAccount(): void
     /** Size of the first upload, kept across restarts for its progress bar. */
     getUploadTotal(): number | null
     setUploadTotal(total: number | null): void
@@ -112,6 +114,8 @@ export class AccountService {
   private pending: { session: StoredSession; choice: SignInChoice } | null = null
   /** From GET /me: when the account will be erased, if its deletion is scheduled. */
   private deletionScheduledFor: string | null = null
+  /** Bumped by every local change to the deletion state: a GET /me that started earlier is stale. */
+  private deletionVersion = 0
 
   constructor(private readonly deps: AccountDeps) {}
 
@@ -161,6 +165,7 @@ export class AccountService {
       this.adopt(session)
       void this.engine.syncNow()
       this.emit()
+      void this.refreshAccount()
       return { ok: true }
     }
 
@@ -253,27 +258,29 @@ export class AccountService {
 
   /** Everything the account holds on the server, as the API exports it. */
   async exportData(): Promise<ApiOutcome<AccountExport>> {
-    return this.session ? this.api().exportData() : { ok: false, reason: 'unavailable' }
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    return this.checked(await this.api().exportData())
   }
 
   async listDevices(): Promise<DevicesResult> {
     if (!this.session) return { ok: false, reason: 'unavailable' }
-    const result = await this.api().listDevices()
+    const result = this.checked(await this.api().listDevices())
     return result.ok ? { ok: true, devices: result.value } : result
   }
 
   /** Signs another device out (this one signs out with signOut, which also returns to local mode). */
   async revokeDevice(id: string): Promise<AccountResult> {
     if (!this.session) return { ok: false, reason: 'unavailable' }
-    const result = await this.api().revokeDevice(id)
+    const result = this.checked(await this.api().revokeDevice(id))
     return result.ok ? { ok: true } : result
   }
 
   /** Schedules the account for deletion; it can be cancelled until the date in the status. */
   async requestDeletion(): Promise<AccountResult> {
     if (!this.session) return { ok: false, reason: 'unavailable' }
-    const result = await this.api().requestDeletion()
+    const result = this.checked(await this.api().requestDeletion())
     if (!result.ok) return result
+    this.deletionVersion++
     this.deletionScheduledFor = result.value.deletionScheduledFor
     this.emit()
     return { ok: true }
@@ -281,26 +288,51 @@ export class AccountService {
 
   async cancelDeletion(): Promise<AccountResult> {
     if (!this.session) return { ok: false, reason: 'unavailable' }
-    const result = await this.api().cancelDeletion()
+    const result = this.checked(await this.api().cancelDeletion())
     if (!result.ok) return result
+    this.deletionVersion++
     this.deletionScheduledFor = null
     this.emit()
     return { ok: true }
+  }
+
+  /** Re-reads the account's server-side state (e.g. when Settings opens). */
+  async refresh(): Promise<void> {
+    await this.refreshAccount()
   }
 
   private api() {
     return this.deps.accountApi(this.session!.token)
   }
 
-  /** Reads the account's server-side state (a scheduled deletion). Best effort: offline keeps the last. */
+  /** A request found the session gone: let the engine find out too, so the status asks to sign in. */
+  private checked<T>(result: ApiOutcome<T>): ApiOutcome<T> {
+    if (!result.ok && result.reason === 'session_expired') void this.engine?.syncNow()
+    return result
+  }
+
+  /** Reads the account's server-side state (a scheduled deletion). Best effort: offline keeps the last,
+   *  and a reply that started before a local change to the deletion is ignored. */
   private async refreshAccount() {
     const session = this.session
     if (!session) return
+    const version = this.deletionVersion
     const me = await this.deps.accountApi(session.token).getMe()
-    if (me.ok && this.session === session) {
+    if (me.ok && this.session === session && version === this.deletionVersion) {
       this.deletionScheduledFor = me.value.deletionScheduledFor
       this.emit()
     }
+  }
+
+  /** The session stopped working after the account's deletion date: the account is gone. Return this
+   *  computer to local mode with its data free to merge into any account later. */
+  private forgetErasedAccount() {
+    this.stopEngine()
+    this.deps.db.releaseSyncAccount()
+    this.deps.session.clear()
+    this.session = null
+    this.deletionScheduledFor = null
+    this.emit()
   }
 
   /** Stops syncing (app quitting); the session and sync mode stay for the next launch. A sign-in still
@@ -351,9 +383,23 @@ export class AccountService {
     })
     engine.onStatus((status) => {
       if (!live()) return
+      if (
+        status.state === 'unauthorized' &&
+        this.deletionScheduledFor &&
+        Date.parse(this.deletionScheduledFor) <= Date.now()
+      ) {
+        return this.forgetErasedAccount()
+      }
+      // Back online (or signed in again) after a problem: the account may have changed meanwhile.
+      const recovered =
+        status.state === 'idle' &&
+        this.syncStatus !== null &&
+        this.syncStatus.state !== 'idle' &&
+        this.syncStatus.state !== 'syncing'
       // The first upload is done once nothing is pending after a successful sync.
       if (status.state === 'idle' && status.pending === 0) this.deps.db.setUploadTotal(null)
       this.syncStatus = status
+      if (recovered) void this.refreshAccount()
       this.emit()
     })
     engine.onDropped((dropped) => {
