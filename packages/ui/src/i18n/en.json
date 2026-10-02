@@ -275,6 +275,32 @@
       "startFresh": "Start fresh with this account",
       "backupNote": "Either way, a backup of this computer's data is saved first. You can restore it from Settings → Data.",
       "backedUp": "Signed in. This computer's previous data was backed up to {{path}}"
+    },
+    "manage": {
+      "yourData": "Your data",
+      "exportHint": "Download everything your account holds (tasks, projects, focus history, filters, settings and devices) as a JSON file.",
+      "export": "Export my data",
+      "exported": "Saved to {{path}}",
+      "devices": "Signed-in devices",
+      "showDevices": "Show devices",
+      "thisDevice": "This device",
+      "support": "Support access",
+      "lastActive": "Last active {{date}}",
+      "signOutDevice": "Sign out",
+      "desktopApp": "Ekagram desktop app",
+      "browserOn": "{{browser}} on {{os}}",
+      "unknownDevice": "Unknown device",
+      "deleteTitle": "Delete account",
+      "deleteHint_one": "Deletes your account and everything in it from Ekagram's servers after {{count}} day. You can cancel until then. Data on this computer stays here.",
+      "deleteHint_other": "Deletes your account and everything in it from Ekagram's servers after {{count}} days. You can cancel until then. Data on this computer stays here.",
+      "deleteAccount": "Delete account…",
+      "deletionScheduled": "Your account and all its data will be deleted on {{date}}.",
+      "cancelDeletion": "Keep my account",
+      "deleteConfirm": {
+        "title": "Delete your account?",
+        "message_one": "Your account and everything in it will be permanently deleted from our servers in {{count}} day. Until then you can sign in and cancel. Export your data first if you want a copy.",
+        "message_other": "Your account and everything in it will be permanently deleted from our servers in {{count}} days. Until then you can sign in and cancel. Export your data first if you want a copy."
+      }
     }
   },
   "stats": {

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { DeviceSession } from './account'
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './constants'
 
 // An app's own account state (signed in or not, and how sync is doing), as its platform layer
@@ -19,7 +20,13 @@ export interface DeviceSyncStatus {
 
 export interface AccountStatus {
   /** Null in local mode (signed out). */
-  user: { id: string; email: string; name: string } | null
+  user: {
+    id: string
+    email: string
+    name: string
+    /** Set while the account is scheduled for deletion: when it will be erased. */
+    deletionScheduledFor: string | null
+  } | null
   /** Null in local mode. */
   sync: DeviceSyncStatus | null
   /** Signed in on the server but waiting for the user's decision about this device's data. */
@@ -39,6 +46,8 @@ export type AccountFailure =
   | 'unavailable'
 
 export type AccountResult = { ok: true } | { ok: false; reason: AccountFailure }
+
+export type DevicesResult = { ok: true; devices: DeviceSession[] } | { ok: false; reason: AccountFailure }
 
 /**
  * Signing in found data on this computer that needs a decision before syncing starts:

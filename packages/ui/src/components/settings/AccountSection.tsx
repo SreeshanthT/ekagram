@@ -5,6 +5,7 @@ import { PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
 import { useAccountStore } from '../../state/accountStore'
 import { Button } from '../shared/Button'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
+import { AccountManagement } from './AccountManagement'
 
 type Mode = 'signIn' | 'signUp'
 
@@ -145,6 +146,7 @@ export function AccountSection() {
               </Button>
             </div>
           )}
+          {!needsSignIn && <AccountManagement />}
         </>
       )}
 

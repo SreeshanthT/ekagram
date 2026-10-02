@@ -1,6 +1,9 @@
 import type {
+  AccountExport,
+  AccountResult,
   AccountStatus,
   CompleteSignInResult,
+  DevicesResult,
   FirstSyncChoice,
   SignInChoice,
   SignInInput,
@@ -16,6 +19,7 @@ import {
   type SyncStorage,
   type SyncTransport
 } from '@ekagram/sync-client'
+import type { AccountApi, ApiOutcome } from './accountApi'
 import type { AuthApi } from './authApi'
 import type { StoredSession } from './tokenStore'
 
@@ -33,6 +37,8 @@ import type { StoredSession } from './tokenStore'
 
 export interface AccountDeps {
   auth: AuthApi
+  /** The account's own endpoints (profile, export, devices, deletion), as the given session. */
+  accountApi(token: string): AccountApi
   session: {
     load(): StoredSession | null
     save(session: StoredSession): void
@@ -104,6 +110,8 @@ export class AccountService {
   private generation = 0
   /** Signed in on the server, waiting for the user's choice about this computer's data. */
   private pending: { session: StoredSession; choice: SignInChoice } | null = null
+  /** From GET /me: when the account will be erased, if its deletion is scheduled. */
+  private deletionScheduledFor: string | null = null
 
   constructor(private readonly deps: AccountDeps) {}
 
@@ -120,6 +128,7 @@ export class AccountService {
       } else {
         if (!this.deps.db.isSyncEnabled()) this.deps.db.enableSync(this.session.user.id)
         this.startEngine()
+        void this.refreshAccount()
       }
     }
     this.emit()
@@ -133,7 +142,7 @@ export class AccountService {
     // Until the engine reports (right after a restart), assume nothing of the upload is done yet.
     const upload = total !== null ? { total, remaining: s ? Math.min(s.pending, total) : total } : null
     return {
-      user: this.session.user,
+      user: { ...this.session.user, deletionScheduledFor: this.deletionScheduledFor },
       sync: s
         ? { state: s.state, pending: s.pending, lastSyncedAt: s.lastSyncedAt, error: s.error, upload }
         : { state: 'stopped', pending: 0, lastSyncedAt: null, error: null, upload },
@@ -233,12 +242,65 @@ export class AccountService {
       this.deps.db.disableSync()
       this.deps.session.clear()
       this.session = null
+      this.deletionScheduledFor = null
       this.emit()
     }
   }
 
   async syncNow(): Promise<void> {
     await this.engine?.syncNow()
+  }
+
+  /** Everything the account holds on the server, as the API exports it. */
+  async exportData(): Promise<ApiOutcome<AccountExport>> {
+    return this.session ? this.api().exportData() : { ok: false, reason: 'unavailable' }
+  }
+
+  async listDevices(): Promise<DevicesResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = await this.api().listDevices()
+    return result.ok ? { ok: true, devices: result.value } : result
+  }
+
+  /** Signs another device out (this one signs out with signOut, which also returns to local mode). */
+  async revokeDevice(id: string): Promise<AccountResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = await this.api().revokeDevice(id)
+    return result.ok ? { ok: true } : result
+  }
+
+  /** Schedules the account for deletion; it can be cancelled until the date in the status. */
+  async requestDeletion(): Promise<AccountResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = await this.api().requestDeletion()
+    if (!result.ok) return result
+    this.deletionScheduledFor = result.value.deletionScheduledFor
+    this.emit()
+    return { ok: true }
+  }
+
+  async cancelDeletion(): Promise<AccountResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = await this.api().cancelDeletion()
+    if (!result.ok) return result
+    this.deletionScheduledFor = null
+    this.emit()
+    return { ok: true }
+  }
+
+  private api() {
+    return this.deps.accountApi(this.session!.token)
+  }
+
+  /** Reads the account's server-side state (a scheduled deletion). Best effort: offline keeps the last. */
+  private async refreshAccount() {
+    const session = this.session
+    if (!session) return
+    const me = await this.deps.accountApi(session.token).getMe()
+    if (me.ok && this.session === session) {
+      this.deletionScheduledFor = me.value.deletionScheduledFor
+      this.emit()
+    }
   }
 
   /** Stops syncing (app quitting); the session and sync mode stay for the next launch. A sign-in still
@@ -270,8 +332,10 @@ export class AccountService {
     // before the engine starts pushing.
     const total = await this.deps.storage.outboxSize()
     this.deps.db.setUploadTotal(total > 0 ? total : null)
+    this.deletionScheduledFor = null
     this.startEngine()
     this.emit()
+    void this.refreshAccount()
   }
 
   private startEngine() {

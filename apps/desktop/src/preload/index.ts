@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
+  AccountResult,
   AccountStatus,
+  DevicesResult,
   CompleteSignInResult,
   FirstSyncChoice,
   BackupResult,
@@ -75,6 +77,11 @@ const api = {
     signUp: (input: SignUpInput): Promise<SignUpResult> => ipcRenderer.invoke('account:signUp', input),
     signOut: (): Promise<void> => ipcRenderer.invoke('account:signOut'),
     syncNow: (): Promise<void> => ipcRenderer.invoke('account:syncNow'),
+    exportData: (): Promise<ExportResult> => ipcRenderer.invoke('account:exportData'),
+    listDevices: (): Promise<DevicesResult> => ipcRenderer.invoke('account:listDevices'),
+    revokeDevice: (id: string): Promise<AccountResult> => ipcRenderer.invoke('account:revokeDevice', id),
+    requestDeletion: (): Promise<AccountResult> => ipcRenderer.invoke('account:requestDeletion'),
+    cancelDeletion: (): Promise<AccountResult> => ipcRenderer.invoke('account:cancelDeletion'),
     onStatus: (callback: (status: AccountStatus) => void): (() => void) => {
       const listener = (_event: Electron.IpcRendererEvent, status: AccountStatus): void => callback(status)
       ipcRenderer.on('account:status', listener)

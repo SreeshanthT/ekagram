@@ -1,5 +1,7 @@
 import type {
+  AccountResult,
   AccountStatus,
+  DevicesResult,
   CompleteSignInResult,
   FirstSyncChoice,
   BackupResult,
@@ -96,6 +98,14 @@ export interface PlatformApi {
     signUp(input: SignUpInput): Promise<SignUpResult>
     signOut(): Promise<void>
     syncNow(): Promise<void>
+    /** Saves everything the account holds as a JSON file (GDPR export). */
+    exportData(): Promise<ExportResult>
+    listDevices(): Promise<DevicesResult>
+    /** Signs another device out. */
+    revokeDevice(id: string): Promise<AccountResult>
+    /** Schedules the account's deletion (after a grace period); the date shows in the status. */
+    requestDeletion(): Promise<AccountResult>
+    cancelDeletion(): Promise<AccountResult>
     onStatus(callback: (status: AccountStatus) => void): () => void
   }
   data: {

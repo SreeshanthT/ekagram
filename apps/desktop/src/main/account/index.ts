@@ -21,6 +21,7 @@ import { createSqliteSyncStorage } from '../sync/storage'
 import { broadcast } from '../windowManager'
 import { AccountService } from './accountService'
 import { createAuthApi } from './authApi'
+import { createAccountApi } from './accountApi'
 import { clearSession, loadSession, saveSession } from './tokenStore'
 
 /**
@@ -82,6 +83,7 @@ let service: AccountService | null = null
 export function accountService(): AccountService {
   service ??= new AccountService({
     auth: createAuthApi(API_URL),
+    accountApi: (token) => createAccountApi(API_URL, token),
     session: { load: loadSession, save: saveSession, clear: clearSession },
     db: {
       isSyncEnabled,

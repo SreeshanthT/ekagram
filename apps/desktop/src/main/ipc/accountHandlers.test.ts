@@ -3,18 +3,27 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 type IpcHandler = (event: unknown, ...args: unknown[]) => unknown
 const handlers = new Map<string, IpcHandler>()
 
+const dialog = vi.hoisted(() => ({ showSaveDialog: vi.fn() }))
 vi.mock('electron', () => ({
   ipcMain: {
     handle: (channel: string, fn: IpcHandler) => handlers.set(channel, fn)
-  }
+  },
+  dialog
 }))
+const writeFile = vi.hoisted(() => vi.fn())
+vi.mock('fs/promises', () => ({ writeFile }))
 
 const service = {
   getStatus: vi.fn(),
   signIn: vi.fn(),
   signUp: vi.fn(),
   signOut: vi.fn(),
-  syncNow: vi.fn()
+  syncNow: vi.fn(),
+  exportData: vi.fn(),
+  listDevices: vi.fn(),
+  revokeDevice: vi.fn(),
+  requestDeletion: vi.fn(),
+  cancelDeletion: vi.fn()
 }
 vi.mock('../account', () => ({ accountService: () => service }))
 
@@ -56,5 +65,28 @@ describe('account IPC', () => {
     await handlers.get('account:syncNow')!(null)
     expect(service.signOut).toHaveBeenCalled()
     expect(service.syncNow).toHaveBeenCalled()
+  })
+})
+
+describe('account management IPC', () => {
+  it('validates the device id before signing a device out', async () => {
+    expect(await handlers.get('account:revokeDevice')!(null, '')).toEqual({ ok: false, reason: 'invalid_input' })
+    service.revokeDevice.mockResolvedValue({ ok: true })
+    expect(await handlers.get('account:revokeDevice')!(null, 's1')).toEqual({ ok: true })
+    expect(service.revokeDevice).toHaveBeenCalledWith('s1')
+  })
+
+  it('saves the export where the user picks, and writes nothing if they cancel', async () => {
+    service.exportData.mockResolvedValue({ ok: true, value: { format: 'ekagram-export' } })
+    dialog.showSaveDialog.mockResolvedValueOnce({ canceled: true })
+    expect(await handlers.get('account:exportData')!(null)).toEqual({ success: false })
+    expect(writeFile).not.toHaveBeenCalled()
+
+    dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: 'C:/out.json' })
+    expect(await handlers.get('account:exportData')!(null)).toEqual({ success: true, paths: ['C:/out.json'] })
+    expect(writeFile).toHaveBeenCalledWith('C:/out.json', JSON.stringify({ format: 'ekagram-export' }, null, 2))
+
+    service.exportData.mockResolvedValue({ ok: false, reason: 'offline' })
+    expect(await handlers.get('account:exportData')!(null)).toEqual({ success: false, error: 'offline' })
   })
 })

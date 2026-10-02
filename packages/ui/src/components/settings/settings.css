@@ -273,3 +273,42 @@
 .account-choice .account-form-note {
   margin-top: 12px;
 }
+
+.account-manage h3 {
+  margin: 22px 0 6px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.account-devices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.account-devices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.account-devices small {
+  color: var(--text-muted);
+}
+
+.account-device-tag {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.account-danger {
+  color: var(--danger);
+}
