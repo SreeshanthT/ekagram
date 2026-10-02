@@ -16,6 +16,7 @@ import type {
   SessionCompleteEvent,
   Settings,
   SignInInput,
+  SignInProviders,
   SignInResult,
   SignUpInput,
   SignUpResult,
@@ -93,6 +94,11 @@ export interface PlatformApi {
     getStatus(): Promise<AccountStatus>
     /** May ask what to do with this device's data first (`ok: 'choose'`): answer with completeSignIn. */
     signIn(input: SignInInput): Promise<SignInResult>
+    /** Which browser sign-in methods (Google) the server offers. */
+    providers(): Promise<SignInProviders>
+    /** Signs in with Google in the browser; same outcomes as signIn. */
+    signInWithGoogle(): Promise<SignInResult>
+    cancelGoogleSignIn(): Promise<void>
     completeSignIn(choice: FirstSyncChoice): Promise<CompleteSignInResult>
     cancelSignIn(): Promise<void>
     signUp(input: SignUpInput): Promise<SignUpResult>

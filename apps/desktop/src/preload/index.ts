@@ -17,6 +17,7 @@ import type {
   SessionCompleteEvent,
   Settings,
   SignInInput,
+  SignInProviders,
   SignInResult,
   SignUpInput,
   SignUpResult,
@@ -71,6 +72,9 @@ const api = {
   account: {
     getStatus: (): Promise<AccountStatus> => ipcRenderer.invoke('account:getStatus'),
     signIn: (input: SignInInput): Promise<SignInResult> => ipcRenderer.invoke('account:signIn', input),
+    providers: (): Promise<SignInProviders> => ipcRenderer.invoke('account:providers'),
+    signInWithGoogle: (): Promise<SignInResult> => ipcRenderer.invoke('account:signInWithGoogle'),
+    cancelGoogleSignIn: (): Promise<void> => ipcRenderer.invoke('account:cancelGoogleSignIn'),
     completeSignIn: (choice: FirstSyncChoice): Promise<CompleteSignInResult> =>
       ipcRenderer.invoke('account:completeSignIn', choice),
     cancelSignIn: (): Promise<void> => ipcRenderer.invoke('account:cancelSignIn'),

@@ -13,7 +13,7 @@ export function describeDevice(
 ) {
   if (!userAgent) return t('account.manage.unknownDevice')
   // The desktop app signs in from its main process (Node's fetch), which reports itself as such.
-  if (/^node$|undici|electron/i.test(userAgent)) return t('account.manage.desktopApp')
+  if (/^node$|undici|electron|^ekagram desktop$/i.test(userAgent)) return t('account.manage.desktopApp')
   const browser = /edg\//i.test(userAgent)
     ? 'Edge'
     : /firefox\//i.test(userAgent)

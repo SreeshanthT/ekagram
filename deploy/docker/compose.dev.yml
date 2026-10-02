@@ -28,6 +28,11 @@ x-api-dev: &api-dev
   image: ekagram-api-dev
   # A minimal init as PID 1 forwards Ctrl+C / `stack:down` to the server and reaps processes.
   init: true
+  # Your own optional settings, e.g. GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET for Google sign-in
+  # (git-ignored). The `environment` values win for anything pointing at the other containers.
+  env_file:
+    - path: ../../apps/api/.env
+      required: false
   environment:
     <<: *api-env
     # The web app's dev server, once it exists (v0.11.0).

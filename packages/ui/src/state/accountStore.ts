@@ -7,6 +7,7 @@ import type {
   CompleteSignInResult,
   FirstSyncChoice,
   SignInInput,
+  SignInProviders,
   SignInResult,
   SignUpInput,
   SignUpResult
@@ -19,6 +20,9 @@ interface AccountStore {
   /** Loads the current status and follows changes; returns the unsubscribe function. */
   connect: () => () => void
   signIn: (input: SignInInput) => Promise<SignInResult>
+  providers: () => Promise<SignInProviders>
+  signInWithGoogle: () => Promise<SignInResult>
+  cancelGoogleSignIn: () => Promise<void>
   completeSignIn: (choice: FirstSyncChoice) => Promise<CompleteSignInResult>
   cancelSignIn: () => Promise<void>
   signUp: (input: SignUpInput) => Promise<SignUpResult>
@@ -49,6 +53,9 @@ export const useAccountStore = create<AccountStore>((set) => ({
   },
 
   signIn: (input) => platform.account.signIn(input),
+  providers: () => platform.account.providers(),
+  signInWithGoogle: () => platform.account.signInWithGoogle(),
+  cancelGoogleSignIn: () => platform.account.cancelGoogleSignIn(),
   completeSignIn: (choice) => platform.account.completeSignIn(choice),
   cancelSignIn: () => platform.account.cancelSignIn(),
   signUp: (input) => platform.account.signUp(input),

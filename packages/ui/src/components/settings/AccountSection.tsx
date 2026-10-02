@@ -40,6 +40,12 @@ export function AccountSection() {
   const signOut = useAccountStore((s) => s.signOut)
   const syncNow = useAccountStore((s) => s.syncNow)
   const completeSignIn = useAccountStore((s) => s.completeSignIn)
+  const providers = useAccountStore((s) => s.providers)
+  const signInWithGoogle = useAccountStore((s) => s.signInWithGoogle)
+  const cancelGoogleSignIn = useAccountStore((s) => s.cancelGoogleSignIn)
+  const [googleAvailable, setGoogleAvailable] = useState(false)
+  /** Waiting for the browser to come back from Google. */
+  const [inBrowser, setInBrowser] = useState(false)
   const cancelSignIn = useAccountStore((s) => s.cancelSignIn)
 
   const [mode, setMode] = useState<Mode>('signIn')
@@ -52,6 +58,11 @@ export function AccountSection() {
   const [, setTick] = useState(0)
 
   useEffect(() => connect(), [connect])
+  useEffect(() => {
+    providers()
+      .then((p) => setGoogleAvailable(p.google))
+      .catch(() => setGoogleAvailable(false))
+  }, [providers])
   // Keeps "Synced 3 minutes ago" current.
   useEffect(() => {
     const timer = setInterval(() => setTick((n) => n + 1), 30_000)
@@ -93,6 +104,20 @@ export function AccountSection() {
       failure('unavailable')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const google = async () => {
+    setMessage(null)
+    setInBrowser(true)
+    try {
+      const result = await signInWithGoogle()
+      if (!result.ok) failure(result.reason)
+    } catch (err) {
+      console.error('Google sign-in failed', err)
+      failure('unavailable')
+    } finally {
+      setInBrowser(false)
     }
   }
 
@@ -179,9 +204,30 @@ export function AccountSection() {
         </div>
       )}
 
-      {needsSignIn && !choice && (
+      {needsSignIn && !choice && inBrowser && (
+        <div className="account-form">
+          <p className="settings-data-hint" role="status">
+            {t('account.google.waiting')}
+          </p>
+          <div className="settings-data-actions">
+            <Button variant="ghost" onClick={() => void cancelGoogleSignIn()}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {needsSignIn && !choice && !inBrowser && (
         <form className="account-form" onSubmit={submit}>
           {!user && <p className="settings-data-hint">{t('account.hint')}</p>}
+          {googleAvailable && mode === 'signIn' && (
+            <>
+              <Button variant="secondary" type="button" onClick={() => void google()} disabled={busy}>
+                {t('account.google.continue')}
+              </Button>
+              <p className="account-form-note">{t('account.google.or')}</p>
+            </>
+          )}
           {mode === 'signUp' && (
             <label>
               {t('account.name')}

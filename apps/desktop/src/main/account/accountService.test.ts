@@ -86,6 +86,8 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
   const deps: AccountDeps = {
     auth: auth as unknown as AuthApi,
     accountApi: () => accountApi as never,
+    googleSignIn: vi.fn(async () => ({ ok: true as const, value: { token: 'google-token', user: alice } })),
+    providers: vi.fn(async () => ({ google: true })),
     session: {
       load: () => stored,
       save: (s) => {
@@ -234,6 +236,47 @@ describe('AccountService', () => {
     expect(t.tokensSeen.at(-1)).toBe('alice-token-2')
     expect(t.statuses.at(-1)?.sync?.state).toBe('idle')
     t.service.shutdown()
+  })
+
+  describe('Google sign-in', () => {
+    it('signs in the same way as with a password, from the token the browser handoff produced', async () => {
+      const t = setup()
+      t.service.init()
+      expect(await t.service.providers()).toEqual({ google: true })
+      expect(await t.service.signInWithGoogle()).toEqual({ ok: true })
+      expect(t.stored()).toEqual({ token: 'google-token', user: alice })
+      expect(t.db.enableSync).toHaveBeenCalledWith(alice.id)
+      t.service.shutdown()
+    })
+
+    it('asks about data on this computer, like any first sign-in', async () => {
+      const t = setup()
+      t.service.init()
+      t.storage.write(task('mine', 'Made before signing in'))
+      expect(await t.service.signInWithGoogle()).toMatchObject({ ok: 'choose' })
+      t.service.cancelSignIn()
+    })
+
+    it('cancels a sign-in waiting on the browser', async () => {
+      const t = setup()
+      t.service.init()
+      vi.mocked(t.deps.googleSignIn).mockImplementationOnce(
+        (signal) =>
+          new Promise((resolve) =>
+            signal.addEventListener('abort', () => resolve({ ok: false, reason: 'cancelled' }), { once: true })
+          )
+      )
+      const waiting = t.service.signInWithGoogle()
+      t.service.cancelGoogleSignIn()
+      expect(await waiting).toEqual({ ok: false, reason: 'cancelled' })
+      expect(t.stored()).toBeNull()
+    })
+
+    it('reports no Google when the server can’t say', async () => {
+      const t = setup()
+      vi.mocked(t.deps.providers).mockRejectedValueOnce(new Error('offline'))
+      expect(await t.service.providers()).toEqual({ google: false })
+    })
   })
 
   describe('account management', () => {

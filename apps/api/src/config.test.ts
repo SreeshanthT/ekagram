@@ -150,6 +150,10 @@ describe('loadConfig', () => {
     ])
   })
 
+  it('treats empty Google credentials as unset (the .env.example lines)', () => {
+    expect(loadConfig({ ...base, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' }).google).toBeNull()
+  })
+
   it('requires both Google credentials or neither', () => {
     expect(issuesOf({ ...base, GOOGLE_CLIENT_ID: 'only-id' })).toEqual([
       'GOOGLE_CLIENT_ID: set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither'

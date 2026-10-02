@@ -18,6 +18,9 @@ function isTrustedProxyEntry(entry: string): boolean {
 /** scheme://host[:port] exactly, with nothing after it; no wildcards. */
 const isOrigin = (value: string) => !value.includes('*') && URL.canParse(value) && new URL(value).origin === value
 
+/** An optional setting; empty (`NAME=` in an .env file, or a compose default) counts as unset. */
+const optionalSetting = z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional())
+
 const url = (protocols: RegExp, what: string) =>
   z.url({ protocol: protocols, error: (issue) => (issue.input === undefined ? 'is required' : `must be ${what}`) })
 
@@ -87,8 +90,8 @@ const envSchema = z
     DOCS_ENABLED: z.enum(['true', 'false']).optional(),
 
     /** Google sign-in; enabled only when both are set. */
-    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
-    GOOGLE_CLIENT_SECRET: z.string().min(1).optional()
+    GOOGLE_CLIENT_ID: optionalSetting,
+    GOOGLE_CLIENT_SECRET: optionalSetting
   })
   .superRefine((e, ctx) => {
     if (!!e.GOOGLE_CLIENT_ID !== !!e.GOOGLE_CLIENT_SECRET) {

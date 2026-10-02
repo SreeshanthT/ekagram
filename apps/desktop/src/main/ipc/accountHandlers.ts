@@ -19,6 +19,9 @@ export function registerAccountHandlers(): void {
     if (!parsed.success) return { ok: false, reason: 'invalid_input' }
     return accountService().signIn(parsed.data)
   })
+  ipcMain.handle('account:providers', () => accountService().providers())
+  ipcMain.handle('account:signInWithGoogle', () => accountService().signInWithGoogle())
+  ipcMain.handle('account:cancelGoogleSignIn', () => accountService().cancelGoogleSignIn())
   ipcMain.handle('account:signUp', (_event, input: unknown) => {
     const parsed = signUpInputSchema.safeParse(input)
     if (!parsed.success) return { ok: false, reason: 'invalid_input' }

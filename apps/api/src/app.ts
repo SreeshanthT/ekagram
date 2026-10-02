@@ -11,6 +11,7 @@ import { settingsRoutes } from './resources/settings'
 import { taskRoutes } from './resources/tasks'
 import { syncRoutes } from './sync/routes'
 import { accountRoutes } from './account/routes'
+import { desktopSignInRoutes } from './auth/desktopSignIn'
 import type { SyncEntitlements } from './sync/push'
 import { errorHandler, notFoundHandler } from './errors'
 import { healthRoutes, type ReadinessCheck } from './health'
@@ -97,6 +98,7 @@ export async function buildApp({
       await app.register(routes, { db })
     }
     await app.register(syncRoutes, { db, entitlements: syncEntitlements })
+    await app.register(desktopSignInRoutes, { auth, db, config })
   }
 
   return app
