@@ -11,7 +11,14 @@ describe('platform registry', () => {
     configurePlatform(first)
     expect(platform.tasks).toBe(first.tasks)
 
-    const capabilities = { windows: false, globalShortcuts: false, fileBackup: true, dataExport: true, accounts: false }
+    const capabilities = {
+      windows: false,
+      globalShortcuts: false,
+      fileBackup: true,
+      dataExport: true,
+      accounts: false,
+      signOutKeepsData: true
+    }
     configurePlatform({ ...first, capabilities })
     expect(platform.capabilities).toEqual(capabilities)
     await expect(platform.tasks.getAll()).resolves.toEqual([])

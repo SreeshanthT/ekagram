@@ -1,5 +1,5 @@
-import Dexie, { type EntityTable } from 'dexie'
-import type { FocusSession, Project, SavedFilter, Task } from '@ekagram/contract'
+import Dexie, { type EntityTable, type Table } from 'dexie'
+import type { DeletableSyncEntity, FocusSession, Project, SavedFilter, SyncMutation, Task } from '@ekagram/contract'
 
 // The browser's own copy of the user's data (#125), in IndexedDB. Records keep the contract's shapes
 // (the same ones sync uses) plus a deletedAt tombstone, like the desktop's SQLite tables, so signing
@@ -24,6 +24,21 @@ export interface KvEntry {
   value: unknown
 }
 
+/** A local change waiting to be pushed (signed in only). `seq` keeps them in order. */
+export interface OutboxEntry {
+  seq?: number
+  mutationId: string
+  entity: string
+  recordId: string
+  mutation: SyncMutation
+}
+
+/** A record the server refused for a plan limit: kept here, uploaded once there's room (#119). */
+export interface HeldEntry {
+  entity: DeletableSyncEntity
+  recordId: string
+}
+
 export type LocalDatabase = Dexie & {
   tasks: EntityTable<Stored<Task>, 'id'>
   projects: EntityTable<Stored<Project>, 'id'>
@@ -31,7 +46,14 @@ export type LocalDatabase = Dexie & {
   filters: EntityTable<StoredFilter, 'id'>
   settings: EntityTable<StoredSetting, 'key'>
   kv: EntityTable<KvEntry, 'key'>
+  outbox: EntityTable<OutboxEntry, 'seq'>
+  /** Records not yet received again during a resync (ADR 0004): `entity:id`. */
+  unconfirmed: EntityTable<{ key: string }, 'key'>
+  held: Table<HeldEntry, [DeletableSyncEntity, string]>
 }
+
+/** The database a signed-in account's copy lives in; signed out, the browser uses `ekagram`. */
+export const accountDatabaseName = (userId: string) => `ekagram-${userId}`
 
 /** Opens (creating or upgrading) the local database. Each name is a separate database. */
 export function openLocalDatabase(name = 'ekagram'): LocalDatabase {
@@ -44,6 +66,13 @@ export function openLocalDatabase(name = 'ekagram'): LocalDatabase {
     filters: 'id, deletedAt, createdAt',
     settings: 'key',
     kv: 'key'
+  })
+  // Sync (#124): the outbox, resync bookkeeping and records held back by a plan limit. A database for
+  // local mode has them too, empty.
+  db.version(2).stores({
+    outbox: '++seq, mutationId, [entity+recordId]',
+    unconfirmed: 'key',
+    held: '[entity+recordId], entity'
   })
   return db
 }

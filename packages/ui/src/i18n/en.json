@@ -261,7 +261,8 @@
     },
     "signOutConfirm": {
       "title": "Sign out?",
-      "message": "This computer goes back to local-only mode. Everything stays here; changes made from now on won't sync until you sign in again."
+      "message": "This computer goes back to local-only mode. Everything stays here; changes made from now on won't sync until you sign in again.",
+      "messageRemoves": "Your account's data is removed from this browser once everything has synced; it stays in your account. Signed out, this browser goes back to the data you keep here without an account."
     },
     "choice": {
       "existing_data": {
@@ -453,11 +454,6 @@
       "resetLinkInvalid": "This reset link has expired or was already used.",
       "newResetLink": "Get a new link"
     },
-    "home": {
-      "title": "Welcome, {{name}}",
-      "comingSoon": "Your timer, tasks and statistics for this account are coming to the web soon. Meanwhile, they sync to the desktop app. Sign out to use Ekagram in this browser without an account.",
-      "signOutFailed": "Couldn't sign out: {{reason}} You're still signed in."
-    },
     "error": {
       "title": "Something went wrong",
       "message": "This page hit an error. Reloading usually fixes it.",
@@ -474,6 +470,17 @@
       "bar": "Your tasks and timer are saved in this browser only.",
       "unavailableTitle": "Can't save in this browser",
       "unavailable": "This browser isn't letting Ekagram store data (private windows and some privacy settings block it). Sign in to keep your data in your account instead, or try a regular window."
+    },
+    "adopt": {
+      "title": "Add this browser’s data to your account?",
+      "message_one": "You used Ekagram in this browser without an account, and {{count}} item is saved here. Add it to {{email}}, so it syncs to your other devices?",
+      "message_other": "You used Ekagram in this browser without an account, and {{count}} items are saved here. Add them to {{email}}, so they sync to your other devices?",
+      "add": "Add to my account",
+      "keep": "Keep them separate",
+      "failed": "Couldn't move the data. Nothing was lost: try again, or keep it separate for now."
+    },
+    "account": {
+      "unavailable": "This browser isn't letting Ekagram store your account's data (private windows and some privacy settings block it). Try a regular window."
     }
   }
 }

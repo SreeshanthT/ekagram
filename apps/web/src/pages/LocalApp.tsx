@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { App, configurePlatform } from '@ekagram/ui'
+import { App } from '@ekagram/ui'
 import '@ekagram/ui/styles/global.css'
 import { localPlatform } from '../local/localPlatform'
+import { useAppPlatform } from './useAppPlatform'
 import { AuthLayout, Notice } from '../components/AuthLayout'
 
 /**
@@ -12,26 +12,9 @@ import { AuthLayout, Notice } from '../components/AuthLayout'
  */
 export function LocalApp() {
   const { t } = useTranslation()
-  const [state, setState] = useState<'opening' | 'ready' | 'failed'>('opening')
-
-  useEffect(() => {
-    let cancelled = false
-    // The same platform every time this page shows the app: a timer started before visiting the sign-in
-    // page is still running when the user comes back.
-    localPlatform()
-      .then((platform) => {
-        configurePlatform(platform)
-        if (!cancelled) setState('ready')
-      })
-      .catch((err) => {
-        // IndexedDB can be unavailable (some private windows, storage disabled or full).
-        console.error('Could not open local storage', err)
-        if (!cancelled) setState('failed')
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  // The same platform every time this page shows the app: a timer started before visiting the sign-in
+  // page is still running when the user comes back.
+  const state = useAppPlatform('local', localPlatform)
 
   if (state === 'failed') {
     return (

@@ -45,6 +45,26 @@ Signed out, `/` runs the whole app on this browser's own storage (#125). `src/lo
 
 If the browser won't store data (some private windows), the page says so instead of failing silently.
 
+## Signed in (sync)
+
+Signed in, `/` runs the app on the account's own copy in this browser, kept in sync with the account (#124). The pieces, in `src/local/`:
+
+- **Storage:** a separate IndexedDB database per account, `ekagram-<userId>`, next to the browser's signed-out `ekagram`. Every write also queues its sync mutation in the same transaction (`store.ts` with `syncing`).
+- **`syncStorage.ts`:** the `SyncStorage` the sync engine runs on, the IndexedDB twin of the desktop's SQLite adapter:
+  - a queued newer local edit wins over a pulled copy
+  - pulled deletes become tombstones
+  - a resync prunes what the server didn't resend, except queued or held records
+  - the cursor is saved with the changes
+- **`accountPlatform.ts`:** the `PlatformApi`. Requests use the session cookie. Settings → Account works as on the desktop: sync status, Sync now, plan and limits, export (downloaded as JSON), devices, deletion. If the session expires, Settings asks to sign in again.
+- **Tabs:** every tab has its own store and timer, but one tab, picked by a Web Lock, runs the sync engine. Other tabs pass their changes to it and show its status over a `BroadcastChannel`. When that tab closes, the next one takes over.
+- **First sign-in in a browser that was used signed out:** the user chooses between two options.
+  - **Add it to the account:** the data is copied in, queued for upload, and removed from local mode.
+  - **Keep it separate:** it stays for signed-out use, and this account isn't asked again.
+- **Signing out:** pending changes are pushed first. The account's database is removed from the browser only once nothing is left unsynced; otherwise it stays until that account signs in here again.
+- **A synced device:** a signed-in browser counts toward the plan's synced-devices limit, like the desktop.
+
+Switching identity (signing in or out) with the app already open reloads the page once (`useAppPlatform.ts`), so the UI's stores never hold the previous identity's data.
+
 ## Structure
 
 - `src/router.tsx`: routes. Each page is its own chunk. `SessionGate` checks the session once; `SignedIn` and `SignedOut` redirect.
@@ -52,7 +72,7 @@ If the browser won't store data (some private windows), the page says so instead
 - `src/components/RouteError.tsx`: the error boundary (crashes, failed chunk loads, unknown addresses).
 - Strings live with the rest of the app's in `packages/ui/src/i18n/en.json`, under `web.*`.
 
-The first load imports only translations and the theme (`@ekagram/ui/i18n`, `@ekagram/ui/styles/theme.css`). The timer, tasks and stats arrive with the web platform layer (#124 signed in, #125 local).
+The first load imports only translations and the theme (`@ekagram/ui/i18n`, `@ekagram/ui/styles/theme.css`). The app's screens and storage load with `/` (`src/pages/StartPage.tsx`).
 
 Lighthouse on a local production build (mobile emulation):
 

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AccountFailure, AccountStatus, DeviceSyncStatus, FirstSyncChoice } from '@ekagram/contract'
 import { PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
+import { platform } from '../../platform'
 import { useAccountStore } from '../../state/accountStore'
 import { Button } from '../shared/Button'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
@@ -314,7 +315,11 @@ export function AccountSection() {
       {confirmingSignOut && (
         <ConfirmDialog
           title={t('account.signOutConfirm.title')}
-          message={t('account.signOutConfirm.message')}
+          message={t(
+            platform.capabilities.signOutKeepsData
+              ? 'account.signOutConfirm.message'
+              : 'account.signOutConfirm.messageRemoves'
+          )}
           confirmLabel={t('account.signOut')}
           onConfirm={() => {
             setConfirmingSignOut(false)

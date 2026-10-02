@@ -8,6 +8,7 @@ export const electronAdapter: PlatformApi = {
     globalShortcuts: true,
     fileBackup: true,
     dataExport: true,
-    accounts: true
+    accounts: true,
+    signOutKeepsData: true
   }
 }

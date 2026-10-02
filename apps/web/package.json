@@ -15,8 +15,10 @@
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
+    "@ekagram/api-client": "*",
     "@ekagram/contract": "*",
     "@ekagram/core": "*",
+    "@ekagram/sync-client": "*",
     "@ekagram/ui": "*",
     "dexie": "^4.4.6",
     "react": "^19.2.8",

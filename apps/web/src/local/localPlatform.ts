@@ -1,6 +1,5 @@
-import type { Settings } from '@ekagram/contract'
-import { TimerHost } from '@ekagram/core'
 import type { PlatformApi } from '@ekagram/ui'
+import { createTimer, unavailable } from './common'
 import { openLocalDatabase } from './db'
 import { createLocalStore } from './store'
 
@@ -14,52 +13,33 @@ import { createLocalStore } from './store'
 /** Tells this app's other tabs that data changed, so they reload what they show. */
 const CHANNEL = 'ekagram:data'
 
-const unavailable = (what: string) => () => Promise.reject(new Error(`${what} isn't available in the browser yet`))
-
 async function createLocalPlatform(): Promise<PlatformApi> {
   const db = openLocalDatabase()
   const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL)
   const store = createLocalStore(db, { onWrite: () => channel?.postMessage('changed') })
   await store.purgeExpiredTombstones()
 
-  // The timer reads settings synchronously (TimerHost), so they're kept in memory: loaded now, and
-  // refreshed on every save here and every change in another tab.
-  let settings: Settings = await store.settings.get()
-  channel?.addEventListener('message', () => {
-    void store.settings.get().then((s) => (settings = s))
-  })
-
-  const timer = new TimerHost({
-    getSettings: () => settings,
-    incrementCompletedPomodoro: (taskId) => store.tasks.incrementCompletedPomodoro(taskId),
-    addFocusSession: (focus) => store.sessions.add(focus),
-    onError: (message, err) => console.error(message, err)
-  })
-  timer.init()
+  const { timer, settings, settingsChanged } = await createTimer(store)
+  channel?.addEventListener('message', settingsChanged)
 
   const noAccount = unavailable('Signing in from Settings')
 
   return {
-    capabilities: { windows: false, globalShortcuts: false, fileBackup: false, dataExport: false, accounts: false },
-    tasks: store.tasks,
-    settings: {
-      get: () => store.settings.get(),
-      save: async (next) => (settings = await store.settings.save(next))
+    capabilities: {
+      windows: false,
+      globalShortcuts: false,
+      fileBackup: false,
+      dataExport: false,
+      accounts: false,
+      signOutKeepsData: false
     },
+    tasks: store.tasks,
+    settings,
     sessions: { getAll: () => store.sessions.getAll() },
     projects: store.projects,
     filters: store.filters,
     onboarding: store.onboarding,
-    timer: {
-      getState: async () => timer.getState(),
-      start: async (taskId) => timer.start(taskId),
-      pause: async () => timer.pause(),
-      resume: async () => timer.resume(),
-      skip: () => timer.skip(),
-      reset: async () => timer.reset(),
-      onTick: (listener) => timer.onTick(listener),
-      onSessionComplete: (listener) => timer.onSessionComplete(listener)
-    },
+    timer,
     data: {
       onChanged(callback) {
         if (!channel) return () => {}

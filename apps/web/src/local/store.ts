@@ -1,4 +1,5 @@
 import type {
+  DeletableSyncEntity,
   FocusSession,
   NewProject,
   NewSavedFilter,
@@ -6,12 +7,14 @@ import type {
   Project,
   SavedFilter,
   Settings,
+  SyncMutation,
   Task,
   TaskUpdate
 } from '@ekagram/contract'
 import { DEFAULT_SETTINGS } from '@ekagram/contract/constants'
 import type { Table } from 'dexie'
-import type { LocalDatabase, Stored } from './db'
+import { mutationRecordId } from '@ekagram/sync-client'
+import type { LocalDatabase, Stored, StoredFilter } from './db'
 
 // Every read and write of the browser's local data, with the desktop's rules (apps/desktop/src/main/
 // db.ts) so both behave the same and sync the same way later:
@@ -20,6 +23,8 @@ import type { LocalDatabase, Stored } from './db'
 // - every write stamps updatedAt strictly later than both the clock's last value and the record's
 //   current one, since sync keeps only a strictly newer edit (last write wins);
 // - settings are stored per key, only where they differ (absent = default).
+// Signed in (`syncing`), every write also queues its sync mutation in the same transaction (#124), so
+// the outbox can never miss a change or hold one that didn't happen.
 
 const TOMBSTONE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]
@@ -54,11 +59,16 @@ export interface LocalStoreOptions {
   newId?: () => string
   /** Called after every committed write (the page tells its other tabs). */
   onWrite?: () => void
+  /** Queue every change for sync (a signed-in account's database). */
+  syncing?: boolean
 }
+
+/** A filter as sync sends it (no creation time, no tombstone). */
+const filterData = ({ id, name, tags, updatedAt }: StoredFilter): SavedFilter => ({ id, name, tags, updatedAt })
 
 export function createLocalStore(
   db: LocalDatabase,
-  { now = Date.now, newId = () => crypto.randomUUID(), onWrite }: LocalStoreOptions = {}
+  { now = Date.now, newId = () => crypto.randomUUID(), onWrite, syncing = false }: LocalStoreOptions = {}
 ) {
   let lastStamp = 0
   /** Tasks deleted in this page whose undo window is still open. */
@@ -83,14 +93,42 @@ export function createLocalStore(
     return new Date(lastStamp).toISOString()
   }
 
-  /** Runs a write in one transaction; other tabs hear about it only if something changed. */
+  /** Runs a write in one transaction (with the outbox, when syncing); other tabs hear about it only
+   *  if something changed. */
   async function write<T>(tables: Table[], fn: () => Promise<T>): Promise<T> {
     const before = changes
-    const result = await db.transaction('rw', tables, fn)
+    const result = await db.transaction('rw', syncing ? [...tables, db.outbox, db.held] : tables, fn)
     // Overlapping writes can only cause an extra notice, never a missed one.
     if (changes !== before) onWrite?.()
     return result
   }
+
+  /** Queues mutations for sync, inside the write's transaction. A record deleted here needs no room
+   *  under a plan limit any more, so it stops being held. */
+  async function queue(...mutations: SyncMutation[]): Promise<void> {
+    if (!syncing || mutations.length === 0) return
+    await db.outbox.bulkAdd(
+      mutations.map((mutation) => ({
+        mutationId: mutation.mutationId,
+        entity: mutation.entity,
+        recordId: mutationRecordId(mutation),
+        mutation
+      }))
+    )
+    for (const m of mutations) {
+      if (m.op === 'delete') await db.held.delete([m.entity as DeletableSyncEntity, m.id])
+    }
+  }
+
+  const upsert = (entity: SyncMutation['entity'], data: unknown): SyncMutation =>
+    ({ mutationId: newId(), op: 'upsert', entity, data }) as SyncMutation
+  const remove = (entity: DeletableSyncEntity, id: string, updatedAt: string): SyncMutation => ({
+    mutationId: newId(),
+    op: 'delete',
+    entity,
+    id,
+    updatedAt
+  })
 
   function newTask(input: NewTask): Stored<Task> {
     const at = stamp()
@@ -116,11 +154,15 @@ export function createLocalStore(
     }
   }
 
+  const ENTITY_OF = { tasks: 'task', projects: 'project', filters: 'savedFilter' } as const
+
+  /** Deletes a live record (leaving a tombstone) and queues the delete; false if it wasn't live. */
   async function tombstone(table: 'tasks' | 'projects' | 'filters', id: string): Promise<boolean> {
     const record = await db.table(table).get(id)
     if (!live(record as { deletedAt: string | null } | undefined)) return false
     const at = stamp((record as { updatedAt: string }).updatedAt)
     await db.table(table).update(id, { deletedAt: at, updatedAt: at })
+    await queue(remove(ENTITY_OF[table], id, at))
     return true
   }
 
@@ -148,7 +190,10 @@ export function createLocalStore(
 
       async create(input: NewTask): Promise<Task> {
         const task = newTask(input)
-        await write([db.tasks], () => db.tasks.add(task))
+        await write([db.tasks], async () => {
+          await db.tasks.add(task)
+          await queue(upsert('task', strip(task)))
+        })
         return strip(task)
       },
 
@@ -164,6 +209,7 @@ export function createLocalStore(
           if (Object.keys(changes).length === 0) return strip(task)
           const next = { ...task, ...changes, updatedAt: stamp(task.updatedAt) }
           await db.tasks.put(next)
+          await queue(upsert('task', strip(next)))
           return strip(next)
         })
       },
@@ -183,6 +229,8 @@ export function createLocalStore(
           if (!task) return null
           const next = { ...task, deletedAt: null, updatedAt: stamp(task.updatedAt) }
           await db.tasks.put(next)
+          // A newer write than the delete, so it brings the task back everywhere.
+          await queue(upsert('task', strip(next)))
           return strip(next)
         })
       },
@@ -205,6 +253,7 @@ export function createLocalStore(
           const completed = { ...task, completed: true, completedAt, updatedAt: stamp(task.updatedAt) }
           const next = newTask(nextOccurrence)
           await db.tasks.bulkPut([completed, next])
+          await queue(upsert('task', strip(completed)), upsert('task', strip(next)))
           return { completedTask: strip(completed), nextTask: strip(next) }
         })
       },
@@ -214,11 +263,9 @@ export function createLocalStore(
         await write([db.tasks], async () => {
           const task = await db.tasks.get(id)
           if (!live(task)) return
-          await db.tasks.put({
-            ...task,
-            completedPomodoros: task.completedPomodoros + 1,
-            updatedAt: stamp(task.updatedAt)
-          })
+          const next = { ...task, completedPomodoros: task.completedPomodoros + 1, updatedAt: stamp(task.updatedAt) }
+          await db.tasks.put(next)
+          await queue(upsert('task', strip(next)))
         })
       }
     },
@@ -245,6 +292,7 @@ export function createLocalStore(
             changed.push(next)
           }
           if (changed.length > 0) await db.settings.bulkPut(changed)
+          await queue(...changed.map((row) => upsert('setting', row)))
           const stored = Object.fromEntries(
             [...rows.values()]
               .filter((r) => SETTING_KEYS.includes(r.key as keyof Settings))
@@ -262,7 +310,10 @@ export function createLocalStore(
 
       async add(input: Omit<FocusSession, 'id' | 'updatedAt'>): Promise<FocusSession> {
         const session: Stored<FocusSession> = { id: newId(), ...input, updatedAt: stamp(), deletedAt: null }
-        await write([db.sessions], () => db.sessions.add(session))
+        await write([db.sessions], async () => {
+          await db.sessions.add(session)
+          await queue(upsert('focusSession', strip(session)))
+        })
         return strip(session)
       }
     },
@@ -282,7 +333,10 @@ export function createLocalStore(
           updatedAt: at,
           deletedAt: null
         }
-        await write([db.projects], () => db.projects.add(project))
+        await write([db.projects], async () => {
+          await db.projects.add(project)
+          await queue(upsert('project', strip(project)))
+        })
         return strip(project)
       },
 
@@ -291,7 +345,10 @@ export function createLocalStore(
         await write([db.projects, db.tasks], async () => {
           await tombstone('projects', id)
           const linked = await db.tasks.where('projectId').equals(id).toArray()
-          await db.tasks.bulkPut(linked.map((t) => ({ ...t, projectId: null, updatedAt: stamp(t.updatedAt) })))
+          const unlinked = linked.map((t) => ({ ...t, projectId: null, updatedAt: stamp(t.updatedAt) }))
+          await db.tasks.bulkPut(unlinked)
+          // Only live tasks are pushed: an upsert of a deleted one would bring it back.
+          await queue(...unlinked.filter((t) => live(t)).map((t) => upsert('task', strip(t))))
         })
       }
     },
@@ -305,13 +362,97 @@ export function createLocalStore(
       async create(input: NewSavedFilter): Promise<SavedFilter> {
         const at = stamp()
         const filter = { id: newId(), name: input.name, tags: input.tags, updatedAt: at }
-        await write([db.filters], () => db.filters.add({ ...filter, createdAt: at, deletedAt: null }))
+        await write([db.filters], async () => {
+          await db.filters.add({ ...filter, createdAt: at, deletedAt: null })
+          await queue(upsert('savedFilter', filter))
+        })
         return filter
       },
 
       async delete(id: string): Promise<void> {
         await write([db.filters], () => tombstone('filters', id))
       }
+    },
+
+    /**
+     * Copies another database's live records and settings in (a browser's local data joining its
+     * account on first sign-in), queued for upload. Ids and edit times are kept, so a record that is
+     * also in the account keeps whichever edit is newer, as on the desktop.
+     */
+    async adopt(from: LocalDatabase): Promise<number> {
+      const [tasks, projects, sessions, filters, settings] = await Promise.all([
+        from.tasks.toArray(),
+        from.projects.toArray(),
+        from.sessions.toArray(),
+        from.filters.toArray(),
+        from.settings.toArray()
+      ])
+      const liveTasks = tasks.filter(live)
+      const liveProjects = projects.filter(live)
+      const liveSessions = sessions.filter(live)
+      const liveFilters = filters.filter(live)
+      return write([db.tasks, db.projects, db.sessions, db.filters, db.settings], async () => {
+        await db.tasks.bulkPut(liveTasks)
+        await db.projects.bulkPut(liveProjects)
+        await db.sessions.bulkPut(liveSessions)
+        await db.filters.bulkPut(liveFilters)
+        await db.settings.bulkPut(settings)
+        const known = new Set<string>(SETTING_KEYS)
+        await queue(
+          ...liveTasks.map((t) => upsert('task', strip(t))),
+          ...liveProjects.map((p) => upsert('project', strip(p))),
+          ...liveSessions.map((x) => upsert('focusSession', strip(x))),
+          ...liveFilters.map((f) => upsert('savedFilter', filterData(f))),
+          ...settings.filter((r) => known.has(r.key)).map((r) => upsert('setting', r))
+        )
+        return liveTasks.length + liveProjects.length + liveSessions.length + liveFilters.length
+      })
+    },
+
+    /** Records held back by a plan limit, by entity. */
+    async heldCounts(): Promise<Partial<Record<DeletableSyncEntity, number>>> {
+      const counts: Partial<Record<DeletableSyncEntity, number>> = {}
+      for (const row of await db.held.toArray()) counts[row.entity] = (counts[row.entity] ?? 0) + 1
+      return counts
+    },
+
+    /** Holds a record the server refused for a plan limit: kept here, out of resync pruning. */
+    async hold(entity: DeletableSyncEntity, id: string): Promise<void> {
+      await db.held.put({ entity, recordId: id })
+    },
+
+    /**
+     * Queues held records for upload again, oldest first, up to the room given per entity (null for
+     * all), and stops holding those. The server holds back any that still don't fit.
+     */
+    async requeueHeld(room: Partial<Record<DeletableSyncEntity, number | null>>): Promise<number> {
+      const tablesOf = { task: db.tasks, project: db.projects, focusSession: db.sessions, savedFilter: db.filters }
+      return write([db.tasks, db.projects, db.sessions, db.filters], async () => {
+        let count = 0
+        for (const [entity, max] of Object.entries(room) as [DeletableSyncEntity, number | null][]) {
+          if (max === 0) continue
+          const held = await db.held.where('entity').equals(entity).toArray()
+          for (const { recordId } of held.slice(0, max ?? undefined)) {
+            const record = (await (tablesOf[entity] as Table).get(recordId)) as Stored<object> | undefined
+            await db.held.delete([entity, recordId])
+            if (!live(record)) continue
+            const data = entity === 'savedFilter' ? filterData(record as StoredFilter) : strip(record)
+            await queue(upsert(entity, data))
+            count++
+          }
+        }
+        return count
+      })
+    },
+
+    /** Live records and settings here: what a user would bring along or lose. */
+    async countRecords(): Promise<{ records: number; settings: number }> {
+      const counts = await Promise.all(
+        [db.tasks, db.projects, db.sessions, db.filters].map(
+          async (table) => (await (table as Table<{ deletedAt: string | null }>).toArray()).filter(live).length
+        )
+      )
+      return { records: counts.reduce((a, b) => a + b, 0), settings: await db.settings.count() }
     },
 
     onboarding: {

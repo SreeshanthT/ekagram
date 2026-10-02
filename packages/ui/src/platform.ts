@@ -40,6 +40,9 @@ export interface PlatformCapabilities {
   dataExport: boolean
   /** Signing in to an Ekagram account and syncing (`account.*`); otherwise local-only. */
   accounts: boolean
+  /** Signing out keeps the account's records on this device, for local use (desktop). Otherwise they're
+   *  removed once synced (a browser, which may be shared). */
+  signOutKeepsData: boolean
 }
 
 /**
