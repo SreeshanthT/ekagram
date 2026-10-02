@@ -1,16 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AccountFailure, DeviceSyncStatus, FirstSyncChoice } from '@ekagram/contract'
+import type { AccountFailure, AccountStatus, DeviceSyncStatus, FirstSyncChoice } from '@ekagram/contract'
 import { PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
 import { useAccountStore } from '../../state/accountStore'
 import { Button } from '../shared/Button'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { AccountManagement } from './AccountManagement'
+import { PlanCard } from './PlanCard'
 
 type Mode = 'signIn' | 'signUp'
 
 /** "Synced 5 minutes ago", "3 changes waiting", "Offline - changes sync when you're back", ... */
-function syncSummary(sync: DeviceSyncStatus, t: (key: string, options?: Record<string, unknown>) => string) {
+function syncSummary(
+  sync: DeviceSyncStatus,
+  deviceLimit: number | null,
+  t: (key: string, options?: Record<string, unknown>) => string
+) {
   // Upload progress while it's moving; a problem (error, offline, expired session) says so instead.
   if (sync.upload && (sync.state === 'syncing' || sync.state === 'idle')) {
     return t('account.status.uploading', {
@@ -24,10 +29,20 @@ function syncSummary(sync: DeviceSyncStatus, t: (key: string, options?: Record<s
   }
   if (sync.state === 'error') return t('account.status.error', { error: sync.error ?? '' })
   if (sync.state === 'unauthorized') return t('account.status.unauthorized')
+  if (sync.state === 'deviceLimit') {
+    return deviceLimit !== null
+      ? t('account.status.deviceLimit', { count: deviceLimit })
+      : t('account.status.deviceLimitUnknown')
+  }
   if (sync.pending > 0) return t('account.status.pending', { count: sync.pending })
   if (!sync.lastSyncedAt) return t('account.status.notYet')
   const minutes = Math.floor((Date.now() - Date.parse(sync.lastSyncedAt)) / 60_000)
   return minutes < 1 ? t('account.status.justNow') : t('account.status.syncedAgo', { count: minutes })
+}
+
+const deviceLimitOf = (status: AccountStatus) => {
+  const limit = status.plan?.entitlements?.limits['devices.synced']
+  return typeof limit === 'number' ? limit : null
 }
 
 /** Settings → Account: sign in to sync across devices, or keep everything on this computer. */
@@ -150,7 +165,7 @@ export function AccountSection() {
           <p className="settings-data-hint">{t('account.signedInAs', { email: user.email })}</p>
           {sync && (
             <p className={`account-sync-status account-sync-${sync.state}`} role="status">
-              {syncSummary(sync, t)}
+              {syncSummary(sync, deviceLimitOf(status), t)}
             </p>
           )}
           {sync?.upload && (
@@ -171,6 +186,7 @@ export function AccountSection() {
               </Button>
             </div>
           )}
+          {!needsSignIn && <PlanCard />}
           {!needsSignIn && <AccountManagement />}
         </>
       )}

@@ -1,9 +1,16 @@
 import { createApiClient } from '@ekagram/api-client'
-import type { Account, AccountDeletion, AccountExport, AccountFailure, DeviceSession } from '@ekagram/contract'
+import type {
+  Account,
+  AccountDeletion,
+  AccountExport,
+  AccountFailure,
+  DeviceSession,
+  Entitlements
+} from '@ekagram/contract'
 import { statusFailure } from './failures'
 
 // The signed-in account's own endpoints (#122), called from the main process with the session's
-// bearer token: profile, data export, devices, deletion.
+// bearer token: profile, plan and limits, data export, devices, deletion.
 
 export type ApiOutcome<T> = { ok: true; value: T } | { ok: false; reason: AccountFailure }
 
@@ -25,6 +32,7 @@ export function createAccountApi(apiUrl: string, token: string, fetchImpl: typeo
   const api = createApiClient({ baseUrl: apiUrl, token, fetch: fetchImpl })
   return {
     getMe: () => call<Account>(() => api.GET('/me')),
+    getEntitlements: () => call<Entitlements>(() => api.GET('/me/entitlements')),
     exportData: () => call<AccountExport>(() => api.GET('/me/export')),
     listDevices: () => call<DeviceSession[]>(() => api.GET('/me/sessions')),
     // Already gone (expired, or signed out elsewhere) is what was asked for.

@@ -20,6 +20,8 @@ export class FakeServer {
   private watermark = 0n
   /** Every mutation actually applied, for "applied exactly once" checks. */
   readonly applied: SyncMutation[] = []
+  /** Plan limits on live records per entity, like the API's (#119): a create past one is rejected. */
+  limits: Partial<Record<SyncChange['entity'], number>> = {}
 
   push(mutations: SyncMutation[]): SyncPushResult {
     const results = mutations.map((m) => {
@@ -83,6 +85,12 @@ export class FakeServer {
         : existing && ms(existing.change.updatedAt) >= ms(updatedAt)
     ) {
       return stale
+    }
+    const limit = this.limits[m.entity]
+    if (m.op === 'upsert' && limit !== undefined && (!existing || existing.change.deleted)) {
+      if (this.live(m.entity).size >= limit) {
+        return { mutationId: m.mutationId, status: 'rejected', version: null, reason: 'limit_reached' }
+      }
     }
     this.version++
     this.records.set(key, {

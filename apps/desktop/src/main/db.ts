@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'fs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'crypto'
 import type {
+  DeletableSyncEntity,
   FocusSession,
   NewProject,
   NewSavedFilter,
@@ -107,6 +108,12 @@ CREATE INDEX IF NOT EXISTS outbox_record ON outbox (entity, recordId);
 -- Records not yet received again during a resync (ADR 0004); see sync/storage.ts.
 CREATE TABLE IF NOT EXISTS sync_unconfirmed (
   key TEXT PRIMARY KEY
+);
+-- Records the server refused for a plan limit (#119): kept on this device only until there's room.
+CREATE TABLE IF NOT EXISTS sync_held (
+  entity TEXT NOT NULL,
+  recordId TEXT NOT NULL,
+  PRIMARY KEY (entity, recordId)
 );
 `
 
@@ -252,6 +259,7 @@ export function disableSync(): void {
     db.prepare('DELETE FROM kv WHERE key IN (?, ?, ?)').run(SYNC_ENABLED_KEY, SYNC_CURSOR_KEY, SYNC_UPLOAD_TOTAL_KEY)
     db.exec('DELETE FROM outbox')
     db.exec('DELETE FROM sync_unconfirmed')
+    db.exec('DELETE FROM sync_held')
   })
   syncEnabled = false
 }
@@ -301,13 +309,73 @@ export function countLocalRecords(): number {
  */
 export function resetLocalData(): void {
   runInTransaction(() => {
-    for (const table of ['tasks', 'projects', 'sessions', 'saved_filters', 'settings', 'outbox', 'sync_unconfirmed']) {
+    for (const table of [
+      'tasks',
+      'projects',
+      'sessions',
+      'saved_filters',
+      'settings',
+      'outbox',
+      'sync_unconfirmed',
+      'sync_held'
+    ]) {
       db.exec(`DELETE FROM ${table}`)
     }
     db.prepare("DELETE FROM kv WHERE key LIKE 'sync.%'").run()
   })
   undoableTaskIds.clear()
   syncEnabled = false
+}
+
+/** Record tables by synced entity. */
+const RECORD_TABLES = {
+  task: 'tasks',
+  project: 'projects',
+  focusSession: 'sessions',
+  savedFilter: 'saved_filters'
+} as const satisfies Record<DeletableSyncEntity, string>
+
+/**
+ * The server refused this record for a plan limit (#119). It stays on this device, and a resync
+ * won't remove it for being missing from the server, until requeueHeld uploads it. An edit to it in
+ * the meantime is pushed (and refused) like any other.
+ */
+export function holdRecord(entity: DeletableSyncEntity, id: string): void {
+  if (!syncEnabled) return
+  db.prepare('INSERT OR IGNORE INTO sync_held (entity, recordId) VALUES (?, ?)').run(entity, id)
+}
+
+/** Held records that still exist here (not deleted since), by entity. */
+export function heldCounts(): Partial<Record<DeletableSyncEntity, number>> {
+  const counts: Partial<Record<DeletableSyncEntity, number>> = {}
+  for (const [entity, table] of Object.entries(RECORD_TABLES) as [DeletableSyncEntity, string][]) {
+    const { n } = db
+      .prepare(
+        `SELECT count(*) AS n FROM sync_held h JOIN ${table} r ON r.id = h.recordId
+         WHERE h.entity = ? AND r.deletedAt IS NULL`
+      )
+      .get(entity) as { n: number }
+    if (n > 0) counts[entity] = n
+  }
+  return counts
+}
+
+/** Queues the held records of these entities for upload again, and stops holding them (the server
+ *  holds them again if there's still no room). Returns how many were queued. */
+export function requeueHeld(entities: DeletableSyncEntity[]): number {
+  if (!syncEnabled || entities.length === 0) return 0
+  return write(() => {
+    const placeholders = entities.map(() => '?').join(', ')
+    const held = db
+      .prepare(`SELECT entity, recordId FROM sync_held WHERE entity IN (${placeholders})`)
+      .all(...entities) as { entity: string; recordId: string }[]
+    if (held.length === 0) return 0
+    const keys = new Set(held.map((h) => `${h.entity}:${h.recordId}`))
+    const mutations = everyRecord().filter((m) => m.op === 'upsert' && keys.has(`${m.entity}:${mutationRecordId(m)}`))
+    queue(...mutations)
+    db.prepare(`DELETE FROM sync_held WHERE entity IN (${placeholders})`).run(...entities)
+    return mutations.length
+  })
 }
 
 /** A mutation for every record, live or deleted, as of now. */

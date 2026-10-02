@@ -241,7 +241,10 @@
       "error": "Couldn't sync: {{error}}. Retrying automatically.",
       "unauthorized": "Your session expired. Sign in again to keep syncing.",
       "uploading": "Uploading this computer's data… {{done}} of {{total}}",
-      "uploadLabel": "Upload progress"
+      "uploadLabel": "Upload progress",
+      "deviceLimit_one": "This computer isn't syncing: your plan syncs {{count}} device at a time. Sign out another device below to sync this one.",
+      "deviceLimit_other": "This computer isn't syncing: your plan syncs {{count}} devices at a time. Sign out another device below to sync this one.",
+      "deviceLimitUnknown": "This computer isn't syncing: your plan's device limit is reached. Sign out another device below to sync this one."
     },
     "errors": {
       "invalid_credentials": "That email and password don't match.",
@@ -309,6 +312,25 @@
       "continue": "Continue with Google",
       "or": "or use your email and password:",
       "waiting": "Finish signing in with Google in your browser. This window updates when you're done."
+    },
+    "plan": {
+      "name": {
+        "free": "Free plan",
+        "pro": "Pro"
+      },
+      "until": "Until {{date}}",
+      "usage": "{{used}} of {{limit}}",
+      "limits": {
+        "projects": "Projects",
+        "tasks": "Tasks",
+        "savedFilters": "Saved filters",
+        "devices": "Synced devices"
+      },
+      "held_one": "{{count}} item is on this computer only: it's past your plan's limit. It syncs once there's room (delete something, or when Pro is available).",
+      "held_other": "{{count}} items are on this computer only: they're past your plan's limit. They sync once there's room (delete something, or when Pro is available).",
+      "heldToast_one": "Saved on this computer only: your plan’s limit is reached, so it won’t sync yet. See Settings → Account.",
+      "heldToast_other": "Saved {{count}} items on this computer only: your plan’s limit is reached, so they won’t sync yet. See Settings → Account.",
+      "upgradeSoon": "Pro is coming soon"
     }
   },
   "stats": {

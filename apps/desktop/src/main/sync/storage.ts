@@ -36,6 +36,9 @@ function statements(db: DatabaseSync) {
     settingUpdatedAt: db.prepare('SELECT updatedAt FROM settings WHERE key = ?'),
     queued: db.prepare('SELECT 1 FROM outbox WHERE entity = ? AND recordId = ? LIMIT 1'),
     confirm: db.prepare('DELETE FROM sync_unconfirmed WHERE key = ?'),
+    // The server has the record now (an upload went through after all): no longer held back.
+    unhold: db.prepare('DELETE FROM sync_held WHERE entity = ? AND recordId = ?'),
+    held: db.prepare('SELECT 1 FROM sync_held WHERE entity = ? AND recordId = ?'),
     task: db.prepare(
       `INSERT OR REPLACE INTO tasks (id, title, notes, dueDate, completed, createdAt, completedAt, estimatedPomodoros,
          completedPomodoros, priority, subtasks, recurrence, projectId, tags, "order", updatedAt, deletedAt)
@@ -106,6 +109,7 @@ function writeRecord(s: Statements, change: SyncChange) {
 
 function applyChange(s: Statements, change: SyncChange, now: string, resetting: boolean) {
   if (resetting) s.confirm.run(recordKey(change.entity, change.id))
+  if (change.entity !== 'setting') s.unhold.run(change.entity, change.id)
   // A local edit still waiting to be pushed, and written later, wins (the server will agree).
   const local = (
     (change.entity === 'setting' ? s.settingUpdatedAt : s.updatedAt[change.entity]).get(change.id) as
@@ -119,7 +123,8 @@ function applyChange(s: Statements, change: SyncChange, now: string, resetting: 
   s.tombstone[change.entity].run(now, change.updatedAt, change.id)
 }
 
-/** Deletes records a resync didn't confirm, unless a local change to them is still queued. */
+/** Deletes records a resync didn't confirm, unless a local change to them is still queued or the
+ *  server refused them for a plan limit (they were never on the server: see holdRecord in db.ts). */
 function completeReset(db: DatabaseSync, s: Statements) {
   const keys = (db.prepare('SELECT key FROM sync_unconfirmed').all() as { key: string }[]).map((r) => r.key)
   const remove = Object.fromEntries(
@@ -130,7 +135,7 @@ function completeReset(db: DatabaseSync, s: Statements) {
     const split = k.indexOf(':')
     const entity = k.slice(0, split) as SyncEntity
     const id = k.slice(split + 1)
-    if (s.queued.get(entity, id)) continue
+    if (s.queued.get(entity, id) || s.held.get(entity, id)) continue
     if (entity === 'setting') removeSetting.run(id)
     else remove[entity].run(id)
   }
