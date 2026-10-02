@@ -19,7 +19,7 @@ import { excluded, type Db, type Tx } from '../db/client'
 import { adminAuditLog, entitlements, limitOverrides, planLimits, users } from '../db/schema'
 import { AppError, notFound } from '../errors'
 import { RequestValidationError } from '../validation'
-import type { EntitlementService } from './service'
+import { hasPro, type EntitlementService } from './service'
 
 interface Options {
   db: Db
@@ -41,8 +41,13 @@ const userParams = z.object({ id: z.string().min(1).max(200) })
 const userLimitParams = userParams.extend({ key: limitKeySchema })
 const planListSchema = z.object({ limits: z.array(planLimitEntrySchema) })
 
+/** Records an admin change. Targets are `plan:<plan>` or `user:<id>[:<key>]`; entries about an account
+ *  are tied to it, so they're erased with it. */
 async function audit(tx: Tx, actorId: string, action: string, target: string, before: unknown, after: unknown) {
-  await tx.insert(adminAuditLog).values({ actorId, action, target, before: before ?? null, after: after ?? null })
+  const subjectUserId = target.startsWith('user:') ? target.split(':')[1] : null
+  await tx
+    .insert(adminAuditLog)
+    .values({ actorId, action, target, subjectUserId, before: before ?? null, after: after ?? null })
 }
 
 async function requireAccount(tx: Db | Tx, userId: string) {
@@ -142,7 +147,7 @@ export const adminEntitlementRoutes: FastifyPluginAsyncZod<Options> = async (app
       await db.transaction(async (tx) => {
         await requireAccount(tx, userId)
         const [existing] = await tx.select().from(entitlements).where(eq(entitlements.userId, userId)).for('update')
-        if (existing && existing.source !== 'comp' && existing.status !== 'expired') {
+        if (existing && existing.source !== 'comp' && hasPro(existing, new Date())) {
           throw new AppError(409, 'conflict', 'This account has a paid subscription')
         }
         const at = new Date()

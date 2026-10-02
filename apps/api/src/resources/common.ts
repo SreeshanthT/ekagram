@@ -1,3 +1,5 @@
+import type { Db } from '../db/client'
+import type { EntitlementService } from '../entitlements/service'
 import { and, asc, eq, gt, isNull, type SQL } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { ListQuery } from '@ekagram/contract'
@@ -32,4 +34,10 @@ export function toPage<Row extends { id: string }, Item>(rows: Row[], limit: num
   const hasMore = rows.length > limit
   const pageRows = hasMore ? rows.slice(0, limit) : rows
   return { items: pageRows.map(map), nextCursor: hasMore ? pageRows[pageRows.length - 1].id : null }
+}
+
+/** What resource routes are registered with. Creating a record checks the plan's limit (#119). */
+export interface ResourceOptions {
+  db: Db
+  entitlements?: Pick<EntitlementService, 'assertWithinLimit'>
 }

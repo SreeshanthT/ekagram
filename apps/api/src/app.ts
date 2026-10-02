@@ -92,17 +92,11 @@ export async function buildApp({
   await app.register(healthRoutes, { readinessChecks })
   if (auth) await app.register(authPlugin, { auth, publicUrl: config.publicUrl })
   if (auth && db) {
-    for (const routes of [
-      accountRoutes,
-      taskRoutes,
-      projectRoutes,
-      savedFilterRoutes,
-      focusSessionRoutes,
-      settingsRoutes
-    ]) {
-      await app.register(routes, { db })
-    }
     const service = entitlements ?? createEntitlementService()
+    await app.register(accountRoutes, { db })
+    for (const routes of [taskRoutes, projectRoutes, savedFilterRoutes, focusSessionRoutes, settingsRoutes]) {
+      await app.register(routes, { db, entitlements: service })
+    }
     await app.register(meEntitlementRoutes, { db, entitlements: service })
     await app.register(adminEntitlementRoutes, { db, entitlements: service })
     await app.register(syncRoutes, { db, entitlements: syncEntitlements ?? service, devices: service })

@@ -15,7 +15,9 @@ import { pushMutations, type SyncEntitlements } from './push'
 export interface SyncRoutesOptions {
   db: Db
   entitlements?: SyncEntitlements
-  /** The synced-devices limit (#119): a session over it gets 403 device_limit. */
+  /** The synced-devices limit (#119): a session over it gets 403 device_limit. It limits devices that
+   *  keep an offline copy, which is what sync is for; online use through the REST routes (the web app)
+   *  isn't a synced device and isn't counted. */
   devices?: Pick<EntitlementService, 'checkDevice'>
 }
 

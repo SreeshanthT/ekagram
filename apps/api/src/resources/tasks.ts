@@ -15,11 +15,11 @@ import { and, eq, isNotNull } from 'drizzle-orm'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
-import type { Db, Tx } from '../db/client'
+import type { Tx } from '../db/client'
 import { taskFromRow } from '../db/mappers'
 import { tasks } from '../db/schema'
 import { AppError, notFound } from '../errors'
-import { ownedLive, pageConditions, pageOrder, toPage } from './common'
+import { ownedLive, pageConditions, pageOrder, toPage, type ResourceOptions } from './common'
 
 type TaskRow = typeof tasks.$inferSelect
 
@@ -50,11 +50,19 @@ function newTaskRow(userId: string, input: CreateTask, now: Date): typeof tasks.
  * Creates the task, or - when a live task with this client id already exists - returns it unchanged,
  * so a retried create is harmless. Reusing the id of a deleted task is a conflict.
  */
-async function createTask(db: Db | Tx, userId: string, input: CreateTask): Promise<{ row: TaskRow; created: boolean }> {
+async function createTask(
+  tx: Tx,
+  userId: string,
+  input: CreateTask,
+  entitlements: ResourceOptions['entitlements']
+): Promise<{ row: TaskRow; created: boolean }> {
   const values = newTaskRow(userId, input, new Date())
-  const [inserted] = await db.insert(tasks).values(values).onConflictDoNothing().returning()
-  if (inserted) return { row: inserted, created: true }
-  const [existing] = await db
+  const [inserted] = await tx.insert(tasks).values(values).onConflictDoNothing().returning()
+  if (inserted) {
+    await entitlements?.assertWithinLimit(tx, userId, 'task')
+    return { row: inserted, created: true }
+  }
+  const [existing] = await tx
     .select()
     .from(tasks)
     .where(ownedLive(tasks, userId, values.id))
@@ -73,7 +81,7 @@ function updateColumns(update: TaskUpdate): Partial<typeof tasks.$inferInsert> {
   }
 }
 
-export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
+export const taskRoutes: FastifyPluginAsyncZod<ResourceOptions> = async (app, { db, entitlements }) => {
   // onRequest, not preHandler: reject anonymous requests before their body is parsed or validated.
   app.addHook('onRequest', app.requireUser)
 
@@ -109,7 +117,8 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     '/tasks',
     { schema: { tags: ['tasks'], body: createTaskSchema, response: { 200: taskSchema, 201: taskSchema } } },
     async (request, reply) => {
-      const { row, created } = await createTask(db, currentUser(request).id, request.body)
+      const userId = currentUser(request).id
+      const { row, created } = await db.transaction((tx) => createTask(tx, userId, request.body, entitlements))
       return reply.status(created ? 201 : 200).send(taskFromRow(row))
     }
   )
@@ -149,11 +158,16 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     { schema: { tags: ['tasks'], params: idParamsSchema, response: { 200: taskSchema } } },
     async (request) => {
       const userId = currentUser(request).id
-      const [row] = await db
-        .update(tasks)
-        .set({ deletedAt: null, updatedAt: new Date() })
-        .where(and(eq(tasks.userId, userId), eq(tasks.id, request.params.id), isNotNull(tasks.deletedAt)))
-        .returning()
+      // Bringing a task back counts against the plan like creating one.
+      const row = await db.transaction(async (tx) => {
+        const [revived] = await tx
+          .update(tasks)
+          .set({ deletedAt: null, updatedAt: new Date() })
+          .where(and(eq(tasks.userId, userId), eq(tasks.id, request.params.id), isNotNull(tasks.deletedAt)))
+          .returning()
+        if (revived) await entitlements?.assertWithinLimit(tx, userId, 'task')
+        return revived
+      })
       if (row) return taskFromRow(row)
       // Restoring a task that isn't deleted is a no-op; one that doesn't exist is not found.
       const [live] = await db
@@ -206,7 +220,7 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
           .set({ completed: true, completedAt: new Date(completedAt), updatedAt: new Date() })
           .where(ownedLive(tasks, userId, request.params.id))
           .returning()
-        const { row: next } = await createTask(tx, userId, nextOccurrence)
+        const { row: next } = await createTask(tx, userId, nextOccurrence, entitlements)
         return { completedTask: taskFromRow(completed), nextTask: taskFromRow(next) }
       })
     }

@@ -3,10 +3,10 @@ import type { Entitlements, Project, SyncMutation, SyncMutationResult } from '@e
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { App } from '../app'
-import { adminAuditLog, entitlements, sessions } from '../db/schema'
+import { adminAuditLog, entitlements, projects, sessions, users } from '../db/schema'
 import { createTestApp } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
-import { createProject, createSession, createSignedInUser, type TestSession } from '../test/factories'
+import { createProject, createSession, createSignedInUser, createTask, type TestSession } from '../test/factories'
 
 let t: TestDatabase
 let app: App
@@ -194,6 +194,58 @@ describe('synced devices', () => {
   })
 })
 
+describe('limits on the REST routes', () => {
+  it('refuses a create past the limit, but a retried create still returns the record', async () => {
+    const user = await createSignedInUser(t.db)
+    await asAdmin('PUT', `/admin/users/${user.id}/limits/projects.active`, { value: 1, reason: 'test' })
+    const post = (body: object) =>
+      app.inject({ method: 'POST', url: '/projects', headers: user.headers, payload: body })
+    const id = randomUUID()
+    expect((await post({ id, name: 'One', color: '#4f46e5' })).statusCode).toBe(201)
+    const refused = await post({ name: 'Two', color: '#4f46e5' })
+    expect(refused.statusCode).toBe(403)
+    expect(refused.json().error).toMatchObject({ code: 'limit_reached', details: { limit: 'projects.active', max: 1 } })
+    expect((await post({ id, name: 'One', color: '#4f46e5' })).statusCode).toBe(200)
+    const listed = await app.inject({ method: 'GET', url: '/projects', headers: user.headers })
+    expect(listed.json().items).toHaveLength(1)
+  })
+
+  it('refuses restoring a task past the limit, and leaves it deleted', async () => {
+    const user = await createSignedInUser(t.db)
+    await asAdmin('PUT', `/admin/users/${user.id}/limits/tasks.active`, { value: 1, reason: 'test' })
+    const deleted = await createTask(t.db, user.id)
+    await app.inject({ method: 'DELETE', url: `/tasks/${deleted.id}`, headers: user.headers })
+    await createTask(t.db, user.id)
+    const res = await app.inject({ method: 'POST', url: `/tasks/${deleted.id}/restore`, headers: user.headers })
+    expect(res.statusCode).toBe(403)
+    const get = await app.inject({ method: 'GET', url: `/tasks/${deleted.id}`, headers: user.headers })
+    expect(get.statusCode).toBe(404)
+  })
+})
+
+describe('limits within one push', () => {
+  it('counts a delete earlier in the same push as room for a new record', async () => {
+    const user = await createSignedInUser(t.db)
+    await asAdmin('PUT', `/admin/users/${user.id}/limits/projects.active`, { value: 1, reason: 'test' })
+    const existing = await createProject(t.db, user.id)
+    const results = await push(user.headers, [remove(existing.id), upsert(newProject()), upsert(newProject())])
+    expect(results.map((r) => r.reason ?? r.status)).toEqual(['applied', 'applied', 'limit_reached'])
+  })
+
+  it('answers stale (with the current record), not limit_reached, for an edit older than a delete', async () => {
+    const user = await createSignedInUser(t.db)
+    await asAdmin('PUT', `/admin/users/${user.id}/limits/projects.active`, { value: 1, reason: 'test' })
+    await createProject(t.db, user.id)
+    const old = await createProject(t.db, user.id)
+    // Deleted on the server since; the device still has the older copy and pushes an edit of it.
+    const later = new Date(Date.parse(old.updatedAt) + 1000)
+    await t.db.update(projects).set({ deletedAt: later, updatedAt: later }).where(eq(projects.id, old.id))
+    const [result] = await push(user.headers, [upsert({ ...old, name: 'Offline edit' })])
+    expect(result.status).toBe('stale')
+    expect(result.current).toMatchObject({ id: old.id, deleted: true })
+  })
+})
+
 describe('admin', () => {
   it('lists every limit with its plan values and defaults', async () => {
     const res = await asAdmin('GET', '/admin/plans')
@@ -241,6 +293,29 @@ describe('admin', () => {
       (await asAdmin('PUT', `/admin/users/${user.id}/entitlement`, { plan: 'pro', periodEnd: null })).statusCode
     ).toBe(409)
     expect((await asAdmin('DELETE', `/admin/users/${user.id}/entitlement`)).statusCode).toBe(409)
+  })
+
+  it('can give Pro to an account whose paid subscription has run out', async () => {
+    const user = await createSignedInUser(t.db)
+    await t.db.insert(entitlements).values({
+      userId: user.id,
+      plan: 'pro',
+      source: 'razorpay',
+      status: 'canceled',
+      periodEnd: new Date(Date.now() - 1000)
+    })
+    const res = await asAdmin('PUT', `/admin/users/${user.id}/entitlement`, { plan: 'pro', periodEnd: null })
+    expect(res.statusCode, res.body).toBe(200)
+    expect(res.json()).toMatchObject({ plan: 'pro', source: 'comp' })
+  })
+
+  it("erases an account's audit entries with the account", async () => {
+    const user = await createSignedInUser(t.db)
+    await asAdmin('PUT', `/admin/users/${user.id}/limits/tasks.active`, { value: 9, reason: 'beta tester' })
+    const about = () => t.db.select().from(adminAuditLog).where(eq(adminAuditLog.subjectUserId, user.id))
+    expect(await about()).toHaveLength(1)
+    await t.db.delete(users).where(eq(users.id, user.id))
+    expect(await about()).toHaveLength(0)
   })
 
   it('is for admins only', async () => {
