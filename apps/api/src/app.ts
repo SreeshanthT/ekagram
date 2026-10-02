@@ -10,6 +10,7 @@ import { focusSessionRoutes } from './resources/sessions'
 import { settingsRoutes } from './resources/settings'
 import { taskRoutes } from './resources/tasks'
 import { syncRoutes } from './sync/routes'
+import { accountRoutes } from './account/routes'
 import type { SyncEntitlements } from './sync/push'
 import { errorHandler, notFoundHandler } from './errors'
 import { healthRoutes, type ReadinessCheck } from './health'
@@ -85,7 +86,14 @@ export async function buildApp({
   await app.register(healthRoutes, { readinessChecks })
   if (auth) await app.register(authPlugin, { auth, publicUrl: config.publicUrl })
   if (auth && db) {
-    for (const routes of [taskRoutes, projectRoutes, savedFilterRoutes, focusSessionRoutes, settingsRoutes]) {
+    for (const routes of [
+      accountRoutes,
+      taskRoutes,
+      projectRoutes,
+      savedFilterRoutes,
+      focusSessionRoutes,
+      settingsRoutes
+    ]) {
       await app.register(routes, { db })
     }
     await app.register(syncRoutes, { db, entitlements: syncEntitlements })

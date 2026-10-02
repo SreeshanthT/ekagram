@@ -18,7 +18,10 @@ export const users = pgTable('users', {
   role: text('role').notNull().default('user'),
   banned: boolean('banned').notNull().default(false),
   banReason: text('ban_reason'),
-  banExpires: timestamptz('ban_expires')
+  banExpires: timestamptz('ban_expires'),
+  // Ours, not Better Auth's: when the user asked for the account to be deleted (#122). The account
+  // and everything in it are erased once the grace period has passed (src/account/deletion.ts).
+  deletionRequestedAt: timestamptz('deletion_requested_at')
 })
 
 export const sessions = pgTable(

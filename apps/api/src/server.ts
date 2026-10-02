@@ -5,8 +5,9 @@ import { createAuth } from './auth/auth'
 import { createDatabase, databaseReadinessCheck } from './db/client'
 import { createSmtpMailer } from './mail/mailer'
 import { purgeExpiredSyncData } from './sync/retention'
+import { purgeDeletedAccounts } from './account/deletion'
 
-/** How often expired sync tombstones and idempotency records are purged. */
+/** How often expired sync data and accounts past their deletion grace period are purged. */
 const RETENTION_INTERVAL_MS = 6 * 60 * 60 * 1000
 
 async function main() {
@@ -28,11 +29,17 @@ async function main() {
   })
   database.pool.on('error', (err) => app.log.error({ err }, 'Idle database connection failed'))
 
-  // Sync retention (ADR 0004). Every instance schedules it; an advisory lock lets one run per round.
-  const purge = () =>
-    purgeExpiredSyncData(database.db)
+  // Sync retention (ADR 0004) and account deletion (#122). Every instance schedules them; advisory
+  // locks let one run per round.
+  const purge = () => {
+    void purgeExpiredSyncData(database.db)
       .then((result) => result && app.log.info(result, 'Purged expired sync data'))
       .catch((err: unknown) => app.log.error({ err }, 'Sync retention failed'))
+    // Accounts whose deletion grace period has passed (#122).
+    void purgeDeletedAccounts(database.db)
+      .then((count) => count && app.log.info({ count }, 'Erased accounts scheduled for deletion'))
+      .catch((err: unknown) => app.log.error({ err }, 'Account deletion failed'))
+  }
   const firstPurge = setTimeout(purge, 60_000).unref()
   const purgeTimer = setInterval(purge, RETENTION_INTERVAL_MS).unref()
 

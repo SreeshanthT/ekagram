@@ -30,6 +30,36 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     signedIn: false
   },
   'GET /me': { operationId: 'getMe', summary: 'The signed-in account', tag: 'account', signedIn: true },
+  'GET /me/export': {
+    operationId: 'exportAccountData',
+    summary: 'Export all of the account’s data as JSON',
+    tag: 'account',
+    signedIn: true
+  },
+  'GET /me/sessions': {
+    operationId: 'listDeviceSessions',
+    summary: 'Devices signed in to the account',
+    tag: 'account',
+    signedIn: true
+  },
+  'DELETE /me/sessions/:id': {
+    operationId: 'revokeDeviceSession',
+    summary: 'Sign a device out',
+    tag: 'account',
+    signedIn: true
+  },
+  'POST /me/deletion': {
+    operationId: 'requestAccountDeletion',
+    summary: 'Schedule the account for deletion (after a grace period)',
+    tag: 'account',
+    signedIn: true
+  },
+  'DELETE /me/deletion': {
+    operationId: 'cancelAccountDeletion',
+    summary: 'Cancel a scheduled account deletion',
+    tag: 'account',
+    signedIn: true
+  },
   'GET /tasks': { operationId: 'listTasks', summary: 'List tasks', tag: 'tasks', signedIn: true },
   'GET /tasks/:id': { operationId: 'getTask', summary: 'Get a task', tag: 'tasks', signedIn: true },
   'POST /tasks': {

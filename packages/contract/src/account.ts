@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import { projectSchema, savedFilterSchema } from './project'
+import { settingsSchema } from './settings'
+import { taskSchema } from './task'
+import { focusSessionSchema } from './timer'
 
 export const userRoleSchema = z.enum(['user', 'admin'])
 export type UserRole = z.infer<typeof userRoleSchema>
@@ -11,6 +15,40 @@ export const accountSchema = z.object({
   emailVerified: z.boolean(),
   image: z.string().nullable(),
   role: userRoleSchema,
-  createdAt: z.string()
+  createdAt: z.string(),
+  /** Set while the account is scheduled for deletion: when it and all its data will be erased. */
+  deletionScheduledFor: z.string().nullable()
 })
 export type Account = z.infer<typeof accountSchema>
+
+/** A signed-in session: one per device or browser. Tokens never leave the server. */
+export const deviceSessionSchema = z.object({
+  id: z.string(),
+  createdAt: z.string(),
+  /** Sessions are refreshed at most once a day, so this is approximate. */
+  lastActiveAt: z.string(),
+  expiresAt: z.string(),
+  /** As reported by the client when it signed in, e.g. a browser or "node" for the desktop app. */
+  userAgent: z.string().nullable(),
+  /** The session making this request. */
+  current: z.boolean()
+})
+export type DeviceSession = z.infer<typeof deviceSessionSchema>
+
+/** Everything the account holds, as GET /me/export returns it (live records; deletions aren't data). */
+export const accountExportSchema = z.object({
+  format: z.literal('ekagram-export'),
+  version: z.literal(1),
+  exportedAt: z.string(),
+  account: accountSchema,
+  tasks: z.array(taskSchema),
+  projects: z.array(projectSchema),
+  focusSessions: z.array(focusSessionSchema),
+  savedFilters: z.array(savedFilterSchema),
+  /** Effective settings: stored values over the defaults. */
+  settings: settingsSchema
+})
+export type AccountExport = z.infer<typeof accountExportSchema>
+
+export const accountDeletionSchema = z.object({ deletionScheduledFor: z.string() })
+export type AccountDeletion = z.infer<typeof accountDeletionSchema>
