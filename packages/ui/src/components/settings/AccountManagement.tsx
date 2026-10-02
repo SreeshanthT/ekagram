@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AccountFailure, DeviceSession } from '@ekagram/contract'
 import { ACCOUNT_DELETION_GRACE_DAYS } from '@ekagram/contract/constants'
@@ -38,11 +38,16 @@ export function describeDevice(
   return browser ?? os ?? t('account.manage.unknownDevice')
 }
 
-const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
-
 /** Settings → Account, signed in: export your data, see and sign out devices, delete the account. */
 export function AccountManagement() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  // In the app's language, like the text around it (not the OS locale).
+  const formatDate = (iso: string) => new Date(iso).toLocaleDateString(i18n.language, { dateStyle: 'medium' })
+  const refresh = useAccountStore((s) => s.refresh)
+  // A deletion scheduled (or cancelled) on another device shows when Settings opens.
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
   const deletionScheduledFor = useAccountStore((s) => s.status.user?.deletionScheduledFor ?? null)
   const exportData = useAccountStore((s) => s.exportData)
   const listDevices = useAccountStore((s) => s.listDevices)

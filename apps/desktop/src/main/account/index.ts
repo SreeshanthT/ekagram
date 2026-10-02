@@ -12,6 +12,7 @@ import {
   getUploadTotal,
   hasLocalData,
   isSyncEnabled,
+  releaseSyncAccount,
   resetLocalData,
   setUploadTotal,
   setLocalChangeListener
@@ -93,6 +94,7 @@ export function accountService(): AccountService {
       countLocalRecords,
       hasLocalData,
       resetLocalData,
+      releaseSyncAccount,
       getUploadTotal,
       setUploadTotal,
       setLocalChangeListener

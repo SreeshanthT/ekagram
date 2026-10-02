@@ -40,6 +40,10 @@ export type AccountFailure =
   | 'email_taken'
   /** The safety backup before changing this device's data couldn't be written; nothing changed. */
   | 'backup_failed'
+  /** The session expired or was signed out elsewhere: sign in again. */
+  | 'session_expired'
+  /** A file couldn't be written where the user chose (permissions, disk full, file in use). */
+  | 'save_failed'
   | 'invalid_input'
   | 'offline'
   | 'rate_limited'

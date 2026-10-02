@@ -1,16 +1,21 @@
 import { createApiClient } from '@ekagram/api-client'
 import type { Account, AccountDeletion, AccountExport, AccountFailure, DeviceSession } from '@ekagram/contract'
+import { statusFailure } from './failures'
 
 // The signed-in account's own endpoints (#122), called from the main process with the session's
 // bearer token: profile, data export, devices, deletion.
 
 export type ApiOutcome<T> = { ok: true; value: T } | { ok: false; reason: AccountFailure }
 
-async function call<T>(request: () => Promise<{ data?: T; response: Response }>): Promise<ApiOutcome<T>> {
+async function call<T>(
+  request: () => Promise<{ data?: unknown; response: Response }>,
+  { alsoOk = [] as number[] } = {}
+): Promise<ApiOutcome<T>> {
   try {
     const { data, response } = await request()
-    if (response.ok) return { ok: true, value: data as T }
-    return { ok: false, reason: response.status === 429 ? 'rate_limited' : 'unavailable' }
+    if (response.ok || alsoOk.includes(response.status)) return { ok: true, value: data as T }
+    // Here a 401 means the session is gone (expired, or signed out from another device).
+    return { ok: false, reason: response.status === 401 ? 'session_expired' : statusFailure(response.status) }
   } catch {
     return { ok: false, reason: 'offline' }
   }
@@ -22,10 +27,11 @@ export function createAccountApi(apiUrl: string, token: string, fetchImpl: typeo
     getMe: () => call<Account>(() => api.GET('/me')),
     exportData: () => call<AccountExport>(() => api.GET('/me/export')),
     listDevices: () => call<DeviceSession[]>(() => api.GET('/me/sessions')),
+    // Already gone (expired, or signed out elsewhere) is what was asked for.
     revokeDevice: (id: string) =>
-      call<null>(() => api.DELETE('/me/sessions/{id}', { params: { path: { id } } }) as never),
+      call<null>(() => api.DELETE('/me/sessions/{id}', { params: { path: { id } } }), { alsoOk: [404] }),
     requestDeletion: () => call<AccountDeletion>(() => api.POST('/me/deletion')),
-    cancelDeletion: () => call<null>(() => api.DELETE('/me/deletion') as never)
+    cancelDeletion: () => call<null>(() => api.DELETE('/me/deletion'))
   }
 }
 

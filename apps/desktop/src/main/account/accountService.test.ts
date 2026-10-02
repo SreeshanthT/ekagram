@@ -50,6 +50,12 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
     setUploadTotal: (total: number | null) => {
       uploadTotal = total
     },
+    releaseSyncAccount: vi.fn(() => {
+      syncEnabled = false
+      owner = null
+      storage.outbox = []
+      storage.cursor = '0'
+    }),
     resetLocalData: vi.fn(() => {
       storage.records.clear()
       storage.outbox = []
@@ -259,6 +265,74 @@ describe('AccountService', () => {
       expect(await t.service.revokeDevice('s2')).toEqual({ ok: true })
       expect(t.accountApi.revokeDevice).toHaveBeenCalledWith('s2')
       t.service.shutdown()
+    })
+  })
+
+  describe('account management, when things change underneath', () => {
+    it('ignores a profile read that started before a local deletion request', async () => {
+      const t = setup()
+      t.service.init()
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      let release!: () => void
+      t.accountApi.getMe.mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => (release = resolve))
+        return { ok: true as const, value: { deletionScheduledFor: null } }
+      })
+      const refreshing = t.service.refresh()
+      await t.service.requestDeletion()
+      release()
+      await refreshing
+      expect(t.service.getStatus().user?.deletionScheduledFor).toBe('2026-10-16T00:00:00.000Z')
+      t.service.shutdown()
+    })
+
+    it('re-reads the account after signing in again with an expired session', async () => {
+      const t = setup()
+      t.service.init()
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      await t.service.syncNow()
+      t.network.failNext({ kind: 'status', status: 401 })
+      await t.service.syncNow()
+      t.scheduleDeletionOnServer('2026-10-16T00:00:00.000Z')
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(t.service.getStatus().user?.deletionScheduledFor).toBe('2026-10-16T00:00:00.000Z')
+      t.service.shutdown()
+    })
+
+    it('asks to sign in again when an account request finds the session gone', async () => {
+      const t = setup()
+      t.service.init()
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      await t.service.syncNow()
+      t.accountApi.listDevices.mockResolvedValueOnce({ ok: false, reason: 'session_expired' } as never)
+      t.network.failNext({ kind: 'status', status: 401 })
+      expect(await t.service.listDevices()).toEqual({ ok: false, reason: 'session_expired' })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(t.statuses.at(-1)?.sync?.state).toBe('unauthorized')
+      t.service.shutdown()
+    })
+
+    it('returns to local mode, keeping the data, once the account has been erased', async () => {
+      const t = setup()
+      t.service.init()
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      t.storage.write(task('kept', 'Still here'))
+      t.scheduleDeletionOnServer('2020-01-01T00:00:00.000Z') // the grace period is long over
+      await t.service.refresh()
+      t.network.failNext({ kind: 'status', status: 401 }, { kind: 'status', status: 401 })
+      await t.service.syncNow()
+      expect(t.db.releaseSyncAccount).toHaveBeenCalledOnce()
+      expect(t.stored()).toBeNull()
+      expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null })
+      expect(t.storage.live('task').has('kept')).toBe(true)
+      // Any account can now take this data, merging it.
+      expect(await t.service.signIn({ email: bob.email, password: 'pw' })).toMatchObject({
+        ok: 'choose',
+        choice: { kind: 'existing_data' }
+      })
+      t.service.cancelSignIn()
     })
   })
 

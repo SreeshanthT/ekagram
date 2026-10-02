@@ -82,6 +82,7 @@ const api = {
     revokeDevice: (id: string): Promise<AccountResult> => ipcRenderer.invoke('account:revokeDevice', id),
     requestDeletion: (): Promise<AccountResult> => ipcRenderer.invoke('account:requestDeletion'),
     cancelDeletion: (): Promise<AccountResult> => ipcRenderer.invoke('account:cancelDeletion'),
+    refresh: (): Promise<void> => ipcRenderer.invoke('account:refresh'),
     onStatus: (callback: (status: AccountStatus) => void): (() => void) => {
       const listener = (_event: Electron.IpcRendererEvent, status: AccountStatus): void => callback(status)
       ipcRenderer.on('account:status', listener)
