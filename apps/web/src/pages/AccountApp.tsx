@@ -50,6 +50,12 @@ async function addLocalDataToAccount(userId: string): Promise<void> {
     await store.adopt(local)
     // The first upload's size, for the progress bar in Settings → Account.
     await account.kv.put({ key: 'sync.uploadTotal', value: await account.outbox.count() })
+    // A tab already signed in to this account syncs it: tell it there's something to push.
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel(`ekagram:${accountDatabaseName(userId)}`)
+      channel.postMessage({ type: 'changed' })
+      channel.close()
+    }
     await local.transaction('rw', [local.tasks, local.projects, local.sessions, local.filters, local.settings], () =>
       Promise.all([
         local.tasks.clear(),

@@ -2,7 +2,7 @@ import type { Settings } from '@ekagram/contract'
 import { TimerHost } from '@ekagram/core'
 import type { PlatformApi } from '@ekagram/ui'
 import { openLocalDatabase } from './db'
-import type { LocalStore } from './store'
+import { createLocalStore, type LocalStore } from './store'
 
 // Pieces both web platforms share: signed out (localPlatform.ts) and signed in (accountPlatform.ts).
 
@@ -46,23 +46,12 @@ export async function createTimer(store: LocalStore) {
   }
 }
 
+let browserStore: LocalStore | null = null
+const browserLocal = () => (browserStore ??= createLocalStore(openLocalDatabase()))
+
 /** Whether this browser has seen the walkthrough: a fact about the browser, not about an account, so
  *  it's kept in the browser's own database whichever account (or none) is in use. */
 export const browserOnboarding: PlatformApi['onboarding'] = {
-  async getCompleted() {
-    const db = openLocalDatabase()
-    try {
-      return (await db.kv.get('onboardingCompleted'))?.value === true
-    } finally {
-      db.close()
-    }
-  },
-  async complete() {
-    const db = openLocalDatabase()
-    try {
-      await db.kv.put({ key: 'onboardingCompleted', value: true })
-    } finally {
-      db.close()
-    }
-  }
+  getCompleted: () => browserLocal().onboarding.getCompleted(),
+  complete: () => browserLocal().onboarding.complete()
 }

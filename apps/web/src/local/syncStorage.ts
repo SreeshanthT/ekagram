@@ -1,7 +1,7 @@
 import type { DeletableSyncEntity, SyncChange, SyncEntity, SyncMutation } from '@ekagram/contract'
 import { recordKey, type SyncStorage } from '@ekagram/sync-client'
 import type { Table } from 'dexie'
-import type { LocalDatabase } from './db'
+import { tablesByEntity, type LocalDatabase } from './db'
 
 // The web's SyncStorage (ADR 0004, packages/sync-client), the IndexedDB twin of the desktop's SQLite
 // adapter (apps/desktop/src/main/sync/storage.ts): the outbox the store fills on every write, the
@@ -24,12 +24,7 @@ export function createIndexedDbSyncStorage(
     isOpen?: () => boolean
   }
 ): SyncStorage {
-  const tables: Record<DeletableSyncEntity, Table> = {
-    task: db.tasks,
-    project: db.projects,
-    focusSession: db.sessions,
-    savedFilter: db.filters
-  }
+  const tables: Record<DeletableSyncEntity, Table> = tablesByEntity(db)
   const all = [db.tasks, db.projects, db.sessions, db.filters, db.settings, db.outbox, db.unconfirmed, db.held, db.kv]
 
   const queued = async (entity: SyncEntity, id: string) =>

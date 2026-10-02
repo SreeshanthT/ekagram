@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AccountFailure, DeviceSession } from '@ekagram/contract'
 import { ACCOUNT_DELETION_GRACE_DAYS } from '@ekagram/contract/constants'
+import { platform } from '../../platform'
 import { useAccountStore } from '../../state/accountStore'
 import { Button } from '../shared/Button'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
@@ -166,7 +167,12 @@ export function AccountManagement() {
         </>
       ) : (
         <>
-          <p className="settings-data-hint">{t('account.manage.deleteHint', { count: ACCOUNT_DELETION_GRACE_DAYS })}</p>
+          <p className="settings-data-hint">
+            {t(
+              platform.capabilities.signOutKeepsData ? 'account.manage.deleteHint' : 'account.manage.deleteHintRemoves',
+              { count: ACCOUNT_DELETION_GRACE_DAYS }
+            )}
+          </p>
           <div className="settings-data-actions">
             <Button
               variant="ghost"

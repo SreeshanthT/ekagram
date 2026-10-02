@@ -37,6 +37,8 @@ export interface OutboxEntry {
 export interface HeldEntry {
   entity: DeletableSyncEntity
   recordId: string
+  /** When the server refused it: records go back up oldest first. */
+  heldAt: number
 }
 
 export type LocalDatabase = Dexie & {
@@ -50,6 +52,11 @@ export type LocalDatabase = Dexie & {
   /** Records not yet received again during a resync (ADR 0004): `entity:id`. */
   unconfirmed: EntityTable<{ key: string }, 'key'>
   held: Table<HeldEntry, [DeletableSyncEntity, string]>
+}
+
+/** Each synced entity's table: the one map every reader of records by entity uses. */
+export function tablesByEntity(db: LocalDatabase): Record<DeletableSyncEntity, Table> {
+  return { task: db.tasks, project: db.projects, focusSession: db.sessions, savedFilter: db.filters }
 }
 
 /** The database a signed-in account's copy lives in; signed out, the browser uses `ekagram`. */
@@ -72,7 +79,7 @@ export function openLocalDatabase(name = 'ekagram'): LocalDatabase {
   db.version(2).stores({
     outbox: '++seq, mutationId, [entity+recordId]',
     unconfirmed: 'key',
-    held: '[entity+recordId], entity'
+    held: '[entity+recordId], entity, [entity+heldAt]'
   })
   return db
 }

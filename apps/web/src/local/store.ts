@@ -14,7 +14,8 @@ import type {
 import { DEFAULT_SETTINGS } from '@ekagram/contract/constants'
 import type { Table } from 'dexie'
 import { mutationRecordId } from '@ekagram/sync-client'
-import type { LocalDatabase, Stored, StoredFilter } from './db'
+import Dexie from 'dexie'
+import { tablesByEntity, type LocalDatabase, type Stored, type StoredFilter } from './db'
 
 // Every read and write of the browser's local data, with the desktop's rules (apps/desktop/src/main/
 // db.ts) so both behave the same and sync the same way later:
@@ -75,7 +76,9 @@ export function createLocalStore(
   const undoable = new Set<string>()
   /** Counted by Dexie's hooks whenever a write really creates, changes or deletes something. */
   let changes = 0
-  for (const table of [db.tasks, db.projects, db.sessions, db.filters, db.settings]) {
+  // The outbox counts too: queueing held records again changes nothing else, but must reach the tab
+  // that syncs.
+  for (const table of [db.tasks, db.projects, db.sessions, db.filters, db.settings, db.outbox]) {
     table.hook('creating', () => {
       changes++
     })
@@ -355,8 +358,7 @@ export function createLocalStore(
 
     filters: {
       async getAll(): Promise<SavedFilter[]> {
-        const rows = (await db.filters.orderBy('createdAt').toArray()).filter(live)
-        return rows.map(({ id, name, tags, updatedAt }) => ({ id, name, tags, updatedAt }))
+        return (await db.filters.orderBy('createdAt').toArray()).filter(live).map(filterData)
       },
 
       async create(input: NewSavedFilter): Promise<SavedFilter> {
@@ -376,8 +378,8 @@ export function createLocalStore(
 
     /**
      * Copies another database's live records and settings in (a browser's local data joining its
-     * account on first sign-in), queued for upload. Ids and edit times are kept, so a record that is
-     * also in the account keeps whichever edit is newer, as on the desktop.
+     * account on first sign-in), queued for upload. Ids and edit times are kept, and a record this
+     * database already has is taken only if the other copy is newer, as on the desktop.
      */
     async adopt(from: LocalDatabase): Promise<number> {
       const [tasks, projects, sessions, filters, settings] = await Promise.all([
@@ -391,21 +393,35 @@ export function createLocalStore(
       const liveProjects = projects.filter(live)
       const liveSessions = sessions.filter(live)
       const liveFilters = filters.filter(live)
+      /** The incoming rows that are new here, or newer than what's here. */
+      async function newer<T extends { updatedAt: string }>(table: Table, rows: T[], key: (row: T) => string) {
+        const existing = (await table.bulkGet(rows.map(key))) as (T | undefined)[]
+        return rows.filter((row, i) => !existing[i] || Date.parse(row.updatedAt) > Date.parse(existing[i]!.updatedAt))
+      }
       return write([db.tasks, db.projects, db.sessions, db.filters, db.settings], async () => {
-        await db.tasks.bulkPut(liveTasks)
-        await db.projects.bulkPut(liveProjects)
-        await db.sessions.bulkPut(liveSessions)
-        await db.filters.bulkPut(liveFilters)
-        await db.settings.bulkPut(settings)
+        const t = await newer(db.tasks, liveTasks, (r) => r.id!)
+        const p = await newer(db.projects, liveProjects, (r) => r.id!)
+        const x = await newer(db.sessions, liveSessions, (r) => r.id!)
+        const f = await newer(db.filters, liveFilters, (r) => r.id!)
         const known = new Set<string>(SETTING_KEYS)
-        await queue(
-          ...liveTasks.map((t) => upsert('task', strip(t))),
-          ...liveProjects.map((p) => upsert('project', strip(p))),
-          ...liveSessions.map((x) => upsert('focusSession', strip(x))),
-          ...liveFilters.map((f) => upsert('savedFilter', filterData(f))),
-          ...settings.filter((r) => known.has(r.key)).map((r) => upsert('setting', r))
+        const s = await newer(
+          db.settings,
+          settings.filter((r) => known.has(r.key)),
+          (r) => r.key!
         )
-        return liveTasks.length + liveProjects.length + liveSessions.length + liveFilters.length
+        await db.tasks.bulkPut(t)
+        await db.projects.bulkPut(p)
+        await db.sessions.bulkPut(x)
+        await db.filters.bulkPut(f)
+        await db.settings.bulkPut(s)
+        await queue(
+          ...t.map((r) => upsert('task', strip(r))),
+          ...p.map((r) => upsert('project', strip(r))),
+          ...x.map((r) => upsert('focusSession', strip(r))),
+          ...f.map((r) => upsert('savedFilter', filterData(r))),
+          ...s.map((r) => upsert('setting', r))
+        )
+        return t.length + p.length + x.length + f.length
       })
     },
 
@@ -418,7 +434,8 @@ export function createLocalStore(
 
     /** Holds a record the server refused for a plan limit: kept here, out of resync pruning. */
     async hold(entity: DeletableSyncEntity, id: string): Promise<void> {
-      await db.held.put({ entity, recordId: id })
+      if (await db.held.get([entity, id])) return // keeps its place in line
+      await db.held.put({ entity, recordId: id, heldAt: now() })
     },
 
     /**
@@ -426,14 +443,15 @@ export function createLocalStore(
      * all), and stops holding those. The server holds back any that still don't fit.
      */
     async requeueHeld(room: Partial<Record<DeletableSyncEntity, number | null>>): Promise<number> {
-      const tablesOf = { task: db.tasks, project: db.projects, focusSession: db.sessions, savedFilter: db.filters }
+      const tables = tablesByEntity(db)
       return write([db.tasks, db.projects, db.sessions, db.filters], async () => {
         let count = 0
         for (const [entity, max] of Object.entries(room) as [DeletableSyncEntity, number | null][]) {
           if (max === 0) continue
-          const held = await db.held.where('entity').equals(entity).toArray()
-          for (const { recordId } of held.slice(0, max ?? undefined)) {
-            const record = (await (tablesOf[entity] as Table).get(recordId)) as Stored<object> | undefined
+          const oldestFirst = db.held.where('[entity+heldAt]').between([entity, Dexie.minKey], [entity, Dexie.maxKey])
+          const held = await (max === null ? oldestFirst : oldestFirst.limit(max)).toArray()
+          for (const { recordId } of held) {
+            const record = (await tables[entity].get(recordId)) as Stored<object> | undefined
             await db.held.delete([entity, recordId])
             if (!live(record)) continue
             const data = entity === 'savedFilter' ? filterData(record as StoredFilter) : strip(record)

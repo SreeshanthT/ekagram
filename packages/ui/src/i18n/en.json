@@ -300,6 +300,8 @@
       "deleteTitle": "Delete account",
       "deleteHint_one": "Deletes your account and everything in it from Ekagram's servers after {{count}} day. You can cancel until then. Data on this computer stays here, in local-only mode.",
       "deleteHint_other": "Deletes your account and everything in it from Ekagram's servers after {{count}} days. You can cancel until then. Data on this computer stays here, in local-only mode.",
+      "deleteHintRemoves_one": "Deletes your account and everything in it from Ekagram's servers after {{count}} day. You can cancel until then. This browser's copy goes when the account does.",
+      "deleteHintRemoves_other": "Deletes your account and everything in it from Ekagram's servers after {{count}} days. You can cancel until then. This browser's copy goes when the account does.",
       "deleteAccount": "Delete account…",
       "deletionScheduled": "Your account and all its data will be deleted on {{date}}.",
       "cancelDeletion": "Keep my account",
