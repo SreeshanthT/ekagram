@@ -19,6 +19,7 @@
   "scripts": {
     "dev": "npm run dev -w apps/desktop",
     "dev:api": "npm run dev -w @ekagram/api",
+    "dev:web": "npm run dev -w @ekagram/web",
     "infra:up": "docker compose -f deploy/docker/compose.dev.yml up -d --wait",
     "infra:down": "docker compose -f deploy/docker/compose.dev.yml --profile \"*\" down",
     "stack:up": "docker compose -f deploy/docker/compose.dev.yml --profile dev up --build --watch",

@@ -66,12 +66,17 @@ npm run stack:down   # stop it (add `-- -v` to wipe the data)
 
 Then open the API at http://localhost:3000 (reference at http://localhost:3000/docs) and read the emails it sends at http://localhost:8025. Sign in as `demo@ekagram.local` / `ekagram-demo-1234`. See [deploy/docker](deploy/docker/README.md) for details, or [apps/api](apps/api/README.md) to run the API with Node on your machine instead.
 
+### Web app
+
+With the backend running, `npm run dev:web` serves the web app at http://localhost:5180. Sign up there and open the confirmation email in Mailpit. See [apps/web](apps/web/README.md).
+
 ### Useful scripts
 
 | Script                 | Description                                  |
 | ---------------------- | -------------------------------------------- |
 | `npm run dev`          | Run the desktop app in development mode      |
 | `npm run stack:up`     | Run the backend stack in Docker (hot reload) |
+| `npm run dev:web`      | Run the web app (http://localhost:5180)      |
 | `npm run typecheck`    | Type-check every workspace                   |
 | `npm test`             | Run every workspace's unit tests (Vitest)    |
 | `npm run lint`         | Lint every workspace                         |
@@ -103,6 +108,7 @@ Releases are built and published automatically by [GitHub Actions](.github/workf
 ```
 apps/
 ├── api/               # Backend: Fastify REST API (@ekagram/api)
+├── web/               # Web app: Vite + React SPA (@ekagram/web)
 └── desktop/           # Electron desktop app
     └── src/
         ├── main/      # Electron main process: windows, timer engine, SQLite, IPC handlers

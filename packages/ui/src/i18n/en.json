@@ -424,5 +424,46 @@
     "resumeTimer": "Failed to resume timer.",
     "skipPhase": "Failed to skip phase.",
     "resetTimer": "Failed to reset timer."
+  },
+  "web": {
+    "auth": {
+      "signInTitle": "Sign in",
+      "signUpTitle": "Create your account",
+      "noAccount": "New here? Create an account",
+      "haveAccount": "Already have an account? Sign in",
+      "forgot": "Forgot your password?",
+      "backToSignIn": "Back to sign in",
+      "checkEmailTitle": "Check your email",
+      "checkEmail": "We sent a confirmation link to {{email}}. Open it to finish creating your account. It expires in 24 hours.",
+      "resend": "Send the confirmation link again",
+      "resent": "If {{email}} has an account waiting for confirmation, a new link is on its way.",
+      "verifiedTitle": "Email confirmed",
+      "verified": "Your account is ready.",
+      "continue": "Continue",
+      "verifyFailedTitle": "That link didn't work",
+      "verifyFailed": "The confirmation link has expired or was already used. Enter your email to get a new one.",
+      "forgotTitle": "Reset your password",
+      "forgotIntro": "Enter your account's email and we'll send you a link to choose a new password.",
+      "sendResetLink": "Send reset link",
+      "resetSent": "If {{email}} has an Ekagram account, a reset link is on its way. It expires in 1 hour.",
+      "resetTitle": "Choose a new password",
+      "newPassword": "New password",
+      "setPassword": "Set password",
+      "resetDone": "Your password is changed, and every device was signed out. Sign in with the new password.",
+      "resetLinkInvalid": "This reset link has expired or was already used.",
+      "newResetLink": "Get a new link"
+    },
+    "home": {
+      "title": "Welcome, {{name}}",
+      "comingSoon": "Your timer, tasks and statistics are coming to the web soon. Meanwhile, they sync to the desktop app."
+    },
+    "error": {
+      "title": "Something went wrong",
+      "message": "This page hit an error. Reloading usually fixes it.",
+      "reload": "Reload",
+      "notFoundTitle": "Page not found",
+      "notFound": "There's nothing at this address.",
+      "home": "Go to Ekagram"
+    }
   }
 }
