@@ -122,6 +122,10 @@ export function createAuth({ config, db, mailer, onMailError }: AuthOptions) {
       useSecureCookies: usesSecureCookies(config)
     },
 
+    // OAuth failures Better Auth hits before reaching a flow's own error URL (an expired state, a lost
+    // cookie) land here; a desktop sign-in waiting on them is told (src/auth/desktopSignIn.ts).
+    onAPIError: { errorURL: `${config.publicUrl}/desktop-sign-in/error` },
+
     plugins: [admin({ defaultRole: 'user', adminRoles: ['admin'] }), bearer()]
   })
 }

@@ -88,8 +88,10 @@ export function accountService(): AccountService {
     accountApi: (token) => createAccountApi(API_URL, token),
     googleSignIn: (signal) => googleSignIn({ apiUrl: API_URL, openExternal: (url) => shell.openExternal(url), signal }),
     providers: async () => {
-      const res = await fetch(`${API_URL}/desktop-sign-in/providers`)
-      return res.ok ? ((await res.json()) as { google: boolean }) : { google: false }
+      const { data } = await createApiClient({ baseUrl: API_URL, signal: AbortSignal.timeout(5000) }).GET(
+        '/desktop-sign-in/providers'
+      )
+      return data ?? { google: false }
     },
     session: { load: loadSession, save: saveSession, clear: clearSession },
     db: {

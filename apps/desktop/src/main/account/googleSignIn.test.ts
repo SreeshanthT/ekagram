@@ -1,3 +1,4 @@
+import { createHash } from 'crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { googleSignIn } from './googleSignIn'
 
@@ -34,10 +35,10 @@ describe('googleSignIn', () => {
     expect(start.searchParams.get('provider')).toBe('google')
     expect(Number(start.searchParams.get('port'))).toBeGreaterThan(1023)
     expect(start.searchParams.get('state')!.length).toBeGreaterThanOrEqual(32)
-    expect(fetchImpl).toHaveBeenCalledWith(
-      'http://api.test/desktop-sign-in/exchange',
-      expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: 'one-time-code-0123456789abcdef' }) })
-    )
+    // The exchange proves it's this app: the verifier whose SHA-256 is the challenge sent at start.
+    const sent = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)
+    expect(sent.code).toBe('one-time-code-0123456789abcdef')
+    expect(createHash('sha256').update(sent.verifier).digest('base64url')).toBe(start.searchParams.get('challenge'))
   })
 
   it('ignores a callback with the wrong state and keeps waiting for the real one', async () => {
@@ -71,6 +72,16 @@ describe('googleSignIn', () => {
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
+  it('takes a cancel made while it was still starting up', async () => {
+    const controller = new AbortController()
+    const openExternal = vi.fn(async () => controller.abort())
+    const started = Date.now()
+    expect(
+      await googleSignIn({ apiUrl: 'http://api.test', openExternal, signal: controller.signal, timeoutMs: 60_000 })
+    ).toEqual({ ok: false, reason: 'cancelled' })
+    expect(Date.now() - started).toBeLessThan(5000)
+  })
+
   it('stops waiting when the app cancels or the browser never comes back', async () => {
     const neverReturns = vi.fn(async () => {})
     const controller = new AbortController()
@@ -96,7 +107,7 @@ describe('googleSignIn', () => {
       openExternal,
       fetchImpl: exchanged(400, { error: { code: 'bad_request' } })
     })
-    expect(result).toEqual({ ok: false, reason: 'invalid_input' })
+    expect(result).toEqual({ ok: false, reason: 'cancelled' })
     await expect(fetch(`http://127.0.0.1:${port}/callback`)).rejects.toThrow()
   })
 })

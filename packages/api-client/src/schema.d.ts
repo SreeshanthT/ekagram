@@ -2850,6 +2850,7 @@ export interface operations {
             content: {
                 "application/json": {
                     code: string;
+                    verifier: string;
                 };
             };
         };

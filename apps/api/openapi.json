@@ -8662,12 +8662,16 @@
                 "properties": {
                   "code": {
                     "type": "string",
-                    "minLength": 20,
-                    "maxLength": 100
+                    "pattern": "^[A-Za-z0-9_-]{20,100}$"
+                  },
+                  "verifier": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43,128}$"
                   }
                 },
                 "required": [
-                  "code"
+                  "code",
+                  "verifier"
                 ]
               }
             }

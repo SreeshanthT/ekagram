@@ -251,7 +251,7 @@ describe('authorization', () => {
     // Better Auth's endpoints guard themselves (sign-in, sign-up, session checks, ...).
     /^(GET|HEAD|POST) \/auth\/\*$/,
     // Desktop sign-in through the browser (#187): starting it, finishing it, trading the one-time code.
-    /^(GET|HEAD) \/desktop-sign-in\/(providers|start|finish)$/,
+    /^(GET|HEAD) \/desktop-sign-in\/(providers|start|finish|error)$/,
     /^POST \/desktop-sign-in\/exchange$/,
     // The API reference and its assets (off in production unless DOCS_ENABLED=true).
     /^(GET|HEAD) \/docs(\/.*)?$/,
