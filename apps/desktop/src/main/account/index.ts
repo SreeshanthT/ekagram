@@ -9,8 +9,11 @@ import {
   disableSync,
   enableSync,
   getSyncAccountId,
+  getUploadTotal,
+  hasLocalData,
   isSyncEnabled,
   resetLocalData,
+  setUploadTotal,
   setLocalChangeListener
 } from '../db'
 import { log } from '../logger'
@@ -86,7 +89,10 @@ export function accountService(): AccountService {
       disableSync,
       getSyncAccountId,
       countLocalRecords,
+      hasLocalData,
       resetLocalData,
+      getUploadTotal,
+      setUploadTotal,
       setLocalChangeListener
     },
     backup: backupBeforeSync,
@@ -105,9 +111,11 @@ export function accountService(): AccountService {
       ),
     online: electronOnlineMonitor(),
     onStatus: (status) => broadcast('account:status', status),
+    onLocalDataReplaced: () => broadcast('data:changed', null),
     onDropped: ({ mutation, reason }) =>
       log.warn(`Sync dropped a ${mutation.entity} change the server won't take (${reason})`),
-    onSessionNotSaved: (err) => log.warn('Could not save the session; it lasts for this run only', err)
+    onSessionNotSaved: (err) => log.warn('Could not save the session; it lasts for this run only', err),
+    onBackupFailed: (err) => log.error('Backup before first sync failed; nothing was changed', err)
   })
   return service
 }

@@ -247,6 +247,7 @@
       "invalid_credentials": "That email and password don't match.",
       "email_not_verified": "Confirm your email first: open the link we sent you, then sign in.",
       "email_taken": "An account with that email already exists. Sign in instead.",
+      "backup_failed": "Couldn't save a backup of this computer's data, so nothing was changed. Check that there's free disk space and try again.",
       "invalid_input": "Check the details you entered.",
       "offline": "Can't reach the Ekagram server. Check your connection and try again.",
       "rate_limited": "Too many attempts. Wait a minute and try again.",
@@ -259,11 +260,13 @@
     "choice": {
       "existing_data": {
         "title": "This computer already has data",
+        "message_zero": "This computer has settings you changed before signing in. Merge them into your account, or use your account's settings?",
         "message_one": "There is {{count}} task, project, session or filter here from before you signed in. What should happen to it?",
         "message_other": "There are {{count}} tasks, projects, sessions and filters here from before you signed in. What should happen to them?"
       },
       "other_account": {
         "title": "This computer has another account's data",
+        "message_zero": "This computer has settings or unsynced changes from a different Ekagram account. Start fresh to use this account here.",
         "message_one": "The {{count}} item here belongs to a different Ekagram account, so it can't be merged into this one. Start fresh to use this account on this computer.",
         "message_other": "The {{count}} items here belong to a different Ekagram account, so they can't be merged into this one. Start fresh to use this account on this computer."
       },

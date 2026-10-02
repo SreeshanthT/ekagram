@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AccountFailure, DeviceSyncStatus, FirstSyncChoice, SignInChoice } from '@ekagram/contract'
+import type { AccountFailure, DeviceSyncStatus, FirstSyncChoice } from '@ekagram/contract'
 import { PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
 import { useAccountStore } from '../../state/accountStore'
 import { Button } from '../shared/Button'
@@ -10,7 +10,8 @@ type Mode = 'signIn' | 'signUp'
 
 /** "Synced 5 minutes ago", "3 changes waiting", "Offline - changes sync when you're back", ... */
 function syncSummary(sync: DeviceSyncStatus, t: (key: string, options?: Record<string, unknown>) => string) {
-  if (sync.upload && sync.state !== 'offline' && sync.state !== 'unauthorized') {
+  // Upload progress while it's moving; a problem (error, offline, expired session) says so instead.
+  if (sync.upload && (sync.state === 'syncing' || sync.state === 'idle')) {
     return t('account.status.uploading', {
       done: (sync.upload.total - sync.upload.remaining).toLocaleString(),
       total: sync.upload.total.toLocaleString()
@@ -47,8 +48,6 @@ export function AccountSection() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null)
   const [confirmingSignOut, setConfirmingSignOut] = useState(false)
-  /** Signed in on the server; waiting for what to do with this computer's data. */
-  const [choice, setChoice] = useState<SignInChoice | null>(null)
   const [, setTick] = useState(0)
 
   useEffect(() => connect(), [connect])
@@ -60,6 +59,9 @@ export function AccountSection() {
 
   const user = status.user
   const sync = status.sync
+  /** Signed in on the server; waiting for what to do with this computer's data. Held by the platform,
+   *  so it survives leaving Settings and shows in every window. */
+  const choice = status.choice
   // Signing in again after the session expired: start from the account's email.
   const userEmail = user?.email
   useEffect(() => {
@@ -81,9 +83,9 @@ export function AccountSection() {
         setMessage({ kind: 'info', text: t('account.verificationSent', { email: email.trim() }) })
       } else {
         const result = await signIn({ email: email.trim(), password })
-        setPassword('')
-        if (result.ok === 'choose') return setChoice(result.choice)
+        // Kept after a failure, so retrying after a network blip doesn't mean retyping it.
         if (!result.ok) return failure(result.reason)
+        setPassword('')
       }
     } catch (err) {
       console.error('Account request failed', err)
@@ -99,9 +101,7 @@ export function AccountSection() {
     try {
       const result = await completeSignIn(picked)
       if (!result.ok) return failure(result.reason)
-      setChoice(null)
-      if (result.backupPath)
-        setMessage({ kind: 'info', text: t('account.choice.backedUp', { path: result.backupPath }) })
+      setMessage({ kind: 'info', text: t('account.choice.backedUp', { path: result.backupPath }) })
     } catch (err) {
       console.error('Completing sign-in failed', err)
       failure('unavailable')
@@ -111,7 +111,7 @@ export function AccountSection() {
   }
 
   const cancelChoice = () => {
-    setChoice(null)
+    setMessage(null)
     void cancelSignIn()
   }
 

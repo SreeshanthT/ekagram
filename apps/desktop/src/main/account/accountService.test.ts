@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AccountStatus, SyncMutation } from '@ekagram/contract'
-import { MemoryStorage } from '@ekagram/sync-client'
+import { MemoryStorage, mutationRecordId } from '@ekagram/sync-client'
 import { FakeNetwork, FakeServer } from '@ekagram/sync-client/testing'
 import { AccountService, type AccountDeps } from './accountService'
 import type { AuthApi } from './authApi'
@@ -17,6 +17,7 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
   let stored = options.stored ?? null
   let syncEnabled = options.syncEnabled ?? false
   let owner: string | null = options.owner ?? null
+  let uploadTotal: number | null = null
   let changeListener: (() => void) | null = null
   const tokensSeen: (string | null)[] = []
 
@@ -44,6 +45,11 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
       storage.cursor = '0'
     }),
     countLocalRecords: () => [...storage.records.values()].filter((r) => !r.deleted && r.entity !== 'setting').length,
+    hasLocalData: () => storage.records.size > 0 || storage.outbox.length > 0,
+    getUploadTotal: () => uploadTotal,
+    setUploadTotal: (total: number | null) => {
+      uploadTotal = total
+    },
     resetLocalData: vi.fn(() => {
       storage.records.clear()
       storage.outbox = []
@@ -80,6 +86,7 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
       }
     }),
     onStatus: (s) => statuses.push(s),
+    onLocalDataReplaced: vi.fn(),
     onSessionNotSaved: vi.fn()
   }
   const service = new AccountService(deps)
@@ -129,7 +136,7 @@ describe('AccountService', () => {
   it('starts in local mode with nothing stored', () => {
     const { service, statuses, db } = setup()
     service.init()
-    expect(statuses.at(-1)).toEqual({ user: null, sync: null })
+    expect(statuses.at(-1)).toEqual({ user: null, sync: null, choice: null })
     expect(db.enableSync).not.toHaveBeenCalled()
   })
 
@@ -212,10 +219,16 @@ describe('AccountService', () => {
         choice: { kind: 'existing_data', localRecords: 1 }
       })
       expect(t.db.enableSync).not.toHaveBeenCalled()
-      expect(t.statuses.at(-1)).toEqual({ user: null, sync: null })
+      // Every window (and a reopened Settings) can see the open question.
+      expect(t.statuses.at(-1)).toEqual({
+        user: null,
+        sync: null,
+        choice: { kind: 'existing_data', localRecords: 1 }
+      })
 
       t.service.cancelSignIn()
       expect(t.auth.signOut).toHaveBeenCalledWith('alice-token-1')
+      expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null })
       expect(await t.service.completeSignIn('merge')).toEqual({ ok: false, reason: 'invalid_input' })
       expect(t.deps.backup).not.toHaveBeenCalled()
     })
@@ -284,6 +297,85 @@ describe('AccountService', () => {
       t.service.shutdown()
     })
 
+    it('keeps the choice open, changing nothing, when the backup cannot be written', async () => {
+      const t = setup()
+      t.service.init()
+      t.storage.write(task('mine', 'Precious'))
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      vi.mocked(t.deps.backup).mockImplementationOnce(() => {
+        throw new Error('disk full')
+      })
+      expect(await t.service.completeSignIn('replace')).toEqual({ ok: false, reason: 'backup_failed' })
+      expect(t.db.resetLocalData).not.toHaveBeenCalled()
+      expect(t.storage.live('task').has('mine')).toBe(true)
+      expect(t.service.getStatus().choice).toEqual({ kind: 'existing_data', localRecords: 1 })
+      // Retrying works once the backup can be written.
+      expect(await t.service.completeSignIn('merge')).toMatchObject({ ok: true })
+      t.service.shutdown()
+    })
+
+    it('asks even when this computer only has changed settings', async () => {
+      const t = setup()
+      t.service.init()
+      t.storage.write({
+        mutationId: 's1',
+        op: 'upsert',
+        entity: 'setting',
+        data: { key: 'workDurationMin', value: 50, updatedAt: new Date().toISOString() }
+      })
+      expect(await t.service.signIn({ email: alice.email, password: 'pw' })).toEqual({
+        ok: 'choose',
+        choice: { kind: 'existing_data', localRecords: 0 }
+      })
+      t.service.cancelSignIn()
+    })
+
+    it('tells every window to reload after replacing this computer’s data', async () => {
+      const t = setup()
+      t.service.init()
+      t.storage.write(task('mine', 'Old'))
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      await t.service.completeSignIn('replace')
+      expect(t.deps.onLocalDataReplaced).toHaveBeenCalledOnce()
+      t.service.shutdown()
+    })
+
+    it("pushes the current account's pending changes before starting fresh as another", async () => {
+      const t = setup()
+      t.service.init()
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      await t.service.syncNow()
+      t.storage.write(task('unpushed', 'Alice’s last edit'))
+      await t.service.signIn({ email: bob.email, password: 'pw' })
+      await t.service.completeSignIn('replace')
+      expect(t.server.applied.map(mutationRecordId)).toContain('unpushed')
+      t.service.shutdown()
+    })
+
+    it('ends a sign-in still waiting for a choice when the app quits', async () => {
+      const t = setup()
+      t.service.init()
+      t.storage.write(task('mine', 'Made before signing in'))
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      t.service.shutdown()
+      expect(t.auth.signOut).toHaveBeenCalledWith('alice-token-1')
+    })
+
+    it('keeps upload progress across a restart', async () => {
+      const t = setup()
+      t.service.init()
+      for (let i = 0; i < 3; i++) t.storage.write(task(`t${i}`, `Local ${i}`))
+      vi.spyOn(t.network, 'push').mockResolvedValue({ ok: false, kind: 'network' })
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      await t.service.completeSignIn('merge')
+      await t.service.syncNow()
+      t.service.shutdown()
+      const restarted = new AccountService(t.deps)
+      restarted.init()
+      expect(restarted.getStatus().sync?.upload).toEqual({ total: 3, remaining: 3 })
+      restarted.shutdown()
+    })
+
     it('shows upload progress for the first upload, then stops showing it', async () => {
       const t = setup()
       t.service.init()
@@ -303,7 +395,7 @@ describe('AccountService', () => {
     const t = setup({ stored: { token: 'bob-token', user: bob }, owner: alice.id })
     t.service.init()
     expect(t.stored()).toBeNull()
-    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null })
+    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null })
   })
 
   it('stays signed in for this run when the session cannot be saved', async () => {
@@ -341,7 +433,7 @@ describe('AccountService', () => {
     release()
     await inFlight
     expect(t.storage.records.has('task:late')).toBe(false)
-    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null })
+    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null })
   })
 
   it('completes sign-out even if the last push fails outright', async () => {
@@ -366,7 +458,7 @@ describe('AccountService', () => {
     expect(t.auth.signOut).toHaveBeenCalledWith('alice-token-1')
     expect(t.db.disableSync).toHaveBeenCalledOnce()
     expect(t.stored()).toBeNull()
-    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null })
+    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null })
   })
 
   it("doesn't wait forever to sign out when the server is unreachable", async () => {

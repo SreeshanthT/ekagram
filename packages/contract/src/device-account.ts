@@ -22,6 +22,8 @@ export interface AccountStatus {
   user: { id: string; email: string; name: string } | null
   /** Null in local mode. */
   sync: DeviceSyncStatus | null
+  /** Signed in on the server but waiting for the user's decision about this device's data. */
+  choice: SignInChoice | null
 }
 
 /** Why signing in or up failed, for the UI to explain. */
@@ -29,6 +31,8 @@ export type AccountFailure =
   | 'invalid_credentials'
   | 'email_not_verified'
   | 'email_taken'
+  /** The safety backup before changing this device's data couldn't be written; nothing changed. */
+  | 'backup_failed'
   | 'invalid_input'
   | 'offline'
   | 'rate_limited'
@@ -46,7 +50,7 @@ export type AccountResult = { ok: true } | { ok: false; reason: AccountFailure }
  */
 export interface SignInChoice {
   kind: 'existing_data' | 'other_account'
-  /** Tasks, projects, focus sessions and saved filters on this computer. */
+  /** Tasks, projects, focus sessions and saved filters on this computer (0 if it only has settings). */
   localRecords: number
 }
 
@@ -55,8 +59,8 @@ export type SignInResult = AccountResult | { ok: 'choose'; choice: SignInChoice 
 export const firstSyncChoiceSchema = z.enum(['merge', 'replace'])
 export type FirstSyncChoice = z.infer<typeof firstSyncChoiceSchema>
 
-/** `backupPath`: where this computer's data was saved before the choice was applied (null if it had none). */
-export type CompleteSignInResult = { ok: true; backupPath: string | null } | { ok: false; reason: AccountFailure }
+/** `backupPath`: where this computer's data was saved before the choice was applied. */
+export type CompleteSignInResult = { ok: true; backupPath: string } | { ok: false; reason: AccountFailure }
 
 /** Signing up sends a verification email; the user signs in after confirming it. */
 export type SignUpResult = { ok: true; verificationSent: true } | { ok: false; reason: AccountFailure }
