@@ -5,24 +5,35 @@ import {
   deviceSessionSchema,
   idParamsSchema,
   type Account,
+  type AccountExport,
+  type DeletableSyncEntity,
   type UserRole
 } from '@ekagram/contract'
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
-import type { Db } from '../db/client'
-import { focusSessionFromRow, projectFromRow, savedFilterFromRow, taskFromRow } from '../db/mappers'
-import { focusSessions, projects, savedFilters, sessions, tasks, users } from '../db/schema'
-import { notFound } from '../errors'
+import type { Db, Tx } from '../db/client'
+import { devices, sessions, users } from '../db/schema'
+import { AppError, notFound } from '../errors'
 import { effectiveSettings } from '../resources/settings'
+import { RECORD_ENTITIES } from '../sync/registry'
 import { deletionDue } from './deletion'
 
 // The signed-in user's own account (#122): who they are, a full export of their data, the devices
-// signed in to it, and deleting it. Everything is scoped to the session's user; there are no ids
-// from the client except a session to revoke, which must be one of theirs.
+// signed in to it, and deleting it. Everything is scoped to the session's user; the only id taken
+// from the client is a session to revoke, which must be one of theirs.
 
-async function loadAccount(db: Db, userId: string): Promise<Account> {
+/** Where each synced entity goes in the export. Typed over every syncable entity, so adding one to
+ *  the sync registry doesn't compile until the export includes it too. */
+const EXPORT_KEYS = {
+  task: 'tasks',
+  project: 'projects',
+  focusSession: 'focusSessions',
+  savedFilter: 'savedFilters'
+} as const satisfies Record<DeletableSyncEntity, keyof AccountExport>
+
+async function loadAccount(db: Db | Tx, userId: string): Promise<Account> {
   const [user] = await db.select().from(users).where(eq(users.id, userId))
   if (!user) throw notFound('Account not found')
   // Better Auth types role as a free string; anything that isn't exactly "admin" is a regular user.
@@ -47,35 +58,59 @@ export const accountRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
     loadAccount(db, currentUser(request).id)
   )
 
-  /** Every live record and the effective settings, as one JSON document (GDPR data portability). */
+  /** Everything the account holds, as one JSON document (GDPR data portability). */
   app.get(
     '/me/export',
     { schema: { tags: ['account'], response: { 200: accountExportSchema } } },
     async (request, reply) => {
       const userId = currentUser(request).id
-      const live = <T extends typeof tasks | typeof projects | typeof focusSessions | typeof savedFilters>(table: T) =>
-        and(eq(table.userId, userId), isNull(table.deletedAt))
-      const [account, taskRows, projectRows, sessionRows, filterRows, settings] = await Promise.all([
-        loadAccount(db, userId),
-        db.select().from(tasks).where(live(tasks)).orderBy(asc(tasks.createdAt)),
-        db.select().from(projects).where(live(projects)).orderBy(asc(projects.createdAt)),
-        db.select().from(focusSessions).where(live(focusSessions)).orderBy(asc(focusSessions.startedAt)),
-        db.select().from(savedFilters).where(live(savedFilters)).orderBy(asc(savedFilters.createdAt)),
-        effectiveSettings(db, userId)
-      ])
+      // One snapshot: a sync landing mid-export can't leave a task pointing at a missing project.
+      const data = await db.transaction(
+        async (tx) => {
+          const records = {} as Record<(typeof EXPORT_KEYS)[DeletableSyncEntity], unknown[]>
+          for (const entry of Object.values(RECORD_ENTITIES)) {
+            const { table } = entry
+            const rows = await tx
+              .select()
+              .from(table)
+              .where(and(eq(table.userId, userId), isNull(table.deletedAt)))
+              .orderBy(asc(table.updatedAt))
+            records[EXPORT_KEYS[entry.entity]] = rows.map((row) => entry.fromRow(row as never))
+          }
+          const account = await loadAccount(tx, userId)
+          const settings = await effectiveSettings(tx, userId)
+          const deviceRows = await tx.select().from(devices).where(eq(devices.userId, userId))
+          const sessionRows = await tx
+            .select()
+            .from(sessions)
+            .where(eq(sessions.userId, userId))
+            .orderBy(asc(sessions.createdAt))
+          return {
+            account,
+            ...records,
+            settings,
+            devices: deviceRows.map((d) => ({
+              id: d.id,
+              name: d.name,
+              platform: d.platform,
+              createdAt: d.createdAt.toISOString(),
+              lastSeenAt: d.lastSeenAt.toISOString()
+            })),
+            signIns: sessionRows.map((s) => ({
+              id: s.id,
+              createdAt: s.createdAt.toISOString(),
+              lastActiveAt: s.updatedAt.toISOString(),
+              expiresAt: s.expiresAt.toISOString(),
+              userAgent: s.userAgent ?? null,
+              ipAddress: s.ipAddress ?? null
+            }))
+          }
+        },
+        { isolationLevel: 'repeatable read', accessMode: 'read only' }
+      )
       const exportedAt = new Date().toISOString()
       reply.header('content-disposition', `attachment; filename="ekagram-export-${exportedAt.slice(0, 10)}.json"`)
-      return {
-        format: 'ekagram-export' as const,
-        version: 1 as const,
-        exportedAt,
-        account,
-        tasks: taskRows.map(taskFromRow),
-        projects: projectRows.map(projectFromRow),
-        focusSessions: sessionRows.map(focusSessionFromRow),
-        savedFilters: filterRows.map(savedFilterFromRow),
-        settings
-      }
+      return { format: 'ekagram-export' as const, version: 1 as const, exportedAt, ...data } as AccountExport
     }
   )
 
@@ -86,19 +121,17 @@ export const accountRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
       const rows = await db
         .select()
         .from(sessions)
-        .where(eq(sessions.userId, currentUser(request).id))
+        .where(and(eq(sessions.userId, currentUser(request).id), gt(sessions.expiresAt, new Date())))
         .orderBy(asc(sessions.createdAt))
-      const now = Date.now()
-      return rows
-        .filter((row) => row.expiresAt.getTime() > now)
-        .map((row) => ({
-          id: row.id,
-          createdAt: row.createdAt.toISOString(),
-          lastActiveAt: row.updatedAt.toISOString(),
-          expiresAt: row.expiresAt.toISOString(),
-          userAgent: row.userAgent ?? null,
-          current: row.id === request.sessionId
-        }))
+      return rows.map((row) => ({
+        id: row.id,
+        createdAt: row.createdAt.toISOString(),
+        lastActiveAt: row.updatedAt.toISOString(),
+        expiresAt: row.expiresAt.toISOString(),
+        userAgent: row.userAgent ?? null,
+        current: row.id === request.sessionId,
+        impersonated: row.impersonatedBy !== null
+      }))
     }
   )
 
@@ -121,14 +154,18 @@ export const accountRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
     '/me/deletion',
     { schema: { tags: ['account'], response: { 200: accountDeletionSchema } } },
     async (request) => {
-      const userId = currentUser(request).id
-      const [user] = await db.select({ requestedAt: users.deletionRequestedAt }).from(users).where(eq(users.id, userId))
-      // Asking again keeps the original date: it can't be used to postpone the deletion.
-      const requestedAt = user?.requestedAt ?? new Date()
-      if (!user?.requestedAt) {
-        await db.update(users).set({ deletionRequestedAt: requestedAt }).where(eq(users.id, userId))
+      if (request.impersonatedBy) {
+        throw new AppError(403, 'forbidden', "An account can't be deleted while an admin is acting as its user")
       }
-      return { deletionScheduledFor: deletionDue(requestedAt).toISOString() }
+      // One statement: asking again keeps the original date (it can't postpone the deletion), and a
+      // concurrent cancel can't be overwritten by a stale read.
+      const [row] = await db
+        .update(users)
+        .set({ deletionRequestedAt: sql`COALESCE(${users.deletionRequestedAt}, now())` })
+        .where(eq(users.id, currentUser(request).id))
+        .returning({ requestedAt: users.deletionRequestedAt })
+      if (!row?.requestedAt) throw notFound('Account not found')
+      return { deletionScheduledFor: deletionDue(row.requestedAt).toISOString() }
     }
   )
 

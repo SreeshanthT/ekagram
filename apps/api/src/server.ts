@@ -29,16 +29,21 @@ async function main() {
   })
   database.pool.on('error', (err) => app.log.error({ err }, 'Idle database connection failed'))
 
-  // Sync retention (ADR 0004) and account deletion (#122). Every instance schedules them; advisory
-  // locks let one run per round.
-  const purge = () => {
-    void purgeExpiredSyncData(database.db)
-      .then((result) => result && app.log.info(result, 'Purged expired sync data'))
-      .catch((err: unknown) => app.log.error({ err }, 'Sync retention failed'))
-    // Accounts whose deletion grace period has passed (#122).
-    void purgeDeletedAccounts(database.db)
-      .then((count) => count && app.log.info({ count }, 'Erased accounts scheduled for deletion'))
-      .catch((err: unknown) => app.log.error({ err }, 'Account deletion failed'))
+  // Sync retention (ADR 0004), then erasing accounts past their deletion grace period (#122): one
+  // after the other, and under one lock across instances (src/maintenance.ts).
+  const purge = async () => {
+    try {
+      const result = await purgeExpiredSyncData(database.db)
+      if (result) app.log.info(result, 'Purged expired sync data')
+    } catch (err) {
+      app.log.error({ err }, 'Sync retention failed')
+    }
+    try {
+      const count = await purgeDeletedAccounts(database.db)
+      if (count) app.log.info({ count }, 'Erased accounts scheduled for deletion')
+    } catch (err) {
+      app.log.error({ err }, 'Account deletion failed')
+    }
   }
   const firstPurge = setTimeout(purge, 60_000).unref()
   const purgeTimer = setInterval(purge, RETENTION_INTERVAL_MS).unref()

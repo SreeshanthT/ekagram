@@ -31,7 +31,9 @@ export const deviceSessionSchema = z.object({
   /** As reported by the client when it signed in, e.g. a browser or "node" for the desktop app. */
   userAgent: z.string().nullable(),
   /** The session making this request. */
-  current: z.boolean()
+  current: z.boolean(),
+  /** Opened by an admin acting as this user (support), not by the user. */
+  impersonated: z.boolean()
 })
 export type DeviceSession = z.infer<typeof deviceSessionSchema>
 
@@ -46,7 +48,22 @@ export const accountExportSchema = z.object({
   focusSessions: z.array(focusSessionSchema),
   savedFilters: z.array(savedFilterSchema),
   /** Effective settings: stored values over the defaults. */
-  settings: settingsSchema
+  settings: settingsSchema,
+  /** Devices registered to the account. */
+  devices: z.array(
+    z.object({ id: z.string(), name: z.string(), platform: z.string(), createdAt: z.string(), lastSeenAt: z.string() })
+  ),
+  /** Sign-ins (sessions) on record, with what the server saw of them. Never the session tokens. */
+  signIns: z.array(
+    z.object({
+      id: z.string(),
+      createdAt: z.string(),
+      lastActiveAt: z.string(),
+      expiresAt: z.string(),
+      userAgent: z.string().nullable(),
+      ipAddress: z.string().nullable()
+    })
+  )
 })
 export type AccountExport = z.infer<typeof accountExportSchema>
 

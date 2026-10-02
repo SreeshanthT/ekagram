@@ -1,6 +1,7 @@
 import { ACCOUNT_DELETION_GRACE_DAYS } from '@ekagram/contract/constants'
 import { sql } from 'drizzle-orm'
 import type { Db } from '../db/client'
+import { tryMaintenanceLock } from '../maintenance'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -11,17 +12,22 @@ export const deletionDue = (requestedAt: Date) => new Date(requestedAt.getTime()
  * Erases every account whose deletion request is older than the grace period. Deleting the user row
  * removes everything else with it: every table that holds user data references users with ON DELETE
  * CASCADE (sessions, accounts, tasks, projects, focus sessions, filters, settings, devices, sync
- * records). Like sync retention, one API instance runs each round (advisory lock).
- * Returns how many accounts were erased, or null if another instance had the lock.
+ * records). Better Auth's verification rows have no foreign key, so the account's leftovers there
+ * (pending password resets hold the user id; email flows hold the address) go explicitly.
+ * Returns how many accounts were erased, or null if other maintenance was running (next round).
  */
 export async function purgeDeletedAccounts(db: Db, now = new Date()): Promise<number | null> {
   const cutoff = new Date(now.getTime() - ACCOUNT_DELETION_GRACE_DAYS * DAY_MS)
   return db.transaction(async (tx) => {
-    const lock = await tx.execute<{ locked: boolean }>(
-      sql`SELECT pg_try_advisory_xact_lock(hashtextextended('ekagram.account-deletion', 0)) AS locked`
-    )
-    if (!lock.rows[0]?.locked) return null
-    const deleted = await tx.execute(sql`DELETE FROM users WHERE deletion_requested_at < ${cutoff}`)
-    return deleted.rowCount ?? 0
+    if (!(await tryMaintenanceLock(tx))) return null
+    const result = await tx.execute(sql`
+      WITH due AS (
+        SELECT id, email FROM users WHERE deletion_requested_at < ${cutoff} FOR UPDATE
+      ), verification_leftovers AS (
+        DELETE FROM verifications v USING due
+        WHERE v.value = due.id OR position(lower(due.email) IN lower(v.identifier)) > 0
+      )
+      DELETE FROM users WHERE id IN (SELECT id FROM due)`)
+    return result.rowCount ?? 0
   })
 }
