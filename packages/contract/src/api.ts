@@ -12,6 +12,8 @@ export const apiErrorCodeSchema = z.enum([
   'payload_too_large',
   'unsupported_media_type',
   'rate_limited',
+  /** The account's plan doesn't allow another record of this kind (#119); details.limit names it. */
+  'limit_reached',
   /** This device is over the account's synced-devices limit (#119): it is signed in but can't sync. */
   'device_limit',
   'unavailable',

@@ -131,8 +131,8 @@ Free and Pro (#119, [ADR 0007](../../docs/adr/0007-monetization.md)), in `src/en
 
 - **Resolving a limit:** an account's own override (unless expired), else its plan's value as an admin set it (`plan_limits`), else the catalog default. The plan is Pro while the account's `entitlements` row says so and its period hasn't ended; otherwise free.
 - **Enforced now:**
-  - `projects.active`, `tasks.active` and `savedFilters.active` on sync push (`limit_reached`)
-  - `devices.synced` on every sync request. The sessions that synced first hold the slots, and a later one gets `403 device_limit` until one of them signs out or expires.
+  - `projects.active`, `tasks.active` and `savedFilters.active`, both on sync push (result `limit_reached`) and on REST creates and restores (`403 limit_reached`)
+  - `devices.synced` on every sync request. The sessions that synced first hold the slots, and a later one gets `403 device_limit` until one of them signs out or expires. This limits devices that keep an offline copy; online use through the REST routes (the web app) isn't counted.
 
   The other limits (history range, notes, events, AI, ads, Pro catalog) are defined, editable and returned to clients, and get enforced when their features ship.
 

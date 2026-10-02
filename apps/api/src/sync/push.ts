@@ -19,6 +19,9 @@ import { RECORD_ENTITIES, recordChange, settingChange, upsertSet } from './regis
  */
 export interface SyncEntitlements {
   canCreate(tx: Tx, userId: string, entity: SyncEntity): Promise<boolean>
+  /** Told when the push adds (+1) or removes (-1) one of the user's live records, so a limit can keep
+   *  counting within the push instead of counting again for every new record. */
+  liveChanged?(tx: Tx, userId: string, entity: SyncEntity, delta: 1 | -1): void
 }
 
 export interface PushOptions {
@@ -214,12 +217,22 @@ async function apply(
       )[0]
     )
     // Nothing updated: a newer edit exists, or the record was never here (nothing to delete).
-    if (result.status === 'applied') live?.delete(recordKey)
+    if (result.status === 'applied' && live?.delete(recordKey)) {
+      entitlements?.liveChanged?.(tx, userId, record.entity, -1)
+    }
     return result
   }
 
   // Creating a record, or reviving a deleted one, counts against the plan; editing a live one doesn't.
-  if (entitlements && live && !live.has(recordKey) && !(await entitlements.canCreate(tx, userId, record.entity))) {
+  const adds = entitlements !== undefined && live !== null && !live.has(recordKey)
+  if (adds && !(await entitlements.canCreate(tx, userId, record.entity))) {
+    // An edit older than the stored record wouldn't apply anyway, so it is stale (with `current`), not
+    // over the limit: the client still learns what the record is now, e.g. that it was deleted since.
+    const [stored] = await tx
+      .select({ updatedAt: table.updatedAt })
+      .from(table)
+      .where(and(eq(table.userId, userId), eq(table.id, targetId(record))))
+    if (stored && stored.updatedAt >= clamp(record.data.updatedAt, now)) return { status: 'stale', version: null }
     return { status: 'rejected', version: null, reason: 'limit_reached' }
   }
 
@@ -238,6 +251,9 @@ async function apply(
         .returning({ version: table.serverVersion })
     )[0]
   )
-  if (result.status === 'applied') live?.add(recordKey)
+  if (result.status === 'applied' && adds) {
+    live.add(recordKey)
+    entitlements.liveChanged?.(tx, userId, record.entity, 1)
+  }
   return result
 }

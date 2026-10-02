@@ -1,7 +1,8 @@
 import {
+  entitlementSourceSchema,
+  type EntitlementSource,
   LIMIT_CATALOG,
   LIMIT_KEYS,
-  type EntitlementSource,
   type Entitlements,
   type LimitKey,
   type Limits,
@@ -49,6 +50,10 @@ export interface EntitlementService extends SyncEntitlements {
   resolve(db: Handle, userId: string): Promise<ResolvedLimits>
   /** Plan, limits, current use and what's over the limit: GET /me/entitlements. */
   describe(db: Handle, userId: string): Promise<Entitlements>
+  /** For REST creates, after inserting or reviving a record: 403 limit_reached (rolling the transaction
+   *  back) if that took the account past its limit. The insert holds the user's sync lock (the version
+   *  trigger takes it), so concurrent creates are counted one after the other. */
+  assertWithinLimit(tx: Tx, userId: string, entity: SyncEntity): Promise<void>
   /** Lets a session sync if it holds one of the account's device slots; otherwise 403 device_limit. */
   checkDevice(db: Db, userId: string, sessionId: string): Promise<void>
   /** Every plan's limit values (admin-set, else default). */
@@ -67,31 +72,47 @@ function catalogDefaults(): Record<Plan, Limits> {
 }
 
 const isPlan = (plan: string): plan is Plan => plan === 'free' || plan === 'pro'
+
+/** Whether an entitlement row gives Pro at `at`: until its period ends, even if cancelled or past due. */
+export function hasPro(row: { plan: string; status: string; periodEnd: Date | null } | undefined, at: Date) {
+  return row?.plan === 'pro' && row.status !== 'expired' && (row.periodEnd === null || row.periodEnd > at)
+}
+
+export const limitReached = (key: LimitKey, limit: number) =>
+  new AppError(403, 'limit_reached', `Your plan allows ${limit} of these. Delete one or upgrade to add more.`, {
+    limit: key,
+    max: limit
+  })
 const isLimitKey = (key: string): key is LimitKey => Object.hasOwn(LIMIT_CATALOG, key)
 
 export function createEntitlementService({ now = () => new Date() }: { now?: () => Date } = {}): EntitlementService {
   let cached: { at: number; values: Record<Plan, Limits> } | null = null
-  /** Limits already resolved in a transaction: a push asks once per new record. */
-  const perTransaction = new WeakMap<object, Map<string, ResolvedLimits>>()
+  /** Bumped by invalidate(): a read that started before it must not refill the cache with old values. */
+  let generation = 0
+  /** Per push transaction: the resolved limits, and live counts kept current as the push applies. */
+  const perTransaction = new WeakMap<object, { limits: Map<string, ResolvedLimits>; counts: Map<string, number> }>()
+  const scope = (tx: Tx) => {
+    let s = perTransaction.get(tx)
+    if (!s) perTransaction.set(tx, (s = { limits: new Map(), counts: new Map() }))
+    return s
+  }
 
   async function planValues(db: Handle): Promise<Record<Plan, Limits>> {
     if (cached && Date.now() - cached.at < PLAN_CACHE_MS) return cached.values
+    const started = generation
     const values = catalogDefaults()
     for (const row of await db.select().from(planLimits)) {
       // Rows for keys or plans this version doesn't know (a newer deploy wrote them) are ignored.
       if (isPlan(row.plan) && isLimitKey(row.key)) values[row.plan][row.key] = row.value as LimitValue
     }
-    cached = { at: Date.now(), values }
+    if (started === generation) cached = { at: Date.now(), values }
     return values
   }
 
   async function resolve(db: Handle, userId: string): Promise<ResolvedLimits> {
     const at = now()
     const [entitlement] = await db.select().from(entitlements).where(eq(entitlements.userId, userId))
-    const pro =
-      entitlement?.plan === 'pro' &&
-      entitlement.status !== 'expired' &&
-      (entitlement.periodEnd === null || entitlement.periodEnd > at)
+    const pro = hasPro(entitlement, at)
     const plan: Plan = pro ? 'pro' : 'free'
     const limits = { ...(await planValues(db))[plan] }
     const overrides = await db
@@ -103,17 +124,16 @@ export function createEntitlementService({ now = () => new Date() }: { now?: () 
     for (const row of overrides) if (isLimitKey(row.key)) limits[row.key] = row.value as LimitValue
     return {
       plan,
-      source: pro ? (entitlement.source as EntitlementSource) : null,
-      periodEnd: pro ? entitlement.periodEnd : null,
+      source: pro ? (entitlementSourceSchema.safeParse(entitlement!.source).data ?? null) : null,
+      periodEnd: pro ? entitlement!.periodEnd : null,
       limits
     }
   }
 
   async function resolveOnce(tx: Tx, userId: string): Promise<ResolvedLimits> {
-    let byUser = perTransaction.get(tx)
-    if (!byUser) perTransaction.set(tx, (byUser = new Map()))
-    let resolved = byUser.get(userId)
-    if (!resolved) byUser.set(userId, (resolved = await resolve(tx, userId)))
+    const { limits } = scope(tx)
+    let resolved = limits.get(userId)
+    if (!resolved) limits.set(userId, (resolved = await resolve(tx, userId)))
     return resolved
   }
 
@@ -142,6 +162,7 @@ export function createEntitlementService({ now = () => new Date() }: { now?: () 
     resolve,
     planValues,
     invalidate: () => {
+      generation++
       cached = null
     },
 
@@ -150,13 +171,38 @@ export function createEntitlementService({ now = () => new Date() }: { now?: () 
       if (!key) return true
       const limit = (await resolveOnce(tx, userId)).limits[key]
       if (typeof limit !== 'number') return true
-      return (await liveCount(tx, userId, entity)) < limit
+      // Counted once per push; liveChanged keeps it current as records are added and deleted.
+      const { counts } = scope(tx)
+      const countKey = `${userId}\u0000${entity}`
+      let n = counts.get(countKey)
+      if (n === undefined) counts.set(countKey, (n = await liveCount(tx, userId, entity)))
+      return n < limit
+    },
+
+    liveChanged(tx, userId, entity, delta) {
+      const { counts } = scope(tx)
+      const countKey = `${userId}\u0000${entity}`
+      const n = counts.get(countKey)
+      if (n !== undefined) counts.set(countKey, n + delta)
+    },
+
+    async assertWithinLimit(tx, userId, entity) {
+      const key = LIMIT_FOR_ENTITY.get(entity)
+      if (!key) return
+      const limit = (await resolve(tx, userId)).limits[key]
+      if (typeof limit === 'number' && (await liveCount(tx, userId, entity)) > limit) throw limitReached(key, limit)
     },
 
     async checkDevice(db, userId, sessionId) {
+      // Recorded on its first sync, even while unlimited, so the order is known if a limit applies later.
+      const [known] = await db
+        .select({ at: syncDevices.firstSyncedAt })
+        .from(syncDevices)
+        .where(eq(syncDevices.sessionId, sessionId))
+      if (!known) {
+        await db.insert(syncDevices).values({ sessionId, userId, firstSyncedAt: now() }).onConflictDoNothing()
+      }
       const limit = (await resolve(db, userId)).limits['devices.synced']
-      // Recorded even while unlimited, so the order is known if a limit applies later.
-      await db.insert(syncDevices).values({ sessionId, userId, firstSyncedAt: now() }).onConflictDoNothing()
       if (typeof limit !== 'number') return
       const [row] = await db
         .select({ ahead: count() })

@@ -1,5 +1,5 @@
 {
-  "id": "e9f20be4-8c15-440f-9e3a-dedced324ddc",
+  "id": "d30671e7-c427-495a-b6ee-8e2458de33a2",
   "prevId": "4cad0af8-af33-451e-aa31-37f8b448182e",
   "version": "7",
   "dialect": "postgresql",
@@ -31,6 +31,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "subject_user_id": {
+          "name": "subject_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "before": {
           "name": "before",
@@ -77,6 +83,15 @@
           "columnsFrom": ["actor_id"],
           "columnsTo": ["id"],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "admin_audit_log_subject_user_id_users_id_fk": {
+          "name": "admin_audit_log_subject_user_id_users_id_fk",
+          "tableFrom": "admin_audit_log",
+          "tableTo": "users",
+          "columnsFrom": ["subject_user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

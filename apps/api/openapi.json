@@ -80,6 +80,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -131,6 +132,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -268,6 +270,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -319,6 +322,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -448,6 +452,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -499,6 +504,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -1104,6 +1110,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -1155,6 +1162,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -1274,6 +1282,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -1325,6 +1334,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -1410,6 +1420,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -1461,6 +1472,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -1550,6 +1562,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -1601,6 +1614,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -1672,6 +1686,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -1723,6 +1738,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -2012,6 +2028,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -2063,6 +2080,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -2617,6 +2635,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -2668,6 +2687,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -2927,6 +2947,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -2978,6 +2999,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -3381,6 +3403,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -3432,6 +3455,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -3515,6 +3539,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -3566,6 +3591,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -3825,6 +3851,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -3876,6 +3903,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -4461,6 +4489,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -4512,6 +4541,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -4664,6 +4694,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -4715,6 +4746,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -4893,6 +4925,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -4944,6 +4977,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -5029,6 +5063,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -5080,6 +5115,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -5234,6 +5270,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -5285,6 +5322,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -5473,6 +5511,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -5524,6 +5563,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -5609,6 +5649,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -5660,6 +5701,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -5832,6 +5874,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -5883,6 +5926,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -6075,6 +6119,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -6126,6 +6171,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -6290,6 +6336,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -6341,6 +6388,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -6583,6 +6631,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -6634,6 +6683,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -6719,20 +6769,7 @@
                     "limits": {
                       "type": "object",
                       "propertyNames": {
-                        "type": "string",
-                        "enum": [
-                          "devices.synced",
-                          "projects.active",
-                          "tasks.active",
-                          "savedFilters.active",
-                          "history.days",
-                          "export.enabled",
-                          "ads.shown",
-                          "notes.active",
-                          "events.active",
-                          "ai.requestsPerMonth",
-                          "catalog.pro"
-                        ]
+                        "type": "string"
                       },
                       "additionalProperties": {
                         "anyOf": [
@@ -6748,38 +6785,12 @@
                             "type": "null"
                           }
                         ]
-                      },
-                      "required": [
-                        "devices.synced",
-                        "projects.active",
-                        "tasks.active",
-                        "savedFilters.active",
-                        "history.days",
-                        "export.enabled",
-                        "ads.shown",
-                        "notes.active",
-                        "events.active",
-                        "ai.requestsPerMonth",
-                        "catalog.pro"
-                      ]
+                      }
                     },
                     "usage": {
                       "type": "object",
                       "propertyNames": {
-                        "type": "string",
-                        "enum": [
-                          "devices.synced",
-                          "projects.active",
-                          "tasks.active",
-                          "savedFilters.active",
-                          "history.days",
-                          "export.enabled",
-                          "ads.shown",
-                          "notes.active",
-                          "events.active",
-                          "ai.requestsPerMonth",
-                          "catalog.pro"
-                        ]
+                        "type": "string"
                       },
                       "additionalProperties": {
                         "type": "integer",
@@ -6790,20 +6801,7 @@
                     "overLimit": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "enum": [
-                          "devices.synced",
-                          "projects.active",
-                          "tasks.active",
-                          "savedFilters.active",
-                          "history.days",
-                          "export.enabled",
-                          "ads.shown",
-                          "notes.active",
-                          "events.active",
-                          "ai.requestsPerMonth",
-                          "catalog.pro"
-                        ]
+                        "type": "string"
                       }
                     }
                   },
@@ -6843,6 +6841,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -6894,6 +6893,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -7084,6 +7084,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -7135,6 +7136,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -7380,6 +7382,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -7431,6 +7434,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -7528,20 +7532,7 @@
                     "limits": {
                       "type": "object",
                       "propertyNames": {
-                        "type": "string",
-                        "enum": [
-                          "devices.synced",
-                          "projects.active",
-                          "tasks.active",
-                          "savedFilters.active",
-                          "history.days",
-                          "export.enabled",
-                          "ads.shown",
-                          "notes.active",
-                          "events.active",
-                          "ai.requestsPerMonth",
-                          "catalog.pro"
-                        ]
+                        "type": "string"
                       },
                       "additionalProperties": {
                         "anyOf": [
@@ -7557,38 +7548,12 @@
                             "type": "null"
                           }
                         ]
-                      },
-                      "required": [
-                        "devices.synced",
-                        "projects.active",
-                        "tasks.active",
-                        "savedFilters.active",
-                        "history.days",
-                        "export.enabled",
-                        "ads.shown",
-                        "notes.active",
-                        "events.active",
-                        "ai.requestsPerMonth",
-                        "catalog.pro"
-                      ]
+                      }
                     },
                     "usage": {
                       "type": "object",
                       "propertyNames": {
-                        "type": "string",
-                        "enum": [
-                          "devices.synced",
-                          "projects.active",
-                          "tasks.active",
-                          "savedFilters.active",
-                          "history.days",
-                          "export.enabled",
-                          "ads.shown",
-                          "notes.active",
-                          "events.active",
-                          "ai.requestsPerMonth",
-                          "catalog.pro"
-                        ]
+                        "type": "string"
                       },
                       "additionalProperties": {
                         "type": "integer",
@@ -7599,20 +7564,7 @@
                     "overLimit": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "enum": [
-                          "devices.synced",
-                          "projects.active",
-                          "tasks.active",
-                          "savedFilters.active",
-                          "history.days",
-                          "export.enabled",
-                          "ads.shown",
-                          "notes.active",
-                          "events.active",
-                          "ai.requestsPerMonth",
-                          "catalog.pro"
-                        ]
+                        "type": "string"
                       }
                     }
                   },
@@ -7652,6 +7604,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -7703,6 +7656,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -7834,20 +7788,7 @@
                     "limits": {
                       "type": "object",
                       "propertyNames": {
-                        "type": "string",
-                        "enum": [
-                          "devices.synced",
-                          "projects.active",
-                          "tasks.active",
-                          "savedFilters.active",
-                          "history.days",
-                          "export.enabled",
-                          "ads.shown",
-                          "notes.active",
-                          "events.active",
-                          "ai.requestsPerMonth",
-                          "catalog.pro"
-                        ]
+                        "type": "string"
                       },
                       "additionalProperties": {
                         "anyOf": [
@@ -7863,38 +7804,12 @@
                             "type": "null"
                           }
                         ]
-                      },
-                      "required": [
-                        "devices.synced",
-                        "projects.active",
-                        "tasks.active",
-                        "savedFilters.active",
-                        "history.days",
-                        "export.enabled",
-                        "ads.shown",
-                        "notes.active",
-                        "events.active",
-                        "ai.requestsPerMonth",
-                        "catalog.pro"
-                      ]
+                      }
                     },
                     "usage": {
                       "type": "object",
                       "propertyNames": {
-                        "type": "string",
-                        "enum": [
-                          "devices.synced",
-                          "projects.active",
-                          "tasks.active",
-                          "savedFilters.active",
-                          "history.days",
-                          "export.enabled",
-                          "ads.shown",
-                          "notes.active",
-                          "events.active",
-                          "ai.requestsPerMonth",
-                          "catalog.pro"
-                        ]
+                        "type": "string"
                       },
                       "additionalProperties": {
                         "type": "integer",
@@ -7905,20 +7820,7 @@
                     "overLimit": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "enum": [
-                          "devices.synced",
-                          "projects.active",
-                          "tasks.active",
-                          "savedFilters.active",
-                          "history.days",
-                          "export.enabled",
-                          "ads.shown",
-                          "notes.active",
-                          "events.active",
-                          "ai.requestsPerMonth",
-                          "catalog.pro"
-                        ]
+                        "type": "string"
                       }
                     }
                   },
@@ -7958,6 +7860,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -8009,6 +7912,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -8092,6 +7996,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -8143,6 +8048,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -8310,20 +8216,7 @@
                     "limits": {
                       "type": "object",
                       "propertyNames": {
-                        "type": "string",
-                        "enum": [
-                          "devices.synced",
-                          "projects.active",
-                          "tasks.active",
-                          "savedFilters.active",
-                          "history.days",
-                          "export.enabled",
-                          "ads.shown",
-                          "notes.active",
-                          "events.active",
-                          "ai.requestsPerMonth",
-                          "catalog.pro"
-                        ]
+                        "type": "string"
                       },
                       "additionalProperties": {
                         "anyOf": [
@@ -8339,38 +8232,12 @@
                             "type": "null"
                           }
                         ]
-                      },
-                      "required": [
-                        "devices.synced",
-                        "projects.active",
-                        "tasks.active",
-                        "savedFilters.active",
-                        "history.days",
-                        "export.enabled",
-                        "ads.shown",
-                        "notes.active",
-                        "events.active",
-                        "ai.requestsPerMonth",
-                        "catalog.pro"
-                      ]
+                      }
                     },
                     "usage": {
                       "type": "object",
                       "propertyNames": {
-                        "type": "string",
-                        "enum": [
-                          "devices.synced",
-                          "projects.active",
-                          "tasks.active",
-                          "savedFilters.active",
-                          "history.days",
-                          "export.enabled",
-                          "ads.shown",
-                          "notes.active",
-                          "events.active",
-                          "ai.requestsPerMonth",
-                          "catalog.pro"
-                        ]
+                        "type": "string"
                       },
                       "additionalProperties": {
                         "type": "integer",
@@ -8381,20 +8248,7 @@
                     "overLimit": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "enum": [
-                          "devices.synced",
-                          "projects.active",
-                          "tasks.active",
-                          "savedFilters.active",
-                          "history.days",
-                          "export.enabled",
-                          "ads.shown",
-                          "notes.active",
-                          "events.active",
-                          "ai.requestsPerMonth",
-                          "catalog.pro"
-                        ]
+                        "type": "string"
                       }
                     }
                   },
@@ -8434,6 +8288,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -8485,6 +8340,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -8589,6 +8445,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -8640,6 +8497,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -9808,6 +9666,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -9859,6 +9718,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -10493,6 +10353,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -10544,6 +10405,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -10626,6 +10488,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -10677,6 +10540,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -10804,6 +10668,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"
@@ -10855,6 +10720,7 @@
                             "payload_too_large",
                             "unsupported_media_type",
                             "rate_limited",
+                            "limit_reached",
                             "device_limit",
                             "unavailable",
                             "internal"

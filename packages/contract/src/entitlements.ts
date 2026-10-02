@@ -106,8 +106,11 @@ export function isValidLimitValue(key: LimitKey, value: unknown): value is Limit
   return LIMIT_CATALOG[key].kind === 'flag' ? typeof value === 'boolean' : typeof value !== 'boolean'
 }
 
+// Responses are keyed by plain strings, not the catalog's keys: a newer server can add a limit, and an
+// older client must still read the response (and ignore the keys it doesn't know).
+
 /** Every limit with its value. */
-export const limitsSchema = z.record(limitKeySchema, limitValueSchema)
+export const limitsSchema = z.record(z.string(), limitValueSchema)
 export type Limits = Record<LimitKey, LimitValue>
 
 /** A partial update of a plan's limits; each value must fit its key's kind. */
@@ -134,16 +137,16 @@ export type EntitlementStatus = z.infer<typeof entitlementStatusSchema>
 export const entitlementsSchema = z.object({
   /** The plan in effect now (a lapsed Pro subscription is back on free). */
   plan: planSchema,
-  /** Where Pro comes from, while it's in effect; null on free. */
+  /** Where Pro comes from, while it's in effect; null on free (or a source this version doesn't know). */
   source: entitlementSourceSchema.nullable(),
   /** When the current Pro period ends (renews or lapses); null on free or for Pro without an end. */
   periodEnd: z.string().nullable(),
-  limits: limitsSchema,
+  limits: limitsSchema as unknown as z.ZodType<Limits>,
   /** Current use of each enforced count limit. For devices: every device that has tried to sync,
    *  including any turned away for being over the limit. */
-  usage: z.partialRecord(limitKeySchema, z.number().int().min(0)),
+  usage: z.record(z.string(), z.number().int().min(0)) as unknown as z.ZodType<Partial<Record<LimitKey, number>>>,
   /** Limits the account is over (e.g. after a downgrade): nothing is removed, but nothing new is added. */
-  overLimit: z.array(limitKeySchema)
+  overLimit: z.array(z.string()) as unknown as z.ZodType<LimitKey[]>
 })
 export type Entitlements = z.infer<typeof entitlementsSchema>
 

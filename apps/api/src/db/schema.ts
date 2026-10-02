@@ -244,7 +244,7 @@ export const syncDevices = pgTable(
   (t) => [index('sync_devices_user_idx').on(t.userId, t.firstSyncedAt)]
 )
 
-/** What admins changed, and what it was before. Kept when the admin's account is deleted. */
+/** What admins changed, and what it was before. Kept when the acting admin's account is deleted. */
 export const adminAuditLog = pgTable(
   'admin_audit_log',
   {
@@ -252,6 +252,9 @@ export const adminAuditLog = pgTable(
     actorId: text('actor_id').references(() => users.id, { onDelete: 'set null' }),
     action: text('action').notNull(),
     target: text('target').notNull(),
+    /** The account an entry is about, if any: erasing the account erases its entries (they can hold
+     *  support notes about the person). */
+    subjectUserId: text('subject_user_id').references(() => users.id, { onDelete: 'cascade' }),
     before: jsonb('before'),
     after: jsonb('after'),
     createdAt: timestamptz('created_at').notNull().defaultNow()

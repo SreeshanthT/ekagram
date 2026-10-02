@@ -12,13 +12,12 @@ import { and, eq } from 'drizzle-orm'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
-import type { Db } from '../db/client'
 import { projectFromRow, savedFilterFromRow } from '../db/mappers'
 import { projects, savedFilters, tasks } from '../db/schema'
 import { AppError, notFound } from '../errors'
-import { ownedLive, pageConditions, pageOrder, toPage } from './common'
+import { ownedLive, pageConditions, pageOrder, toPage, type ResourceOptions } from './common'
 
-export const projectRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
+export const projectRoutes: FastifyPluginAsyncZod<ResourceOptions> = async (app, { db, entitlements }) => {
   // onRequest, not preHandler: reject anonymous requests before their body is parsed or validated.
   app.addHook('onRequest', app.requireUser)
 
@@ -44,11 +43,15 @@ export const projectRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
       const userId = currentUser(request).id
       const now = new Date()
       const id = request.body.id ?? randomUUID()
-      const [inserted] = await db
-        .insert(projects)
-        .values({ userId, id, name: request.body.name, color: request.body.color, createdAt: now, updatedAt: now })
-        .onConflictDoNothing()
-        .returning()
+      const inserted = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(projects)
+          .values({ userId, id, name: request.body.name, color: request.body.color, createdAt: now, updatedAt: now })
+          .onConflictDoNothing()
+          .returning()
+        if (row) await entitlements?.assertWithinLimit(tx, userId, 'project')
+        return row
+      })
       if (inserted) return reply.status(201).send(projectFromRow(inserted))
       const [existing] = await db
         .select()
@@ -84,7 +87,7 @@ export const projectRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
   )
 }
 
-export const savedFilterRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
+export const savedFilterRoutes: FastifyPluginAsyncZod<ResourceOptions> = async (app, { db, entitlements }) => {
   // onRequest, not preHandler: reject anonymous requests before their body is parsed or validated.
   app.addHook('onRequest', app.requireUser)
 
@@ -116,11 +119,15 @@ export const savedFilterRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, 
       const userId = currentUser(request).id
       const now = new Date()
       const id = request.body.id ?? randomUUID()
-      const [inserted] = await db
-        .insert(savedFilters)
-        .values({ userId, id, name: request.body.name, tags: request.body.tags, createdAt: now, updatedAt: now })
-        .onConflictDoNothing()
-        .returning()
+      const inserted = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(savedFilters)
+          .values({ userId, id, name: request.body.name, tags: request.body.tags, createdAt: now, updatedAt: now })
+          .onConflictDoNothing()
+          .returning()
+        if (row) await entitlements?.assertWithinLimit(tx, userId, 'savedFilter')
+        return row
+      })
       if (inserted) return reply.status(201).send(savedFilterFromRow(inserted))
       const [existing] = await db
         .select()
