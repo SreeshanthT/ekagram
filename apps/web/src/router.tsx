@@ -55,12 +55,6 @@ function SessionGate() {
   )
 }
 
-/** Pages for signed-in users; others go to sign in. */
-function SignedIn() {
-  const user = useSession((s) => s.user)
-  return user ? <Outlet /> : <Navigate to="/sign-in" replace />
-}
-
 /** Sign-in and sign-up pages; someone already signed in goes home. */
 function SignedOut() {
   const user = useSession((s) => s.user)
@@ -75,10 +69,8 @@ export const router = createBrowserRouter([
     // Shown while the first page's chunk loads.
     hydrateFallbackElement: <div className="app-loading" aria-busy="true" />,
     children: [
-      {
-        element: <SignedIn />,
-        children: [{ index: true, lazy: () => import('./pages/HomePage').then((m) => ({ Component: m.HomePage })) }]
-      },
+      // Signed out: the app on this browser's storage. Signed in: the account's (#124).
+      { index: true, lazy: () => import('./pages/StartPage').then((m) => ({ Component: m.StartPage })) },
       {
         element: <SignedOut />,
         children: [

@@ -158,3 +158,23 @@ a {
   margin-top: 20px;
   font-size: 13px;
 }
+
+/* Local mode: the shared app below a one-line bar about where the data is. */
+.web-local {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* The app's own screens keep the desktop's no-select feel. */
+  user-select: none;
+}
+
+.web-local-bar {
+  margin: 0;
+  padding: 6px 16px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
