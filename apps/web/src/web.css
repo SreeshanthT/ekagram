@@ -6,7 +6,11 @@ body {
     radial-gradient(circle at 88% 92%, rgba(91, 115, 215, 0.22), transparent 46%), var(--bg);
   background-attachment: fixed;
   color: var(--text);
-  /* Text on web pages can be selected and copied (the desktop app turns that off). */
+}
+
+/* Text on web pages can be selected and copied (the desktop turns that off in theme.css). Stronger
+   than theme.css's plain body rule, which the app's chunk loads again after this file. */
+html body {
   user-select: text;
 }
 

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { App, configurePlatform } from '@ekagram/ui'
 import '@ekagram/ui/styles/global.css'
-import { createLocalPlatform } from '../local/localPlatform'
+import { localPlatform } from '../local/localPlatform'
 import { AuthLayout, Notice } from '../components/AuthLayout'
 
 /**
@@ -15,14 +15,13 @@ export function LocalApp() {
   const [state, setState] = useState<'opening' | 'ready' | 'failed'>('opening')
 
   useEffect(() => {
-    let platform: Awaited<ReturnType<typeof createLocalPlatform>> | null = null
     let cancelled = false
-    createLocalPlatform()
-      .then((p) => {
-        if (cancelled) return p.dispose()
-        platform = p
-        configurePlatform(p)
-        setState('ready')
+    // The same platform every time this page shows the app: a timer started before visiting the sign-in
+    // page is still running when the user comes back.
+    localPlatform()
+      .then((platform) => {
+        configurePlatform(platform)
+        if (!cancelled) setState('ready')
       })
       .catch((err) => {
         // IndexedDB can be unavailable (some private windows, storage disabled or full).
@@ -31,7 +30,6 @@ export function LocalApp() {
       })
     return () => {
       cancelled = true
-      platform?.dispose()
     }
   }, [])
 

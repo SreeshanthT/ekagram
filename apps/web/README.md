@@ -41,8 +41,7 @@ Signed out, `/` runs the whole app on this browser's own storage (#125). `src/lo
   - each edit is stamped later than the last
   - settings are stored per key, only where they differ from the defaults
   - deleting a project unlinks its tasks
-- **`timerHost.ts`:** the shared `TimerMachine` (`@ekagram/core`), ticking in the page. Moving it to a worker, with notifications, is #126.
-- **`localPlatform.ts`:** the `PlatformApi` the shared UI runs on. Features the browser doesn't have yet are reported unavailable, so the UI hides them: separate windows, global shortcuts, backup and export files (#127). Changes reach the app's other tabs over a `BroadcastChannel`.
+- **`localPlatform.ts`:** the `PlatformApi` the shared UI runs on, one per page for its whole lifetime. Leaving the app for the sign-in page and coming back finds the same running timer. The timer is `TimerHost` from `@ekagram/core`, the same host the desktop uses, ticking in the page; a worker, notifications and a wake lock are #126. Settings are kept in memory for it, refreshed on save and when another tab changes them. Features the browser doesn't have yet are reported unavailable, so the UI hides them: separate windows, global shortcuts, backup and export files (#127). Changes reach the app's other tabs over a `BroadcastChannel`.
 
 If the browser won't store data (some private windows), the page says so instead of failing silently.
 

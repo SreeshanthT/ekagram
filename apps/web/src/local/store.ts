@@ -63,6 +63,19 @@ export function createLocalStore(
   let lastStamp = 0
   /** Tasks deleted in this page whose undo window is still open. */
   const undoable = new Set<string>()
+  /** Counted by Dexie's hooks whenever a write really creates, changes or deletes something. */
+  let changes = 0
+  for (const table of [db.tasks, db.projects, db.sessions, db.filters, db.settings]) {
+    table.hook('creating', () => {
+      changes++
+    })
+    table.hook('updating', () => {
+      changes++
+    })
+    table.hook('deleting', () => {
+      changes++
+    })
+  }
 
   /** Now, as ISO, later than anything handed out before and than `after` (a record's current stamp). */
   function stamp(after?: string): string {
@@ -70,9 +83,12 @@ export function createLocalStore(
     return new Date(lastStamp).toISOString()
   }
 
+  /** Runs a write in one transaction; other tabs hear about it only if something changed. */
   async function write<T>(tables: Table[], fn: () => Promise<T>): Promise<T> {
+    const before = changes
     const result = await db.transaction('rw', tables, fn)
-    onWrite?.()
+    // Overlapping writes can only cause an extra notice, never a missed one.
+    if (changes !== before) onWrite?.()
     return result
   }
 
@@ -216,17 +232,26 @@ export function createLocalStore(
       /** Stores each setting that differs from its current value (a setting changed back to its default
        *  is kept, so the change syncs later). */
       async save(settings: Settings): Promise<Settings> {
-        await write([db.settings], async () => {
-          const stored = await storedSettings()
+        return write([db.settings], async () => {
+          const rows = new Map((await db.settings.toArray()).map((r) => [r.key, r]))
+          const changed = []
           for (const key of SETTING_KEYS) {
             if (settings[key] === undefined) continue
-            const current = key in stored ? stored[key] : DEFAULT_SETTINGS[key]
+            const row = rows.get(key)
+            const current = row ? row.value : DEFAULT_SETTINGS[key]
             if (JSON.stringify(settings[key]) === JSON.stringify(current)) continue
-            const existing = await db.settings.get(key)
-            await db.settings.put({ key, value: settings[key], updatedAt: stamp(existing?.updatedAt) })
+            const next = { key, value: settings[key], updatedAt: stamp(row?.updatedAt) }
+            rows.set(key, next)
+            changed.push(next)
           }
+          if (changed.length > 0) await db.settings.bulkPut(changed)
+          const stored = Object.fromEntries(
+            [...rows.values()]
+              .filter((r) => SETTING_KEYS.includes(r.key as keyof Settings))
+              .map((r) => [r.key, r.value])
+          )
+          return { ...DEFAULT_SETTINGS, ...stored } as Settings
         })
-        return { ...DEFAULT_SETTINGS, ...(await storedSettings()) }
       }
     },
 
