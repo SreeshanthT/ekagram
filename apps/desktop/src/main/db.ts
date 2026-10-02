@@ -249,11 +249,33 @@ export function enableSync(accountId: string): void {
  *  Every record stays as it is; signing in again uploads them all (see enableSync). */
 export function disableSync(): void {
   runInTransaction(() => {
-    db.prepare('DELETE FROM kv WHERE key IN (?, ?)').run(SYNC_ENABLED_KEY, SYNC_CURSOR_KEY)
+    db.prepare('DELETE FROM kv WHERE key IN (?, ?, ?)').run(SYNC_ENABLED_KEY, SYNC_CURSOR_KEY, SYNC_UPLOAD_TOTAL_KEY)
     db.exec('DELETE FROM outbox')
     db.exec('DELETE FROM sync_unconfirmed')
   })
   syncEnabled = false
+}
+
+/** Anything this device would lose by being emptied: records (even deleted ones), settings, or
+ *  changes not yet pushed. */
+export function hasLocalData(): boolean {
+  return ['tasks', 'projects', 'sessions', 'saved_filters', 'settings', 'outbox'].some(
+    (table) => db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get() !== undefined
+  )
+}
+
+const SYNC_UPLOAD_TOTAL_KEY = 'sync.uploadTotal'
+
+/** Size of the first upload after signing in, while it runs (kept across restarts, for progress). */
+export function getUploadTotal(): number | null {
+  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(SYNC_UPLOAD_TOTAL_KEY) as
+    { value: string } | undefined
+  return row ? Number(row.value) : null
+}
+
+export function setUploadTotal(total: number | null): void {
+  if (total === null) db.prepare('DELETE FROM kv WHERE key = ?').run(SYNC_UPLOAD_TOTAL_KEY)
+  else db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SYNC_UPLOAD_TOTAL_KEY, String(total))
 }
 
 /** Live tasks, projects, focus sessions and saved filters on this device (what a user would lose). */

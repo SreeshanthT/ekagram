@@ -23,7 +23,7 @@ interface AccountStore {
   syncNow: () => Promise<void>
 }
 
-const SIGNED_OUT: AccountStatus = { user: null, sync: null }
+const SIGNED_OUT: AccountStatus = { user: null, sync: null, choice: null }
 
 /** The account and sync status, owned by the platform (the desktop main process). */
 export const useAccountStore = create<AccountStore>((set) => ({

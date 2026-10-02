@@ -47,8 +47,13 @@ export interface AccountDeps {
     getSyncAccountId(): string | null
     /** Tasks, projects, sessions and filters on this device. */
     countLocalRecords(): number
+    /** Records (even deleted), settings or unpushed changes: anything emptying the device would lose. */
+    hasLocalData(): boolean
     /** Empties this device's data and sync state (after a backup). */
     resetLocalData(): void
+    /** Size of the first upload, kept across restarts for its progress bar. */
+    getUploadTotal(): number | null
+    setUploadTotal(total: number | null): void
     setLocalChangeListener(listener: (() => void) | null): void
   }
   /** Saves a copy of this device's data and returns where. */
@@ -59,9 +64,13 @@ export interface AccountDeps {
   online?: OnlineMonitor
   /** Tells every window the account status changed. */
   onStatus(status: AccountStatus): void
+  /** This device's records were replaced wholesale: every window reloads what it shows. */
+  onLocalDataReplaced(): void
   onDropped?(dropped: DroppedMutation): void
   /** Persisting the session failed: it lasts for this run only. */
   onSessionNotSaved?(err: unknown): void
+  /** The safety backup failed; the sign-in choice stays open. */
+  onBackupFailed?(err: unknown): void
 }
 
 /** How long sign-out waits for a last push before giving up on it. */
@@ -95,8 +104,6 @@ export class AccountService {
   private generation = 0
   /** Signed in on the server, waiting for the user's choice about this computer's data. */
   private pending: { session: StoredSession; choice: SignInChoice } | null = null
-  /** Size of the first upload after signing in, while it runs. */
-  private uploadTotal: number | null = null
 
   constructor(private readonly deps: AccountDeps) {}
 
@@ -119,18 +126,18 @@ export class AccountService {
   }
 
   getStatus(): AccountStatus {
-    if (!this.session) return { user: null, sync: null }
+    const choice = this.pending?.choice ?? null
+    if (!this.session) return { user: null, sync: null, choice }
     const s = this.syncStatus
-    if (s && this.uploadTotal !== null && s.pending === 0 && s.state === 'idle') this.uploadTotal = null
-    const upload =
-      this.uploadTotal !== null && s
-        ? { total: this.uploadTotal, remaining: Math.min(s.pending, this.uploadTotal) }
-        : null
+    const total = this.deps.db.getUploadTotal()
+    // Until the engine reports (right after a restart), assume nothing of the upload is done yet.
+    const upload = total !== null ? { total, remaining: s ? Math.min(s.pending, total) : total } : null
     return {
       user: this.session.user,
       sync: s
         ? { state: s.state, pending: s.pending, lastSyncedAt: s.lastSyncedAt, error: s.error, upload }
-        : { state: 'stopped', pending: 0, lastSyncedAt: null, error: null, upload }
+        : { state: 'stopped', pending: 0, lastSyncedAt: null, error: null, upload },
+      choice
     }
   }
 
@@ -149,22 +156,24 @@ export class AccountService {
     }
 
     const owner = this.session?.user.id ?? this.deps.db.getSyncAccountId()
-    const localRecords = this.deps.db.countLocalRecords()
-    const choice: SignInChoice | null =
-      owner && owner !== session.user.id
-        ? { kind: 'other_account', localRecords }
-        : !owner && localRecords > 0
-          ? { kind: 'existing_data', localRecords }
-          : null
-    if (choice && localRecords > 0) {
-      this.pending = { session, choice }
-      return { ok: 'choose', choice }
+    const otherAccount = owner !== null && owner !== session.user.id
+    if (otherAccount || (!owner && this.deps.db.hasLocalData())) {
+      // Another account's data must never be uploaded, and data from before the first sign-in is the
+      // user's call: ask, even if it's only settings (they'd overwrite the account's).
+      const choice: SignInChoice = {
+        kind: otherAccount ? 'other_account' : 'existing_data',
+        localRecords: this.deps.db.countLocalRecords()
+      }
+      if (this.deps.db.hasLocalData() || this.session) {
+        this.pending = { session, choice }
+        this.emit()
+        return { ok: 'choose', choice }
+      }
+      // Another account's leftovers with nothing in them: nothing to lose, nothing to ask.
+      this.deps.db.resetLocalData()
     }
-    // Nothing that needs asking: a returning account (edits made while signed out are uploaded), an
-    // empty computer, or another account's leftovers with no records left in them.
-    if (choice) this.leaveCurrentAccount()
-    if (owner && owner !== session.user.id) this.deps.db.resetLocalData()
-    this.start(session)
+    // A returning account (edits made while signed out are uploaded) or an empty computer.
+    await this.start(session)
     return { ok: true }
   }
 
@@ -173,18 +182,30 @@ export class AccountService {
     const pending = this.pending
     if (!pending) return { ok: false, reason: 'invalid_input' }
     if (pending.choice.kind === 'other_account' && choice === 'merge') return { ok: false, reason: 'invalid_input' }
-    this.pending = null
 
-    const backupPath = this.deps.backup()
-    this.leaveCurrentAccount()
-    if (choice === 'replace') this.deps.db.resetLocalData()
-    this.start(pending.session)
+    // The backup comes first; if it can't be written, nothing changes and the choice stays open.
+    let backupPath: string
+    try {
+      backupPath = this.deps.backup()
+    } catch (err) {
+      this.deps.onBackupFailed?.(err)
+      return { ok: false, reason: 'backup_failed' }
+    }
+    this.pending = null
+    // Signed in as another account still: push its pending changes and sign it out properly.
+    if (this.session) await this.signOut()
+    if (choice === 'replace') {
+      this.deps.db.resetLocalData()
+      this.deps.onLocalDataReplaced()
+    }
+    await this.start(pending.session)
     return { ok: true, backupPath }
   }
 
   /** The user backed out of the choice: end the session that was waiting for it. */
   cancelSignIn(): void {
     this.cancelPending()
+    this.emit()
   }
 
   async signUp(input: SignUpInput): Promise<SignUpResult> {
@@ -220,24 +241,16 @@ export class AccountService {
     await this.engine?.syncNow()
   }
 
-  /** Stops syncing (app quitting); the session and sync mode stay for the next launch. */
+  /** Stops syncing (app quitting); the session and sync mode stay for the next launch. A sign-in still
+   *  waiting for a choice is ended. */
   shutdown(): void {
+    this.cancelPending()
     this.stopEngine()
   }
 
   private cancelPending() {
     if (this.pending) void this.deps.auth.signOut(this.pending.session.token)
     this.pending = null
-  }
-
-  /** Before switching to another account's session: stop syncing and end the current session. */
-  private leaveCurrentAccount() {
-    if (!this.session) return
-    this.stopEngine()
-    void this.deps.auth.signOut(this.session.token)
-    this.deps.db.disableSync()
-    this.deps.session.clear()
-    this.session = null
   }
 
   private adopt(session: StoredSession) {
@@ -250,19 +263,14 @@ export class AccountService {
   }
 
   /** Signs in for real: sync mode on (queueing this computer's records for upload), engine started. */
-  private start(session: StoredSession) {
+  private async start(session: StoredSession) {
     this.adopt(session)
     this.deps.db.enableSync(session.user.id)
-    this.uploadTotal = null
+    // Everything enableSync queued is the first upload: its size drives the progress bar. Measured
+    // before the engine starts pushing.
+    const total = await this.deps.storage.outboxSize()
+    this.deps.db.setUploadTotal(total > 0 ? total : null)
     this.startEngine()
-    // The first status from the engine carries the outbox size: that's the upload to show progress for.
-    const generation = this.generation
-    void this.deps.storage.outboxSize().then((total) => {
-      if (generation === this.generation && total > 0) {
-        this.uploadTotal = total
-        this.emit()
-      }
-    })
     this.emit()
   }
 
@@ -279,6 +287,8 @@ export class AccountService {
     })
     engine.onStatus((status) => {
       if (!live()) return
+      // The first upload is done once nothing is pending after a successful sync.
+      if (status.state === 'idle' && status.pending === 0) this.deps.db.setUploadTotal(null)
       this.syncStatus = status
       this.emit()
     })
