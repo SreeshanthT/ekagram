@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import type { DeviceSession } from './account'
+import type { Entitlements } from './entitlements'
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './constants'
 
 // An app's own account state (signed in or not, and how sync is doing), as its platform layer
 // reports it to the UI. Not an API shape: the desktop app keeps it in its main process.
 
 /** Mirrors @ekagram/sync-client's SyncState. */
-export type DeviceSyncState = 'idle' | 'syncing' | 'offline' | 'error' | 'unauthorized' | 'stopped'
+export type DeviceSyncState = 'idle' | 'syncing' | 'offline' | 'error' | 'unauthorized' | 'deviceLimit' | 'stopped'
 
 export interface DeviceSyncStatus {
   state: DeviceSyncState
@@ -31,6 +32,17 @@ export interface AccountStatus {
   sync: DeviceSyncStatus | null
   /** Signed in on the server but waiting for the user's decision about this device's data. */
   choice: SignInChoice | null
+  /** Null in local mode (which has no limits). */
+  plan: DevicePlanStatus | null
+}
+
+/** The account's plan as this device knows it (#119). */
+export interface DevicePlanStatus {
+  /** As last fetched from the server; null until the first answer. */
+  entitlements: Entitlements | null
+  /** Records on this device the server refused for a plan limit: kept here, and uploaded once there's
+   *  room (a limit raised, an upgrade, or something deleted). */
+  held: number
 }
 
 /** Why signing in or up failed, for the UI to explain. */

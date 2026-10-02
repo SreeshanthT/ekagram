@@ -345,6 +345,62 @@ describe('applying pulled changes', () => {
   })
 })
 
+describe('records held back for a plan limit', () => {
+  it('keeps them through a resync, counts them, and queues them again on request', async () => {
+    db.enableSync('alice')
+    const project = await db.createProject({ name: 'Sixth', color: '#4f46e5' })
+    await drainOutbox()
+    db.holdRecord('project', project.id)
+    expect(db.heldCounts()).toEqual({ project: 1 })
+
+    // A resync doesn't confirm it (the server never had it), but it stays.
+    const s = storage()
+    await s.beginReset()
+    await s.applyChanges([], '9', { completeReset: true })
+    expect(db.getProjects().map((p) => p.id)).toEqual([project.id])
+
+    const notified = vi.fn()
+    db.setLocalChangeListener(notified)
+    expect(db.requeueHeld(['task'])).toBe(0)
+    expect(db.requeueHeld(['project'])).toBe(1)
+    expect(summary(await outbox())).toEqual([`upsert project ${project.id}`])
+    expect(notified).toHaveBeenCalledOnce()
+    expect(db.heldCounts()).toEqual({})
+  })
+
+  it('stops holding a record once the server has it, or once it is deleted here', async () => {
+    db.enableSync('alice')
+    const project = await db.createProject({ name: 'Held', color: '#4f46e5' })
+    const other = await db.createProject({ name: 'Also held', color: '#4f46e5' })
+    db.holdRecord('project', project.id)
+    db.holdRecord('project', other.id)
+    const at = '2026-01-02T00:00:00.000Z'
+    await storage().applyChanges(
+      [
+        {
+          entity: 'project',
+          id: project.id,
+          version: '3',
+          updatedAt: at,
+          deleted: false,
+          data: { id: project.id, name: 'Held', color: '#4f46e5', createdAt: at, updatedAt: at }
+        }
+      ],
+      '3'
+    )
+    await db.deleteProject(other.id)
+    expect(db.heldCounts()).toEqual({})
+  })
+
+  it('forgets held records on sign-out (signing in again uploads everything anyway)', async () => {
+    db.enableSync('alice')
+    const project = await db.createProject({ name: 'Held', color: '#4f46e5' })
+    db.holdRecord('project', project.id)
+    db.disableSync()
+    expect(db.heldCounts()).toEqual({})
+  })
+})
+
 describe('syncing through the engine', () => {
   it('converges with another device through a server', async () => {
     db.enableSync('alice')

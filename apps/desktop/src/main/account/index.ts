@@ -11,8 +11,11 @@ import {
   getSyncAccountId,
   getUploadTotal,
   hasLocalData,
+  heldCounts,
+  holdRecord,
   isSyncEnabled,
   releaseSyncAccount,
+  requeueHeld,
   resetLocalData,
   setUploadTotal,
   setLocalChangeListener
@@ -105,7 +108,10 @@ export function accountService(): AccountService {
       releaseSyncAccount,
       getUploadTotal,
       setUploadTotal,
-      setLocalChangeListener
+      setLocalChangeListener,
+      holdRecord,
+      heldCounts,
+      requeueHeld
     },
     backup: backupBeforeSync,
     // Records pulled from the server: every window reloads what it shows.
@@ -125,7 +131,9 @@ export function accountService(): AccountService {
     onStatus: (status) => broadcast('account:status', status),
     onLocalDataReplaced: () => broadcast('data:changed', null),
     onDropped: ({ mutation, reason }) =>
-      log.warn(`Sync dropped a ${mutation.entity} change the server won't take (${reason})`),
+      reason === 'limit_reached'
+        ? log.info(`Keeping a ${mutation.entity} on this computer only: the plan's limit is reached`)
+        : log.warn(`Sync dropped a ${mutation.entity} change the server won't take (${reason})`),
     onSessionNotSaved: (err) => log.warn('Could not save the session; it lasts for this run only', err),
     onBackupFailed: (err) => log.error('Backup before first sync failed; nothing was changed', err)
   })

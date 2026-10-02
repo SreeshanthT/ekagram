@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AccountStatus, SyncMutation } from '@ekagram/contract'
+import type { AccountStatus, DeletableSyncEntity, Entitlements, SyncMutation } from '@ekagram/contract'
 import { MemoryStorage, mutationRecordId } from '@ekagram/sync-client'
 import { FakeNetwork, FakeServer } from '@ekagram/sync-client/testing'
 import { AccountService, type AccountDeps } from './accountService'
@@ -19,6 +19,8 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
   let owner: string | null = options.owner ?? null
   let uploadTotal: number | null = null
   let changeListener: (() => void) | null = null
+  /** Records held back for a plan limit, as `entity:id`. */
+  const held = new Set<string>()
   const tokensSeen: (string | null)[] = []
 
   const auth = {
@@ -65,12 +67,53 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
     }),
     setLocalChangeListener: (listener: (() => void) | null) => {
       changeListener = listener
-    }
+    },
+    holdRecord: vi.fn((entity: DeletableSyncEntity, id: string) => {
+      held.add(`${entity}:${id}`)
+    }),
+    heldCounts: () => {
+      const counts: Partial<Record<DeletableSyncEntity, number>> = {}
+      for (const key of held) {
+        const record = storage.records.get(key)
+        const entity = key.split(':')[0] as DeletableSyncEntity
+        if (record && !record.deleted) counts[entity] = (counts[entity] ?? 0) + 1
+      }
+      return counts
+    },
+    requeueHeld: vi.fn((entities: DeletableSyncEntity[]) => {
+      let queued = 0
+      for (const key of [...held]) {
+        const [entity, id] = key.split(':') as [DeletableSyncEntity, string]
+        if (!entities.includes(entity)) continue
+        held.delete(key)
+        const record = storage.records.get(key)
+        if (!record || record.deleted) continue
+        storage.outbox.push({
+          mutationId: `requeue-${id}-${queued}`,
+          op: 'upsert',
+          entity,
+          data: record.data
+        } as SyncMutation)
+        queued++
+      }
+      if (queued > 0) changeListener?.()
+      return queued
+    })
   }
   // The server side of /me: one account's deletion date, shared by every token.
   let deletionScheduledFor: string | null = null
+  // The server side of /me/entitlements: unlimited unless a test says otherwise.
+  let entitlements: Entitlements = {
+    plan: 'free',
+    source: null,
+    periodEnd: null,
+    limits: {} as Entitlements['limits'],
+    usage: {},
+    overLimit: []
+  }
   const accountApi = {
     getMe: vi.fn(async () => ({ ok: true as const, value: { deletionScheduledFor } })),
+    getEntitlements: vi.fn(async () => ({ ok: true as const, value: entitlements })),
     exportData: vi.fn(async () => ({ ok: true as const, value: { format: 'ekagram-export' } })),
     listDevices: vi.fn(async () => ({ ok: true as const, value: [{ id: 's1', current: true }] })),
     revokeDevice: vi.fn(async () => ({ ok: true as const, value: null })),
@@ -122,6 +165,10 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
     scheduleDeletionOnServer: (date: string | null) => {
       deletionScheduledFor = date
     },
+    setEntitlements: (next: Partial<Entitlements>) => {
+      entitlements = { ...entitlements, ...next }
+    },
+    held,
     server,
     network,
     storage,
@@ -165,7 +212,7 @@ describe('AccountService', () => {
   it('starts in local mode with nothing stored', () => {
     const { service, statuses, db } = setup()
     service.init()
-    expect(statuses.at(-1)).toEqual({ user: null, sync: null, choice: null })
+    expect(statuses.at(-1)).toEqual({ user: null, sync: null, choice: null, plan: null })
     expect(db.enableSync).not.toHaveBeenCalled()
   })
 
@@ -368,7 +415,7 @@ describe('AccountService', () => {
       await t.service.syncNow()
       expect(t.db.releaseSyncAccount).toHaveBeenCalledOnce()
       expect(t.stored()).toBeNull()
-      expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null })
+      expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null, plan: null })
       expect(t.storage.live('task').has('kept')).toBe(true)
       // Any account can now take this data, merging it.
       expect(await t.service.signIn({ email: bob.email, password: 'pw' })).toMatchObject({
@@ -393,12 +440,13 @@ describe('AccountService', () => {
       expect(t.statuses.at(-1)).toEqual({
         user: null,
         sync: null,
-        choice: { kind: 'existing_data', localRecords: 1 }
+        choice: { kind: 'existing_data', localRecords: 1 },
+        plan: null
       })
 
       t.service.cancelSignIn()
       expect(t.auth.signOut).toHaveBeenCalledWith('alice-token-1')
-      expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null })
+      expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null, plan: null })
       expect(await t.service.completeSignIn('merge')).toEqual({ ok: false, reason: 'invalid_input' })
       expect(t.deps.backup).not.toHaveBeenCalled()
     })
@@ -565,7 +613,7 @@ describe('AccountService', () => {
     const t = setup({ stored: { token: 'bob-token', user: bob }, owner: alice.id })
     t.service.init()
     expect(t.stored()).toBeNull()
-    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null })
+    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null, plan: null })
   })
 
   it('stays signed in for this run when the session cannot be saved', async () => {
@@ -603,7 +651,7 @@ describe('AccountService', () => {
     release()
     await inFlight
     expect(t.storage.records.has('task:late')).toBe(false)
-    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null })
+    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null, plan: null })
   })
 
   it('completes sign-out even if the last push fails outright', async () => {
@@ -628,7 +676,7 @@ describe('AccountService', () => {
     expect(t.auth.signOut).toHaveBeenCalledWith('alice-token-1')
     expect(t.db.disableSync).toHaveBeenCalledOnce()
     expect(t.stored()).toBeNull()
-    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null })
+    expect(t.statuses.at(-1)).toEqual({ user: null, sync: null, choice: null, plan: null })
   })
 
   it("doesn't wait forever to sign out when the server is unreachable", async () => {
@@ -645,5 +693,64 @@ describe('AccountService', () => {
     await signingOut
     expect(t.stored()).toBeNull()
     expect(t.db.disableSync).toHaveBeenCalled()
+  })
+})
+
+const project = (id: string): SyncMutation => ({
+  mutationId: `m-project-${id}`,
+  op: 'upsert',
+  entity: 'project',
+  data: { id, name: id, color: '#4f46e5', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+})
+
+describe('plan limits', () => {
+  it('keeps a record the server refuses for a limit, and uploads it once there is room', async () => {
+    const t = setup()
+    t.service.init()
+    await t.service.signIn({ email: alice.email, password: 'pw' })
+    await t.service.syncNow()
+    t.server.limits.project = 1
+    t.setEntitlements({ limits: { 'projects.active': 1 } as Entitlements['limits'], usage: { 'projects.active': 1 } })
+
+    t.storage.write(project('p1'))
+    t.storage.write(project('p2'))
+    await t.service.syncNow()
+    await vi.waitFor(() => expect(t.accountApi.getEntitlements).toHaveBeenCalled())
+
+    // On the server: one. On this computer: both, the second held back and counted in the status.
+    expect([...t.server.live('project').keys()]).toEqual(['p1'])
+    expect([...t.storage.live('project').keys()].sort()).toEqual(['p1', 'p2'])
+    expect(t.db.holdRecord).toHaveBeenCalledWith('project', 'p2')
+    await vi.waitFor(() => expect(t.statuses.at(-1)?.plan).toMatchObject({ held: 1, entitlements: { plan: 'free' } }))
+    expect(t.db.requeueHeld).toHaveBeenLastCalledWith([])
+
+    // The limit is raised: the next look at the plan uploads it.
+    t.server.limits = {}
+    t.setEntitlements({ limits: { 'projects.active': 10 } as Entitlements['limits'] })
+    await t.service.refresh()
+    expect(t.db.requeueHeld).toHaveBeenLastCalledWith(['project'])
+    await t.service.syncNow()
+    expect([...t.server.live('project').keys()].sort()).toEqual(['p1', 'p2'])
+    expect(t.statuses.at(-1)?.plan?.held).toBe(0)
+    t.service.shutdown()
+  })
+
+  it('reports a device over the plan limit without retrying it in a loop', async () => {
+    const t = setup()
+    t.service.init()
+    await t.service.signIn({ email: alice.email, password: 'pw' })
+    await t.service.syncNow()
+    const message = 'Your plan syncs 2 devices at a time. Sign out another device to sync this one.'
+    t.network.failNext({ kind: 'status', status: 403, body: { error: { code: 'device_limit', message } } })
+    await t.service.syncNow()
+    const sync = t.statuses.at(-1)!.sync!
+    expect(sync).toMatchObject({ state: 'deviceLimit', error: message })
+    t.service.shutdown()
+  })
+
+  it('has no plan in local mode', () => {
+    const { service, statuses } = setup()
+    service.init()
+    expect(statuses.at(-1)?.plan).toBeNull()
   })
 })

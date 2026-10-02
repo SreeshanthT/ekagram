@@ -13,6 +13,8 @@ import type {
   SignUpResult
 } from '@ekagram/contract'
 import { platform } from '../platform'
+import { i18n } from '../i18n'
+import { useToastStore } from './toastStore'
 
 interface AccountStore {
   status: AccountStatus
@@ -36,15 +38,24 @@ interface AccountStore {
   refresh: () => Promise<void>
 }
 
-const SIGNED_OUT: AccountStatus = { user: null, sync: null, choice: null }
+const SIGNED_OUT: AccountStatus = { user: null, sync: null, choice: null, plan: null }
 
 /** The account and sync status, owned by the platform (the desktop main process). */
-export const useAccountStore = create<AccountStore>((set) => ({
+export const useAccountStore = create<AccountStore>((set, get) => ({
   status: SIGNED_OUT,
   loaded: false,
 
   connect: () => {
-    const unsubscribe = platform.account.onStatus((status) => set({ status, loaded: true }))
+    const unsubscribe = platform.account.onStatus((status) => {
+      // A new record just stayed on this computer because of a plan limit: say so once, wherever the
+      // user is (the details are in Settings → Account).
+      const before = get().status.plan?.held ?? 0
+      const held = status.plan?.held ?? 0
+      if (get().loaded && held > before) {
+        useToastStore.getState().pushError(i18n.t('account.plan.heldToast', { count: held - before }))
+      }
+      set({ status, loaded: true })
+    })
     platform.account
       .getStatus()
       .then((status) => set({ status, loaded: true }))

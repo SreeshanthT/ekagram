@@ -1,3 +1,10 @@
+import {
+  LIMIT_CATALOG,
+  LIMIT_KEYS,
+  type DeletableSyncEntity,
+  type Entitlements,
+  type LimitKey
+} from '@ekagram/contract'
 import type {
   AccountExport,
   AccountResult,
@@ -35,6 +42,9 @@ import type { StoredSession } from './tokenStore'
 // account can only be replaced: merging would mix two people's data. Either way this computer's
 // data is backed up first. The upload itself is the outbox: persistent, pushed in batches, and
 // idempotent by mutation id, so an interrupted upload resumes without duplicates.
+//
+// Plan limits (#119): a record the server refuses for a limit stays on this computer, held back from
+// sync, and is uploaded once the account's entitlements show room for it again.
 
 export interface AccountDeps {
   auth: AuthApi
@@ -68,6 +78,11 @@ export interface AccountDeps {
     getUploadTotal(): number | null
     setUploadTotal(total: number | null): void
     setLocalChangeListener(listener: (() => void) | null): void
+    /** Keeps a record the server refused for a plan limit on this device, out of sync for now. */
+    holdRecord(entity: DeletableSyncEntity, id: string): void
+    heldCounts(): Partial<Record<DeletableSyncEntity, number>>
+    /** Queues held records of these entities for upload again. */
+    requeueHeld(entities: DeletableSyncEntity[]): number
   }
   /** Saves a copy of this device's data and returns where. */
   backup(): string
@@ -88,6 +103,17 @@ export interface AccountDeps {
 
 /** How long sign-out waits for a last push before giving up on it. */
 const SIGN_OUT_PUSH_TIMEOUT_MS = 5000
+
+/** While records are held back, how often a finished sync may ask the server for room again. */
+const HELD_RECHECK_MS = 60_000
+
+/** The plan limit on creating each entity, from the catalog. */
+const LIMIT_FOR_ENTITY = new Map<string, LimitKey>(
+  LIMIT_KEYS.flatMap((key) => {
+    const entity = (LIMIT_CATALOG[key] as { entity?: string }).entity
+    return entity ? [[entity, key] as const] : []
+  })
+)
 
 /** A SyncStorage that does nothing once its engine has been replaced or stopped. An engine stopped
  *  mid-attempt finishes that attempt; this keeps it from writing records, cursors or acknowledgements
@@ -123,6 +149,11 @@ export class AccountService {
   private deletionVersion = 0
   /** A Google sign-in waiting on the browser. */
   private googleAttempt: AbortController | null = null
+  /** The account's plan, limits and use, as last fetched. */
+  private entitlements: Entitlements | null = null
+  /** A fetch of the entitlements in flight, and when the last one started. */
+  private entitlementsFetch: Promise<void> | null = null
+  private entitlementsFetchedAt = 0
 
   constructor(private readonly deps: AccountDeps) {}
 
@@ -147,7 +178,7 @@ export class AccountService {
 
   getStatus(): AccountStatus {
     const choice = this.pending?.choice ?? null
-    if (!this.session) return { user: null, sync: null, choice }
+    if (!this.session) return { user: null, sync: null, choice, plan: null }
     const s = this.syncStatus
     const total = this.deps.db.getUploadTotal()
     // Until the engine reports (right after a restart), assume nothing of the upload is done yet.
@@ -157,7 +188,11 @@ export class AccountService {
       sync: s
         ? { state: s.state, pending: s.pending, lastSyncedAt: s.lastSyncedAt, error: s.error, upload }
         : { state: 'stopped', pending: 0, lastSyncedAt: null, error: null, upload },
-      choice
+      choice,
+      plan: {
+        entitlements: this.entitlements,
+        held: Object.values(this.deps.db.heldCounts()).reduce((sum, n) => sum + n, 0)
+      }
     }
   }
 
@@ -283,6 +318,7 @@ export class AccountService {
       this.deps.session.clear()
       this.session = null
       this.deletionScheduledFor = null
+      this.entitlements = null
       this.emit()
     }
   }
@@ -346,17 +382,57 @@ export class AccountService {
     return result
   }
 
-  /** Reads the account's server-side state (a scheduled deletion). Best effort: offline keeps the last,
-   *  and a reply that started before a local change to the deletion is ignored. */
+  /** Reads the account's server-side state (a scheduled deletion, the plan). Best effort: offline keeps
+   *  the last, and a reply that started before a local change to the deletion is ignored. */
   private async refreshAccount() {
     const session = this.session
     if (!session) return
     const version = this.deletionVersion
-    const me = await this.deps.accountApi(session.token).getMe()
+    const [me] = await Promise.all([this.deps.accountApi(session.token).getMe(), this.refreshEntitlements()])
     if (me.ok && this.session === session && version === this.deletionVersion) {
       this.deletionScheduledFor = me.value.deletionScheduledFor
       this.emit()
     }
+  }
+
+  /** Fetches the plan's limits and use (one fetch at a time), then uploads held records with room. */
+  private refreshEntitlements(): Promise<void> {
+    if (this.entitlementsFetch) return this.entitlementsFetch
+    const session = this.session
+    if (!session) return Promise.resolve()
+    this.entitlementsFetchedAt = Date.now()
+    this.entitlementsFetch = (async () => {
+      const result = await this.deps.accountApi(session.token).getEntitlements()
+      if (!result.ok || this.session !== session) return
+      this.entitlements = result.value
+      this.requeueWithRoom(result.value)
+      this.emit()
+    })().finally(() => {
+      this.entitlementsFetch = null
+    })
+    return this.entitlementsFetch
+  }
+
+  /** Held records of each kind the plan has room for go back in the outbox (the write tells the
+   *  engine). All of a kind go, even if there's room for only some: the rest are held again. */
+  private requeueWithRoom(entitlements: Entitlements) {
+    const entities = (Object.keys(this.deps.db.heldCounts()) as DeletableSyncEntity[]).filter((entity) => {
+      const key = LIMIT_FOR_ENTITY.get(entity)
+      const limit = key ? entitlements.limits[key] : null
+      return typeof limit !== 'number' || (entitlements.usage[key!] ?? 0) < limit
+    })
+    this.deps.db.requeueHeld(entities)
+  }
+
+  /** The server refused a change: keep a refused new record here, and find out what the plan allows. */
+  private dropped(dropped: DroppedMutation) {
+    const { mutation, reason } = dropped
+    if (reason === 'limit_reached' && mutation.op === 'upsert' && mutation.entity !== 'setting') {
+      this.deps.db.holdRecord(mutation.entity, mutation.data.id)
+      void this.refreshEntitlements()
+      this.emit()
+    }
+    this.deps.onDropped?.(dropped)
   }
 
   /** The session stopped working after the account's deletion date: the account is gone. Return this
@@ -367,6 +443,7 @@ export class AccountService {
     this.deps.session.clear()
     this.session = null
     this.deletionScheduledFor = null
+    this.entitlements = null
     this.emit()
   }
 
@@ -401,6 +478,7 @@ export class AccountService {
     const total = await this.deps.storage.outboxSize()
     this.deps.db.setUploadTotal(total > 0 ? total : null)
     this.deletionScheduledFor = null
+    this.entitlements = null
     this.startEngine()
     this.emit()
     void this.refreshAccount()
@@ -436,10 +514,18 @@ export class AccountService {
       if (status.state === 'idle' && status.pending === 0) this.deps.db.setUploadTotal(null)
       this.syncStatus = status
       if (recovered) void this.refreshAccount()
+      // Records held back for a limit: now and then, ask whether there's room for them yet.
+      else if (
+        status.state === 'idle' &&
+        Date.now() - this.entitlementsFetchedAt >= HELD_RECHECK_MS &&
+        Object.keys(this.deps.db.heldCounts()).length > 0
+      ) {
+        void this.refreshEntitlements()
+      }
       this.emit()
     })
     engine.onDropped((dropped) => {
-      if (live()) this.deps.onDropped?.(dropped)
+      if (live()) this.dropped(dropped)
     })
     this.deps.db.setLocalChangeListener(() => engine.notifyChange())
     this.engine = engine

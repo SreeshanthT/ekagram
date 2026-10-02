@@ -219,6 +219,28 @@ describe('network trouble', () => {
     expect(engine.getStatus().state).toBe('idle')
     engine.stop()
   })
+  it('waits quietly while over the plan’s device limit, checking back now and then', async () => {
+    const { storage, engine, network, server } = setup({ deviceLimitRetryMs: 15 * 60_000 })
+    storage.write(upsert('a', 1))
+    const message = 'Your plan syncs 2 devices at a time.'
+    const overLimit = { kind: 'status' as const, status: 403, body: { error: { code: 'device_limit', message } } }
+    network.failNext(overLimit, overLimit)
+    engine.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(engine.getStatus()).toMatchObject({ state: 'deviceLimit', error: message, pending: 1 })
+    // No backoff storm: nothing until the check-back time.
+    await vi.advanceTimersByTimeAsync(15 * 60_000 - 1)
+    expect(network.requests).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(network.requests).toHaveLength(2)
+    expect(engine.getStatus().state).toBe('deviceLimit')
+
+    // Another device signed out: the next check gets through.
+    await vi.advanceTimersByTimeAsync(15 * 60_000)
+    expect(server.live('task').size).toBe(1)
+    expect(engine.getStatus()).toMatchObject({ state: 'idle', error: null })
+    engine.stop()
+  })
 })
 
 describe('mutations the server won’t take', () => {

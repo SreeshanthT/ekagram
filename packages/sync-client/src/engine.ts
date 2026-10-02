@@ -13,6 +13,9 @@ export type SyncState =
   | 'error'
   /** The server refused the credentials: sign in again (the engine waits for `syncNow`). */
   | 'unauthorized'
+  /** Signed in, but the account's plan syncs fewer devices (#119): checks back now and then, and on
+   *  `syncNow`, in case another device signed out. */
+  | 'deviceLimit'
   | 'stopped'
 
 export interface SyncStatus {
@@ -43,6 +46,8 @@ export interface SyncEngineOptions {
   /** First and largest delay between retries after failures. Default 1 s and 5 min. */
   backoff?: { initialMs: number; maxMs: number }
   pullLimit?: number
+  /** How often to check back while over the device limit. Default 15 min. */
+  deviceLimitRetryMs?: number
   /** Largest push, by count and by JSON size (the server's limits by default). */
   maxBatch?: { mutations: number; bytes: number }
   now?: () => Date
@@ -60,11 +65,14 @@ export interface DroppedMutation {
 }
 
 type Failure =
-  { kind: 'network' } | { kind: 'unauthorized' } | { kind: 'retry'; message: string; retryAfterMs?: number }
+  | { kind: 'network' }
+  | { kind: 'unauthorized' }
+  | { kind: 'deviceLimit'; message: string }
+  | { kind: 'retry'; message: string; retryAfterMs?: number }
 
 class SyncFailure extends Error {
   constructor(readonly failure: Failure) {
-    super(failure.kind === 'retry' ? failure.message : failure.kind)
+    super('message' in failure ? failure.message : failure.kind)
   }
 }
 
@@ -111,6 +119,7 @@ export class SyncEngine {
   private readonly transport: SyncTransport
   private readonly online: OnlineMonitor | undefined
   private readonly pollIntervalMs: number
+  private readonly deviceLimitRetryMs: number
   private readonly debounceMs: number
   private readonly backoff: { initialMs: number; maxMs: number }
   private readonly pullLimit: number
@@ -138,6 +147,7 @@ export class SyncEngine {
     this.transport = options.transport
     this.online = options.online
     this.pollIntervalMs = options.pollIntervalMs ?? 60_000
+    this.deviceLimitRetryMs = options.deviceLimitRetryMs ?? 15 * 60_000
     this.debounceMs = options.debounceMs ?? 1000
     this.backoff = options.backoff ?? { initialMs: 1000, maxMs: 5 * 60_000 }
     this.pullLimit = options.pullLimit ?? SYNC_PULL_DEFAULT_LIMIT
@@ -259,6 +269,14 @@ export class SyncEngine {
       this.update({ state: 'unauthorized', pending, error: 'Sign in again to keep syncing', retryAt: null })
       return
     }
+    if (failure.kind === 'deviceLimit') {
+      // Not a fault to back off from: nothing changes until another device signs out (or the plan does).
+      this.failures = 0
+      const retryAt = new Date(this.now().getTime() + this.deviceLimitRetryMs).toISOString()
+      this.update({ state: 'deviceLimit', pending, error: failure.message, retryAt })
+      if (this.started) this.schedule(this.deviceLimitRetryMs)
+      return
+    }
     if (failure.kind === 'network' && this.online && !this.online.isOnline()) {
       // The online monitor will say when to try again.
       this.update({ state: 'offline', pending, retryAt: null })
@@ -359,9 +377,10 @@ export class SyncEngine {
     if (result.kind === 'network') return { kind: 'network' }
     if (result.status === 401) return { kind: 'unauthorized' }
     // The body is our error envelope, unless a proxy answered (HTML, text, anything).
-    const envelope = result.error as { error?: { message?: unknown } } | undefined
+    const envelope = result.error as { error?: { message?: unknown; code?: unknown } } | undefined
     const message =
       typeof envelope?.error?.message === 'string' ? envelope.error.message : `Server responded ${result.status}`
+    if (result.status === 403 && envelope?.error?.code === 'device_limit') return { kind: 'deviceLimit', message }
     return { kind: 'retry', message, retryAfterMs: result.retryAfterMs }
   }
 
