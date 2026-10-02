@@ -109,7 +109,7 @@ describe('web sync', () => {
     const held = await a.store.tasks.create(task('Held'))
     const stray = await a.store.tasks.create(task('Stray'))
     await a.db.outbox.filter((r) => r.recordId === held.id || r.recordId === stray.id).delete()
-    await a.db.held.put({ entity: 'task', recordId: held.id })
+    await a.db.held.put({ entity: 'task', recordId: held.id, heldAt: 1 })
 
     await a.storage.beginReset()
     await a.storage.applyChanges(server.pull('0', 100).changes, '99', { completeReset: true })
@@ -141,8 +141,49 @@ describe('web sync', () => {
     const server = new FakeServer()
     const a = device(server)
     const t = await a.store.tasks.create(task('Held'))
-    await a.db.held.put({ entity: 'task', recordId: t.id })
+    await a.store.hold('task', t.id)
     await a.store.tasks.purge(t.id)
     expect(await a.db.held.count()).toBe(0)
+  })
+
+  it('adopting keeps the account’s copy when it is newer than the browser’s', async () => {
+    const server = new FakeServer()
+    const local = openLocalDatabase(`sync-test-${++n}`)
+    opened.push(local)
+    const account = device(server)
+    const mine = await createLocalStore(local).tasks.create(task('Old local title'))
+    // The same task already in the account, edited later.
+    await account.db.tasks.put({
+      ...mine,
+      title: 'Newer account title',
+      updatedAt: new Date(Date.now() + 60_000).toISOString(),
+      deletedAt: null
+    })
+    expect(await account.store.adopt(local)).toBe(0)
+    expect((await account.store.tasks.getAll())[0].title).toBe('Newer account title')
+    expect(await account.db.outbox.count()).toBe(0)
+  })
+
+  it('queues held records again oldest first, and tells the syncing tab', async () => {
+    const server = new FakeServer()
+    const db = openLocalDatabase(`sync-test-${++n}`)
+    opened.push(db)
+    let notices = 0
+    const store = createLocalStore(db, { syncing: true, onWrite: () => notices++ })
+    const ids: string[] = []
+    for (const title of ['Third', 'First', 'Second']) ids.push((await store.tasks.create(task(title))).id)
+    await db.outbox.clear()
+    let clock = 0
+    for (const i of [1, 2, 0]) {
+      await db.held.put({ entity: 'task', recordId: ids[i], heldAt: ++clock })
+    }
+    notices = 0
+    expect(await store.requeueHeld({ task: 2 })).toBe(2)
+    const queued = (await db.outbox.orderBy('seq').toArray()).map(
+      (r) => (r.mutation as { data: { title: string } }).data.title
+    )
+    expect(queued).toEqual(['First', 'Second'])
+    expect(notices).toBe(1)
+    expect(server).toBeDefined()
   })
 })

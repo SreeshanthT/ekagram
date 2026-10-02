@@ -9,6 +9,7 @@ import { ENTITY_LIMITS } from '@ekagram/contract/limits'
 import { statusFailure } from '@ekagram/contract/auth'
 import { createApiClient } from '@ekagram/api-client'
 import { SyncEngine, createHttpTransport, type OnlineMonitor, type SyncStatus } from '@ekagram/sync-client'
+import Dexie from 'dexie'
 import type { PlatformApi } from '@ekagram/ui'
 import { auth, useSession } from '../auth/session'
 import { API_URL } from '../config'
@@ -25,7 +26,13 @@ import { createIndexedDbSyncStorage } from './syncStorage'
 // it). The others pass their changes to it, and it tells them the sync status, over a BroadcastChannel.
 
 type Message =
-  { type: 'changed' } | { type: 'status'; sync: DeviceSyncStatus } | { type: 'status?' } | { type: 'sync-now' }
+  | { type: 'changed' }
+  /** From the tab that syncs: its status, and what it knows about records held back by a limit. */
+  | { type: 'status'; sync: DeviceSyncStatus; held: number; newlyHeld: number }
+  | { type: 'status?' }
+  | { type: 'sync-now' }
+  /** This account signed out in another tab: close, and show the signed-out app. */
+  | { type: 'signed-out' }
 
 /** How long sign-out waits for a last push before giving up on it. */
 const SIGN_OUT_PUSH_TIMEOUT_MS = 5000
@@ -123,11 +130,15 @@ export async function createAccountPlatform(user: {
     held = Object.values(await store.heldCounts()).reduce((a, b) => a + (b ?? 0), 0)
   }
   await refreshHeld()
+  const broadcastStatus = () => post({ type: 'status', sync, held, newlyHeld })
 
-  async function uploadProgress(pending: number): Promise<DeviceSyncStatus['upload']> {
-    const total = (await db.kv.get(UPLOAD_TOTAL_KEY))?.value as number | undefined
-    return total ? { total, remaining: Math.min(pending, total) } : null
+  /** The first upload's size (local data adopted at sign-in), for the progress bar; kept in memory so
+   *  status updates stay synchronous, and re-read when another tab may have adopted data. */
+  let uploadTotal: number | null = null
+  const readUploadTotal = async () => {
+    uploadTotal = ((await db.kv.get(UPLOAD_TOTAL_KEY))?.value as number | undefined) ?? null
   }
+  await readUploadTotal()
 
   // ---- account requests (cookie session)
   type Outcome<T> = { ok: true; value: T } | { ok: false; reason: AccountFailure }
@@ -191,17 +202,20 @@ export async function createAccountPlatform(user: {
       transport: createHttpTransport(api),
       online: browserOnline()
     })
+    // Synchronous, so statuses apply in the order the engine reports them.
     leader.onStatus((s) => {
-      void (async () => {
-        const recovered = s.state === 'idle' && sync.state !== 'idle' && sync.state !== 'syncing'
-        // The first upload (local data adopted at sign-in) is done once nothing is pending.
-        if (s.state === 'idle' && s.pending === 0) await db.kv.delete(UPLOAD_TOTAL_KEY)
-        sync = toSync(s, await uploadProgress(s.pending))
-        post({ type: 'status', sync })
-        if (recovered) void refreshAccount()
-        else if (s.state === 'idle' && held > 0) void refreshEntitlements()
-        emit()
-      })()
+      if (!open) return
+      const recovered = s.state === 'idle' && sync.state !== 'idle' && sync.state !== 'syncing'
+      // The first upload is done once nothing is pending after a successful sync.
+      if (s.state === 'idle' && s.pending === 0 && uploadTotal !== null) {
+        uploadTotal = null
+        db.kv.delete(UPLOAD_TOTAL_KEY).catch((err) => console.error('Could not clear the upload size', err))
+      }
+      sync = toSync(s, uploadTotal ? { total: uploadTotal, remaining: Math.min(s.pending, uploadTotal) } : null)
+      broadcastStatus()
+      if (recovered) void refreshAccount()
+      else if (s.state === 'idle' && held > 0) void refreshEntitlements()
+      emit()
     })
     leader.onDropped(({ mutation, reason }) => {
       if (reason !== 'limit_reached' || mutation.op !== 'upsert' || mutation.entity === 'setting') return
@@ -214,6 +228,7 @@ export async function createAccountPlatform(user: {
         }
         await refreshHeld()
         void refreshEntitlements()
+        broadcastStatus()
         emit()
       })
     })
@@ -226,15 +241,14 @@ export async function createAccountPlatform(user: {
   // safe, just wasteful.
   let releaseLead: (() => void) | null = null
   if (typeof navigator !== 'undefined' && navigator.locks) {
-    void navigator.locks.request(
-      `ekagram-sync:${name}`,
-      () =>
-        new Promise<void>((resolve) => {
-          if (!open) return resolve()
-          releaseLead = resolve
-          void lead()
-        })
-    )
+    void navigator.locks.request(`ekagram-sync:${name}`, async () => {
+      // The tab that held the lock may have signed out and deleted the database meanwhile.
+      if (!open || !(await Dexie.exists(name))) return
+      await new Promise<void>((resolve) => {
+        releaseLead = resolve
+        void lead()
+      })
+    })
   } else {
     void lead()
   }
@@ -245,25 +259,31 @@ export async function createAccountPlatform(user: {
       // Another tab wrote (the leader pushes it) or pulled (this tab reloads what it shows).
       engine?.notifyChange()
       settingsChanged()
+      if (engine) void readUploadTotal()
       for (const listener of dataListeners) listener()
     } else if (message.type === 'status' && !engine) {
-      sync = message.sync
+      ;({ sync, held, newlyHeld } = message)
       emit()
     } else if (message.type === 'status?' && engine) {
-      post({ type: 'status', sync })
+      broadcastStatus()
     } else if (message.type === 'sync-now') {
       void engine?.syncNow()
+    } else if (message.type === 'signed-out') {
+      dispose()
+      window.location.reload()
     }
   })
   post({ type: 'status?' })
   void refreshAccount()
 
-  function dispose() {
+  /** Stops syncing and closes the database. `keepLock` holds on to leading until the caller is done
+   *  (signing out: until the database is deleted, so no other tab starts syncing on it). */
+  function dispose({ keepLock = false } = {}) {
     if (!open) return
     open = false
     engine?.stop()
     engine = null
-    releaseLead?.()
+    if (!keepLock) releaseLead?.()
     disposeTimer()
     channel?.close()
     db.close()
@@ -335,17 +355,30 @@ export async function createAccountPlatform(user: {
        * signs in here again.
        */
       async signOut() {
-        if (engine) {
-          let timer: ReturnType<typeof setTimeout> | undefined
-          await Promise.race([
-            engine.syncNow(),
-            new Promise((resolve) => (timer = setTimeout(resolve, SIGN_OUT_PUSH_TIMEOUT_MS)))
-          ]).finally(() => clearTimeout(timer))
+        // Push what's pending first, if the server answers quickly (in whichever tab syncs).
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const pushed = engine ? engine.syncNow() : (post({ type: 'sync-now' }), new Promise((r) => setTimeout(r, 2000)))
+        await Promise.race([
+          pushed,
+          new Promise((resolve) => (timer = setTimeout(resolve, SIGN_OUT_PUSH_TIMEOUT_MS)))
+        ]).finally(() => clearTimeout(timer))
+
+        // The server first: a sign-out that didn't happen must not look like one that did (and must
+        // not remove anything). 401: the session had already ended.
+        const ended = await auth.signOut()
+        if (!ended.ok && ended.reason !== 'invalid_credentials') throw new Error(ended.reason)
+
+        const pending = await storage.outboxSize()
+        // Other tabs close their copy before it's deleted, and none takes over syncing it.
+        post({ type: 'signed-out' })
+        dispose({ keepLock: true })
+        try {
+          if (pending === 0) await deleteAccountData(user.id)
+        } finally {
+          releaseLead?.()
+          // Only now does the page show the signed-out app (which reloads it).
+          useSession.getState().forget()
         }
-        const pending = open ? await storage.outboxSize() : 0
-        await useSession.getState().signOut()
-        dispose()
-        if (pending === 0) await deleteAccountData(user.id)
       },
 
       syncNow: async () => {

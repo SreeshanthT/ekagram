@@ -323,7 +323,10 @@ export function AccountSection() {
           confirmLabel={t('account.signOut')}
           onConfirm={() => {
             setConfirmingSignOut(false)
-            void signOut()
+            // A platform that signs out on the server first reports a failure (offline, say).
+            signOut().catch((err: unknown) =>
+              failure(err instanceof Error && err.message === 'offline' ? 'offline' : 'unavailable')
+            )
           }}
           onCancel={() => setConfirmingSignOut(false)}
         />
