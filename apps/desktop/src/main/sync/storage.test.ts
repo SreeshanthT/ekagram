@@ -361,11 +361,26 @@ describe('records held back for a plan limit', () => {
 
     const notified = vi.fn()
     db.setLocalChangeListener(notified)
-    expect(db.requeueHeld(['task'])).toBe(0)
-    expect(db.requeueHeld(['project'])).toBe(1)
+    expect(db.requeueHeld({ task: null })).toBe(0)
+    expect(db.requeueHeld({ project: null })).toBe(1)
     expect(summary(await outbox())).toEqual([`upsert project ${project.id}`])
     expect(notified).toHaveBeenCalledOnce()
     expect(db.heldCounts()).toEqual({})
+  })
+
+  it('queues only as many as there is room for, oldest first', async () => {
+    db.enableSync('alice')
+    const held: { id: string }[] = []
+    for (const name of ['First', 'Second', 'Third']) {
+      const p = await db.createProject({ name, color: '#4f46e5' })
+      db.holdRecord('project', p.id)
+      held.push(p)
+    }
+    await drainOutbox()
+    expect(db.requeueHeld({ project: 2 })).toBe(2)
+    expect(summary(await outbox())).toEqual([`upsert project ${held[0].id}`, `upsert project ${held[1].id}`])
+    expect(db.heldCounts()).toEqual({ project: 1 })
+    expect(db.requeueHeld({ project: 0 })).toBe(0)
   })
 
   it('stops holding a record once the server has it, or once it is deleted here', async () => {

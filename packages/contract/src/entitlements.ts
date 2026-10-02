@@ -94,6 +94,14 @@ export const LIMIT_CATALOG = {
 
 export type LimitKey = keyof typeof LIMIT_CATALOG
 export const LIMIT_KEYS = Object.keys(LIMIT_CATALOG) as LimitKey[]
+
+/** The enforced limit on how many live records of each entity an account can have. */
+export const ENTITY_LIMITS: Partial<Record<DeletableSyncEntity, LimitKey>> = Object.fromEntries(
+  LIMIT_KEYS.flatMap((key) => {
+    const definition: LimitDefinition = LIMIT_CATALOG[key]
+    return definition.entity && definition.enforced ? [[definition.entity, key]] : []
+  })
+)
 export const limitKeySchema = z.enum(LIMIT_KEYS as [LimitKey, ...LimitKey[]])
 
 /** A limit's value: a count (null = unlimited) or a flag. */
