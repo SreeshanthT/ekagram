@@ -7,6 +7,7 @@ import type {
   FirstSyncChoice,
   SignInChoice,
   SignInInput,
+  SignInProviders,
   SignInResult,
   SignUpInput,
   SignUpResult
@@ -20,7 +21,7 @@ import {
   type SyncTransport
 } from '@ekagram/sync-client'
 import type { AccountApi, ApiOutcome } from './accountApi'
-import type { AuthApi } from './authApi'
+import type { AuthApi, AuthOutcome, SignedInUser } from './authApi'
 import type { StoredSession } from './tokenStore'
 
 // Local ↔ remote mode for the desktop (#120). Signed out, the app is local-only, as it always was.
@@ -39,6 +40,10 @@ export interface AccountDeps {
   auth: AuthApi
   /** The account's own endpoints (profile, export, devices, deletion), as the given session. */
   accountApi(token: string): AccountApi
+  /** Google sign-in through the system browser; resolves when it's done, failed or aborted. */
+  googleSignIn(signal: AbortSignal): Promise<AuthOutcome<{ token: string; user: SignedInUser }>>
+  /** Which browser sign-in methods the server offers. */
+  providers(): Promise<SignInProviders>
   session: {
     load(): StoredSession | null
     save(session: StoredSession): void
@@ -116,6 +121,8 @@ export class AccountService {
   private deletionScheduledFor: string | null = null
   /** Bumped by every local change to the deletion state: a GET /me that started earlier is stale. */
   private deletionVersion = 0
+  /** A Google sign-in waiting on the browser. */
+  private googleAttempt: AbortController | null = null
 
   constructor(private readonly deps: AccountDeps) {}
 
@@ -155,7 +162,35 @@ export class AccountService {
   }
 
   async signIn(input: SignInInput): Promise<SignInResult> {
-    const result = await this.deps.auth.signIn(input)
+    return this.signedIn(await this.deps.auth.signIn(input))
+  }
+
+  async providers(): Promise<SignInProviders> {
+    try {
+      return await this.deps.providers()
+    } catch {
+      return { google: false }
+    }
+  }
+
+  /** Signs in with Google in the user's browser (one attempt at a time; a new one replaces it). */
+  async signInWithGoogle(): Promise<SignInResult> {
+    this.googleAttempt?.abort()
+    const attempt = new AbortController()
+    this.googleAttempt = attempt
+    try {
+      return await this.signedIn(await this.deps.googleSignIn(attempt.signal))
+    } finally {
+      if (this.googleAttempt === attempt) this.googleAttempt = null
+    }
+  }
+
+  cancelGoogleSignIn(): void {
+    this.googleAttempt?.abort()
+  }
+
+  /** After authenticating, by any method: resume, ask about this device's data, or start syncing. */
+  private async signedIn(result: AuthOutcome<StoredSession>): Promise<SignInResult> {
     if (!result.ok) return result
     this.cancelPending()
 
@@ -338,6 +373,7 @@ export class AccountService {
   /** Stops syncing (app quitting); the session and sync mode stay for the next launch. A sign-in still
    *  waiting for a choice is ended. */
   shutdown(): void {
+    this.googleAttempt?.abort()
     this.cancelPending()
     this.stopEngine()
   }

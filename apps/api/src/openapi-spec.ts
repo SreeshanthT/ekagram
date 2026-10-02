@@ -30,6 +30,18 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     signedIn: false
   },
   'GET /me': { operationId: 'getMe', summary: 'The signed-in account', tag: 'account', signedIn: true },
+  'GET /desktop-sign-in/providers': {
+    operationId: 'getDesktopSignInProviders',
+    summary: 'Which browser sign-in providers the desktop app can offer',
+    tag: 'account',
+    signedIn: false
+  },
+  'POST /desktop-sign-in/exchange': {
+    operationId: 'exchangeDesktopSignInCode',
+    summary: 'Trade a one-time code from a browser sign-in for a session token',
+    tag: 'account',
+    signedIn: false
+  },
   'GET /me/export': {
     operationId: 'exportAccountData',
     summary: 'Export all of the account’s data as JSON',

@@ -1,4 +1,4 @@
-import { app, net, powerMonitor } from 'electron'
+import { app, net, powerMonitor, shell } from 'electron'
 import { mkdirSync } from 'fs'
 import { join } from 'path'
 import { createApiClient } from '@ekagram/api-client'
@@ -23,6 +23,7 @@ import { broadcast } from '../windowManager'
 import { AccountService } from './accountService'
 import { createAuthApi } from './authApi'
 import { createAccountApi } from './accountApi'
+import { googleSignIn } from './googleSignIn'
 import { clearSession, loadSession, saveSession } from './tokenStore'
 
 /**
@@ -85,6 +86,11 @@ export function accountService(): AccountService {
   service ??= new AccountService({
     auth: createAuthApi(API_URL),
     accountApi: (token) => createAccountApi(API_URL, token),
+    googleSignIn: (signal) => googleSignIn({ apiUrl: API_URL, openExternal: (url) => shell.openExternal(url), signal }),
+    providers: async () => {
+      const res = await fetch(`${API_URL}/desktop-sign-in/providers`)
+      return res.ok ? ((await res.json()) as { google: boolean }) : { google: false }
+    },
     session: { load: loadSession, save: saveSession, clear: clearSession },
     db: {
       isSyncEnabled,

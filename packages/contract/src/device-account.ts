@@ -44,12 +44,19 @@ export type AccountFailure =
   | 'session_expired'
   /** A file couldn't be written where the user chose (permissions, disk full, file in use). */
   | 'save_failed'
+  /** Browser sign-in was cancelled, or took too long. */
+  | 'cancelled'
   | 'invalid_input'
   | 'offline'
   | 'rate_limited'
   | 'unavailable'
 
 export type AccountResult = { ok: true } | { ok: false; reason: AccountFailure }
+
+/** Sign-in methods offered through the browser (Google needs the server configured for it). */
+export interface SignInProviders {
+  google: boolean
+}
 
 export type DevicesResult = { ok: true; devices: DeviceSession[] } | { ok: false; reason: AccountFailure }
 
