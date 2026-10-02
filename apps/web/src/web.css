@@ -1,0 +1,160 @@
+/* The web shell's own pages (account screens); the app's screens bring their styles from @ekagram/ui. */
+
+body {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(53, 85, 219, 0.28), transparent 42%),
+    radial-gradient(circle at 88% 92%, rgba(91, 115, 215, 0.22), transparent 46%), var(--bg);
+  background-attachment: fixed;
+  color: var(--text);
+  /* Text on web pages can be selected and copied (the desktop app turns that off). */
+  user-select: text;
+}
+
+a {
+  color: var(--secondary);
+}
+
+.app-loading {
+  min-height: 100%;
+}
+
+.app-offline {
+  margin: 0;
+  padding: 8px 16px;
+  text-align: center;
+  font-size: 13px;
+  background: rgba(249, 140, 94, 0.15);
+  color: var(--warning);
+}
+
+.auth-page {
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 32px 28px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 20px;
+}
+
+.auth-card h1 {
+  margin: 0 0 16px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.auth-field input {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.auth-field input:focus {
+  outline: 2px solid var(--work);
+  outline-offset: 1px;
+}
+
+.auth-field small {
+  font-size: 12px;
+}
+
+.auth-text {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.auth-notice {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.auth-notice-error {
+  color: var(--danger);
+}
+
+.auth-notice-info {
+  color: var(--short-break);
+}
+
+.auth-submit {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 11px 16px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--work);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.auth-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.auth-secondary {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.auth-link-button {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--secondary);
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.auth-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  font-size: 13px;
+}

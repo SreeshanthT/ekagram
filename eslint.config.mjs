@@ -23,7 +23,7 @@ export default tseslint.config(
     rules: { '@typescript-eslint/explicit-function-return-type': 'off' }
   },
   {
-    files: ['packages/ui/src/**/*.{ts,tsx}'],
+    files: ['packages/ui/src/**/*.{ts,tsx}', 'apps/web/src/**/*.{ts,tsx}'],
     plugins: { react, 'react-hooks': reactHooks },
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     rules: {
@@ -35,7 +35,12 @@ export default tseslint.config(
   {
     // core, ui and sync-client run inside UI bundles; a value import from the contract's main entry
     // would drag zod (and its CSP-unfriendly `new Function` probe) along with it.
-    files: ['packages/core/src/**/*.ts', 'packages/ui/src/**/*.{ts,tsx}', 'packages/sync-client/src/**/*.ts'],
+    files: [
+      'packages/core/src/**/*.ts',
+      'packages/ui/src/**/*.{ts,tsx}',
+      'packages/sync-client/src/**/*.ts',
+      'apps/web/src/**/*.{ts,tsx}'
+    ],
     ignores: ['**/*.test.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [

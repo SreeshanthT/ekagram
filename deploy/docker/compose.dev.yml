@@ -39,8 +39,8 @@ x-api-dev: &api-dev
   environment:
     <<: *api-env
     NODE_ENV: development
-    # The web app's dev server, once it exists (v0.11.0).
-    TRUSTED_ORIGINS: http://localhost:5173
+    # The web app (apps/web), from `npm run dev:web` or `npm run preview -w @ekagram/web`.
+    TRUSTED_ORIGINS: http://localhost:5180
 
 services:
   postgres:
