@@ -1,4 +1,5 @@
 import {
+  ENTITY_LIMITS,
   entitlementSourceSchema,
   type EntitlementSource,
   LIMIT_CATALOG,
@@ -29,12 +30,7 @@ import { RECORD_ENTITIES } from '../sync/registry'
 const PLAN_CACHE_MS = 30_000
 
 /** The count limit for creating each entity, from the catalog. */
-const LIMIT_FOR_ENTITY = new Map<SyncEntity, LimitKey>(
-  LIMIT_KEYS.flatMap((key) => {
-    const entity = (LIMIT_CATALOG[key] as { entity?: SyncEntity }).entity
-    return entity && LIMIT_CATALOG[key].enforced ? [[entity, key] as const] : []
-  })
-)
+const LIMIT_FOR_ENTITY = new Map(Object.entries(ENTITY_LIMITS) as [SyncEntity, LimitKey][])
 
 type Handle = Db | Tx
 

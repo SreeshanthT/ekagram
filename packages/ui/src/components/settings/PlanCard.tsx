@@ -21,7 +21,8 @@ export function PlanCard() {
 
   return (
     <div className="account-plan">
-      <h3>{t(`account.plan.name.${entitlements?.plan ?? 'free'}`)}</h3>
+      {/* Unknown until the first answer (or offline after a restart): no plan name, no upgrade offer. */}
+      <h3>{entitlements ? t(`account.plan.name.${entitlements.plan}`) : t('account.plan.title')}</h3>
       {entitlements?.plan === 'pro' && entitlements.periodEnd && (
         <p className="settings-data-hint">
           {t('account.plan.until', {
@@ -55,7 +56,7 @@ export function PlanCard() {
           {t('account.plan.held', { count: plan.held })}
         </p>
       )}
-      {entitlements?.plan !== 'pro' && (
+      {entitlements?.plan === 'free' && (
         <div className="settings-data-actions">
           <Button variant="secondary" disabled>
             {t('account.plan.upgradeSoon')}

@@ -200,7 +200,8 @@ export class SyncEngine {
   /** A local record changed: push soon (debounced). */
   notifyChange(): void {
     void this.refreshPending()
-    if (!this.started || this.status.state === 'unauthorized') return
+    // Pushing can't help until the session (or the device's slot) is back: syncNow and the check-back do.
+    if (!this.started || this.status.state === 'unauthorized' || this.status.state === 'deviceLimit') return
     if (this.running) {
       this.rerun = true
       return

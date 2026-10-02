@@ -49,10 +49,10 @@ export const useAccountStore = create<AccountStore>((set, get) => ({
     const unsubscribe = platform.account.onStatus((status) => {
       // A new record just stayed on this computer because of a plan limit: say so once, wherever the
       // user is (the details are in Settings → Account).
-      const before = get().status.plan?.held ?? 0
-      const held = status.plan?.held ?? 0
-      if (get().loaded && held > before) {
-        useToastStore.getState().pushError(i18n.t('account.plan.heldToast', { count: held - before }))
+      const before = get().status.plan?.newlyHeld ?? 0
+      const now = status.plan?.newlyHeld ?? 0
+      if (get().loaded && now > before) {
+        useToastStore.getState().pushError(i18n.t('account.plan.heldToast', { count: now - before }))
       }
       set({ status, loaded: true })
     })

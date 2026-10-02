@@ -328,7 +328,7 @@ export function resetLocalData(): void {
 }
 
 /** Record tables by synced entity. */
-const RECORD_TABLES = {
+export const RECORD_TABLES = {
   task: 'tasks',
   project: 'projects',
   focusSession: 'sessions',
@@ -338,88 +338,88 @@ const RECORD_TABLES = {
 /**
  * The server refused this record for a plan limit (#119). It stays on this device, and a resync
  * won't remove it for being missing from the server, until requeueHeld uploads it. An edit to it in
- * the meantime is pushed (and refused) like any other.
+ * the meantime is pushed (and refused) like any other; deleting it here stops holding it (queue).
  */
 export function holdRecord(entity: DeletableSyncEntity, id: string): void {
   if (!syncEnabled) return
   db.prepare('INSERT OR IGNORE INTO sync_held (entity, recordId) VALUES (?, ?)').run(entity, id)
 }
 
-/** Held records that still exist here (not deleted since), by entity. */
+/** Held records by entity. */
 export function heldCounts(): Partial<Record<DeletableSyncEntity, number>> {
-  const counts: Partial<Record<DeletableSyncEntity, number>> = {}
-  for (const [entity, table] of Object.entries(RECORD_TABLES) as [DeletableSyncEntity, string][]) {
-    const { n } = db
-      .prepare(
-        `SELECT count(*) AS n FROM sync_held h JOIN ${table} r ON r.id = h.recordId
-         WHERE h.entity = ? AND r.deletedAt IS NULL`
-      )
-      .get(entity) as { n: number }
-    if (n > 0) counts[entity] = n
-  }
-  return counts
+  const rows = db.prepare('SELECT entity, count(*) AS n FROM sync_held GROUP BY entity').all() as {
+    entity: DeletableSyncEntity
+    n: number
+  }[]
+  return Object.fromEntries(rows.map((r) => [r.entity, r.n]))
 }
 
-/** Queues the held records of these entities for upload again, and stops holding them (the server
- *  holds them again if there's still no room). Returns how many were queued. */
-export function requeueHeld(entities: DeletableSyncEntity[]): number {
-  if (!syncEnabled || entities.length === 0) return 0
+/**
+ * Queues held records for upload again, oldest first, up to the room given for each entity (null for
+ * all of them), and stops holding those. Returns how many were queued.
+ */
+export function requeueHeld(room: Partial<Record<DeletableSyncEntity, number | null>>): number {
+  if (!syncEnabled) return 0
   return write(() => {
-    const placeholders = entities.map(() => '?').join(', ')
-    const held = db
-      .prepare(`SELECT entity, recordId FROM sync_held WHERE entity IN (${placeholders})`)
-      .all(...entities) as { entity: string; recordId: string }[]
-    if (held.length === 0) return 0
-    const keys = new Set(held.map((h) => `${h.entity}:${h.recordId}`))
-    const mutations = everyRecord().filter((m) => m.op === 'upsert' && keys.has(`${m.entity}:${mutationRecordId(m)}`))
-    queue(...mutations)
-    db.prepare(`DELETE FROM sync_held WHERE entity IN (${placeholders})`).run(...entities)
-    return mutations.length
+    let queued = 0
+    for (const [entity, max] of Object.entries(room) as [DeletableSyncEntity, number | null][]) {
+      if (max === 0) continue
+      const table = RECORD_TABLES[entity]
+      const rows = db
+        .prepare(
+          `SELECT r.* FROM sync_held h JOIN ${table} r ON r.id = h.recordId
+           WHERE h.entity = ? AND r.deletedAt IS NULL ORDER BY h.rowid LIMIT ?`
+        )
+        .all(entity, max ?? -1) as Record<string, unknown>[]
+      const mutations = recordMutations(entity, rows)
+      queue(...mutations)
+      const release = db.prepare('DELETE FROM sync_held WHERE entity = ? AND recordId = ?')
+      for (const m of mutations) release.run(entity, mutationRecordId(m))
+      queued += mutations.length
+    }
+    return queued
+  })
+}
+
+/** Mutations that recreate these rows of one entity's table as they are now. */
+function recordMutations(entity: DeletableSyncEntity, rows: Record<string, unknown>[]): SyncMutation[] {
+  return rows.map((row): SyncMutation => {
+    const { id, updatedAt, deletedAt } = row as { id: string; updatedAt: string; deletedAt: string | null }
+    if (deletedAt) return deleteRecord(entity, id, updatedAt)
+    switch (entity) {
+      case 'task':
+        return upsertTask(rowToTask(row as unknown as TaskRow))
+      case 'project': {
+        const { name, color, createdAt } = row as unknown as Project
+        return { mutationId: randomUUID(), op: 'upsert', entity, data: { id, name, color, createdAt, updatedAt } }
+      }
+      case 'focusSession': {
+        const { taskId, startedAt, durationSeconds } = row as unknown as FocusSession
+        return {
+          mutationId: randomUUID(),
+          op: 'upsert',
+          entity,
+          data: { id, taskId, startedAt, durationSeconds, updatedAt }
+        }
+      }
+      case 'savedFilter': {
+        const f = row as { name: string; tags: string }
+        return {
+          mutationId: randomUUID(),
+          op: 'upsert',
+          entity,
+          data: { id, name: f.name, tags: JSON.parse(f.tags), updatedAt }
+        }
+      }
+    }
   })
 }
 
 /** A mutation for every record, live or deleted, as of now. */
 function everyRecord(): SyncMutation[] {
   const mutations: SyncMutation[] = []
-  for (const row of db.prepare('SELECT * FROM tasks').all() as unknown as TaskRow[]) {
-    mutations.push(row.deletedAt ? deleteRecord('task', row.id, row.updatedAt) : upsertTask(rowToTask(row)))
-  }
-  const projects = db.prepare('SELECT * FROM projects').all() as unknown as (Project & { deletedAt: string | null })[]
-  for (const { deletedAt, ...p } of projects) {
-    mutations.push(
-      deletedAt
-        ? deleteRecord('project', p.id, p.updatedAt)
-        : { mutationId: randomUUID(), op: 'upsert', entity: 'project', data: p }
-    )
-  }
-  const sessions = db.prepare('SELECT * FROM sessions').all() as unknown as (FocusSession & {
-    deletedAt: string | null
-  })[]
-  for (const { deletedAt, ...s } of sessions) {
-    mutations.push(
-      deletedAt
-        ? deleteRecord('focusSession', s.id, s.updatedAt)
-        : { mutationId: randomUUID(), op: 'upsert', entity: 'focusSession', data: s }
-    )
-  }
-  const filters = db.prepare('SELECT id, name, tags, updatedAt, deletedAt FROM saved_filters').all() as {
-    id: string
-    name: string
-    tags: string
-    updatedAt: string
-    deletedAt: string | null
-  }[]
-  for (const f of filters) {
-    mutations.push(
-      f.deletedAt
-        ? deleteRecord('savedFilter', f.id, f.updatedAt)
-        : {
-            mutationId: randomUUID(),
-            op: 'upsert',
-            entity: 'savedFilter',
-            data: { id: f.id, name: f.name, tags: JSON.parse(f.tags), updatedAt: f.updatedAt }
-          }
-    )
+  for (const [entity, table] of Object.entries(RECORD_TABLES) as [DeletableSyncEntity, string][]) {
+    mutations.push(...recordMutations(entity, db.prepare(`SELECT * FROM ${table}`).all() as Record<string, unknown>[]))
   }
   const known = new Set<string>(SETTING_KEYS)
   for (const r of db.prepare('SELECT key, value, updatedAt FROM settings').all() as {
@@ -444,7 +444,12 @@ let queuedThisWrite = false
 function queue(...mutations: SyncMutation[]): void {
   if (mutations.length === 0 || !syncEnabled) return
   const insert = db.prepare('INSERT INTO outbox (mutationId, entity, recordId, mutation) VALUES (?, ?, ?, ?)')
-  for (const m of mutations) insert.run(m.mutationId, m.entity, mutationRecordId(m), JSON.stringify(m))
+  // A held record deleted here needs no room any more.
+  const release = db.prepare('DELETE FROM sync_held WHERE entity = ? AND recordId = ?')
+  for (const m of mutations) {
+    insert.run(m.mutationId, m.entity, mutationRecordId(m), JSON.stringify(m))
+    if (m.op === 'delete') release.run(m.entity, m.id)
+  }
   queuedThisWrite = true
 }
 

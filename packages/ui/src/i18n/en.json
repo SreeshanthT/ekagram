@@ -314,6 +314,7 @@
       "waiting": "Finish signing in with Google in your browser. This window updates when you're done."
     },
     "plan": {
+      "title": "Plan",
       "name": {
         "free": "Free plan",
         "pro": "Pro"

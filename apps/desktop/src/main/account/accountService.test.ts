@@ -80,16 +80,19 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
       }
       return counts
     },
-    requeueHeld: vi.fn((entities: DeletableSyncEntity[]) => {
+    requeueHeld: vi.fn((room: Partial<Record<DeletableSyncEntity, number | null>>) => {
       let queued = 0
+      const taken: Partial<Record<DeletableSyncEntity, number>> = {}
       for (const key of [...held]) {
-        const [entity, id] = key.split(':') as [DeletableSyncEntity, string]
-        if (!entities.includes(entity)) continue
+        const entity = key.split(':')[0] as DeletableSyncEntity
+        const max = room[entity]
+        if (max === undefined || (max !== null && (taken[entity] ?? 0) >= max)) continue
         held.delete(key)
         const record = storage.records.get(key)
         if (!record || record.deleted) continue
+        taken[entity] = (taken[entity] ?? 0) + 1
         storage.outbox.push({
-          mutationId: `requeue-${id}-${queued}`,
+          mutationId: `requeue-${key}-${queued}`,
           op: 'upsert',
           entity,
           data: record.data
@@ -722,16 +725,42 @@ describe('plan limits', () => {
     expect([...t.storage.live('project').keys()].sort()).toEqual(['p1', 'p2'])
     expect(t.db.holdRecord).toHaveBeenCalledWith('project', 'p2')
     await vi.waitFor(() => expect(t.statuses.at(-1)?.plan).toMatchObject({ held: 1, entitlements: { plan: 'free' } }))
-    expect(t.db.requeueHeld).toHaveBeenLastCalledWith([])
+    // Settings opening asks again; still no room, so nothing goes back.
+    await t.service.refresh()
+    expect(t.db.requeueHeld).toHaveBeenLastCalledWith({ project: 0 })
+    expect(t.storage.outbox).toEqual([])
 
     // The limit is raised: the next look at the plan uploads it.
     t.server.limits = {}
     t.setEntitlements({ limits: { 'projects.active': 10 } as Entitlements['limits'] })
     await t.service.refresh()
-    expect(t.db.requeueHeld).toHaveBeenLastCalledWith(['project'])
+    expect(t.db.requeueHeld).toHaveBeenLastCalledWith({ project: 9 })
     await t.service.syncNow()
     expect([...t.server.live('project').keys()].sort()).toEqual(['p1', 'p2'])
     expect(t.statuses.at(-1)?.plan?.held).toBe(0)
+    t.service.shutdown()
+  })
+
+  it('announces each record held back once, and a refused batch in one status', async () => {
+    const t = setup()
+    t.service.init()
+    await t.service.signIn({ email: alice.email, password: 'pw' })
+    await t.service.syncNow()
+    t.server.limits.project = 0
+    t.setEntitlements({ limits: { 'projects.active': 0 } as Entitlements['limits'], usage: { 'projects.active': 0 } })
+    for (const id of ['a', 'b', 'c']) t.storage.write(project(id))
+    const before = t.statuses.length
+    await t.service.syncNow()
+    await vi.waitFor(() => expect(t.statuses.at(-1)?.plan?.newlyHeld).toBe(3))
+    // The three refusals arrive as one jump, not one status each (one toast, not three).
+    const seen = new Set(t.statuses.slice(before).map((s) => s.plan?.newlyHeld))
+    expect(seen.has(1) || seen.has(2)).toBe(false)
+
+    // Queued again and refused again: already announced.
+    t.db.requeueHeld({ project: null })
+    await t.service.syncNow()
+    await vi.waitFor(() => expect(t.statuses.at(-1)?.plan?.held).toBe(3))
+    expect(t.statuses.at(-1)?.plan?.newlyHeld).toBe(3)
     t.service.shutdown()
   })
 

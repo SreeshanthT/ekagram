@@ -1,7 +1,7 @@
 import type { SyncChange, SyncEntity, SyncMutation } from '@ekagram/contract'
 import { recordKey, type SyncStorage } from '@ekagram/sync-client'
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
-import { SYNC_CURSOR_KEY, getDatabase, isSyncEnabled, runInTransaction } from '../db'
+import { RECORD_TABLES, SYNC_CURSOR_KEY, getDatabase, isSyncEnabled, runInTransaction } from '../db'
 
 // The desktop's SyncStorage (ADR 0004, packages/sync-client): the outbox table that db.ts fills on
 // every local write, the cursor in kv, and pulled changes written straight into the record tables,
@@ -10,12 +10,7 @@ import { SYNC_CURSOR_KEY, getDatabase, isSyncEnabled, runInTransaction } from '.
 // ignored, so they can't write a cursor or records back.
 
 /** Record tables by entity; settings are handled separately (one row per key). */
-const TABLES = {
-  task: 'tasks',
-  project: 'projects',
-  focusSession: 'sessions',
-  savedFilter: 'saved_filters'
-} as const satisfies Record<Exclude<SyncEntity, 'setting'>, string>
+const TABLES = RECORD_TABLES
 
 const newer = (a: string, b: string) => Date.parse(a) > Date.parse(b)
 

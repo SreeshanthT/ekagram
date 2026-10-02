@@ -1,10 +1,4 @@
-import {
-  LIMIT_CATALOG,
-  LIMIT_KEYS,
-  type DeletableSyncEntity,
-  type Entitlements,
-  type LimitKey
-} from '@ekagram/contract'
+import { ENTITY_LIMITS, type DeletableSyncEntity, type Entitlements } from '@ekagram/contract'
 import type {
   AccountExport,
   AccountResult,
@@ -81,8 +75,8 @@ export interface AccountDeps {
     /** Keeps a record the server refused for a plan limit on this device, out of sync for now. */
     holdRecord(entity: DeletableSyncEntity, id: string): void
     heldCounts(): Partial<Record<DeletableSyncEntity, number>>
-    /** Queues held records of these entities for upload again. */
-    requeueHeld(entities: DeletableSyncEntity[]): number
+    /** Queues held records for upload again, up to the room per entity (null: all). */
+    requeueHeld(room: Partial<Record<DeletableSyncEntity, number | null>>): number
   }
   /** Saves a copy of this device's data and returns where. */
   backup(): string
@@ -104,16 +98,8 @@ export interface AccountDeps {
 /** How long sign-out waits for a last push before giving up on it. */
 const SIGN_OUT_PUSH_TIMEOUT_MS = 5000
 
-/** While records are held back, how often a finished sync may ask the server for room again. */
+/** While records are held back, how often the server may be asked whether there's room yet. */
 const HELD_RECHECK_MS = 60_000
-
-/** The plan limit on creating each entity, from the catalog. */
-const LIMIT_FOR_ENTITY = new Map<string, LimitKey>(
-  LIMIT_KEYS.flatMap((key) => {
-    const entity = (LIMIT_CATALOG[key] as { entity?: string }).entity
-    return entity ? [[entity, key] as const] : []
-  })
-)
 
 /** A SyncStorage that does nothing once its engine has been replaced or stopped. An engine stopped
  *  mid-attempt finishes that attempt; this keeps it from writing records, cursors or acknowledgements
@@ -151,9 +137,14 @@ export class AccountService {
   private googleAttempt: AbortController | null = null
   /** The account's plan, limits and use, as last fetched. */
   private entitlements: Entitlements | null = null
-  /** A fetch of the entitlements in flight, and when the last one started. */
-  private entitlementsFetch: Promise<void> | null = null
+  /** A fetch of the entitlements in flight (for the session it started with), and when one last started. */
+  private entitlementsFetch: { session: StoredSession; done: Promise<void> } | null = null
   private entitlementsFetchedAt = 0
+  /** Records held back this session, and how many of those were held for the first time (the UI
+   *  announces increases; one requeued and refused again isn't news). */
+  private everHeld = new Set<string>()
+  private newlyHeld = 0
+  private emitQueued = false
 
   constructor(private readonly deps: AccountDeps) {}
 
@@ -191,7 +182,8 @@ export class AccountService {
       choice,
       plan: {
         entitlements: this.entitlements,
-        held: Object.values(this.deps.db.heldCounts()).reduce((sum, n) => sum + n, 0)
+        held: Object.values(this.deps.db.heldCounts()).reduce((sum, n) => sum + n, 0),
+        newlyHeld: this.newlyHeld
       }
     }
   }
@@ -318,7 +310,7 @@ export class AccountService {
       this.deps.session.clear()
       this.session = null
       this.deletionScheduledFor = null
-      this.entitlements = null
+      this.forgetPlan()
       this.emit()
     }
   }
@@ -388,40 +380,50 @@ export class AccountService {
     const session = this.session
     if (!session) return
     const version = this.deletionVersion
-    const [me] = await Promise.all([this.deps.accountApi(session.token).getMe(), this.refreshEntitlements()])
+    const [me] = await Promise.all([this.deps.accountApi(session.token).getMe(), this.refreshEntitlements(true)])
     if (me.ok && this.session === session && version === this.deletionVersion) {
       this.deletionScheduledFor = me.value.deletionScheduledFor
       this.emit()
     }
   }
 
-  /** Fetches the plan's limits and use (one fetch at a time), then uploads held records with room. */
-  private refreshEntitlements(): Promise<void> {
-    if (this.entitlementsFetch) return this.entitlementsFetch
+  /**
+   * Fetches the plan's limits and use (one fetch at a time per session), then uploads held records
+   * there's room for. Unless forced (sign-in, Settings opening, coming back online), at most once per
+   * HELD_RECHECK_MS: a refusal or a finished sync asking again can't turn into a loop.
+   */
+  private refreshEntitlements(force = false): Promise<void> {
     const session = this.session
     if (!session) return Promise.resolve()
+    if (this.entitlementsFetch?.session === session) return this.entitlementsFetch.done
+    if (!force && Date.now() - this.entitlementsFetchedAt < HELD_RECHECK_MS) return Promise.resolve()
     this.entitlementsFetchedAt = Date.now()
-    this.entitlementsFetch = (async () => {
-      const result = await this.deps.accountApi(session.token).getEntitlements()
-      if (!result.ok || this.session !== session) return
-      this.entitlements = result.value
-      this.requeueWithRoom(result.value)
-      this.emit()
-    })().finally(() => {
-      this.entitlementsFetch = null
-    })
-    return this.entitlementsFetch
+    const fetch = {
+      session,
+      done: (async () => {
+        const result = await this.deps.accountApi(session.token).getEntitlements()
+        if (!result.ok || this.session !== session) return
+        this.entitlements = result.value
+        this.requeueWithRoom(result.value)
+        this.emit()
+      })().finally(() => {
+        if (this.entitlementsFetch === fetch) this.entitlementsFetch = null
+      })
+    }
+    this.entitlementsFetch = fetch
+    return fetch.done
   }
 
-  /** Held records of each kind the plan has room for go back in the outbox (the write tells the
-   *  engine). All of a kind go, even if there's room for only some: the rest are held again. */
+  /** Held records go back in the outbox (the write tells the engine), as many of each kind as the
+   *  plan has room for, oldest first. */
   private requeueWithRoom(entitlements: Entitlements) {
-    const entities = (Object.keys(this.deps.db.heldCounts()) as DeletableSyncEntity[]).filter((entity) => {
-      const key = LIMIT_FOR_ENTITY.get(entity)
+    const room: Partial<Record<DeletableSyncEntity, number | null>> = {}
+    for (const entity of Object.keys(this.deps.db.heldCounts()) as DeletableSyncEntity[]) {
+      const key = ENTITY_LIMITS[entity]
       const limit = key ? entitlements.limits[key] : null
-      return typeof limit !== 'number' || (entitlements.usage[key!] ?? 0) < limit
-    })
-    this.deps.db.requeueHeld(entities)
+      room[entity] = typeof limit === 'number' ? Math.max(0, limit - (entitlements.usage[key!] ?? 0)) : null
+    }
+    this.deps.db.requeueHeld(room)
   }
 
   /** The server refused a change: keep a refused new record here, and find out what the plan allows. */
@@ -429,10 +431,25 @@ export class AccountService {
     const { mutation, reason } = dropped
     if (reason === 'limit_reached' && mutation.op === 'upsert' && mutation.entity !== 'setting') {
       this.deps.db.holdRecord(mutation.entity, mutation.data.id)
+      const key = `${mutation.entity}:${mutation.data.id}`
+      if (!this.everHeld.has(key)) {
+        this.everHeld.add(key)
+        this.newlyHeld++
+      }
       void this.refreshEntitlements()
-      this.emit()
+      // A push refused in bulk (a first upload past a limit) reports once, not once per record.
+      this.emitSoon()
     }
     this.deps.onDropped?.(dropped)
+  }
+
+  private emitSoon() {
+    if (this.emitQueued) return
+    this.emitQueued = true
+    queueMicrotask(() => {
+      this.emitQueued = false
+      this.emit()
+    })
   }
 
   /** The session stopped working after the account's deletion date: the account is gone. Return this
@@ -443,8 +460,16 @@ export class AccountService {
     this.deps.session.clear()
     this.session = null
     this.deletionScheduledFor = null
-    this.entitlements = null
+    this.forgetPlan()
     this.emit()
+  }
+
+  private forgetPlan() {
+    this.entitlements = null
+    this.entitlementsFetch = null
+    this.entitlementsFetchedAt = 0
+    this.everHeld.clear()
+    this.newlyHeld = 0
   }
 
   /** Stops syncing (app quitting); the session and sync mode stay for the next launch. A sign-in still
@@ -478,7 +503,7 @@ export class AccountService {
     const total = await this.deps.storage.outboxSize()
     this.deps.db.setUploadTotal(total > 0 ? total : null)
     this.deletionScheduledFor = null
-    this.entitlements = null
+    this.forgetPlan()
     this.startEngine()
     this.emit()
     void this.refreshAccount()
@@ -514,12 +539,8 @@ export class AccountService {
       if (status.state === 'idle' && status.pending === 0) this.deps.db.setUploadTotal(null)
       this.syncStatus = status
       if (recovered) void this.refreshAccount()
-      // Records held back for a limit: now and then, ask whether there's room for them yet.
-      else if (
-        status.state === 'idle' &&
-        Date.now() - this.entitlementsFetchedAt >= HELD_RECHECK_MS &&
-        Object.keys(this.deps.db.heldCounts()).length > 0
-      ) {
+      // Records held back for a limit: now and then (refreshEntitlements limits it), ask for room.
+      else if (status.state === 'idle' && Object.keys(this.deps.db.heldCounts()).length > 0) {
         void this.refreshEntitlements()
       }
       this.emit()

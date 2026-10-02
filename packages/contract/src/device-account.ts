@@ -43,6 +43,9 @@ export interface DevicePlanStatus {
   /** Records on this device the server refused for a plan limit: kept here, and uploaded once there's
    *  room (a limit raised, an upgrade, or something deleted). */
   held: number
+  /** Records held back for the first time since signing in; only grows, so the UI can announce each
+   *  increase once (a record queued again and refused again isn't counted twice). */
+  newlyHeld: number
 }
 
 /** Why signing in or up failed, for the UI to explain. */
