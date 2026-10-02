@@ -11,11 +11,12 @@ import {
   pgSequence,
   pgTable,
   primaryKey,
+  serial,
   text,
   timestamp,
   type AnyPgColumn
 } from 'drizzle-orm/pg-core'
-import { users } from './auth-schema'
+import { sessions, users } from './auth-schema'
 
 export * from './auth-schema'
 
@@ -184,6 +185,79 @@ export const syncWatermarks = pgTable('sync_watermarks', {
   userId: userIdColumn().primaryKey(),
   purgedVersion: bigint('purged_version', { mode: 'bigint' }).notNull()
 })
+
+// Plans and limits (#119, ADR 0007). None of these sync.
+
+/** A plan's value for a limit, as an admin set it. A key without a row has the catalog default
+ *  (LIMIT_CATALOG in the contract), so a new limit works before anyone edits it. */
+export const planLimits = pgTable(
+  'plan_limits',
+  {
+    plan: text('plan').notNull(),
+    key: text('key').notNull(),
+    value: jsonb('value').$type<number | boolean | null>(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+    updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' })
+  },
+  (t) => [primaryKey({ columns: [t.plan, t.key] })]
+)
+
+/** What an account has beyond free: written by payments (Razorpay, Play) or by an admin (comp).
+ *  No row means free. */
+export const entitlements = pgTable('entitlements', {
+  userId: userIdColumn().primaryKey(),
+  plan: text('plan').notNull(),
+  source: text('source').notNull(),
+  status: text('status').notNull(),
+  /** When the paid (or granted) period ends; null for no end. */
+  periodEnd: timestamptz('period_end'),
+  createdAt: timestamptz('created_at').notNull().defaultNow(),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow()
+})
+
+/** A limit set for one account instead of its plan's (support exceptions). */
+export const limitOverrides = pgTable(
+  'limit_overrides',
+  {
+    userId: userIdColumn(),
+    key: text('key').notNull(),
+    value: jsonb('value').$type<number | boolean | null>(),
+    reason: text('reason').notNull(),
+    expiresAt: timestamptz('expires_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' })
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })]
+)
+
+/** Sessions that have synced, in the order they first did: the oldest ones hold the account's device
+ *  slots. Signing a device out (deleting its session) frees its slot. */
+export const syncDevices = pgTable(
+  'sync_devices',
+  {
+    sessionId: text('session_id')
+      .primaryKey()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    userId: userIdColumn(),
+    firstSyncedAt: timestamptz('first_synced_at').notNull().defaultNow()
+  },
+  (t) => [index('sync_devices_user_idx').on(t.userId, t.firstSyncedAt)]
+)
+
+/** What admins changed, and what it was before. Kept when the admin's account is deleted. */
+export const adminAuditLog = pgTable(
+  'admin_audit_log',
+  {
+    id: serial('id').primaryKey(),
+    actorId: text('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    action: text('action').notNull(),
+    target: text('target').notNull(),
+    before: jsonb('before'),
+    after: jsonb('after'),
+    createdAt: timestamptz('created_at').notNull().defaultNow()
+  },
+  (t) => [index('admin_audit_log_created_idx').on(t.createdAt)]
+)
 
 /** Tables that take part in sync, i.e. carry server_version and get the bump trigger. */
 export const SYNCED_TABLES = ['tasks', 'projects', 'focus_sessions', 'saved_filters', 'user_settings'] as const

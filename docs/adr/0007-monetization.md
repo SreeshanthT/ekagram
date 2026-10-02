@@ -26,3 +26,22 @@ The product has a free tier (local mode, and a limited remote mode) and a Pro su
 - Two payment providers are reconciled into one entitlement model, and admin shows both.
 - Razorpay requires business KYC and activation before going live.
 - Free-tier limits are enforced by the server, and remote config can change them without a release.
+
+## Addendum: plans and limits (#119, 2026-10-02)
+
+- **What can be limited:** one catalog in the contract (`LIMIT_CATALOG`):
+  - synced devices
+  - projects, tasks and saved filters
+  - focus history range
+  - notes and calendar events
+  - AI requests per month
+  - ads
+  - Pro catalog items
+  - extra export formats
+
+  Each limit is a count (null means unlimited) or a flag, with free and Pro defaults.
+
+- **Admins edit limits** (stored in `plan_limits`, audited). A key without a stored value uses its default, so adding a limit needs no data migration. One account can get its own value (`limit_overrides`) or Pro without payment (an `entitlements` row with source `comp`).
+- **Limits apply to an account's synced data only.** The desktop app without an account is never limited.
+- **Over a limit, nothing is taken away:** existing records stay and remain editable; only adding more is refused.
+- **Devices:** the devices that synced first keep syncing. A device over the limit stays signed in but doesn't sync until another signs out.

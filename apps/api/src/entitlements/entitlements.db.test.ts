@@ -1,0 +1,258 @@
+import { randomUUID } from 'node:crypto'
+import type { Entitlements, Project, SyncMutation, SyncMutationResult } from '@ekagram/contract'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { App } from '../app'
+import { adminAuditLog, entitlements, sessions } from '../db/schema'
+import { createTestApp } from '../test/app'
+import { createTestDatabase, type TestDatabase } from '../test/db'
+import { createProject, createSession, createSignedInUser, type TestSession } from '../test/factories'
+
+let t: TestDatabase
+let app: App
+let admin: TestSession & { id: string }
+
+beforeAll(async () => {
+  t = await createTestDatabase()
+  ;({ app } = await createTestApp(t))
+  admin = await createSignedInUser(t.db, { admin: true })
+})
+
+afterAll(async () => {
+  await app?.close()
+  await t?.destroy()
+})
+
+type Headers = Record<string, string>
+
+const now = () => new Date(Date.now() - 1000).toISOString()
+
+const newProject = (): Project => {
+  const at = now()
+  return { id: randomUUID(), name: 'P', color: '#4f46e5', createdAt: at, updatedAt: at }
+}
+const upsert = (data: Project): SyncMutation => ({ mutationId: randomUUID(), op: 'upsert', entity: 'project', data })
+const remove = (id: string): SyncMutation => ({
+  mutationId: randomUUID(),
+  op: 'delete',
+  entity: 'project',
+  id,
+  updatedAt: new Date().toISOString()
+})
+
+async function push(who: Headers, mutations: SyncMutation[]): Promise<SyncMutationResult[]> {
+  const res = await app.inject({ method: 'POST', url: '/sync/push', headers: who, payload: { mutations } })
+  expect(res.statusCode, res.body).toBe(200)
+  return res.json().results
+}
+
+const pull = (who: Headers) => app.inject({ method: 'GET', url: '/sync/pull?since=0', headers: who })
+
+async function entitlementsOf(who: Headers): Promise<Entitlements> {
+  const res = await app.inject({ method: 'GET', url: '/me/entitlements', headers: who })
+  expect(res.statusCode, res.body).toBe(200)
+  return res.json()
+}
+
+const asAdmin = (method: 'GET' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: object) =>
+  app.inject({ method, url, headers: admin.headers, ...(payload ? { payload } : {}) })
+
+async function setPlanLimits(plan: 'free' | 'pro', limits: Record<string, unknown>) {
+  const res = await asAdmin('PATCH', `/admin/plans/${plan}/limits`, limits)
+  expect(res.statusCode, res.body).toBe(200)
+}
+
+describe('GET /me/entitlements', () => {
+  it('starts on free with the default limits and counts what the account has', async () => {
+    const user = await createSignedInUser(t.db)
+    await createProject(t.db, user.id)
+    const e = await entitlementsOf(user.headers)
+    expect(e).toMatchObject({ plan: 'free', source: null, periodEnd: null, overLimit: [] })
+    expect(e.limits['projects.active']).toBe(5)
+    expect(e.limits['ads.shown']).toBe(true)
+    expect(e.usage).toMatchObject({ 'projects.active': 1, 'tasks.active': 0, 'devices.synced': 0 })
+  })
+
+  it('needs a signed-in user', async () => {
+    expect((await app.inject({ method: 'GET', url: '/me/entitlements' })).statusCode).toBe(401)
+  })
+})
+
+describe('limits on sync', () => {
+  it('rejects a new record past the limit but still allows edits and deletes', async () => {
+    const user = await createSignedInUser(t.db)
+    await asAdmin('PUT', `/admin/users/${user.id}/limits/projects.active`, { value: 2, reason: 'test' })
+    const [a, b, c] = [newProject(), newProject(), newProject()]
+    const results = await push(user.headers, [upsert(a), upsert(b), upsert(c)])
+    expect(results.map((r) => [r.status, r.reason])).toEqual([
+      ['applied', undefined],
+      ['applied', undefined],
+      ['rejected', 'limit_reached']
+    ])
+    // Editing a live project is never limited.
+    const [edit] = await push(user.headers, [upsert({ ...a, name: 'Renamed', updatedAt: new Date().toISOString() })])
+    expect(edit.status).toBe('applied')
+    // Deleting one makes room.
+    expect((await push(user.headers, [remove(b.id)]))[0].status).toBe('applied')
+    expect((await push(user.headers, [upsert({ ...c, updatedAt: new Date().toISOString() })]))[0].status).toBe(
+      'applied'
+    )
+  })
+
+  it('keeps everything when a limit is lowered below what an account has, and stops new ones', async () => {
+    const user = await createSignedInUser(t.db)
+    for (let i = 0; i < 3; i++) await createProject(t.db, user.id)
+    await asAdmin('PUT', `/admin/users/${user.id}/limits/projects.active`, { value: 1, reason: 'test' })
+
+    const e = await entitlementsOf(user.headers)
+    expect(e.usage['projects.active']).toBe(3)
+    expect(e.overLimit).toEqual(['projects.active'])
+    expect((await push(user.headers, [upsert(newProject())]))[0].reason).toBe('limit_reached')
+    const listed = await app.inject({ method: 'GET', url: '/projects', headers: user.headers })
+    expect(listed.json().items).toHaveLength(3)
+
+    // Lifting it applies at once.
+    const lifted = await asAdmin('DELETE', `/admin/users/${user.id}/limits/projects.active`)
+    expect(lifted.statusCode).toBe(204)
+    expect((await push(user.headers, [upsert(newProject())]))[0].status).toBe('applied')
+  })
+
+  it("applies an admin's change to a plan without waiting for the cache", async () => {
+    const user = await createSignedInUser(t.db)
+    await setPlanLimits('free', { 'savedFilters.active': 0 })
+    try {
+      const filter = { id: randomUUID(), name: 'F', tags: ['x'], updatedAt: now() }
+      const results = await push(user.headers, [
+        { mutationId: randomUUID(), op: 'upsert', entity: 'savedFilter', data: filter }
+      ])
+      expect(results[0].reason).toBe('limit_reached')
+    } finally {
+      await setPlanLimits('free', { 'savedFilters.active': 3 })
+    }
+  })
+
+  it('lifts the limits for Pro, and drops back to free when Pro ends', async () => {
+    const user = await createSignedInUser(t.db)
+    await asAdmin('PUT', `/admin/users/${user.id}/limits/projects.active`, { value: 7, reason: 'test' })
+    const granted = await asAdmin('PUT', `/admin/users/${user.id}/entitlement`, { plan: 'pro', periodEnd: null })
+    expect(granted.statusCode, granted.body).toBe(200)
+    expect(granted.json()).toMatchObject({ plan: 'pro', source: 'comp' })
+    // An override still beats the plan.
+    expect(granted.json().limits['projects.active']).toBe(7)
+    expect(granted.json().limits['tasks.active']).toBeNull()
+    expect(granted.json().limits['ads.shown']).toBe(false)
+
+    await t.db
+      .update(entitlements)
+      .set({ periodEnd: new Date(Date.now() - 1000) })
+      .where(eq(entitlements.userId, user.id))
+    expect((await entitlementsOf(user.headers)).plan).toBe('free')
+  })
+})
+
+describe('synced devices', () => {
+  it('lets the first devices sync and turns later ones away until one signs out', async () => {
+    const user = await createSignedInUser(t.db)
+    const second = await createSession(t.db, user.id)
+    const third = await createSession(t.db, user.id)
+    expect((await pull(user.headers)).statusCode).toBe(200)
+    expect((await pull(second.headers)).statusCode).toBe(200)
+
+    const refused = await pull(third.headers)
+    expect(refused.statusCode).toBe(403)
+    expect(refused.json().error).toMatchObject({ code: 'device_limit', details: { limit: 2 } })
+    const pushed = await app.inject({
+      method: 'POST',
+      url: '/sync/push',
+      headers: third.headers,
+      payload: { mutations: [upsert(newProject())] }
+    })
+    expect(pushed.statusCode).toBe(403)
+    // The first two keep their slots whatever the third does.
+    expect((await pull(user.headers)).statusCode).toBe(200)
+    // Use counts every device trying to sync, so the app can say one of them isn't.
+    const e = await entitlementsOf(user.headers)
+    expect(e.usage['devices.synced']).toBe(3)
+    expect(e.overLimit).toContain('devices.synced')
+
+    // Signing the second device out frees its slot.
+    await t.db.delete(sessions).where(eq(sessions.token, second.token))
+    expect((await pull(third.headers)).statusCode).toBe(200)
+  })
+
+  it('does not count a signed-out or expired session', async () => {
+    const user = await createSignedInUser(t.db)
+    const old = await createSession(t.db, user.id)
+    expect((await pull(old.headers)).statusCode).toBe(200)
+    await t.db
+      .update(sessions)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(sessions.token, old.token))
+    const other = await createSession(t.db, user.id)
+    expect((await pull(user.headers)).statusCode).toBe(200)
+    expect((await pull(other.headers)).statusCode).toBe(200)
+  })
+})
+
+describe('admin', () => {
+  it('lists every limit with its plan values and defaults', async () => {
+    const res = await asAdmin('GET', '/admin/plans')
+    expect(res.statusCode).toBe(200)
+    const projects = res.json().limits.find((l: { key: string }) => l.key === 'projects.active')
+    expect(projects).toMatchObject({ kind: 'count', enforced: true, defaults: { free: 5, pro: null } })
+  })
+
+  it('changes a plan and records who changed what', async () => {
+    const res = await asAdmin('PATCH', '/admin/plans/pro/limits', { 'ai.requestsPerMonth': 1000 })
+    expect(res.statusCode, res.body).toBe(200)
+    const ai = res.json().limits.find((l: { key: string }) => l.key === 'ai.requestsPerMonth')
+    expect(ai.values.pro).toBe(1000)
+    const [entry] = await t.db.select().from(adminAuditLog).where(eq(adminAuditLog.target, 'plan:pro'))
+    expect(entry).toMatchObject({
+      actorId: admin.id,
+      action: 'plan.limits.update',
+      before: { 'ai.requestsPerMonth': 500 },
+      after: { 'ai.requestsPerMonth': 1000 }
+    })
+  })
+
+  it('refuses values that do not fit the limit, and unknown limits or plans', async () => {
+    for (const [url, body] of [
+      ['/admin/plans/free/limits', { 'projects.active': true }],
+      ['/admin/plans/free/limits', { 'ads.shown': 3 }],
+      ['/admin/plans/free/limits', { 'projects.active': -1 }],
+      ['/admin/plans/free/limits', { 'no.such.limit': 1 }],
+      ['/admin/plans/gold/limits', { 'projects.active': 1 }]
+    ] as const) {
+      const res = await asAdmin('PATCH', url, body)
+      expect(res.statusCode, `${url} ${JSON.stringify(body)}`).toBe(400)
+    }
+    const user = await createSignedInUser(t.db)
+    const flag = await asAdmin('PUT', `/admin/users/${user.id}/limits/ads.shown`, { value: 5, reason: 'x' })
+    expect(flag.statusCode).toBe(400)
+    const missing = await asAdmin('PUT', `/admin/users/nobody/limits/ads.shown`, { value: false, reason: 'x' })
+    expect(missing.statusCode).toBe(404)
+  })
+
+  it("won't replace or remove a paid subscription", async () => {
+    const user = await createSignedInUser(t.db)
+    await t.db.insert(entitlements).values({ userId: user.id, plan: 'pro', source: 'razorpay', status: 'active' })
+    expect(
+      (await asAdmin('PUT', `/admin/users/${user.id}/entitlement`, { plan: 'pro', periodEnd: null })).statusCode
+    ).toBe(409)
+    expect((await asAdmin('DELETE', `/admin/users/${user.id}/entitlement`)).statusCode).toBe(409)
+  })
+
+  it('is for admins only', async () => {
+    const user = await createSignedInUser(t.db)
+    for (const [method, url] of [
+      ['GET', '/admin/plans'],
+      ['PATCH', '/admin/plans/free/limits'],
+      ['PUT', `/admin/users/${user.id}/entitlement`],
+      ['GET', `/admin/users/${user.id}/entitlements`]
+    ] as const) {
+      const res = await app.inject({ method, url, headers: user.headers, payload: method === 'GET' ? undefined : {} })
+      expect(res.statusCode, `${method} ${url}`).toBe(403)
+    }
+  })
+})

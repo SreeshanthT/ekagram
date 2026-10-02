@@ -9,17 +9,26 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { currentUser } from '../auth/plugin'
 import type { Db } from '../db/client'
 import { pullChanges } from './pull'
+import type { EntitlementService } from '../entitlements/service'
 import { pushMutations, type SyncEntitlements } from './push'
 
 export interface SyncRoutesOptions {
   db: Db
   entitlements?: SyncEntitlements
+  /** The synced-devices limit (#119): a session over it gets 403 device_limit. */
+  devices?: Pick<EntitlementService, 'checkDevice'>
 }
 
 /** The sync protocol (ADR 0004): POST /sync/push and GET /sync/pull. */
-export const syncRoutes: FastifyPluginAsyncZod<SyncRoutesOptions> = async (app, { db, entitlements }) => {
+export const syncRoutes: FastifyPluginAsyncZod<SyncRoutesOptions> = async (app, { db, entitlements, devices }) => {
   // onRequest, not preHandler: reject anonymous requests before their body is parsed or validated.
   app.addHook('onRequest', app.requireUser)
+  // Before the body is parsed too. An admin acting as the user (support) never takes a device slot.
+  if (devices) {
+    app.addHook('onRequest', async (request) => {
+      if (!request.impersonatedBy) await devices.checkDevice(db, currentUser(request).id, request.sessionId!)
+    })
+  }
 
   app.post(
     '/sync/push',

@@ -54,12 +54,17 @@ describe('migrations', () => {
     )
     expect(rows.map((r) => r.table_name)).toEqual([
       'accounts',
+      'admin_audit_log',
       'devices',
+      'entitlements',
       'focus_sessions',
+      'limit_overrides',
+      'plan_limits',
       'projects',
       'rate_limits',
       'saved_filters',
       'sessions',
+      'sync_devices',
       'sync_mutations',
       'sync_watermarks',
       'tasks',

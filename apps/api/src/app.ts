@@ -13,6 +13,8 @@ import { syncRoutes } from './sync/routes'
 import { accountRoutes } from './account/routes'
 import { desktopSignInRoutes } from './auth/desktopSignIn'
 import type { SyncEntitlements } from './sync/push'
+import { adminEntitlementRoutes, meEntitlementRoutes } from './entitlements/routes'
+import { createEntitlementService, type EntitlementService } from './entitlements/service'
 import { errorHandler, notFoundHandler } from './errors'
 import { healthRoutes, type ReadinessCheck } from './health'
 import { registerOpenApi } from './openapi-spec'
@@ -29,7 +31,9 @@ export interface AppOptions {
   db?: Db
   /** Replaces the rate-limit budgets (tests that make many requests from one address). */
   rateLimits?: RateLimits
-  /** Plan limits applied to sync pushes (#119); unlimited without. */
+  /** Plans and limits (#119); a fresh service over `db` by default. */
+  entitlements?: EntitlementService
+  /** Replaces the plan limits on sync pushes (tests of the push protocol itself). */
   syncEntitlements?: SyncEntitlements
   /** Called for every route as it's registered (tests use it to sweep all routes). */
   onRoute?: (route: RouteOptions) => void
@@ -55,6 +59,7 @@ export async function buildApp({
   db,
   rateLimits,
   onRoute,
+  entitlements,
   syncEntitlements
 }: AppOptions) {
   const app = Fastify({
@@ -97,7 +102,10 @@ export async function buildApp({
     ]) {
       await app.register(routes, { db })
     }
-    await app.register(syncRoutes, { db, entitlements: syncEntitlements })
+    const service = entitlements ?? createEntitlementService()
+    await app.register(meEntitlementRoutes, { db, entitlements: service })
+    await app.register(adminEntitlementRoutes, { db, entitlements: service })
+    await app.register(syncRoutes, { db, entitlements: syncEntitlements ?? service, devices: service })
     await app.register(desktopSignInRoutes, { auth, db, config })
   }
 

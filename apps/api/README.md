@@ -101,7 +101,7 @@ The offline-first protocol from [ADR 0004](../../docs/adr/0004-sync-protocol.md)
 - **Results:** each mutation gets one, and every status is final, so the client drops the mutation from its outbox.
   - `applied`: comes with the record's new `version`.
   - `stale`: a newer write already won. It comes with **`current`**, the server's record: the client's cursor may already be past that version, so a pull wouldn't bring it back.
-  - `rejected`: comes with a `reason`. Plan limits (#119) plug in through `SyncEntitlements.canCreate`, which is asked only before a push would add a live record (creating one, or reviving a deleted one).
+  - `rejected`: comes with a `reason`. `limit_reached` means the account's plan doesn't allow another record of that kind (see [Plans and limits](#plans-and-limits)). Limits are asked only before a push would add a live record (creating one, or reviving a deleted one).
 - **Idempotency:** results are stored by `mutationId` (`sync_mutations`), so a retried push returns the same results without applying anything again. Pushes for one user run one at a time (the same advisory lock the version trigger takes).
 - **`GET /sync/pull?since=<cursor>&limit=`** returns changes and tombstones in `version` order, with the next `cursor` and `hasMore`. All reads happen in one repeatable-read snapshot. The version trigger makes a user's versions visible in order, so a snapshot never has a gap that a cursor could skip.
 - **Retention:** every 6 hours (`src/server.ts`; one instance per round, through an advisory lock), tombstones and idempotency records older than 30 days are purged, and each affected user's **watermark** is raised to the highest purged version. Tombstones age from when the server received the delete, so a delete made offline long ago still gets the full window. A pull whose cursor is below the watermark would miss deletions, so it starts over from the beginning with `reset: true`. Its pages return `r…` cursors that continue the resync, the last page's cursor is past the watermark, and afterwards the client drops every synced record it didn't receive. Cursors are opaque to clients: store the one each pull returns and send it back.
@@ -124,6 +124,37 @@ The offline-first protocol from [ADR 0004](../../docs/adr/0004-sync-protocol.md)
 | 20 users × 2 devices | p50 1.3 s, p95 2.0 s   | p50 0.6 s, p95 1.0 s | ~990 mutations/s, 0 errors |
 
 Each mutation is currently its own statement. Under concurrency the 20-connection pool and each user's serialized pushes dominate, so set-based batching is the next step if this becomes a bottleneck.
+
+## Plans and limits
+
+Free and Pro (#119, [ADR 0007](../../docs/adr/0007-monetization.md)), in `src/entitlements/`. Everything a plan can limit is listed once, with its defaults, in `LIMIT_CATALOG` (`@ekagram/contract`, `entitlements.ts`). Admins change the values without a release.
+
+- **Resolving a limit:** an account's own override (unless expired), else its plan's value as an admin set it (`plan_limits`), else the catalog default. The plan is Pro while the account's `entitlements` row says so and its period hasn't ended; otherwise free.
+- **Enforced now:**
+  - `projects.active`, `tasks.active` and `savedFilters.active` on sync push (`limit_reached`)
+  - `devices.synced` on every sync request. The sessions that synced first hold the slots, and a later one gets `403 device_limit` until one of them signs out or expires.
+
+  The other limits (history range, notes, events, AI, ads, Pro catalog) are defined, editable and returned to clients, and get enforced when their features ship.
+
+- **Over a limit** (a downgrade, or a lowered limit): nothing is deleted or hidden. Existing records can still be edited and deleted, but no new ones are added until the account is under the limit.
+- **`GET /me/entitlements`:** the plan, every limit, current use and `overLimit`.
+- **Admin** (role `admin`; every change goes to `admin_audit_log` with what it replaced):
+
+  | Route                                         |                                                                                                           |
+  | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+  | `GET /admin/plans`                            | every limit: kind, whether enforced, defaults and each plan's value                                       |
+  | `PATCH /admin/plans/:plan/limits`             | change some of a plan's limits: `{ "projects.active": 10 }` (null = unlimited)                            |
+  | `GET /admin/users/:id/entitlements`           | an account's plan, limits and use                                                                         |
+  | `PUT` / `DELETE /admin/users/:id/entitlement` | give or end Pro without payment (`{ "plan": "pro", "periodEnd": null }`); refused for a paid subscription |
+  | `PUT` / `DELETE /admin/users/:id/limits/:key` | one account's own limit: `{ "value": 20, "reason": "…", "expiresAt": null }`                              |
+
+  The admin panel's screen comes with v0.16; until then use `/docs` or curl with an admin's bearer token:
+
+  ```sh
+  curl -X PATCH localhost:3000/admin/plans/free/limits -H "authorization: Bearer $TOKEN"     -H 'content-type: application/json' -d '{"projects.active": 10}'
+  ```
+
+- Plan values are cached for 30 seconds per instance, and an instance's own admin writes clear its cache at once.
 
 ## API reference (OpenAPI)
 
