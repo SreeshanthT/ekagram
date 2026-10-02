@@ -15,6 +15,7 @@ import { useProjectStore } from './state/projectStore'
 import { useSessionStore } from './state/sessionStore'
 import { useFilterStore } from './state/filterStore'
 import { useSettingsStore } from './state/settingsStore'
+import { useAccountStore } from './state/accountStore'
 import { platform } from './platform'
 
 type Screen = 'timer' | 'todo' | 'stats' | 'settings'
@@ -41,6 +42,10 @@ export function App() {
   useEffect(() => {
     if (!onboardingLoaded) loadOnboarding()
   }, [onboardingLoaded, loadOnboarding])
+
+  // Account and sync status, followed for the whole session: notices about it (e.g. a record kept on
+  // this computer by a plan limit) must reach the user on any screen, not only in Settings.
+  useEffect(() => (platform.capabilities.accounts ? useAccountStore.getState().connect() : undefined), [])
 
   // Records pulled from the server (or changed by another window): reload everything shown.
   useEffect(

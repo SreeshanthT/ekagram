@@ -19,7 +19,9 @@ import { useToastStore } from './toastStore'
 interface AccountStore {
   status: AccountStatus
   loaded: boolean
-  /** Loads the current status and follows changes; returns the unsubscribe function. */
+  /** Loads the current status and follows changes; returns the unsubscribe function. The app connects
+   *  once at startup (App.tsx), so status-driven notices reach the user on every screen; further
+   *  calls share that one subscription. */
   connect: () => () => void
   signIn: (input: SignInInput) => Promise<SignInResult>
   providers: () => Promise<SignInProviders>
@@ -40,13 +42,16 @@ interface AccountStore {
 
 const SIGNED_OUT: AccountStatus = { user: null, sync: null, choice: null, plan: null }
 
+/** The platform subscription, shared by every connect() caller until the last disconnects. */
+let subscription: { unsubscribe: () => void; users: number } | null = null
+
 /** The account and sync status, owned by the platform (the desktop main process). */
 export const useAccountStore = create<AccountStore>((set, get) => ({
   status: SIGNED_OUT,
   loaded: false,
 
   connect: () => {
-    const unsubscribe = platform.account.onStatus((status) => {
+    const follow = (status: AccountStatus) => {
       // A new record just stayed on this computer because of a plan limit: say so once, wherever the
       // user is (the details are in Settings → Account).
       const before = get().status.plan?.newlyHeld ?? 0
@@ -55,12 +60,25 @@ export const useAccountStore = create<AccountStore>((set, get) => ({
         useToastStore.getState().pushError(i18n.t('account.plan.heldToast', { count: now - before }))
       }
       set({ status, loaded: true })
-    })
-    platform.account
-      .getStatus()
-      .then((status) => set({ status, loaded: true }))
-      .catch((err) => console.error('Failed to load account status', err))
-    return unsubscribe
+    }
+    if (subscription) {
+      subscription.users++
+    } else {
+      subscription = { unsubscribe: platform.account.onStatus(follow), users: 1 }
+      platform.account
+        .getStatus()
+        .then((status) => set({ status, loaded: true }))
+        .catch((err) => console.error('Failed to load account status', err))
+    }
+    let connected = true
+    return () => {
+      if (!connected || !subscription) return
+      connected = false
+      if (--subscription.users === 0) {
+        subscription.unsubscribe()
+        subscription = null
+      }
+    }
   },
 
   signIn: (input) => platform.account.signIn(input),
