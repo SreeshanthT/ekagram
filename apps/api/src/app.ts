@@ -19,6 +19,7 @@ import { adminEntitlementRoutes, meEntitlementRoutes } from './entitlements/rout
 import { createEntitlementService, type EntitlementService } from './entitlements/service'
 import { errorHandler, notFoundHandler } from './errors'
 import { healthRoutes, type ReadinessCheck } from './health'
+import { calendarRoutes } from './calendar/routes'
 import { registerOpenApi } from './openapi-spec'
 import { BODY_LIMIT_BYTES, registerSecurity, type RateLimits } from './security'
 import { validatorCompiler } from './validation'
@@ -111,6 +112,7 @@ export async function buildApp({
     await app.register(adminEntitlementRoutes, { db, entitlements: service })
     await app.register(syncRoutes, { db, entitlements: syncEntitlements ?? service, devices: service })
     await app.register(desktopSignInRoutes, { auth, db, config })
+    await app.register(calendarRoutes, { db, config })
   }
 
   return app

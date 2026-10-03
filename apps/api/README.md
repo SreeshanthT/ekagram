@@ -48,7 +48,9 @@ Environment variables, validated at startup (`src/config.ts`). Invalid values st
 | `TRUSTED_ORIGINS`                          | _(none)_                           | Browser origins (web app, admin) allowed to call the API, comma-separated exact origins; https in production                                                             |
 | `SMTP_URL`                                 | Mailpit, `smtp://localhost:1025`   | Required in production, e.g. `smtps://resend:<key>@smtp.resend.com:465`                                                                                                  |
 | `MAIL_FROM`                                | `Ekagram <no-reply@ekagram.local>` |                                                                                                                                                                          |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | _(off)_                            | Google sign-in; set both. Redirect URI: `<PUBLIC_URL>/auth/callback/google`                                                                                              |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | _(off)_                            | Google sign-in and Google Calendar sync; set both. Redirect URIs: `<PUBLIC_URL>/auth/callback/google` and `<PUBLIC_URL>/calendar/google/callback`                        |
+| `CALENDAR_TOKEN_KEY`                       | derived from `BETTER_AUTH_SECRET`  | Encrypts stored Google Calendar tokens: 32 bytes, base64 (`openssl rand -base64 32`)                                                                                     |
+| `GOOGLE_ENDPOINTS_URL`                     | _(Google)_                         | Development and tests only: a stand-in for Google (`npx tsx src/test/fakeGoogle.serve.ts 5199`)                                                                          |
 | `DOCS_ENABLED`                             | on, except production              | Serve the API reference at `/docs`                                                                                                                                       |
 
 ## Accounts
@@ -126,6 +128,23 @@ The offline-first protocol from [ADR 0004](../../docs/adr/0004-sync-protocol.md)
 | 20 users × 2 devices | p50 1.3 s, p95 2.0 s   | p50 0.6 s, p95 1.0 s | ~990 mutations/s, 0 errors |
 
 Each mutation is currently its own statement. Under concurrency the 20-connection pool and each user's serialized pushes dominate, so set-based batching is the next step if this becomes a bottleneck.
+
+## Google Calendar
+
+Each account can connect a Google Calendar (#146). The server keeps it in sync, so every app gets the result.
+
+| Endpoint                        | What it does                                                                                                |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `GET /calendar/google`          | Whether it's connected, to which Google account, and how syncing is going                                   |
+| `POST /calendar/google/connect` | Returns Google's consent page. `returnTo` (a page on a trusted origin) is where the browser goes afterwards |
+| `GET /calendar/google/callback` | Where Google sends the browser back. Public: the one-time `state` identifies the account                    |
+| `DELETE /calendar/google`       | Disconnects: deletes the tokens and revokes them at Google                                                  |
+
+- **Permissions:** consent asks for `calendar.events` (the person's events) and `calendar.app.created` (the calendar Ekagram makes for tasks), with offline access. It uses PKCE.
+- **Tokens:** stored AES-256-GCM encrypted, bound to their account, and removed with the account.
+- **Google Cloud console setup:**
+  - Add the redirect URI `<PUBLIC_URL>/calendar/google/callback` to the OAuth client.
+  - Add both scopes to the consent screen.
 
 ## Plans and limits
 

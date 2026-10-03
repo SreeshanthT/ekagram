@@ -196,6 +196,42 @@ export const reminderDeliveries = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.key] }), index('reminder_deliveries_sent_idx').on(t.sentAt)]
 )
 
+/** A Google Calendar connection (#146), one per account. Tokens are encrypted (src/calendar/crypto.ts).
+ *  `generation` is new on every connect: work for an older connection (a sync running while the user
+ *  disconnected) checks it and stops. */
+export const calendarConnections = pgTable('calendar_connections', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  generation: text('generation').notNull(),
+  googleEmail: text('google_email'),
+  scope: text('scope').notNull(),
+  refreshToken: text('refresh_token').notNull(),
+  accessToken: text('access_token'),
+  accessExpiresAt: timestamptz('access_expires_at'),
+  status: text('status', { enum: ['ok', 'error', 'reauth'] })
+    .notNull()
+    .default('ok'),
+  lastError: text('last_error'),
+  lastSyncedAt: timestamptz('last_synced_at'),
+  skipped: integer('skipped').notNull().default(0),
+  createdAt: timestamptz('created_at').notNull(),
+  updatedAt: timestamptz('updated_at').notNull()
+})
+
+/** A Google consent in progress: the state Google hands back, and the PKCE verifier to finish with. */
+export const calendarOauthStates = pgTable(
+  'calendar_oauth_states',
+  {
+    state: text('state').primaryKey(),
+    userId: userIdColumn(),
+    codeVerifier: text('code_verifier').notNull(),
+    returnTo: text('return_to'),
+    expiresAt: timestamptz('expires_at').notNull()
+  },
+  (t) => [index('calendar_oauth_states_expires_idx').on(t.expiresAt)]
+)
+
 /** One row per changed setting (absent = default), mirroring the desktop store so edits to different
  *  settings on different devices merge. Keyed by setting name, so there is no `id`/tombstone. */
 export const userSettings = pgTable(

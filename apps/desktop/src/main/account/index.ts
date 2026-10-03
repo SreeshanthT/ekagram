@@ -90,6 +90,7 @@ export function accountService(): AccountService {
     auth: createAuthApi(API_URL),
     accountApi: (token) => createAccountApi(API_URL, token),
     googleSignIn: (signal) => googleSignIn({ apiUrl: API_URL, openExternal: (url) => shell.openExternal(url), signal }),
+    openExternal: (url) => shell.openExternal(url),
     providers: async () => {
       const { data } = await createApiClient({ baseUrl: API_URL, signal: AbortSignal.timeout(5000) }).GET(
         '/desktop-sign-in/providers'

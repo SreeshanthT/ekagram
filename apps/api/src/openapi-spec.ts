@@ -42,6 +42,24 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'account',
     signedIn: false
   },
+  'GET /calendar/google': {
+    operationId: 'getCalendarConnection',
+    summary: 'The account’s Google Calendar connection and how its sync is going',
+    tag: 'calendar',
+    signedIn: true
+  },
+  'POST /calendar/google/connect': {
+    operationId: 'startCalendarConnection',
+    summary: 'Start connecting Google Calendar: returns Google’s consent page to open',
+    tag: 'calendar',
+    signedIn: true
+  },
+  'DELETE /calendar/google': {
+    operationId: 'disconnectCalendar',
+    summary: 'Disconnect Google Calendar, deleting and revoking its tokens',
+    tag: 'calendar',
+    signedIn: true
+  },
   'GET /me/export': {
     operationId: 'exportAccountData',
     summary: 'Export all of the account’s data as JSON',
@@ -301,6 +319,7 @@ export async function registerOpenApi(app: FastifyInstance, config: Pick<Config,
         { name: 'filters', description: 'Saved tag filters' },
         { name: 'notes', description: 'Notes and sticky notes' },
         { name: 'events', description: 'Calendar events' },
+        { name: 'calendar', description: 'Google Calendar sync' },
         { name: 'sessions', description: 'Completed focus (work) sessions' },
         { name: 'settings', description: 'Timer and sound preferences' },
         {

@@ -59,6 +59,9 @@ export function registerAccountHandlers(): void {
     if (!parsed.success) return { ok: false, reason: 'invalid_input' }
     return accountService().revokeDevice(parsed.data)
   })
+  ipcMain.handle('account:calendar', () => accountService().calendar())
+  ipcMain.handle('account:connectCalendar', () => accountService().connectCalendar())
+  ipcMain.handle('account:disconnectCalendar', () => accountService().disconnectCalendar())
   ipcMain.handle('account:requestDeletion', () => accountService().requestDeletion())
   ipcMain.handle('account:cancelDeletion', () => accountService().cancelDeletion())
 }

@@ -8,6 +8,7 @@ import { Button } from '../shared/Button'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { AccountManagement } from './AccountManagement'
 import { PlanCard } from './PlanCard'
+import { CalendarSyncCard } from './CalendarSyncCard'
 
 type Mode = 'signIn' | 'signUp'
 
@@ -188,6 +189,7 @@ export function AccountSection() {
             </div>
           )}
           {!needsSignIn && <PlanCard />}
+          {!needsSignIn && <CalendarSyncCard />}
           {!needsSignIn && <AccountManagement />}
         </>
       )}

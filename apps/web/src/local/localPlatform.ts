@@ -70,6 +70,9 @@ async function createLocalPlatform(): Promise<PlatformApi> {
       exportData: noAccount,
       listDevices: noAccount,
       revokeDevice: noAccount,
+      calendar: noAccount,
+      connectCalendar: noAccount,
+      disconnectCalendar: noAccount,
       requestDeletion: noAccount,
       cancelDeletion: noAccount,
       refresh: async () => {}
