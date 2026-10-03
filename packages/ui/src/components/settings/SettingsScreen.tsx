@@ -259,6 +259,26 @@ export function SettingsScreen() {
       )}
 
       <section className="settings-section">
+        <h2>{t('settings.quickCapture')}</h2>
+        <div className="settings-inline-row">
+          <span>{t('settings.quickCaptureKind')}</span>
+          <Select
+            value={draft.quickCaptureKind}
+            options={[
+              { value: 'note', label: t('capture.kind.note') },
+              { value: 'task', label: t('capture.kind.task') }
+            ]}
+            onChange={(v) => patch({ quickCaptureKind: v })}
+          />
+        </div>
+        <p className="settings-data-hint">
+          {t(
+            platform.capabilities.globalShortcuts ? 'settings.quickCaptureHintDesktop' : 'settings.quickCaptureHintWeb'
+          )}
+        </p>
+      </section>
+
+      <section className="settings-section">
         <h2>{t('settings.sound')}</h2>
 
         <div className="settings-inline-row">

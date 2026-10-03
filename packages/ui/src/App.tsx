@@ -8,7 +8,9 @@ import { SettingsScreen } from './components/settings/SettingsScreen'
 import { MiniTimerBar } from './components/timer/MiniTimerBar'
 import { ToastContainer } from './components/shared/ToastContainer'
 import { OnboardingWalkthrough } from './components/onboarding/OnboardingWalkthrough'
-import { BarChartIcon, ChecklistIcon, NoteIcon, SettingsIcon } from './components/shared/icons'
+import { BarChartIcon, ChecklistIcon, NoteIcon, PlusIcon, SettingsIcon } from './components/shared/icons'
+import { QuickCaptureDialog } from './components/capture/QuickCapture'
+import { isCaptureShortcut } from './components/capture/capture'
 import { useTimerSounds } from './hooks/useTimerSounds'
 import { useOnboardingStore } from './state/onboardingStore'
 import { useTaskStore } from './state/taskStore'
@@ -64,6 +66,30 @@ export function App() {
     []
   )
 
+  // Tasks made in another window of this app (the desktop's capture window), once they're shown.
+  useEffect(
+    () =>
+      platform.tasks.onChanged(() => {
+        if (useTaskStore.getState().loaded) void useTaskStore.getState().load()
+      }),
+    []
+  )
+
+  // Quick capture (#139). On the desktop the shortcut is system-wide and opens its own window; here it
+  // works while the app has the focus.
+  const [capturing, setCapturing] = useState(false)
+  const captureKind = useSettingsStore((s) => s.settings.quickCaptureKind)
+  useEffect(() => {
+    if (platform.capabilities.globalShortcuts) return
+    const onKey = (e: KeyboardEvent) => {
+      if (!isCaptureShortcut(e)) return
+      e.preventDefault()
+      setCapturing(true)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   // Notes changed in another window of this app (a floating sticky note, say), once they're shown.
   useEffect(
     () =>
@@ -102,6 +128,15 @@ export function App() {
               <span>{t(labelKey)}</span>
             </button>
           ))}
+          <button
+            className="app-rail-item app-rail-capture"
+            onClick={() => setCapturing(true)}
+            title={t('capture.railHint')}
+            aria-keyshortcuts="Control+Alt+N"
+          >
+            <PlusIcon />
+            <span>{t('app.rail.capture')}</span>
+          </button>
         </nav>
       )}
 
@@ -116,6 +151,8 @@ export function App() {
       {timerMinimized && <MiniTimerBar onExpand={restoreTimer} />}
 
       {!onboardingCompleted && <OnboardingWalkthrough onDone={completeOnboarding} />}
+
+      {capturing && <QuickCaptureDialog defaultKind={captureKind} onClose={() => setCapturing(false)} />}
 
       <ToastContainer />
     </div>

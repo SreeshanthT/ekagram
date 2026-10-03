@@ -45,7 +45,8 @@ const timerEngineMock = {
 vi.mock('./timerEngine', () => ({ timerEngine: timerEngineMock }))
 
 const showMainWindow = vi.fn()
-vi.mock('./windowManager', () => ({ showMainWindow }))
+const openCaptureWindow = vi.fn()
+vi.mock('./windowManager', () => ({ showMainWindow, openCaptureWindow }))
 
 function makeState(overrides: Partial<TimerState> = {}): TimerState {
   return {

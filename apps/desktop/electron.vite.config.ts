@@ -11,7 +11,7 @@ const CSP_META_TAG = /<meta\s+http-equiv="Content-Security-Policy"\s+content="[^
 const PRODUCTION_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'"
 
-/** Swaps the dev-mode CSP baked into each page (index, focus, mini, sticky) for a stricter one, production builds only. */
+/** Swaps the dev-mode CSP baked into each page (index, focus, mini, sticky, capture) for a stricter one, production builds only. */
 function productionCsp(): Plugin {
   return {
     name: 'production-csp',
@@ -37,7 +37,8 @@ export default defineConfig({
         input: {
           index: resolve('src/preload/index.ts'),
           restricted: resolve('src/preload/restricted.ts'),
-          sticky: resolve('src/preload/sticky.ts')
+          sticky: resolve('src/preload/sticky.ts'),
+          capture: resolve('src/preload/capture.ts')
         }
       }
     }
@@ -50,7 +51,8 @@ export default defineConfig({
           index: resolve('src/renderer/index.html'),
           focus: resolve('src/renderer/focus.html'),
           mini: resolve('src/renderer/mini.html'),
-          sticky: resolve('src/renderer/sticky.html')
+          sticky: resolve('src/renderer/sticky.html'),
+          capture: resolve('src/renderer/capture.html')
         }
       }
     }

@@ -24,6 +24,9 @@ const timerEngineMock = {
 }
 vi.mock('./timerEngine', () => ({ timerEngine: timerEngineMock }))
 
+const openCaptureWindow = vi.fn()
+vi.mock('./windowManager', () => ({ openCaptureWindow }))
+
 function makeState(overrides: Partial<TimerState> = {}): TimerState {
   return {
     status: 'idle',
@@ -49,6 +52,13 @@ describe('registerGlobalShortcuts', () => {
 
     expect(registered.has('CommandOrControl+Alt+P')).toBe(true)
     expect(registered.has('CommandOrControl+Alt+S')).toBe(true)
+  })
+
+  it('opens quick capture from anywhere with Ctrl/Cmd+Alt+N', async () => {
+    const { registerGlobalShortcuts } = await import('./globalShortcuts')
+    registerGlobalShortcuts()
+    registered.get('CommandOrControl+Alt+N')!()
+    expect(openCaptureWindow).toHaveBeenCalledTimes(1)
   })
 
   it('warns (but does not throw) when a registration fails', async () => {

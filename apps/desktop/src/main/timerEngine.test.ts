@@ -25,7 +25,8 @@ const mockSettings: Settings = {
   chimeVolume: 0.6,
   dialBackground: 'blueGalaxy',
   countMode: 'countdown',
-  autoOpenFocusWindow: false
+  autoOpenFocusWindow: false,
+  quickCaptureKind: 'note'
 }
 
 const FIXED_NOW = new Date('2026-01-14T12:00:00.000Z')

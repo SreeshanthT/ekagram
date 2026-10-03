@@ -45,6 +45,9 @@ function makeTask(overrides: Partial<Task> = {}): Task {
   }
 }
 
+/** The window that asked: it isn't told about its own change. */
+const event = { sender: { id: 1 } }
+
 beforeEach(async () => {
   vi.clearAllMocks()
   handlers.clear()
@@ -66,10 +69,10 @@ describe('tasks:create', () => {
     dbMocks.createTask.mockResolvedValue(created)
     dbMocks.getTasks.mockReturnValue([created])
 
-    const result = await handlers.get('tasks:create')!(null, { title: 'Task', dueDate: '2026-01-14' })
+    const result = await handlers.get('tasks:create')!(event, { title: 'Task', dueDate: '2026-01-14' })
 
     expect(result).toEqual(created)
-    expect(broadcast).toHaveBeenCalledWith('tasks:changed', [created])
+    expect(broadcast).toHaveBeenCalledWith('tasks:changed', [created], event.sender)
   })
 })
 
@@ -79,7 +82,7 @@ describe('tasks:update', () => {
     dbMocks.updateTask.mockResolvedValue(updated)
     dbMocks.getTasks.mockReturnValue([updated])
 
-    await handlers.get('tasks:update')!(null, 't1', {
+    await handlers.get('tasks:update')!(event, 't1', {
       title: 'Updated',
       notes: '',
       dueDate: '2026-01-14',
@@ -94,7 +97,7 @@ describe('tasks:update', () => {
       order: 0
     })
 
-    expect(broadcast).toHaveBeenCalledWith('tasks:changed', [updated])
+    expect(broadcast).toHaveBeenCalledWith('tasks:changed', [updated], event.sender)
   })
 })
 
@@ -103,9 +106,9 @@ describe('tasks:delete', () => {
     dbMocks.softDeleteTask.mockResolvedValue(undefined)
     dbMocks.getTasks.mockReturnValue([])
 
-    await handlers.get('tasks:delete')!(null, 't1')
+    await handlers.get('tasks:delete')!(event, 't1')
 
-    expect(broadcast).toHaveBeenCalledWith('tasks:changed', [])
+    expect(broadcast).toHaveBeenCalledWith('tasks:changed', [], event.sender)
   })
 })
 
@@ -115,9 +118,9 @@ describe('tasks:restore', () => {
     dbMocks.restoreTask.mockResolvedValue(restored)
     dbMocks.getTasks.mockReturnValue([restored])
 
-    await handlers.get('tasks:restore')!(null, 't1')
+    await handlers.get('tasks:restore')!(event, 't1')
 
-    expect(broadcast).toHaveBeenCalledWith('tasks:changed', [restored])
+    expect(broadcast).toHaveBeenCalledWith('tasks:changed', [restored], event.sender)
   })
 })
 
@@ -126,9 +129,9 @@ describe('tasks:purge', () => {
     dbMocks.deleteTask.mockResolvedValue(undefined)
     dbMocks.getTasks.mockReturnValue([])
 
-    await handlers.get('tasks:purge')!(null, 't1')
+    await handlers.get('tasks:purge')!(event, 't1')
 
-    expect(broadcast).toHaveBeenCalledWith('tasks:changed', [])
+    expect(broadcast).toHaveBeenCalledWith('tasks:changed', [], event.sender)
   })
 })
 
@@ -139,12 +142,12 @@ describe('tasks:completeRecurring', () => {
     dbMocks.completeRecurringTask.mockResolvedValue({ completedTask, nextTask })
     dbMocks.getTasks.mockReturnValue([completedTask, nextTask])
 
-    const result = await handlers.get('tasks:completeRecurring')!(null, 't1', '2026-01-14T00:00:00.000Z', {
+    const result = await handlers.get('tasks:completeRecurring')!(event, 't1', '2026-01-14T00:00:00.000Z', {
       title: 'Task',
       dueDate: '2026-01-21'
     })
 
     expect(result).toEqual({ completedTask, nextTask })
-    expect(broadcast).toHaveBeenCalledWith('tasks:changed', [completedTask, nextTask])
+    expect(broadcast).toHaveBeenCalledWith('tasks:changed', [completedTask, nextTask], event.sender)
   })
 })

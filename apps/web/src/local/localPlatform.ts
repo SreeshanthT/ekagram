@@ -30,7 +30,8 @@ async function createLocalPlatform(): Promise<PlatformApi> {
 
   return {
     capabilities: { ...webCapabilities, accounts: false },
-    tasks: store.tasks,
+    // One window per tab: other tabs' changes arrive through data.onChanged.
+    tasks: { ...store.tasks, onChanged: () => () => {} },
     settings,
     sessions: { getAll: () => store.sessions.getAll() },
     projects: store.projects,

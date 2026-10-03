@@ -1068,6 +1068,13 @@
                         },
                         "autoOpenFocusWindow": {
                           "type": "boolean"
+                        },
+                        "quickCaptureKind": {
+                          "type": "string",
+                          "enum": [
+                            "note",
+                            "task"
+                          ]
                         }
                       },
                       "required": [
@@ -1081,7 +1088,8 @@
                         "chimeVolume",
                         "dialBackground",
                         "countMode",
-                        "autoOpenFocusWindow"
+                        "autoOpenFocusWindow",
+                        "quickCaptureKind"
                       ],
                       "additionalProperties": false
                     },
@@ -7684,6 +7692,13 @@
                     },
                     "autoOpenFocusWindow": {
                       "type": "boolean"
+                    },
+                    "quickCaptureKind": {
+                      "type": "string",
+                      "enum": [
+                        "note",
+                        "task"
+                      ]
                     }
                   },
                   "required": [
@@ -7697,7 +7712,8 @@
                     "chimeVolume",
                     "dialBackground",
                     "countMode",
-                    "autoOpenFocusWindow"
+                    "autoOpenFocusWindow",
+                    "quickCaptureKind"
                   ],
                   "additionalProperties": false
                 }
@@ -7890,6 +7906,13 @@
                   },
                   "autoOpenFocusWindow": {
                     "type": "boolean"
+                  },
+                  "quickCaptureKind": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "task"
+                    ]
                   }
                 }
               }
@@ -7979,6 +8002,13 @@
                     },
                     "autoOpenFocusWindow": {
                       "type": "boolean"
+                    },
+                    "quickCaptureKind": {
+                      "type": "string",
+                      "enum": [
+                        "note",
+                        "task"
+                      ]
                     }
                   },
                   "required": [
@@ -7992,7 +8022,8 @@
                     "chimeVolume",
                     "dialBackground",
                     "countMode",
-                    "autoOpenFocusWindow"
+                    "autoOpenFocusWindow",
+                    "quickCaptureKind"
                   ],
                   "additionalProperties": false
                 }
@@ -10492,7 +10523,8 @@
                                     "chimeVolume",
                                     "dialBackground",
                                     "countMode",
-                                    "autoOpenFocusWindow"
+                                    "autoOpenFocusWindow",
+                                    "quickCaptureKind"
                                   ]
                                 },
                                 "value": {},
@@ -11223,7 +11255,8 @@
                                                   "chimeVolume",
                                                   "dialBackground",
                                                   "countMode",
-                                                  "autoOpenFocusWindow"
+                                                  "autoOpenFocusWindow",
+                                                  "quickCaptureKind"
                                                 ]
                                               },
                                               "value": {},
@@ -12038,7 +12071,8 @@
                                           "chimeVolume",
                                           "dialBackground",
                                           "countMode",
-                                          "autoOpenFocusWindow"
+                                          "autoOpenFocusWindow",
+                                          "quickCaptureKind"
                                         ]
                                       },
                                       "value": {},

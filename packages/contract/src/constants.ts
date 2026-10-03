@@ -24,7 +24,8 @@ export const DEFAULT_SETTINGS: Settings = {
   chimeVolume: 0.6,
   dialBackground: 'blueGalaxy',
   countMode: 'countdown',
-  autoOpenFocusWindow: false
+  autoOpenFocusWindow: false,
+  quickCaptureKind: 'note'
 }
 
 /** Largest batch one sync push may carry; clients split bigger outboxes by count and by size. */

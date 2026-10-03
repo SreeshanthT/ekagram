@@ -202,7 +202,54 @@ export function openStickyWindow(noteId: string): void {
   loadPage(win, 'sticky.html', { id: noteId })
 }
 
-/** Sends an event to every open window (main, focus, mini, sticky notes) that's listening, except
+/** The capture window gets the settings and adding a note or a task, nothing else. */
+const capturePreferences = {
+  ...sharedPreferences,
+  preload: join(__dirname, '../preload/capture.js')
+}
+
+let captureWindow: BrowserWindow | null = null
+
+/**
+ * Quick capture (#139): a small box over whatever is on screen, Ekagram minimized or not. It closes
+ * itself once the thought is saved (or on Escape); opening it again while it's open brings it back.
+ */
+export function openCaptureWindow(): void {
+  if (captureWindow && !captureWindow.isDestroyed()) {
+    captureWindow.show()
+    captureWindow.focus()
+    return
+  }
+  const win = new BrowserWindow({
+    width: 520,
+    height: 230,
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    resizable: false,
+    alwaysOnTop: true,
+    fullscreenable: false,
+    maximizable: false,
+    minimizable: false,
+    skipTaskbar: true,
+    center: true,
+    title: 'Quick capture',
+    icon,
+    webPreferences: capturePreferences
+  })
+  captureWindow = win
+  win.on('ready-to-show', () => {
+    win.show()
+    win.focus()
+  })
+  win.on('closed', () => {
+    if (captureWindow === win) captureWindow = null
+  })
+  loadPage(win, 'capture.html')
+}
+
+/** Sends an event to every open window (main, focus, mini, sticky notes, capture) that's listening, except
  *  `except` (the window that made the change, which knows already). */
 export function broadcast(channel: string, payload: unknown, except?: WebContents): void {
   for (const win of BrowserWindow.getAllWindows()) {

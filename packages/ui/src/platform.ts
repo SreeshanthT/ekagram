@@ -62,6 +62,9 @@ export interface PlatformApi {
   capabilities: PlatformCapabilities
   tasks: {
     getAll(): Promise<Task[]>
+    /** Tasks changed in another window of this app (the capture window, say); data.onChanged covers
+     *  other devices and tabs. */
+    onChanged(callback: () => void): () => void
     create(input: NewTask): Promise<Task>
     update(id: string, updates: TaskUpdate): Promise<Task | null>
     delete(id: string): Promise<void>
