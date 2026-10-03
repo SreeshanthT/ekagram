@@ -1,14 +1,10 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import type { NewNote, NewTask } from '@ekagram/contract'
-import { NOTE_BODY_MAX_LENGTH } from '@ekagram/contract/constants'
+import type { NewNote, NewTask, QuickCaptureKind } from '@ekagram/contract'
+import { NOTE_BODY_MAX_LENGTH, TASK_NOTES_MAX_LENGTH, TASK_TITLE_MAX_LENGTH } from '@ekagram/contract/constants'
 
 // Quick capture (#139): what a captured thought becomes. Pure, so the rules are easy to test.
 
-export type CaptureKind = 'note' | 'task'
-
-/** A task's title is one line, at most this long, and its notes at most this long (the contract's limits). */
-const TASK_TITLE_MAX = 500
-const TASK_NOTES_MAX = 5000
+export type CaptureKind = QuickCaptureKind
 
 export type Captured = { kind: 'note'; input: NewNote } | { kind: 'task'; input: NewTask }
 
@@ -27,12 +23,12 @@ export function captured(kind: CaptureKind, text: string, today: string): Captur
   const [first, ...rest] = trimmed.split('\n')
   let title = first.trim()
   let notes = rest.join('\n').trim()
-  if (title.length > TASK_TITLE_MAX) {
+  if (title.length > TASK_TITLE_MAX_LENGTH) {
     // A very long line: the title is its start, and the whole line is kept in the notes.
     notes = [first.trim(), notes].filter(Boolean).join('\n')
-    title = `${title.slice(0, TASK_TITLE_MAX - 1)}…`
+    title = `${title.slice(0, TASK_TITLE_MAX_LENGTH - 1)}…`
   }
-  if (notes.length > TASK_NOTES_MAX) return 'tooLong'
+  if (notes.length > TASK_NOTES_MAX_LENGTH) return 'tooLong'
   return { kind, input: { title, dueDate: today, ...(notes ? { notes } : {}) } }
 }
 

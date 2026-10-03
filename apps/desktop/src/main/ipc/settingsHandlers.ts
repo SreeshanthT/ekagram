@@ -7,7 +7,7 @@ import {
   chimeChoiceSchema,
   dialBackgroundSchema,
   soundChoiceSchema,
-  settingsSchema,
+  quickCaptureKindSchema,
   timerCountModeSchema,
   type Settings
 } from '@ekagram/contract'
@@ -60,11 +60,7 @@ function sanitizeSettings(input: Settings): Settings {
     dialBackground: choice(dialBackgroundSchema, input.dialBackground, DEFAULT_SETTINGS.dialBackground),
     countMode: choice(timerCountModeSchema, input.countMode, DEFAULT_SETTINGS.countMode),
     autoOpenFocusWindow: typeof input.autoOpenFocusWindow === 'boolean' ? input.autoOpenFocusWindow : false,
-    quickCaptureKind: choice(
-      settingsSchema.shape.quickCaptureKind,
-      input.quickCaptureKind,
-      DEFAULT_SETTINGS.quickCaptureKind
-    )
+    quickCaptureKind: choice(quickCaptureKindSchema, input.quickCaptureKind, DEFAULT_SETTINGS.quickCaptureKind)
   }
 }
 

@@ -1,5 +1,5 @@
 import { join } from 'path'
-import { BrowserWindow, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, shell, type WebContents } from 'electron'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { getNote } from './db'
@@ -77,6 +77,8 @@ export function createMainWindow(): BrowserWindow {
   })
   mainWindow.on('closed', () => {
     mainWindow = null
+    // The capture window is kept hidden between uses; it mustn't keep the app running on its own.
+    if (captureWindow && !captureWindow.isDestroyed()) captureWindow.destroy()
   })
   mainWindow.webContents.on('before-input-event', (_event, input) => {
     if (input.key === 'F12') mainWindow?.webContents.toggleDevTools()
@@ -209,13 +211,19 @@ const capturePreferences = {
 }
 
 let captureWindow: BrowserWindow | null = null
+let quitting = false
+app.on('before-quit', () => {
+  quitting = true
+})
 
 /**
- * Quick capture (#139): a small box over whatever is on screen, Ekagram minimized or not. It closes
- * itself once the thought is saved (or on Escape); opening it again while it's open brings it back.
+ * Quick capture (#139): a small box over whatever is on screen, Ekagram minimized or not. Once the
+ * thought is saved (or on Escape) the window hides rather than closes, so the next capture opens at
+ * once: it's told to start afresh each time it's shown. Opening it while it's open brings it forward.
  */
 export function openCaptureWindow(): void {
   if (captureWindow && !captureWindow.isDestroyed()) {
+    if (!captureWindow.isVisible()) captureWindow.webContents.send('capture:opened')
     captureWindow.show()
     captureWindow.focus()
     return
@@ -242,6 +250,12 @@ export function openCaptureWindow(): void {
   win.on('ready-to-show', () => {
     win.show()
     win.focus()
+  })
+  // Closing (the box is done) hides it for next time, unless the app is quitting.
+  win.on('close', (event) => {
+    if (quitting || !mainWindow) return
+    event.preventDefault()
+    win.hide()
   })
   win.on('closed', () => {
     if (captureWindow === win) captureWindow = null

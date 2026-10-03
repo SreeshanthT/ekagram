@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { todayIso } from '@ekagram/core'
 import { platform } from '../../platform'
@@ -10,6 +10,9 @@ import './quickCapture.css'
 
 const KINDS: CaptureKind[] = ['note', 'task']
 
+/** On a Mac, Option+letter types a character (Option+N starts ñ), so it can't switch the kind there. */
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+
 interface QuickCaptureProps {
   /** Which kind is chosen at first (the setting). */
   defaultKind: CaptureKind
@@ -19,7 +22,8 @@ interface QuickCaptureProps {
 
 /**
  * Quick capture (#139): a box to put down a thought in a couple of seconds, as a note or a task.
- * Enter saves, Shift+Enter starts a new line, Escape closes; Alt+N and Alt+T switch the kind.
+ * Enter saves, Shift+Enter starts a new line, Escape closes; Alt+N and Alt+T switch the kind (not on a
+ * Mac, where Option types characters), as do the arrow keys on the Note/Task choice.
  */
 export function QuickCapture({ defaultKind, onDone }: QuickCaptureProps) {
   const { t } = useTranslation()
@@ -27,15 +31,21 @@ export function QuickCapture({ defaultKind, onDone }: QuickCaptureProps) {
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // Set at once (state isn't, until the next render): a second Enter can't start a second save.
+  const savingNow = useRef(false)
+  const textRef = useRef<HTMLTextAreaElement>(null)
+  const kindRefs = useRef<(HTMLButtonElement | null)[]>([])
   const hintId = useId()
 
   const save = async () => {
+    if (savingNow.current) return
     const result = captured(kind, text, todayIso())
     if (result === null) return
     if (result === 'tooLong') {
       setProblem(t(kind === 'task' ? 'capture.tooLongForTask' : 'capture.tooLong'))
       return
     }
+    savingNow.current = true
     setSaving(true)
     setProblem(null)
     try {
@@ -50,8 +60,16 @@ export function QuickCapture({ defaultKind, onDone }: QuickCaptureProps) {
     } catch (err) {
       console.error('Quick capture failed', err)
       setProblem(t('capture.failed'))
+      textRef.current?.focus()
+    } finally {
+      savingNow.current = false
       setSaving(false)
     }
+  }
+
+  const choose = (k: CaptureKind) => {
+    setKind(k)
+    setProblem(null)
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -61,29 +79,48 @@ export function QuickCapture({ defaultKind, onDone }: QuickCaptureProps) {
     } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
       void save()
-    } else if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyN' || e.code === 'KeyT')) {
+    } else if (!isMac && e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyN' || e.code === 'KeyT')) {
       e.preventDefault()
-      setKind(e.code === 'KeyN' ? 'note' : 'task')
+      choose(e.code === 'KeyN' ? 'note' : 'task')
     }
+  }
+
+  /** Arrow keys move the choice, as in any group of radio buttons. */
+  const onKindKeyDown = (e: KeyboardEvent) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
+    e.preventDefault()
+    const next = KINDS[(KINDS.indexOf(kind) + 1) % KINDS.length]
+    choose(next)
+    kindRefs.current[KINDS.indexOf(next)]?.focus()
   }
 
   return (
     <div className="quick-capture" onKeyDown={onKeyDown}>
-      <div className="quick-capture-kinds" role="radiogroup" aria-label={t('capture.kindLabel')}>
-        {KINDS.map((k) => (
+      <div
+        className="quick-capture-kinds"
+        role="radiogroup"
+        aria-label={t('capture.kindLabel')}
+        onKeyDown={onKindKeyDown}
+      >
+        {KINDS.map((k, i) => (
           <button
             key={k}
+            ref={(el) => {
+              kindRefs.current[i] = el
+            }}
             type="button"
             role="radio"
             aria-checked={kind === k}
+            tabIndex={kind === k ? 0 : -1}
             className={`quick-capture-kind${kind === k ? ' active' : ''}`}
-            onClick={() => setKind(k)}
+            onClick={() => choose(k)}
           >
             {t(`capture.kind.${k}`)}
           </button>
         ))}
       </div>
       <textarea
+        ref={textRef}
         className="quick-capture-text"
         value={text}
         rows={3}
@@ -91,7 +128,8 @@ export function QuickCapture({ defaultKind, onDone }: QuickCaptureProps) {
         placeholder={t(kind === 'note' ? 'capture.notePlaceholder' : 'capture.taskPlaceholder')}
         aria-label={t('capture.textLabel')}
         aria-describedby={hintId}
-        disabled={saving}
+        // Read-only while saving rather than disabled, so the box keeps the focus (and Escape works).
+        readOnly={saving}
         onChange={(e) => {
           setText(e.target.value)
           setProblem(null)
@@ -104,7 +142,7 @@ export function QuickCapture({ defaultKind, onDone }: QuickCaptureProps) {
       )}
       <div className="quick-capture-footer">
         <span id={hintId} className="quick-capture-hint">
-          {t('capture.hint')}
+          {t(isMac ? 'capture.hintMac' : 'capture.hint')}
         </span>
         <button type="button" className="btn btn-primary" disabled={saving || !text.trim()} onClick={() => void save()}>
           {t(kind === 'note' ? 'capture.saveNote' : 'capture.saveTask')}

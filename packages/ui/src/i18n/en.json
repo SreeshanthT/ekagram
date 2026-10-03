@@ -228,6 +228,7 @@
     "notePlaceholder": "Jot it down…",
     "taskPlaceholder": "What needs doing? (the first line is the task, the rest its notes)",
     "hint": "Enter to save · Shift+Enter for a new line · Alt+N note · Alt+T task · Esc to close",
+    "hintMac": "Return to save · Shift+Return for a new line · arrow keys on Note/Task to switch · Esc to close",
     "saveNote": "Save note",
     "saveTask": "Add task",
     "failed": "Couldn’t save it. Try again.",

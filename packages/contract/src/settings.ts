@@ -14,6 +14,10 @@ export type DialBackground = z.infer<typeof dialBackgroundSchema>
 const bounded = (limits: { min: number; max: number }) => z.number().int().min(limits.min).max(limits.max)
 const volume = z.number().min(SETTINGS_LIMITS.volume.min).max(SETTINGS_LIMITS.volume.max)
 
+/** What quick capture makes (#139). */
+export const quickCaptureKindSchema = z.enum(['note', 'task'])
+export type QuickCaptureKind = z.infer<typeof quickCaptureKindSchema>
+
 export const settingsSchema = z.object({
   workDurationMin: bounded(SETTINGS_LIMITS.workDurationMin),
   shortBreakDurationMin: bounded(SETTINGS_LIMITS.shortBreakDurationMin),
@@ -28,6 +32,6 @@ export const settingsSchema = z.object({
   /** Focus mode: auto-open the standalone Focus window as the enforced view when a session starts. */
   autoOpenFocusWindow: z.boolean(),
   /** What quick capture makes unless switched (#139). */
-  quickCaptureKind: z.enum(['note', 'task'])
+  quickCaptureKind: quickCaptureKindSchema
 })
 export type Settings = z.infer<typeof settingsSchema>
