@@ -156,8 +156,8 @@ export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
 
   const startFocus = async (occurrence: Occurrence) => {
     setDialog(null)
-    await useTimerStore.getState().startForEvent(occurrence.event.id)
-    onFocusStarted?.()
+    // A repeating event's focus is linked to the series, which outlives any one changed occurrence.
+    if (await useTimerStore.getState().startForEvent(occurrence.seriesId ?? occurrence.event.id)) onFocusStarted?.()
   }
 
   const timeFormat = useMemo(

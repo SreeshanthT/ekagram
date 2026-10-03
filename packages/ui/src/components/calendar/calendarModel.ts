@@ -114,7 +114,7 @@ export function layoutFocus(
   return blocks
     .filter((b) => b.startMs < dayEnd && b.endMs > dayStart)
     .map((block) => {
-      const top = block.startMs <= dayStart ? 0 : minutesIn(block.startMs, zone)
+      const top = Math.min(block.startMs <= dayStart ? 0 : minutesIn(block.startMs, zone), 24 * 60 - minHeight)
       const bottom = block.endMs >= dayEnd ? 24 * 60 : minutesIn(block.endMs, zone)
       return { block, top, height: Math.max(minHeight, bottom - top) }
     })

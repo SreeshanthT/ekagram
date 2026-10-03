@@ -14,8 +14,9 @@ interface TimerStore {
   subscribe: () => void
   selectTask: (taskId: string | null) => void
   start: () => Promise<void>
-  /** Starts focusing for a calendar event (time-blocking, #145): the session is recorded against it. */
-  startForEvent: (eventId: string) => Promise<void>
+  /** Starts focusing for a calendar event (time-blocking, #145): the session is recorded against it.
+   *  Resolves with whether it started. */
+  startForEvent: (eventId: string) => Promise<boolean>
   pause: () => Promise<void>
   resume: () => Promise<void>
   skip: () => Promise<void>
@@ -32,12 +33,15 @@ const idleState: TimerState = {
   linkedTaskId: null
 }
 
-async function runTimerAction(action: () => Promise<void>, errorKey: string): Promise<void> {
+/** Runs a timer action, reporting a failure; resolves with whether it worked. */
+async function runTimerAction(action: () => Promise<void>, errorKey: string): Promise<boolean> {
   try {
     await action()
+    return true
   } catch (err) {
     console.error(i18n.t(errorKey), err)
     useToastStore.getState().pushError(i18n.t(errorKey))
+    return false
   }
 }
 
@@ -76,9 +80,7 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
   start: async () => {
     await runTimerAction(() => platform.timer.start(get().selectedTaskId), 'errors.startTimer')
   },
-  startForEvent: async (eventId) => {
-    await runTimerAction(() => platform.timer.start(null, eventId), 'errors.startTimer')
-  },
+  startForEvent: (eventId) => runTimerAction(() => platform.timer.start(null, eventId), 'errors.startTimer'),
   pause: async () => {
     await runTimerAction(() => platform.timer.pause(), 'errors.pauseTimer')
   },

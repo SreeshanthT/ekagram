@@ -72,6 +72,8 @@ export function StatisticsScreen() {
   const eventTotals = useMemo(() => focusTotalsByEvent(sessions, events), [sessions, events])
   const timeBlockedSeconds = eventTotals.reduce((sum, e) => sum + e.totalSeconds, 0)
   const maxEventSeconds = Math.max(1, ...eventTotals.map((e) => e.totalSeconds))
+  // Until the events have loaded, a missing title means "not known yet", not "deleted".
+  const eventTitle = (title: string | null) => title ?? (eventsLoaded ? t('stats.deletedEvent') : '…')
 
   const hasSessions = sessions.length > 0
   const maxFocusSeconds = Math.max(1, ...focusBuckets.map((b) => b.totalSeconds))
@@ -208,8 +210,8 @@ export function StatisticsScreen() {
           <div className="stats-rows">
             {eventTotals.map((e) => (
               <div className="stats-row" key={e.id}>
-                <span className="stats-row-label" title={e.title ?? t('stats.deletedEvent')}>
-                  {e.title ?? t('stats.deletedEvent')}
+                <span className="stats-row-label" title={eventTitle(e.title)}>
+                  {eventTitle(e.title)}
                 </span>
                 <div className="stats-row-bar-track">
                   <div className="stats-row-bar" style={{ width: `${(e.totalSeconds / maxEventSeconds) * 100}%` }} />

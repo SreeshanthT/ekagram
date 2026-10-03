@@ -48,6 +48,7 @@ export const syncMutationSchema = z.union([
     focusSessionSchema.extend({
       id: idSchema,
       taskId: idSchema.nullable(),
+      eventId: createFocusSessionSchema.shape.eventId,
       startedAt: isoDateTimeSchema,
       durationSeconds: createFocusSessionSchema.shape.durationSeconds,
       ...syncTimestamp
