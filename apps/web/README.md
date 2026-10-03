@@ -85,6 +85,18 @@ Switching identity (signing in or out) with the app already open reloads the pag
 
 The service worker runs only in production builds. Try it with `npm run build -w @ekagram/web`, then `npm run preview -w @ekagram/web`.
 
+## Public pages (#129)
+
+| Page       | What                                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------- |
+| `/welcome` | The landing page: features, where to get Ekagram, and pricing (the free limits come from `LIMIT_CATALOG`) |
+| `/privacy` | The privacy policy                                                                                        |
+| `/terms`   | The terms of service                                                                                      |
+
+All three are reachable signed in or out, and every account page links to them. A storage notice explains, once, that Ekagram only uses the sign-in cookie and the browser's storage, which needs no consent. When ads or analytics arrive (ADR 0007), a consent choice must replace it before they load.
+
+The legal pages are **drafts**: the highlighted placeholders (company, contacts, providers, retention periods, jurisdiction) are for the owner to fill in, and they should be reviewed before launch. The privacy policy describes what the code actually does. Change it in the same PR as anything that collects, keeps or shares data differently.
+
 ## Structure
 
 - `src/router.tsx`: routes. Each page is its own chunk. `SessionGate` checks the session once; `SignedIn` and `SignedOut` redirect.

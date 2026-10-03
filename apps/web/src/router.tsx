@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useSession } from './auth/session'
 import { AuthLayout, Notice } from './components/AuthLayout'
 import { RouteError } from './components/RouteError'
+import { StorageNotice } from './components/StorageNotice'
 
 /**
  * Checks the session, then renders its routes. Until the server has answered once, nobody is treated
@@ -51,6 +52,7 @@ function SessionGate() {
         </p>
       )}
       <Outlet />
+      <StorageNotice />
     </>
   )
 }
@@ -88,6 +90,10 @@ export const router = createBrowserRouter([
         path: 'reset-password',
         lazy: () => import('./pages/PasswordPages').then((m) => ({ Component: m.ResetPasswordPage }))
       },
+      // The public site (#129): reachable signed in or out.
+      { path: 'welcome', lazy: () => import('./pages/LandingPage').then((m) => ({ Component: m.LandingPage })) },
+      { path: 'privacy', lazy: () => import('./pages/legal/PrivacyPage').then((m) => ({ Component: m.PrivacyPage })) },
+      { path: 'terms', lazy: () => import('./pages/legal/TermsPage').then((m) => ({ Component: m.TermsPage })) },
       { path: '*', loader: () => Promise.reject(new Response('Not found', { status: 404 })) }
     ]
   }
