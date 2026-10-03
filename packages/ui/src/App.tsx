@@ -3,25 +3,28 @@ import { useTranslation } from 'react-i18next'
 import { TimerScreen } from './components/timer/TimerScreen'
 import { TodoScreen } from './components/todo/TodoScreen'
 import { StatisticsScreen } from './components/stats/StatisticsScreen'
+import { NotesScreen } from './components/notes/NotesScreen'
 import { SettingsScreen } from './components/settings/SettingsScreen'
 import { MiniTimerBar } from './components/timer/MiniTimerBar'
 import { ToastContainer } from './components/shared/ToastContainer'
 import { OnboardingWalkthrough } from './components/onboarding/OnboardingWalkthrough'
-import { BarChartIcon, ChecklistIcon, SettingsIcon } from './components/shared/icons'
+import { BarChartIcon, ChecklistIcon, NoteIcon, SettingsIcon } from './components/shared/icons'
 import { useTimerSounds } from './hooks/useTimerSounds'
 import { useOnboardingStore } from './state/onboardingStore'
 import { useTaskStore } from './state/taskStore'
 import { useProjectStore } from './state/projectStore'
 import { useSessionStore } from './state/sessionStore'
 import { useFilterStore } from './state/filterStore'
+import { useNoteStore } from './state/noteStore'
 import { useSettingsStore } from './state/settingsStore'
 import { useAccountStore } from './state/accountStore'
 import { platform } from './platform'
 
-type Screen = 'timer' | 'todo' | 'stats' | 'settings'
+type Screen = 'timer' | 'todo' | 'notes' | 'stats' | 'settings'
 
 const RAIL_ITEMS: { key: Screen; labelKey: string; Icon: typeof ChecklistIcon }[] = [
   { key: 'todo', labelKey: 'app.rail.tasks', Icon: ChecklistIcon },
+  { key: 'notes', labelKey: 'app.rail.notes', Icon: NoteIcon },
   { key: 'stats', labelKey: 'app.rail.stats', Icon: BarChartIcon },
   { key: 'settings', labelKey: 'app.rail.settings', Icon: SettingsIcon }
 ]
@@ -56,9 +59,13 @@ export function App() {
         void useSessionStore.getState().load()
         void useFilterStore.getState().load()
         void useSettingsStore.getState().load()
+        if (useNoteStore.getState().loaded) void useNoteStore.getState().load()
       }),
     []
   )
+
+  // Notes changed in another window of this app (a floating sticky note, say).
+  useEffect(() => platform.notes.onChanged(() => void useNoteStore.getState().load()), [])
 
   const showingFullTimer = screen === 'timer' && !timerMinimized
   const showRail = !showingFullTimer
@@ -95,6 +102,7 @@ export function App() {
       <div className="app-content">
         {screen === 'timer' && <TimerScreen onMinimize={minimizeTimer} />}
         {screen === 'todo' && <TodoScreen />}
+        {screen === 'notes' && <NotesScreen />}
         {screen === 'stats' && <StatisticsScreen />}
         {screen === 'settings' && <SettingsScreen />}
       </div>

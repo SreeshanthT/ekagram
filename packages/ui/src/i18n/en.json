@@ -12,6 +12,7 @@
   "app": {
     "rail": {
       "tasks": "Tasks",
+      "notes": "Notes",
       "stats": "Stats",
       "settings": "Settings"
     }
@@ -149,6 +150,45 @@
       "tasksToComplete": "Tasks to be Completed",
       "elapsedTime": "Elapsed Time",
       "completedTasks": "Completed Tasks"
+    }
+  },
+  "notes": {
+    "title": "Notes",
+    "new": "New note",
+    "search": "Search notes",
+    "viewsLabel": "Note views",
+    "listLabel": "Notes",
+    "view": {
+      "all": "All notes",
+      "pinned": "Pinned",
+      "linked": "Linked to a task",
+      "sticky": "Sticky notes"
+    },
+    "empty": "No notes here yet. Start one with “New note”.",
+    "noMatches": "No notes match your search.",
+    "untitled": "Untitled note",
+    "pinned": "Pinned",
+    "pickOne": "Pick a note, or start a new one.",
+    "deleteTitle": "Delete this note?",
+    "deleteMessage": "It will be removed from all your devices.",
+    "editor": {
+      "label": "Note",
+      "modeLabel": "Editor layout",
+      "mode": {
+        "edit": "Edit",
+        "split": "Split",
+        "preview": "Preview"
+      },
+      "taskLabel": "Task",
+      "noTask": "No task",
+      "pin": "Pin",
+      "delete": "Delete",
+      "titleLabel": "Title",
+      "titlePlaceholder": "Title",
+      "bodyLabel": "Note text (Markdown)",
+      "bodyPlaceholder": "Write in Markdown: # heading, **bold**, - list, - [ ] checklist, [link](https://…)",
+      "previewLabel": "Preview",
+      "emptyPreview": "Nothing to preview yet."
     }
   },
   "settings": {
@@ -429,7 +469,10 @@
     "pauseTimer": "Failed to pause timer.",
     "resumeTimer": "Failed to resume timer.",
     "skipPhase": "Failed to skip phase.",
-    "resetTimer": "Failed to reset timer."
+    "resetTimer": "Failed to reset timer.",
+    "loadNotes": "Failed to load notes.",
+    "saveNote": "Failed to save the note.",
+    "deleteNote": "Failed to delete the note."
   },
   "web": {
     "auth": {

@@ -1,0 +1,391 @@
+/* Notes (#137): sidebar (shared with tasks), list, editor. */
+
+.notes-screen {
+  display: flex;
+  gap: 24px;
+  height: 100%;
+}
+
+.notes-list-pane {
+  width: 300px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 0;
+  min-height: 0;
+}
+
+.notes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.notes-header .screen-title {
+  margin: 0;
+}
+
+.notes-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notes-new svg {
+  width: 15px;
+  height: 15px;
+}
+
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.note-list-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.note-list-item:hover {
+  background: var(--surface-hover);
+}
+
+.note-list-item.active {
+  border-color: var(--work);
+  background: var(--work-soft);
+}
+
+.note-list-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.note-list-heading > span:not(.note-list-swatch):not(.note-list-pin) {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-untitled {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.note-list-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  background: var(--warning);
+}
+
+.note-list-pin {
+  display: inline-flex;
+  color: var(--secondary);
+}
+
+.note-list-pin svg {
+  width: 13px;
+  height: 13px;
+}
+
+.note-list-snippet {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-list-task {
+  align-self: flex-start;
+  max-width: 100%;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--short-break-soft);
+  color: var(--short-break);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-empty {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.notes-editor-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 0;
+  min-height: 0;
+}
+
+.notes-editor-empty {
+  margin: auto;
+}
+
+.note-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.note-editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.note-editor-modes {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.note-editor-mode {
+  padding: 5px 12px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.note-editor-mode.active {
+  background: var(--work-soft);
+  color: var(--work);
+}
+
+.note-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.note-editor-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 200px;
+  max-width: 280px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.note-editor-task-label {
+  white-space: nowrap;
+}
+
+.note-editor-pin.active {
+  color: var(--secondary);
+  background: var(--work-soft);
+}
+
+.note-editor-title {
+  width: 100%;
+  padding: 6px 0;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 600;
+  user-select: text;
+}
+
+.note-editor-title:focus,
+.note-editor-text:focus {
+  border-color: var(--work);
+}
+
+.note-editor-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr;
+}
+
+.note-editor-body.mode-split {
+  grid-template-columns: 1fr 1fr;
+}
+
+.note-editor-text,
+.note-editor-preview {
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.note-editor-text {
+  resize: none;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13px;
+  user-select: text;
+}
+
+.note-editor-preview:focus-visible {
+  outline: 2px solid var(--work);
+  outline-offset: 2px;
+}
+
+/* Rendered Markdown */
+
+.note-markdown {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.note-markdown > :first-child {
+  margin-top: 0;
+}
+
+.note-markdown h1,
+.note-markdown h2,
+.note-markdown h3 {
+  margin: 1.2em 0 0.5em;
+  line-height: 1.3;
+}
+
+.note-markdown h1 {
+  font-size: 1.5em;
+}
+
+.note-markdown h2 {
+  font-size: 1.25em;
+}
+
+.note-markdown h3 {
+  font-size: 1.1em;
+}
+
+.note-markdown p,
+.note-markdown ul,
+.note-markdown ol,
+.note-markdown blockquote,
+.note-markdown pre,
+.note-markdown table {
+  margin: 0 0 0.8em;
+}
+
+.note-markdown ul,
+.note-markdown ol {
+  padding-left: 1.4em;
+}
+
+.note-markdown li:has(> input[type='checkbox']) {
+  list-style: none;
+  margin-left: -1.2em;
+}
+
+.note-markdown a {
+  color: var(--secondary);
+}
+
+.note-markdown code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.note-markdown pre {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.25);
+  overflow-x: auto;
+}
+
+.note-markdown pre code {
+  padding: 0;
+  background: none;
+}
+
+.note-markdown blockquote {
+  padding-left: 12px;
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
+}
+
+.note-markdown table {
+  border-collapse: collapse;
+}
+
+.note-markdown th,
+.note-markdown td {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+}
+
+.note-markdown hr {
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 900px) {
+  .notes-screen {
+    flex-direction: column;
+    gap: 0;
+    height: auto;
+  }
+
+  .notes-sidebar,
+  .notes-list-pane {
+    width: auto;
+    padding-bottom: 0;
+  }
+
+  .note-list {
+    max-height: 40vh;
+  }
+
+  .note-editor-body.mode-split {
+    grid-template-columns: 1fr;
+  }
+
+  .note-editor-text,
+  .note-editor-preview {
+    min-height: 240px;
+  }
+}
