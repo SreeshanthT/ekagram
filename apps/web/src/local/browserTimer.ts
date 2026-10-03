@@ -320,9 +320,9 @@ export function createBrowserTimer({ scope, ...deps }: BrowserTimerOptions) {
 
   const timer: PlatformApi['timer'] = {
     getState: async () => host.getState(),
-    start: async (taskId) => {
+    start: async (taskId, eventId = null) => {
       askForNotifications()
-      host.start(taskId)
+      host.start(taskId, eventId)
     },
     pause: async () => host.pause(),
     resume: async () => host.resume(),

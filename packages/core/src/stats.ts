@@ -1,4 +1,4 @@
-import type { FocusSession, Project, Task } from '@ekagram/contract'
+import type { CalendarEvent, FocusSession, Project, Task } from '@ekagram/contract'
 import { addDaysToIso, todayIso, toIsoDate } from './date'
 
 // Focus and task statistics. Results carry stable keys (not display labels) so each client can
@@ -164,6 +164,36 @@ export function pomodoroTotalsByProject(tasks: Task[], projects: Project[]): Pro
       estimated
     }))
     .sort((a, b) => b.estimated - a.estimated)
+}
+
+export interface EventFocusTotal {
+  /** The event's id: the series' for a repeating event, so all its occurrences count together. */
+  id: string
+  /** Null when the event has since been deleted. */
+  title: string | null
+  totalSeconds: number
+  sessions: number
+}
+
+/**
+ * Focus time-blocked for calendar events (#145), most first. Sessions focused for any occurrence of a
+ * repeating event (or a changed one) count towards the series. Sessions not started from an event are
+ * left out; those whose event is gone are kept, untitled, so no focus time goes missing.
+ */
+export function focusTotalsByEvent(sessions: FocusSession[], events: CalendarEvent[]): EventFocusTotal[] {
+  const byId = new Map(events.map((e) => [e.id, e]))
+  const totals = new Map<string, EventFocusTotal>()
+  for (const s of sessions) {
+    if (!s.eventId) continue
+    const event = byId.get(s.eventId)
+    const rootId = event?.recurringEventId ?? s.eventId
+    const root = byId.get(rootId) ?? event
+    const entry = totals.get(rootId) ?? { id: rootId, title: root?.title ?? null, totalSeconds: 0, sessions: 0 }
+    entry.totalSeconds += s.durationSeconds
+    entry.sessions += 1
+    totals.set(rootId, entry)
+  }
+  return [...totals.values()].sort((a, b) => b.totalSeconds - a.totalSeconds || a.id.localeCompare(b.id))
 }
 
 /** Consecutive days with >=1 focus session, ending today (or yesterday, so today-in-progress doesn't reset it). */

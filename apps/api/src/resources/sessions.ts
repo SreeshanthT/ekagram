@@ -60,12 +60,12 @@ export const focusSessionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app,
     },
     async (request, reply) => {
       const userId = currentUser(request).id
-      const { id = randomUUID(), taskId, startedAt, durationSeconds } = request.body
+      const { id = randomUUID(), taskId, eventId = null, startedAt, durationSeconds } = request.body
       const result = await db.transaction(async (tx) => {
         const now = new Date()
         const [inserted] = await tx
           .insert(focusSessions)
-          .values({ userId, id, taskId, startedAt: new Date(startedAt), durationSeconds, updatedAt: now })
+          .values({ userId, id, taskId, eventId, startedAt: new Date(startedAt), durationSeconds, updatedAt: now })
           .onConflictDoNothing()
           .returning()
         if (!inserted) {

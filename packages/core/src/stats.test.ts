@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FocusSession, Project, Task } from '@ekagram/contract'
+import type { CalendarEvent, FocusSession, Project, Task } from '@ekagram/contract'
 import {
   bestStreak,
   bucketTotals,
   currentStreak,
+  focusTotalsByEvent,
   groupSessionsByDay,
   NO_PROJECT_ID,
   pomodoroTotalsByProject,
@@ -243,5 +244,38 @@ describe('streakBadges', () => {
 
   it('unlocks nothing with no sessions', () => {
     expect(streakBadges([]).every((b) => !b.unlocked)).toBe(true)
+  })
+})
+
+describe('focusTotalsByEvent', () => {
+  const event = (id: string, title: string, recurringEventId: string | null = null) =>
+    ({ id, title, recurringEventId }) as CalendarEvent
+
+  it('totals time-blocked focus per event, a series with its changed occurrences, most first', () => {
+    const events = [
+      event('standup', 'Standup'),
+      event('standup-mon', 'Standup (moved)', 'standup'),
+      event('write', 'Write')
+    ]
+    const totals = focusTotalsByEvent(
+      [
+        makeSession({ eventId: 'standup', durationSeconds: 600 }),
+        makeSession({ eventId: 'standup-mon', durationSeconds: 600 }),
+        makeSession({ eventId: 'write', durationSeconds: 1500 }),
+        makeSession({ eventId: null, durationSeconds: 9000 }),
+        makeSession({ durationSeconds: 9000 })
+      ],
+      events
+    )
+    expect(totals).toEqual([
+      { id: 'write', title: 'Write', totalSeconds: 1500, sessions: 1 },
+      { id: 'standup', title: 'Standup', totalSeconds: 1200, sessions: 2 }
+    ])
+  })
+
+  it('keeps focus for a deleted event, untitled', () => {
+    expect(focusTotalsByEvent([makeSession({ eventId: 'gone', durationSeconds: 60 })], [])).toEqual([
+      { id: 'gone', title: null, totalSeconds: 60, sessions: 1 }
+    ])
   })
 })

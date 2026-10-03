@@ -124,7 +124,7 @@ const SHAPES: Record<(typeof BACKUP_TABLES)[number], Record<string, Field>> = {
     notes: 'string?'
   },
   projects: { name: 'string', color: 'string', createdAt: 'string' },
-  sessions: { startedAt: 'string', durationSeconds: 'number', taskId: 'nullable' },
+  sessions: { startedAt: 'string', durationSeconds: 'number', taskId: 'nullable', eventId: 'nullable' },
   filters: { name: 'string', tags: 'array', createdAt: 'string' },
   notes: {
     kind: 'string',

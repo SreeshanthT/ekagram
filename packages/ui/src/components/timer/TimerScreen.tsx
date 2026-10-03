@@ -4,6 +4,7 @@ import { useTimerStore } from '../../state/timerStore'
 import { useSettingsStore } from '../../state/settingsStore'
 import { useTaskStore } from '../../state/taskStore'
 import { useSessionStore } from '../../state/sessionStore'
+import { useEventStore } from '../../state/eventStore'
 import { platform } from '../../platform'
 import { DIAL_BACKGROUND_URLS } from '../../assets/backgrounds'
 import { groupTasksByDate, isToday } from '@ekagram/core'
@@ -56,6 +57,16 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
   const loadTasks = useTaskStore((s) => s.load)
   const tasksLoaded = useTaskStore((s) => s.loaded)
   const toggleComplete = useTaskStore((s) => s.toggleComplete)
+
+  // The calendar event this session is for, when it was started from one (#145).
+  const linkedEventId = state.status === 'idle' ? null : (state.linkedEventId ?? null)
+  const linkedEventTitle = useEventStore((s) =>
+    linkedEventId ? (s.events.find((e) => e.id === linkedEventId)?.title ?? null) : null
+  )
+  const eventsLoaded = useEventStore((s) => s.loaded)
+  useEffect(() => {
+    if (linkedEventId && !eventsLoaded) void useEventStore.getState().load()
+  }, [linkedEventId, eventsLoaded])
 
   const sessions = useSessionStore((s) => s.sessions)
   const loadSessions = useSessionStore((s) => s.load)
@@ -116,6 +127,7 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
             disabled={state.status !== 'idle'}
             onSelect={selectTask}
           />
+          {linkedEventTitle && <p className="timer-linked-event">{t('timer.forEvent', { title: linkedEventTitle })}</p>}
 
           <h1 className="screen-title">{t(PHASE_LABEL_KEY[state.phase])}</h1>
 

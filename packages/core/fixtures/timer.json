@@ -26,7 +26,8 @@
               "displaySeconds": 1500,
               "durationSeconds": 1500,
               "sessionsCompleted": 0,
-              "linkedTaskId": "task-1"
+              "linkedTaskId": "task-1",
+              "linkedEventId": null
             }
           },
           {
@@ -40,7 +41,8 @@
               "displaySeconds": 1500,
               "durationSeconds": 1500,
               "sessionsCompleted": 0,
-              "linkedTaskId": "task-1"
+              "linkedTaskId": "task-1",
+              "linkedEventId": null
             }
           },
           {
@@ -54,7 +56,8 @@
               "displaySeconds": 900,
               "durationSeconds": 1500,
               "sessionsCompleted": 0,
-              "linkedTaskId": "task-1"
+              "linkedTaskId": "task-1",
+              "linkedEventId": null
             }
           },
           {
@@ -68,6 +71,7 @@
               },
               "focus": {
                 "taskId": "task-1",
+                "eventId": null,
                 "startedAt": "2026-01-14T09:00:00.000Z",
                 "durationSeconds": 1500
               }
@@ -80,7 +84,8 @@
               "displaySeconds": 300,
               "durationSeconds": 300,
               "sessionsCompleted": 1,
-              "linkedTaskId": "task-1"
+              "linkedTaskId": "task-1",
+              "linkedEventId": null
             }
           },
           {
@@ -102,7 +107,8 @@
               "displaySeconds": 1500,
               "durationSeconds": 1500,
               "sessionsCompleted": 1,
-              "linkedTaskId": "task-1"
+              "linkedTaskId": "task-1",
+              "linkedEventId": null
             }
           },
           {
@@ -116,6 +122,7 @@
               },
               "focus": {
                 "taskId": "task-1",
+                "eventId": null,
                 "startedAt": "2026-01-14T09:30:00.000Z",
                 "durationSeconds": 1500
               }
@@ -128,7 +135,8 @@
               "displaySeconds": 900,
               "durationSeconds": 900,
               "sessionsCompleted": 2,
-              "linkedTaskId": "task-1"
+              "linkedTaskId": "task-1",
+              "linkedEventId": null
             }
           },
           {
@@ -142,7 +150,8 @@
               "displaySeconds": 899,
               "durationSeconds": 900,
               "sessionsCompleted": 2,
-              "linkedTaskId": "task-1"
+              "linkedTaskId": "task-1",
+              "linkedEventId": null
             }
           }
         ]
@@ -169,7 +178,8 @@
               "displaySeconds": 1500,
               "durationSeconds": 1500,
               "sessionsCompleted": 0,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -183,7 +193,8 @@
               "displaySeconds": 1400,
               "durationSeconds": 1500,
               "sessionsCompleted": 0,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -197,7 +208,8 @@
               "displaySeconds": 1400,
               "durationSeconds": 1500,
               "sessionsCompleted": 0,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -211,7 +223,8 @@
               "displaySeconds": 1400,
               "durationSeconds": 1500,
               "sessionsCompleted": 0,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -225,7 +238,8 @@
               "displaySeconds": 1350,
               "durationSeconds": 1500,
               "sessionsCompleted": 0,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -239,7 +253,8 @@
               "displaySeconds": 1300,
               "durationSeconds": 1500,
               "sessionsCompleted": 0,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -253,6 +268,7 @@
               },
               "focus": {
                 "taskId": null,
+                "eventId": null,
                 "startedAt": "2026-01-14T09:00:00.000Z",
                 "durationSeconds": 1500
               }
@@ -265,7 +281,8 @@
               "displaySeconds": 300,
               "durationSeconds": 300,
               "sessionsCompleted": 1,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -279,7 +296,8 @@
               "displaySeconds": 300,
               "durationSeconds": 300,
               "sessionsCompleted": 1,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -293,7 +311,8 @@
               "displaySeconds": 300,
               "durationSeconds": 300,
               "sessionsCompleted": 1,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -307,7 +326,8 @@
               "displaySeconds": 240,
               "durationSeconds": 300,
               "sessionsCompleted": 1,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           }
         ]
@@ -334,7 +354,8 @@
               "displaySeconds": 0,
               "durationSeconds": 0,
               "sessionsCompleted": 0,
-              "linkedTaskId": "task-2"
+              "linkedTaskId": "task-2",
+              "linkedEventId": null
             }
           },
           {
@@ -348,7 +369,8 @@
               "displaySeconds": 5000,
               "durationSeconds": 0,
               "sessionsCompleted": 0,
-              "linkedTaskId": "task-2"
+              "linkedTaskId": "task-2",
+              "linkedEventId": null
             }
           },
           {
@@ -362,6 +384,7 @@
               },
               "focus": {
                 "taskId": "task-2",
+                "eventId": null,
                 "startedAt": "2026-01-14T09:00:00.000Z",
                 "durationSeconds": 5000
               }
@@ -374,7 +397,8 @@
               "displaySeconds": 0,
               "durationSeconds": 0,
               "sessionsCompleted": 1,
-              "linkedTaskId": "task-2"
+              "linkedTaskId": "task-2",
+              "linkedEventId": null
             }
           },
           {
@@ -388,7 +412,8 @@
               "displaySeconds": 9,
               "durationSeconds": 0,
               "sessionsCompleted": 1,
-              "linkedTaskId": "task-2"
+              "linkedTaskId": "task-2",
+              "linkedEventId": null
             }
           }
         ]
@@ -415,7 +440,8 @@
               "displaySeconds": 1500,
               "durationSeconds": 1500,
               "sessionsCompleted": 0,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -433,7 +459,8 @@
               "displaySeconds": 1490,
               "durationSeconds": 1500,
               "sessionsCompleted": 0,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -447,7 +474,8 @@
               "displaySeconds": 1480,
               "durationSeconds": 1500,
               "sessionsCompleted": 0,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -461,6 +489,7 @@
               },
               "focus": {
                 "taskId": null,
+                "eventId": null,
                 "startedAt": "2026-01-14T09:00:00.000Z",
                 "durationSeconds": 1500
               }
@@ -473,7 +502,8 @@
               "displaySeconds": 600,
               "durationSeconds": 600,
               "sessionsCompleted": 1,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -487,7 +517,8 @@
               "displaySeconds": 3000,
               "durationSeconds": 3000,
               "sessionsCompleted": 1,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           },
           {
@@ -501,7 +532,8 @@
               "displaySeconds": 3000,
               "durationSeconds": 3000,
               "sessionsCompleted": 1,
-              "linkedTaskId": null
+              "linkedTaskId": null,
+              "linkedEventId": null
             }
           }
         ]

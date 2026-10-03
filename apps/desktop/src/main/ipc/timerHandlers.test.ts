@@ -55,7 +55,7 @@ describe('timer:start', () => {
 
     await handlers.get('timer:start')!(null, 'task-1')
 
-    expect(timerEngineMock.start).toHaveBeenCalledWith('task-1')
+    expect(timerEngineMock.start).toHaveBeenCalledWith('task-1', null)
     expect(openFocusWindow).not.toHaveBeenCalled()
   })
 
@@ -64,8 +64,17 @@ describe('timer:start', () => {
 
     await handlers.get('timer:start')!(null, null)
 
-    expect(timerEngineMock.start).toHaveBeenCalledWith(null)
+    expect(timerEngineMock.start).toHaveBeenCalledWith(null, null)
     expect(openFocusWindow).toHaveBeenCalled()
+  })
+
+  it('links the focus to a calendar event, and refuses a malformed one', async () => {
+    getSettings.mockReturnValue({ autoOpenFocusWindow: false })
+
+    await handlers.get('timer:start')!(null, null, 'event-1')
+    expect(timerEngineMock.start).toHaveBeenCalledWith(null, 'event-1')
+
+    expect(() => handlers.get('timer:start')!(null, null, { id: 'x' })).toThrow()
   })
 })
 

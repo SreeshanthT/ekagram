@@ -156,7 +156,7 @@ export function App() {
       <div className="app-content">
         {screen === 'timer' && <TimerScreen onMinimize={minimizeTimer} />}
         {screen === 'todo' && <TodoScreen />}
-        {screen === 'calendar' && <CalendarScreen />}
+        {screen === 'calendar' && <CalendarScreen onFocusStarted={restoreTimer} />}
         {screen === 'notes' && <NotesScreen />}
         {screen === 'stats' && <StatisticsScreen />}
         {screen === 'settings' && <SettingsScreen />}

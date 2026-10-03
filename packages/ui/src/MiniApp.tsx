@@ -16,7 +16,7 @@ export function MiniApp() {
   const handlePlayPause = () => {
     if (state.status === 'running') platform.timer.pause()
     else if (state.status === 'paused') platform.timer.resume()
-    else platform.timer.start(state.linkedTaskId)
+    else platform.timer.start(state.linkedTaskId, state.linkedEventId ?? null)
   }
 
   // Countdown: arc drains as time runs out. Countup: arc sweeps once per hour of elapsed time, repeating.

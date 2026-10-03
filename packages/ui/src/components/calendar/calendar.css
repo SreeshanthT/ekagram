@@ -388,6 +388,16 @@
   pointer-events: none;
 }
 
+/* Completed focus sessions (#145): a strip down the day's left edge, beside the events. */
+.time-grid-focus {
+  position: absolute;
+  left: 0;
+  border-radius: 3px;
+  background: var(--short-break);
+  opacity: 0.85;
+  z-index: 1;
+}
+
 .time-grid-now {
   position: absolute;
   left: 0;

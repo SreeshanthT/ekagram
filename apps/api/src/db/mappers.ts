@@ -75,6 +75,7 @@ export function focusSessionFromRow(row: FocusSessionRow): FocusSession {
   return {
     id: row.id,
     taskId: row.taskId,
+    eventId: row.eventId,
     startedAt: iso(row.startedAt),
     durationSeconds: row.durationSeconds,
     updatedAt: iso(row.updatedAt)
@@ -86,6 +87,7 @@ export function focusSessionToRow(userId: string, session: FocusSession): typeof
     userId,
     id: session.id,
     taskId: session.taskId,
+    eventId: session.eventId ?? null,
     startedAt: new Date(session.startedAt),
     durationSeconds: session.durationSeconds,
     updatedAt: new Date(session.updatedAt)

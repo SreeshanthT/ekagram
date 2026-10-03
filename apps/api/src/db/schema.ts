@@ -104,6 +104,8 @@ export const focusSessions = pgTable(
   {
     ...syncColumns(),
     taskId: text('task_id'),
+    // The calendar event the session was time-blocked for (#145); a plain id, like task_id.
+    eventId: text('event_id'),
     startedAt: timestamptz('started_at').notNull(),
     durationSeconds: integer('duration_seconds').notNull()
   },

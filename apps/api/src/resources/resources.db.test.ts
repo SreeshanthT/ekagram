@@ -496,6 +496,23 @@ describe('focus sessions', () => {
     expect(outOfRange.items.map((s) => s.id)).not.toContain(id)
   })
 
+  it('keeps the calendar event a session was time-blocked for (#145)', async () => {
+    const created = await call(alice, 'POST', '/sessions', {
+      taskId: null,
+      eventId: 'event-1',
+      startedAt: '2026-02-03T09:00:00.000Z',
+      durationSeconds: 600
+    })
+    expect(created.statusCode).toBe(201)
+    expect(created.json<FocusSession>().eventId).toBe('event-1')
+    const plain = await call(alice, 'POST', '/sessions', {
+      taskId: null,
+      startedAt: '2026-02-03T10:00:00.000Z',
+      durationSeconds: 600
+    })
+    expect(plain.json<FocusSession>().eventId).toBeNull()
+  })
+
   it("doesn't count pomodoros on another user's task", async () => {
     const task = await createTask(alice)
     await call(bob, 'POST', '/sessions', {

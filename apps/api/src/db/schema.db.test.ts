@@ -228,6 +228,7 @@ describe('mappers round-trip through Postgres', () => {
     const session: FocusSession = {
       id: 'rt-s',
       taskId: null,
+      eventId: 'rt-e',
       startedAt: '2026-01-14T09:00:00.000Z',
       durationSeconds: 1500,
       updatedAt: '2026-01-14T09:25:00.000Z'

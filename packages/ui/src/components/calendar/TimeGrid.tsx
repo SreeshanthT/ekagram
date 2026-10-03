@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { useTranslation } from 'react-i18next'
 import type { Task } from '@ekagram/contract'
 import { instantToWallTime, wallTimeToInstant, type Occurrence } from '@ekagram/core'
-import { addDays, layoutDay, minutesIn, onDay } from './calendarModel'
+import { addDays, layoutDay, layoutFocus, minutesIn, onDay, type FocusBlock } from './calendarModel'
 
 /** A pixel height per minute (an hour is 48px); moves and new events snap to 15 minutes. */
 const PX_PER_MIN = 0.8
@@ -11,6 +11,11 @@ const snap = (minutes: number) => Math.round(minutes / SNAP) * SNAP
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 /** A press that moves less than this is a click. */
 const CLICK_SLOP = 4
+/** The strip down each day's left edge where completed focus sessions are drawn (#145); events sit
+ *  to its right, so focus during an event stays visible beside it. */
+const FOCUS_GUTTER = 6
+/** An event's horizontal place in the space beside the focus strip. */
+const across = (fraction: number) => `calc(${FOCUS_GUTTER}px + (100% - ${FOCUS_GUTTER}px) * ${fraction})`
 
 type Drag =
   | { kind: 'create'; date: string; from: number; to: number }
@@ -28,6 +33,8 @@ type Drag =
 interface TimeGridProps {
   days: string[]
   occurrences: Occurrence[]
+  /** Completed focus sessions to show alongside the events. */
+  focus: FocusBlock[]
   tasks: Task[]
   zone: string
   today: string
@@ -44,8 +51,21 @@ interface TimeGridProps {
 /** Week and day views (#143): all-day items on top, then a 24-hour grid per day. Drag on a day to
  *  make an event, drag an event to move it (across days too), drag its bottom edge to resize it. */
 export function TimeGrid(props: TimeGridProps) {
-  const { days, occurrences, tasks, zone, today, label, timeLabel, onOpen, onCreate, onMove, onOpenDay, onToggleTask } =
-    props
+  const {
+    days,
+    occurrences,
+    focus,
+    tasks,
+    zone,
+    today,
+    label,
+    timeLabel,
+    onOpen,
+    onCreate,
+    onMove,
+    onOpenDay,
+    onToggleTask
+  } = props
   const { t, i18n } = useTranslation()
   const [drag, setDrag] = useState<Drag | null>(null)
   /** The click that ends a drag isn't a click on the event. */
@@ -66,10 +86,11 @@ export function TimeGrid(props: TimeGridProps) {
           date,
           allDay: occ.filter((o) => o.allDay),
           placed: layoutDay(occ, date, zone, SNAP),
+          focused: layoutFocus(focus, date, zone),
           tasks: tasks.filter((task) => task.dueDate === date)
         }
       }),
-    [days, occurrences, tasks, zone]
+    [days, occurrences, focus, tasks, zone]
   )
 
   /** Minutes after midnight under the pointer in a day column. */
@@ -214,13 +235,28 @@ export function TimeGrid(props: TimeGridProps) {
               </span>
             ))}
           </div>
-          {perDay.map(({ date, placed }) => (
+          {perDay.map(({ date, placed, focused }) => (
             <div
               key={date}
               className={`time-grid-column${date === today ? ' today' : ''}`}
               data-date={date}
               onPointerDown={(e) => startCreate(e, date)}
             >
+              {focused.map(({ block, top, height }) => (
+                <div
+                  key={block.id}
+                  className="time-grid-focus"
+                  role="img"
+                  aria-label={block.label}
+                  title={block.label}
+                  style={{
+                    top: top * PX_PER_MIN,
+                    height: height * PX_PER_MIN,
+                    width: FOCUS_GUTTER - 1,
+                    background: block.color ?? undefined
+                  }}
+                />
+              ))}
               {placed.map((p) => {
                 const o = p.occurrence
                 const isDragged = drag && drag.kind !== 'create' && drag.occurrence === o
@@ -235,8 +271,8 @@ export function TimeGrid(props: TimeGridProps) {
                     style={{
                       top: (p.top + shiftTop) * PX_PER_MIN,
                       height: Math.max(SNAP, p.height + shiftHeight) * PX_PER_MIN,
-                      left: `${(p.column / p.columns) * 100}%`,
-                      width: `${100 / p.columns}%`,
+                      left: across(p.column / p.columns),
+                      width: `calc((100% - ${FOCUS_GUTTER}px) / ${p.columns})`,
                       transform: shiftX,
                       background: o.event.color ?? undefined
                     }}
@@ -259,6 +295,7 @@ export function TimeGrid(props: TimeGridProps) {
                 <div
                   className="time-grid-new"
                   style={{
+                    left: FOCUS_GUTTER,
                     top: Math.min(drag.from, drag.to) * PX_PER_MIN,
                     height: Math.max(SNAP, Math.abs(drag.to - drag.from)) * PX_PER_MIN
                   }}

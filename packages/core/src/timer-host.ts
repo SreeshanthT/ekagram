@@ -96,8 +96,9 @@ export class TimerHost {
     return this.timer.getState(this.now())
   }
 
-  start(taskId: string | null): void {
-    this.timer.start(taskId, this.deps.getSettings(), this.now())
+  /** Starts focusing, optionally on a task and/or for a calendar event (time-blocking, #145). */
+  start(taskId: string | null, eventId: string | null = null): void {
+    this.timer.start(taskId, this.deps.getSettings(), this.now(), eventId)
     this.startTicking()
     this.changed()
   }

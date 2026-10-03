@@ -4,6 +4,7 @@ import { expandEvents } from '@ekagram/core'
 import {
   isEditableRule,
   layoutDay,
+  layoutFocus,
   movedTimes,
   planChange,
   planDelete,
@@ -225,5 +226,31 @@ describe('review fixes', () => {
       id: 's',
       updates: { allDay: true, start: '2026-10-05', end: '2026-10-06', exdates: ['2026-10-26'] }
     })
+  })
+})
+
+describe('layoutFocus', () => {
+  const at = (iso: string) => Date.parse(iso)
+  const block = (start: string, end: string) => ({
+    id: start,
+    startMs: at(start),
+    endMs: at(end),
+    label: 'Focus',
+    color: null
+  })
+
+  it('places focus sessions by clock time, cut at the day’s edges, never too thin to see', () => {
+    const blocks = [
+      block('2026-10-05T09:00:00Z', '2026-10-05T09:25:00Z'),
+      block('2026-10-05T23:50:00Z', '2026-10-06T00:15:00Z'),
+      block('2026-10-05T12:00:00Z', '2026-10-05T12:01:00Z'),
+      block('2026-10-04T09:00:00Z', '2026-10-04T09:25:00Z')
+    ]
+    expect(layoutFocus(blocks, '2026-10-05', 'UTC').map(({ top, height }) => [top, height])).toEqual([
+      [540, 25],
+      [1430, 10],
+      [720, 4]
+    ])
+    expect(layoutFocus(blocks, '2026-10-06', 'UTC').map(({ top, height }) => [top, height])).toEqual([[0, 15]])
   })
 })

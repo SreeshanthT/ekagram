@@ -41,6 +41,7 @@ describe('TimerHost', () => {
     expect(deps.incrementCompletedPomodoro).toHaveBeenCalledWith('task-1')
     expect(deps.addFocusSession).toHaveBeenCalledWith({
       taskId: 'task-1',
+      eventId: null,
       startedAt: '2026-10-02T09:00:00.000Z',
       durationSeconds: 60
     })

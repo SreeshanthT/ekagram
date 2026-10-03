@@ -75,7 +75,8 @@ CREATE TABLE IF NOT EXISTS ${name} (
   startedAt TEXT NOT NULL,
   durationSeconds INTEGER NOT NULL,
   updatedAt TEXT NOT NULL,
-  deletedAt TEXT
+  deletedAt TEXT,
+  eventId TEXT
 );`
 
 const SCHEMA = `
@@ -442,12 +443,12 @@ function recordMutations(entity: DeletableSyncEntity, rows: Record<string, unkno
         return { mutationId: randomUUID(), op: 'upsert', entity, data: { id, name, color, createdAt, updatedAt } }
       }
       case 'focusSession': {
-        const { taskId, startedAt, durationSeconds } = row as unknown as FocusSession
+        const { taskId, eventId, startedAt, durationSeconds } = row as unknown as FocusSession
         return {
           mutationId: randomUUID(),
           op: 'upsert',
           entity,
-          data: { id, taskId, startedAt, durationSeconds, updatedAt }
+          data: { id, taskId, eventId: eventId ?? null, startedAt, durationSeconds, updatedAt }
         }
       }
       case 'savedFilter': {
@@ -602,7 +603,7 @@ const MIGRATIONS: Migration[] = [
       rebuildTable(
         'sessions',
         sessionsTable,
-        'SELECT id, taskId, startedAt, durationSeconds, startedAt, NULL FROM sessions'
+        'SELECT id, taskId, startedAt, durationSeconds, startedAt, NULL, NULL FROM sessions'
       )
 
       const readKv = (key: string): unknown => {
@@ -631,6 +632,15 @@ const MIGRATIONS: Migration[] = [
       if (settings && typeof settings === 'object') writeChangedSettings(settings as Partial<Settings>, now)
 
       db.prepare("DELETE FROM kv WHERE key IN ('savedFilters', 'settings')").run()
+    }
+  },
+  {
+    // Focus sessions remember the calendar event they were time-blocked for (#145). Version 4 above
+    // already builds the table in this shape, so only databases that were at 4 need the column.
+    version: 5,
+    migrate: () => {
+      const columns = db.prepare('PRAGMA table_info(sessions)').all() as { name: string }[]
+      if (!columns.some((c) => c.name === 'eventId')) db.exec('ALTER TABLE sessions ADD COLUMN eventId TEXT')
     }
   }
 ]
@@ -983,16 +993,19 @@ export async function saveSettings(settings: Settings): Promise<Settings> {
 
 export function getSessions(): FocusSession[] {
   return db
-    .prepare('SELECT id, taskId, startedAt, durationSeconds, updatedAt FROM sessions WHERE deletedAt IS NULL')
+    .prepare('SELECT id, taskId, eventId, startedAt, durationSeconds, updatedAt FROM sessions WHERE deletedAt IS NULL')
     .all() as unknown as FocusSession[]
 }
 
 export async function addFocusSession(input: Omit<FocusSession, 'id' | 'updatedAt'>): Promise<FocusSession> {
-  const session: FocusSession = { id: randomUUID(), ...input, updatedAt: nowIso() }
+  const session: FocusSession = { id: randomUUID(), ...input, eventId: input.eventId ?? null, updatedAt: nowIso() }
   write(() => {
-    db.prepare('INSERT INTO sessions (id, taskId, startedAt, durationSeconds, updatedAt) VALUES (?, ?, ?, ?, ?)').run(
+    db.prepare(
+      'INSERT INTO sessions (id, taskId, eventId, startedAt, durationSeconds, updatedAt) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(
       session.id,
       session.taskId,
+      session.eventId ?? null,
       session.startedAt,
       session.durationSeconds,
       session.updatedAt
