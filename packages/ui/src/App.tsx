@@ -64,8 +64,14 @@ export function App() {
     []
   )
 
-  // Notes changed in another window of this app (a floating sticky note, say).
-  useEffect(() => platform.notes.onChanged(() => void useNoteStore.getState().load()), [])
+  // Notes changed in another window of this app (a floating sticky note, say), once they're shown.
+  useEffect(
+    () =>
+      platform.notes.onChanged(() => {
+        if (useNoteStore.getState().loaded) void useNoteStore.getState().load()
+      }),
+    []
+  )
 
   const showingFullTimer = screen === 'timer' && !timerMinimized
   const showRail = !showingFullTimer

@@ -1,5 +1,5 @@
 import { join } from 'path'
-import { BrowserWindow, shell } from 'electron'
+import { BrowserWindow, shell, type WebContents } from 'electron'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 
@@ -154,9 +154,10 @@ export function openMiniWindow(): void {
 }
 
 /** Sends an event to every currently open window (main, focus, mini) that's listening. */
-export function broadcast(channel: string, payload: unknown): void {
+/** Sends to every window, except `except` (the window that made the change, which knows already). */
+export function broadcast(channel: string, payload: unknown, except?: WebContents): void {
   for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.webContents.send(channel, payload)
+    if (!win.isDestroyed() && win.webContents !== except) win.webContents.send(channel, payload)
   }
 }
 

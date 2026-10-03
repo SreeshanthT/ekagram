@@ -6,7 +6,7 @@ import { Select } from '../shared/Select'
 import { PinIcon, TrashIcon } from '../shared/icons'
 import { useNoteStore } from '../../state/noteStore'
 import { NoteMarkdown } from './NoteMarkdown'
-import { linkedTask } from './noteList'
+import { linkedTask, tasksById } from './noteList'
 
 export type EditorMode = 'edit' | 'split' | 'preview'
 const MODES: EditorMode[] = ['edit', 'split', 'preview']
@@ -68,7 +68,7 @@ export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocu
     void updateNote(note.id, updates)
   }
 
-  const task = linkedTask(note, tasks)
+  const task = linkedTask(note, tasksById(tasks))
   const taskOptions = [
     { value: '', label: t('notes.editor.noTask') },
     ...tasks.filter((x) => !x.completed || x.id === task?.id).map((x) => ({ value: x.id, label: x.title }))

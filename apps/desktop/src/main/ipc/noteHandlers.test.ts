@@ -28,17 +28,18 @@ beforeEach(async () => {
 })
 
 describe('note handlers', () => {
-  it('tells every window after a write, never after a read', async () => {
+  it('tells the other windows after a write, never after a read', async () => {
     dbMocks.getNotes.mockReturnValue([])
     handlers.get('notes:getAll')!(null)
     expect(broadcast).not.toHaveBeenCalled()
 
-    await handlers.get('notes:create')!(null, { kind: 'sticky', title: '', body: 'Hi' })
-    await handlers.get('notes:update')!(null, 'n1', { pinned: true })
-    await handlers.get('notes:delete')!(null, 'n1')
+    const event = { sender: { id: 1 } }
+    await handlers.get('notes:create')!(event, { kind: 'sticky', title: '', body: 'Hi' })
+    await handlers.get('notes:update')!(event, 'n1', { pinned: true })
+    await handlers.get('notes:delete')!(event, 'n1')
     expect(dbMocks.updateNote).toHaveBeenCalledWith('n1', { pinned: true })
     expect(broadcast).toHaveBeenCalledTimes(3)
-    expect(broadcast).toHaveBeenCalledWith('notes:changed', null)
+    expect(broadcast).toHaveBeenCalledWith('notes:changed', null, event.sender)
   })
 
   it('rejects payloads the contract rejects, before touching the database', async () => {

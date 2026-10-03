@@ -14,11 +14,12 @@ function assertInert(html: string) {
   expect(tags).not.toMatch(/javascript:|vbscript:|data:/)
   expect(tags).not.toMatch(/srcdoc|formaction|xlink:href|style=/)
   // Only these attributes ever appear.
+  const allowed = ['class', 'href', 'target', 'rel', 'type', 'disabled', 'checked', 'start', 'align', 'id']
   for (const [, name] of tags.matchAll(/\s([a-z-]+)=/g)) {
-    expect(['class', 'href', 'target', 'rel', 'type', 'disabled', 'checked', 'start', 'align']).toContain(name)
+    if (!name.startsWith('aria-') && !name.startsWith('data-footnote')) expect(allowed).toContain(name)
   }
-  // Every link goes to a web or mail address.
-  for (const [, href] of tags.matchAll(/href="([^"]*)"/g)) expect(href).toMatch(/^(https?:|mailto:)/)
+  // Every link goes to a web or mail address, or within the note.
+  for (const [, href] of tags.matchAll(/href="([^"]*)"/g)) expect(href).toMatch(/^(https?:\/\/|mailto:|#)/)
 }
 
 describe('rendering note Markdown', () => {
@@ -81,6 +82,30 @@ describe('rendering note Markdown', () => {
   it('shows raw HTML in code as text, and drops it elsewhere', () => {
     expect(render('`<b>x</b>`')).toContain('<code>&lt;b&gt;x&lt;/b&gt;</code>')
     expect(render('before <b>bold?</b> after')).not.toContain('<b>')
+  })
+
+  it('keeps footnotes within the note, with what they need to work', () => {
+    const html = render('Claim[^1]\n\n[^1]: Source')
+    assertInert(html)
+    const ref = html.match(/<a [^>]*href="#user-content-fn-1"[^>]*>/)?.[0] ?? ''
+    expect(ref).toContain('id="user-content-fnref-1"')
+    expect(ref).toContain('data-footnote-ref')
+    expect(ref).not.toContain('target=')
+    expect(html).toContain('id="user-content-fn-1"')
+  })
+
+  it('removes relative and protocol-relative links, which would point into the app', () => {
+    for (const source of [
+      '[x](notes/plan.md)',
+      '[x](/settings)',
+      '[x](//evil.example/a)',
+      '[x](./a)',
+      '<//evil.example>'
+    ]) {
+      const html = render(source)
+      assertInert(html)
+      expect(html, source).not.toContain('<a ')
+    }
   })
 
   it('shows a link whose address was removed as plain text', () => {
