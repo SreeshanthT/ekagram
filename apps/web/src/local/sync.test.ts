@@ -186,4 +186,19 @@ describe('web sync', () => {
     expect(notices).toBe(1)
     expect(server).toBeDefined()
   })
+
+  it('restoring into an account applies the backup’s newer deletions', async () => {
+    const server = new FakeServer()
+    const account = device(server)
+    const t = await account.store.tasks.create(task('Deleted in the backup'))
+    await account.db.outbox.clear()
+    const backupCopy = openLocalDatabase(`sync-test-${++n}`)
+    opened.push(backupCopy)
+    const later = new Date(Date.parse(t.updatedAt) + 1000).toISOString()
+    await backupCopy.tasks.put({ ...t, updatedAt: later, deletedAt: later })
+    expect(await account.store.adopt(backupCopy)).toBe(0) // a first sign-in brings live records only
+    expect(await account.store.adopt(backupCopy, { deletions: true })).toBe(1)
+    expect(await account.store.tasks.getAll()).toEqual([])
+    expect((await account.db.outbox.toArray()).map((r) => r.mutation.op)).toEqual(['delete'])
+  })
 })

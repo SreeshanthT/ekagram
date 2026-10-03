@@ -4,8 +4,11 @@ import type { FocusSession, Project, Task } from '@ekagram/contract'
 // downloads). Pure: no I/O.
 
 function csvEscape(value: unknown): string {
-  const str = value === null || value === undefined ? '' : String(value)
-  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
+  let str = value === null || value === undefined ? '' : String(value)
+  // Text a spreadsheet would run as a formula (=, +, -, @, or a leading tab or CR) is shown as text:
+  // a task title must never execute when the export is opened (OWASP's CSV injection advice).
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(str)) str = `'${str}`
+  return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
 }
 
 function toCsv(headers: string[], rows: unknown[][]): string {

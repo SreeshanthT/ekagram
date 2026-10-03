@@ -20,7 +20,11 @@ async function createLocalPlatform(): Promise<PlatformApi> {
   await store.purgeExpiredTombstones()
 
   const { timer, settings, settingsChanged } = await createTimer(store, 'local')
-  channel?.addEventListener('message', settingsChanged)
+  channel?.addEventListener('message', (event: MessageEvent<string>) => {
+    // Another tab restored a backup: everything here is out of date, so start over from it.
+    if (event.data === 'reload') window.location.reload()
+    else settingsChanged()
+  })
 
   const noAccount = unavailable('Signing in from Settings')
 
@@ -42,7 +46,7 @@ async function createLocalPlatform(): Promise<PlatformApi> {
       }
     },
     windows: webWindows,
-    ...webFiles(db, store, false),
+    ...webFiles(db, store, false, () => channel?.postMessage('reload')),
     account: {
       getStatus: async () => ({ user: null, sync: null, choice: null, plan: null }),
       onStatus: () => () => {},

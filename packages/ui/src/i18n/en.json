@@ -210,7 +210,8 @@
       "ocean": "Ocean",
       "midnight": "Midnight"
     },
-    "dataHintBrowser": "Your tasks, sessions and settings live in this browser. Back them up to a file you keep, or restore from one."
+    "dataHintBrowser": "Your tasks, sessions and settings live in this browser. Back them up to a file you keep, or restore from one.",
+    "restoreFailed": "Couldn't restore the backup. Nothing was changed; try again."
   },
   "account": {
     "title": "Account & sync",
