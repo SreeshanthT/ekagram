@@ -2,7 +2,7 @@ import { dialog, ipcMain } from 'electron'
 import { writeFileSync } from 'fs'
 import { join } from 'path'
 import type { ExportResult } from '@ekagram/contract'
-import { getProjects, getSessions, getTasks } from '../db'
+import { getNotes, getProjects, getSessions, getTasks } from '../db'
 import { dataToJson, sessionsToCsv, tasksToCsv } from '../export'
 import { exportSchemas } from './validation'
 
@@ -22,7 +22,7 @@ export function registerExportHandlers(): void {
       })
       if (canceled || !filePath) return { success: false }
 
-      writeFileSync(filePath, dataToJson(tasks, sessions, projects), 'utf-8')
+      writeFileSync(filePath, dataToJson({ tasks, sessions, projects, notes: getNotes() }), 'utf-8')
       return { success: true, paths: [filePath] }
     }
 

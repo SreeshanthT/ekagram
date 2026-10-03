@@ -65,8 +65,9 @@ export const LIMIT_CATALOG = {
   },
   'notes.active': {
     kind: 'count',
-    enforced: false,
-    description: 'Notes (not deleted).',
+    entity: 'note',
+    enforced: true,
+    description: 'Notes, sticky notes included (not deleted).',
     defaults: { free: 50, pro: null }
   },
   'events.active': {

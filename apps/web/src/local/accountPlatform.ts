@@ -41,6 +41,9 @@ type Message =
 const SIGN_OUT_PUSH_TIMEOUT_MS = 5000
 /** While records are held back by a plan limit, how often the server may be asked for room. */
 const HELD_RECHECK_MS = 60_000
+/** After a refusal, the plan's numbers are read again this long after the last read at the earliest:
+ *  soon enough that Settings doesn't show use from before the refusal, never often enough to loop. */
+const REFUSAL_RECHECK_MS = 5_000
 const UPLOAD_TOTAL_KEY = 'sync.uploadTotal'
 
 function browserOnline(): OnlineMonitor {
@@ -187,6 +190,19 @@ export async function createAccountPlatform(user: {
     return entitlementsFetch
   }
 
+  let refreshTimer: ReturnType<typeof setTimeout> | null = null
+
+  /** Reads the plan again once REFUSAL_RECHECK_MS has passed since the last read (refusals that come
+   *  together share one read). With current numbers there's no room, so nothing is sent again. */
+  function refreshSoon() {
+    if (refreshTimer) return
+    const wait = Math.max(0, entitlementsFetchedAt + REFUSAL_RECHECK_MS - Date.now())
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null
+      if (open) void refreshEntitlements(true)
+    }, wait)
+  }
+
   async function refreshAccount() {
     const [me] = await Promise.all([
       call<{ deletionScheduledFor: string | null }>(() => api.GET('/me')),
@@ -230,7 +246,7 @@ export async function createAccountPlatform(user: {
           newlyHeld++
         }
         await refreshHeld()
-        void refreshEntitlements()
+        refreshSoon()
         broadcastStatus()
         emit()
       })
@@ -282,6 +298,7 @@ export async function createAccountPlatform(user: {
   /** Stops syncing and closes the database. `keepLock` holds on to leading until the caller is done
    *  (signing out: until the database is deleted, so no other tab starts syncing on it). */
   function dispose({ keepLock = false } = {}) {
+    if (refreshTimer) clearTimeout(refreshTimer)
     if (!open) return
     open = false
     engine?.stop()

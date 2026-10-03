@@ -100,6 +100,9 @@ const SIGN_OUT_PUSH_TIMEOUT_MS = 5000
 
 /** While records are held back, how often the server may be asked whether there's room yet. */
 const HELD_RECHECK_MS = 60_000
+/** After a refusal, the plan's numbers are read again this long after the last read at the earliest:
+ *  soon enough that Settings doesn't show use from before the refusal, never often enough to loop. */
+const REFUSAL_RECHECK_MS = 5_000
 
 /** A SyncStorage that does nothing once its engine has been replaced or stopped. An engine stopped
  *  mid-attempt finishes that attempt; this keeps it from writing records, cursors or acknowledgements
@@ -414,6 +417,19 @@ export class AccountService {
     return fetch.done
   }
 
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null
+
+  /** Reads the plan again once REFUSAL_RECHECK_MS has passed since the last read (refusals that come
+   *  together share one read). With current numbers there's no room, so nothing is sent again. */
+  private refreshSoon() {
+    if (this.refreshTimer) return
+    const wait = Math.max(0, this.entitlementsFetchedAt + REFUSAL_RECHECK_MS - Date.now())
+    this.refreshTimer = setTimeout(() => {
+      this.refreshTimer = null
+      void this.refreshEntitlements(true)
+    }, wait)
+  }
+
   /** Held records go back in the outbox (the write tells the engine), as many of each kind as the
    *  plan has room for, oldest first. */
   private requeueWithRoom(entitlements: Entitlements) {
@@ -436,7 +452,7 @@ export class AccountService {
         this.everHeld.add(key)
         this.newlyHeld++
       }
-      void this.refreshEntitlements()
+      this.refreshSoon()
       // A push refused in bulk (a first upload past a limit) reports once, not once per record.
       this.emitSoon()
     }

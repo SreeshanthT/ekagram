@@ -6,7 +6,14 @@ import type { App } from '../app'
 import { adminAuditLog, entitlements, projects, sessions, users } from '../db/schema'
 import { createTestApp } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
-import { createProject, createSession, createSignedInUser, createTask, type TestSession } from '../test/factories'
+import {
+  createNote,
+  createProject,
+  createSession,
+  createSignedInUser,
+  createTask,
+  type TestSession
+} from '../test/factories'
 
 let t: TestDatabase
 let app: App
@@ -147,6 +154,66 @@ describe('limits on sync', () => {
       .set({ periodEnd: new Date(Date.now() - 1000) })
       .where(eq(entitlements.userId, user.id))
     expect((await entitlementsOf(user.headers)).plan).toBe('free')
+  })
+})
+
+describe('notes (#140)', () => {
+  const note = (kind: 'note' | 'sticky'): SyncMutation => {
+    const at = now()
+    return {
+      mutationId: randomUUID(),
+      op: 'upsert',
+      entity: 'note',
+      data: {
+        id: randomUUID(),
+        kind,
+        title: '',
+        body: 'x',
+        color: null,
+        pinned: false,
+        taskId: null,
+        eventId: null,
+        order: 1,
+        createdAt: at,
+        updatedAt: at
+      }
+    }
+  }
+
+  it('counts notes and sticky notes together against the free limit of 50', async () => {
+    const user = await createSignedInUser(t.db)
+    await createNote(t.db, user.id)
+    await createNote(t.db, user.id, { kind: 'sticky' })
+    const e = await entitlementsOf(user.headers)
+    expect(e.limits['notes.active']).toBe(50)
+    expect(e.usage['notes.active']).toBe(2)
+  })
+
+  it('refuses a new note past the limit, on sync and on REST, but allows edits', async () => {
+    const user = await createSignedInUser(t.db)
+    await asAdmin('PUT', `/admin/users/${user.id}/limits/notes.active`, { value: 2, reason: 'test' })
+    const [a, b, c] = [note('note'), note('sticky'), note('note')]
+    const results = await push(user.headers, [a, b, c])
+    expect(results.map((r) => [r.status, r.reason])).toEqual([
+      ['applied', undefined],
+      ['applied', undefined],
+      ['rejected', 'limit_reached']
+    ])
+    const edited = {
+      ...a,
+      mutationId: randomUUID(),
+      data: { ...(a as { data: object }).data, body: 'edited', updatedAt: new Date().toISOString() }
+    } as SyncMutation
+    expect((await push(user.headers, [edited]))[0].status).toBe('applied')
+
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/notes',
+      headers: user.headers,
+      payload: { kind: 'note', title: 'Three', body: '' }
+    })
+    expect(refused.statusCode).toBe(403)
+    expect(refused.json().error).toMatchObject({ code: 'limit_reached', details: { limit: 'notes.active', max: 2 } })
   })
 })
 

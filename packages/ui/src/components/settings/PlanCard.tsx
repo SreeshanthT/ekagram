@@ -9,6 +9,7 @@ const SHOWN: [LimitKey, string][] = [
   ['projects.active', 'projects'],
   ['tasks.active', 'tasks'],
   ['savedFilters.active', 'savedFilters'],
+  ['notes.active', 'notes'],
   ['devices.synced', 'devices']
 ]
 

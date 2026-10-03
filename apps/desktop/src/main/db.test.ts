@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync, existsSync } from 'fs'
+import { copyFileSync, mkdtempSync, rmSync, existsSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { DatabaseSync } from 'node:sqlite'
@@ -479,6 +479,25 @@ describe('backup validation', () => {
 
     expect(existsSync(snapshotPath)).toBe(true)
     expect(db.isValidBackupFile(snapshotPath)).toBe(true)
+  })
+
+  it('round-trips notes and sticky notes through a backup and restore (#140)', async () => {
+    const task = await db.createTask({ title: 'Write report', dueDate: '2026-01-01' })
+    await db.createNote({ kind: 'note', title: 'Plan', body: '# Plan\n- [ ] draft', taskId: task.id })
+    const sticky = await db.createNote({ kind: 'sticky', title: '', body: 'Call Sam', color: '#a8c8ff' })
+    await db.updateNote(sticky.id, { pinned: true, order: -1 })
+    const notes = db.getNotes()
+    const dir = mkdtempSync(join(tmpdir(), 'pomodoro-db-test-'))
+    tempDirs.push(dir)
+    const snapshotPath = join(dir, 'snapshot.sqlite')
+    db.backupDatabaseTo(snapshotPath)
+    db.closeDb()
+
+    // A restore copies the backup into place; the app then starts on it.
+    const restoredDir = useTempUserDataDir()
+    copyFileSync(snapshotPath, join(restoredDir, 'data.sqlite'))
+    await db.initDb()
+    expect(db.getNotes()).toEqual(notes)
   })
 })
 
