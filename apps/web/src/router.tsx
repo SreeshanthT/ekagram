@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { createBrowserRouter, Navigate, Outlet } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useSession } from './auth/session'
 import { AuthLayout, Notice } from './components/AuthLayout'
@@ -52,7 +52,20 @@ function SessionGate() {
         </p>
       )}
       <Outlet />
+    </>
+  )
+}
+
+/**
+ * Every page: the scroll position follows navigation (top of a new page, an #anchor's section, back to
+ * where you were), and the storage notice shows until dismissed.
+ */
+function Root() {
+  return (
+    <>
+      <Outlet />
       <StorageNotice />
+      <ScrollRestoration />
     </>
   )
 }
@@ -66,35 +79,40 @@ function SignedOut() {
 // Each page is its own chunk, so the first load only fetches the page it shows.
 export const router = createBrowserRouter([
   {
-    element: <SessionGate />,
+    element: <Root />,
     errorElement: <RouteError />,
     // Shown while the first page's chunk loads.
     hydrateFallbackElement: <div className="app-loading" aria-busy="true" />,
     children: [
-      // Signed out: the app on this browser's storage. Signed in: the account's (#124).
-      { index: true, lazy: () => import('./pages/StartPage').then((m) => ({ Component: m.StartPage })) },
-      {
-        element: <SignedOut />,
-        children: [
-          { path: 'sign-in', lazy: () => import('./pages/SignInPage').then((m) => ({ Component: m.SignInPage })) },
-          { path: 'sign-up', lazy: () => import('./pages/SignUpPage').then((m) => ({ Component: m.SignUpPage })) }
-        ]
-      },
-      // Reachable either way: email links can be opened in a browser that is signed in or not.
-      { path: 'verified', lazy: () => import('./pages/VerifiedPage').then((m) => ({ Component: m.VerifiedPage })) },
-      {
-        path: 'forgot-password',
-        lazy: () => import('./pages/PasswordPages').then((m) => ({ Component: m.ForgotPasswordPage }))
-      },
-      {
-        path: 'reset-password',
-        lazy: () => import('./pages/PasswordPages').then((m) => ({ Component: m.ResetPasswordPage }))
-      },
-      // The public site (#129): reachable signed in or out.
+      // The public site (#129): readable without the API (offline, or while it's down), signed in or out.
       { path: 'welcome', lazy: () => import('./pages/LandingPage').then((m) => ({ Component: m.LandingPage })) },
       { path: 'privacy', lazy: () => import('./pages/legal/PrivacyPage').then((m) => ({ Component: m.PrivacyPage })) },
       { path: 'terms', lazy: () => import('./pages/legal/TermsPage').then((m) => ({ Component: m.TermsPage })) },
-      { path: '*', loader: () => Promise.reject(new Response('Not found', { status: 404 })) }
+      {
+        element: <SessionGate />,
+        children: [
+          // Signed out: the app on this browser's storage. Signed in: the account's (#124).
+          { index: true, lazy: () => import('./pages/StartPage').then((m) => ({ Component: m.StartPage })) },
+          {
+            element: <SignedOut />,
+            children: [
+              { path: 'sign-in', lazy: () => import('./pages/SignInPage').then((m) => ({ Component: m.SignInPage })) },
+              { path: 'sign-up', lazy: () => import('./pages/SignUpPage').then((m) => ({ Component: m.SignUpPage })) }
+            ]
+          },
+          // Reachable either way: email links can be opened in a browser that is signed in or not.
+          { path: 'verified', lazy: () => import('./pages/VerifiedPage').then((m) => ({ Component: m.VerifiedPage })) },
+          {
+            path: 'forgot-password',
+            lazy: () => import('./pages/PasswordPages').then((m) => ({ Component: m.ForgotPasswordPage }))
+          },
+          {
+            path: 'reset-password',
+            lazy: () => import('./pages/PasswordPages').then((m) => ({ Component: m.ResetPasswordPage }))
+          },
+          { path: '*', loader: () => Promise.reject(new Response('Not found', { status: 404 })) }
+        ]
+      }
     ]
   }
 ])
