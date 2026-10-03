@@ -4,6 +4,7 @@ import { App } from '@ekagram/ui'
 import '@ekagram/ui/styles/global.css'
 import { localPlatform } from '../local/localPlatform'
 import { useAppPlatform } from './useAppPlatform'
+import { FocusOverlay } from '../components/FocusOverlay'
 import { AuthLayout, Notice } from '../components/AuthLayout'
 
 /**
@@ -32,6 +33,7 @@ export function LocalApp() {
         <Link to="/sign-up">{t('account.createAccount')}</Link>
       </p>
       <App />
+      <FocusOverlay />
     </div>
   )
 }

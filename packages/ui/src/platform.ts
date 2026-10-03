@@ -30,8 +30,13 @@ import type {
  * a platform reports as unavailable, so adapters never need to fake them.
  */
 export interface PlatformCapabilities {
-  /** Separate always-on-top mini and focus windows (`windows.*`). */
+  /** Separate always-on-top mini and focus windows (desktop). */
   windows: boolean
+  /** A full-screen focus view (`windows.openFocus`): its own window on desktop, the page in full
+   *  screen on the web. */
+  focusMode: boolean
+  /** Running in a web browser: data lives in the browser, files are downloads and uploads. */
+  browser: boolean
   /** OS-wide keyboard shortcuts for the timer, shown as hints next to its controls. */
   globalShortcuts: boolean
   /** Backing up and restoring all data as a single file (`backup.*`). */
@@ -85,6 +90,8 @@ export interface PlatformApi {
   windows: {
     openFocus(): Promise<void>
     openMini(): Promise<void>
+    /** Leaves the focus view (closes its window on desktop; leaves full screen on the web). */
+    closeFocus(): Promise<void>
   }
   backup: {
     export(): Promise<BackupResult>

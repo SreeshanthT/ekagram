@@ -88,7 +88,7 @@ export function SettingsScreen() {
   const handleBackup = async () => {
     setBackupStatus(null)
     const result = await platform.backup.export()
-    setBackupStatus(result.success ? t('settings.backedUpTo', { path: result.path }) : null)
+    setBackupStatus(result.success ? t('settings.backedUpTo', { path: result.path }) : (result.error ?? null))
   }
 
   const handleRestore = async () => {
@@ -235,20 +235,22 @@ export function SettingsScreen() {
         </label>
       </section>
 
-      <section className="settings-section">
-        <h2>{t('settings.focusMode')}</h2>
-        <div className="settings-inline-row">
-          <span>{t('settings.autoOpenFocusWindow')}</span>
-          <button
-            type="button"
-            className={`settings-toggle-btn${draft.autoOpenFocusWindow ? ' active' : ''}`}
-            onClick={() => patch({ autoOpenFocusWindow: !draft.autoOpenFocusWindow })}
-            aria-pressed={draft.autoOpenFocusWindow}
-          >
-            {draft.autoOpenFocusWindow ? t('settings.on') : t('settings.off')}
-          </button>
-        </div>
-      </section>
+      {platform.capabilities.focusMode && (
+        <section className="settings-section">
+          <h2>{t('settings.focusMode')}</h2>
+          <div className="settings-inline-row">
+            <span>{t('settings.autoOpenFocusWindow')}</span>
+            <button
+              type="button"
+              className={`settings-toggle-btn${draft.autoOpenFocusWindow ? ' active' : ''}`}
+              onClick={() => patch({ autoOpenFocusWindow: !draft.autoOpenFocusWindow })}
+              aria-pressed={draft.autoOpenFocusWindow}
+            >
+              {draft.autoOpenFocusWindow ? t('settings.on') : t('settings.off')}
+            </button>
+          </div>
+        </section>
+      )}
 
       <section className="settings-section">
         <h2>{t('settings.sound')}</h2>
@@ -295,7 +297,9 @@ export function SettingsScreen() {
       {platform.capabilities.fileBackup && (
         <section className="settings-section">
           <h2>{t('settings.data')}</h2>
-          <p className="settings-data-hint">{t('settings.dataHint')}</p>
+          <p className="settings-data-hint">
+            {t(platform.capabilities.browser ? 'settings.dataHintBrowser' : 'settings.dataHint')}
+          </p>
 
           <div className="settings-data-actions">
             <Button variant="secondary" onClick={handleBackup}>
@@ -329,7 +333,9 @@ export function SettingsScreen() {
       {confirmingRestore && (
         <ConfirmDialog
           title={t('settings.restoreConfirm.title')}
-          message={t('settings.restoreConfirm.message')}
+          message={t(
+            platform.capabilities.browser ? 'settings.restoreConfirm.messageBrowser' : 'settings.restoreConfirm.message'
+          )}
           confirmLabel={t('settings.restoreConfirm.confirm')}
           onConfirm={handleRestore}
           onCancel={() => setConfirmingRestore(false)}

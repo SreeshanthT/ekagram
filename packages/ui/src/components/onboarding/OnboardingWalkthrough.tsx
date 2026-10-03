@@ -1,6 +1,7 @@
 import { useState, type ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useModalDialog } from '../../hooks/useModalDialog'
+import { platform } from '../../platform'
 import { Button } from '../shared/Button'
 import { TimerIcon, ChecklistIcon, CollapseIcon, SettingsIcon } from '../shared/icons'
 import './onboarding.css'
@@ -9,6 +10,8 @@ interface Slide {
   Icon: ComponentType<{ className?: string }>
   titleKey: string
   descriptionKey: string
+  /** About the floating mini widget, which only the desktop has. */
+  needsWindows?: boolean
 }
 
 const SLIDES: Slide[] = [
@@ -21,7 +24,8 @@ const SLIDES: Slide[] = [
   {
     Icon: CollapseIcon,
     titleKey: 'onboarding.slides.widget.title',
-    descriptionKey: 'onboarding.slides.widget.description'
+    descriptionKey: 'onboarding.slides.widget.description',
+    needsWindows: true
   },
   {
     Icon: SettingsIcon,
@@ -38,9 +42,10 @@ export function OnboardingWalkthrough({ onDone }: OnboardingWalkthroughProps) {
   const { t } = useTranslation()
   const [step, setStep] = useState(0)
   const panelRef = useModalDialog<HTMLDivElement>(onDone)
+  const slides = SLIDES.filter((s) => !s.needsWindows || platform.capabilities.windows)
 
-  const isLast = step === SLIDES.length - 1
-  const slide = SLIDES[step]
+  const isLast = step === slides.length - 1
+  const slide = slides[step]
 
   return (
     <div className="onboarding-overlay">
@@ -61,7 +66,7 @@ export function OnboardingWalkthrough({ onDone }: OnboardingWalkthroughProps) {
         <p>{t(slide.descriptionKey)}</p>
 
         <div className="onboarding-dots">
-          {SLIDES.map((s, i) => (
+          {slides.map((s, i) => (
             <span key={s.titleKey} className={`onboarding-dot${i === step ? ' active' : ''}`} />
           ))}
         </div>

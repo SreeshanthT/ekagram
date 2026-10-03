@@ -1,5 +1,5 @@
 import type { PlatformApi } from '@ekagram/ui'
-import { createTimer, unavailable } from './common'
+import { createTimer, unavailable, webCapabilities, webFiles, webWindows } from './common'
 import { openLocalDatabase } from './db'
 import { createLocalStore } from './store'
 
@@ -25,14 +25,7 @@ async function createLocalPlatform(): Promise<PlatformApi> {
   const noAccount = unavailable('Signing in from Settings')
 
   return {
-    capabilities: {
-      windows: false,
-      globalShortcuts: false,
-      fileBackup: false,
-      dataExport: false,
-      accounts: false,
-      signOutKeepsData: false
-    },
+    capabilities: { ...webCapabilities, accounts: false },
     tasks: store.tasks,
     settings,
     sessions: { getAll: () => store.sessions.getAll() },
@@ -48,9 +41,8 @@ async function createLocalPlatform(): Promise<PlatformApi> {
         return () => channel.removeEventListener('message', listener)
       }
     },
-    windows: { openFocus: unavailable('Focus window'), openMini: unavailable('Mini window') },
-    backup: { export: unavailable('Backup'), import: unavailable('Backup') },
-    dataExport: { run: unavailable('Export') },
+    windows: webWindows,
+    ...webFiles(db, store, false),
     account: {
       getStatus: async () => ({ user: null, sync: null, choice: null, plan: null }),
       onStatus: () => () => {},

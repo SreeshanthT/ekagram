@@ -138,7 +138,7 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
           />
 
           <QuickActionsRow
-            onFullscreen={platform.capabilities.windows ? () => platform.windows.openFocus() : undefined}
+            onFullscreen={platform.capabilities.focusMode ? () => platform.windows.openFocus() : undefined}
             onTimerMode={() => setTimerModeOpen(true)}
             whiteNoiseOn={settings.ambientSound === 'white-noise'}
             onToggleWhiteNoise={() =>

@@ -1,7 +1,9 @@
 import type { Settings } from '@ekagram/contract'
 import type { PlatformApi } from '@ekagram/ui'
 import { createBrowserTimer } from './browserTimer'
-import { openLocalDatabase } from './db'
+import { backUp, exportData, restore } from './files'
+import { focusView } from './focusView'
+import { openLocalDatabase, type LocalDatabase } from './db'
 import { createLocalStore, type LocalStore } from './store'
 
 // Pieces both web platforms share: signed out (localPlatform.ts) and signed in (accountPlatform.ts).
@@ -28,11 +30,56 @@ export async function createTimer(store: LocalStore, scope: string) {
     save: async (next) => (settings = await store.settings.save(next))
   }
   return {
-    timer,
+    timer: {
+      ...timer,
+      // "Open the focus view when a session starts": a start is a click, so full screen is allowed.
+      start: async (taskId: string | null) => {
+        await timer.start(taskId)
+        if (settings.autoOpenFocusWindow) void focusView.open()
+      }
+    },
     settings: settingsApi,
     settingsChanged: () => void store.settings.get().then((s) => (settings = s)),
     dispose
   }
+}
+
+/** What a browser has instead of the desktop's windows, file dialogs and folders (#127). */
+export const webCapabilities = {
+  windows: false,
+  globalShortcuts: false,
+  focusMode: true,
+  browser: true,
+  fileBackup: true,
+  dataExport: true,
+  signOutKeepsData: false
+}
+
+/** The focus view in the page; there's no separate mini window on the web. */
+export const webWindows: PlatformApi['windows'] = {
+  openFocus: () => focusView.open(),
+  closeFocus: () => focusView.close(),
+  openMini: unavailable('The mini window')
+}
+
+/**
+ * Backups and exports as downloads, restores as uploads. Signed out, a restore replaces this browser's
+ * data; signed in, it's merged into the account (`adopt`). Either way the page then reloads, as the
+ * desktop relaunches, so every screen shows what was restored.
+ */
+export function webFiles(db: LocalDatabase, store: LocalStore, signedIn: boolean) {
+  const backup: PlatformApi['backup'] = {
+    export: () => backUp(db),
+    async import() {
+      const result = await restore(db, { replace: !signedIn, adopt: (from) => store.adopt(from) }, () =>
+        openLocalDatabase(`ekagram-restore-${crypto.randomUUID()}`)
+      )
+      if (result.success) window.location.reload()
+      return result
+    }
+  }
+  const dataExport: PlatformApi['dataExport'] = { run: (format) => exportData(store, format) }
+  return { backup, dataExport }
 }
 
 let browserStore: LocalStore | null = null

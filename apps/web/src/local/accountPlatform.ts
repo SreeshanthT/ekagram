@@ -14,7 +14,7 @@ import type { PlatformApi } from '@ekagram/ui'
 import { auth, useSession } from '../auth/session'
 import { API_URL } from '../config'
 import { savedTimer } from './browserTimer'
-import { browserOnboarding, createTimer, unavailable } from './common'
+import { browserOnboarding, createTimer, unavailable, webCapabilities, webFiles, webWindows } from './common'
 import { accountDatabaseName, openLocalDatabase } from './db'
 import { createLocalStore } from './store'
 import { createIndexedDbSyncStorage } from './syncStorage'
@@ -293,14 +293,7 @@ export async function createAccountPlatform(user: {
   const accountResult = <T>(result: Outcome<T>) => (result.ok ? { ok: true as const } : result)
 
   return {
-    capabilities: {
-      windows: false,
-      globalShortcuts: false,
-      fileBackup: false,
-      dataExport: false,
-      accounts: true,
-      signOutKeepsData: false
-    },
+    capabilities: { ...webCapabilities, accounts: true },
     tasks: store.tasks,
     settings,
     sessions: { getAll: () => store.sessions.getAll() },
@@ -316,9 +309,8 @@ export async function createAccountPlatform(user: {
         }
       }
     },
-    windows: { openFocus: unavailable('Focus window'), openMini: unavailable('Mini window') },
-    backup: { export: unavailable('Backup'), import: unavailable('Backup') },
-    dataExport: { run: unavailable('Export') },
+    windows: webWindows,
+    ...webFiles(db, store, true),
     account: {
       getStatus: async () => status(),
       onStatus(listener) {
