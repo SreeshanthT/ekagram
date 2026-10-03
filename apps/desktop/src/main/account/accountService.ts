@@ -1,4 +1,5 @@
 import { ENTITY_LIMITS, type DeletableSyncEntity, type Entitlements } from '@ekagram/contract'
+import { createRefusalRecheck } from '@ekagram/core'
 import type {
   AccountExport,
   AccountResult,
@@ -100,9 +101,6 @@ const SIGN_OUT_PUSH_TIMEOUT_MS = 5000
 
 /** While records are held back, how often the server may be asked whether there's room yet. */
 const HELD_RECHECK_MS = 60_000
-/** After a refusal, the plan's numbers are read again this long after the last read at the earliest:
- *  soon enough that Settings doesn't show use from before the refusal, never often enough to loop. */
-const REFUSAL_RECHECK_MS = 5_000
 
 /** A SyncStorage that does nothing once its engine has been replaced or stopped. An engine stopped
  *  mid-attempt finishes that attempt; this keeps it from writing records, cursors or acknowledgements
@@ -417,18 +415,12 @@ export class AccountService {
     return fetch.done
   }
 
-  private refreshTimer: ReturnType<typeof setTimeout> | null = null
-
-  /** Reads the plan again once REFUSAL_RECHECK_MS has passed since the last read (refusals that come
-   *  together share one read). With current numbers there's no room, so nothing is sent again. */
-  private refreshSoon() {
-    if (this.refreshTimer) return
-    const wait = Math.max(0, this.entitlementsFetchedAt + REFUSAL_RECHECK_MS - Date.now())
-    this.refreshTimer = setTimeout(() => {
-      this.refreshTimer = null
-      void this.refreshEntitlements(true)
-    }, wait)
-  }
+  /** One plan read soon after a refusal (#140); see createRefusalRecheck. */
+  private readonly recheck = createRefusalRecheck({
+    lastReadAt: () => this.entitlementsFetchedAt,
+    inFlight: () => this.entitlementsFetch?.done ?? null,
+    read: () => void this.refreshEntitlements(true)
+  })
 
   /** Held records go back in the outbox (the write tells the engine), as many of each kind as the
    *  plan has room for, oldest first. */
@@ -451,8 +443,10 @@ export class AccountService {
       if (!this.everHeld.has(key)) {
         this.everHeld.add(key)
         this.newlyHeld++
+        // A record held for the first time changes the plan's use: read it again soon. (An edit to a
+        // record already held is refused too, every time; that mustn't keep asking.)
+        this.recheck.schedule()
       }
-      this.refreshSoon()
       // A push refused in bulk (a first upload past a limit) reports once, not once per record.
       this.emitSoon()
     }
@@ -481,6 +475,7 @@ export class AccountService {
   }
 
   private forgetPlan() {
+    this.recheck.cancel()
     this.entitlements = null
     this.entitlementsFetch = null
     this.entitlementsFetchedAt = 0
@@ -491,6 +486,7 @@ export class AccountService {
   /** Stops syncing (app quitting); the session and sync mode stay for the next launch. A sign-in still
    *  waiting for a choice is ended. */
   shutdown(): void {
+    this.recheck.cancel()
     this.googleAttempt?.abort()
     this.cancelPending()
     this.stopEngine()

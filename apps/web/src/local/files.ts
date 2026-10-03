@@ -42,13 +42,13 @@ export function pickFile(accept: string): Promise<File | null> {
 /** Exports tasks, focus history and notes as one JSON file, or tasks and focus history as one CSV per
  *  table (two downloads). */
 export async function exportData(store: LocalStore, format: ExportFormat): Promise<ExportResult> {
-  const [tasks, sessions, projects, notes] = await Promise.all([
+  const [tasks, sessions, projects] = await Promise.all([
     store.tasks.getAll(),
     store.sessions.getAll(),
-    store.projects.getAll(),
-    store.notes.getAll()
+    store.projects.getAll()
   ])
   if (format === 'json') {
+    const notes = await store.notes.getAll()
     const name = `ekagram-export-${today()}.json`
     download(name, dataToJson({ tasks, sessions, projects, notes }), 'application/json')
     return { success: true, paths: [name] }

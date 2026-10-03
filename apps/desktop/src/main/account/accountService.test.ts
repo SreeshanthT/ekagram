@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { AccountStatus, DeletableSyncEntity, Entitlements, SyncMutation } from '@ekagram/contract'
 import { MemoryStorage, mutationRecordId } from '@ekagram/sync-client'
 import { FakeNetwork, FakeServer } from '@ekagram/sync-client/testing'
@@ -766,7 +766,11 @@ describe('plan limits', () => {
 
   it('reads the plan again a few seconds after a refusal, once for refusals that come together', async () => {
     vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const t = setup()
+    onTestFinished(() => t.service.shutdown())
     t.service.init()
     await t.service.signIn({ email: alice.email, password: 'pw' })
     await vi.advanceTimersByTimeAsync(0)
@@ -784,8 +788,17 @@ describe('plan limits', () => {
     // Nothing had room, so nothing was sent again and refused again.
     await vi.advanceTimersByTimeAsync(10_000)
     expect(t.accountApi.getEntitlements.mock.calls.length).toBe(reads + 1)
-    t.service.shutdown()
-    vi.useRealTimers()
+
+    // Editing a note already held back is refused every time; that doesn't ask again.
+    const held = project('a')
+    t.storage.write({
+      ...held,
+      mutationId: 'm-edit-a',
+      data: { ...(held as { data: object }).data, name: 'Renamed', updatedAt: new Date().toISOString() }
+    } as SyncMutation)
+    await t.service.syncNow()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(t.accountApi.getEntitlements.mock.calls.length).toBe(reads + 1)
   })
 
   it('reports a device over the plan limit without retrying it in a loop', async () => {
