@@ -1,7 +1,7 @@
 import { app, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron'
 import type { SessionPhase, TimerCountMode, TimerState, TimerStatus } from '@ekagram/contract'
 import { timerEngine } from './timerEngine'
-import { showMainWindow } from './windowManager'
+import { openCaptureWindow, showMainWindow } from './windowManager'
 import icon from '../../resources/icon.png?asset'
 
 const PHASE_LABEL: Record<SessionPhase, string> = {
@@ -23,7 +23,11 @@ function trayTooltip(state: TimerState): string {
 }
 
 function buildMenu(state: TimerState): Menu {
-  const items: MenuItemConstructorOptions[] = [{ label: 'Show Ekagram', click: showMainWindow }, { type: 'separator' }]
+  const items: MenuItemConstructorOptions[] = [
+    { label: 'Show Ekagram', click: showMainWindow },
+    { label: 'Quick capture…', accelerator: 'CommandOrControl+Alt+N', click: openCaptureWindow },
+    { type: 'separator' }
+  ]
 
   if (state.status === 'idle') {
     items.push({ label: 'Start', click: () => timerEngine.start(null) })

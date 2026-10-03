@@ -830,6 +830,8 @@ export interface operations {
                             /** @enum {string} */
                             countMode: "countdown" | "countup";
                             autoOpenFocusWindow: boolean;
+                            /** @enum {string} */
+                            quickCaptureKind: "note" | "task";
                         };
                         devices: {
                             id: string;
@@ -2781,6 +2783,8 @@ export interface operations {
                         /** @enum {string} */
                         countMode: "countdown" | "countup";
                         autoOpenFocusWindow: boolean;
+                        /** @enum {string} */
+                        quickCaptureKind: "note" | "task";
                     };
                 };
             };
@@ -2845,6 +2849,8 @@ export interface operations {
                     /** @enum {string} */
                     countMode?: "countdown" | "countup";
                     autoOpenFocusWindow?: boolean;
+                    /** @enum {string} */
+                    quickCaptureKind?: "note" | "task";
                 };
             };
         };
@@ -2871,6 +2877,8 @@ export interface operations {
                         /** @enum {string} */
                         countMode: "countdown" | "countup";
                         autoOpenFocusWindow: boolean;
+                        /** @enum {string} */
+                        quickCaptureKind: "note" | "task";
                     };
                 };
             };
@@ -3572,7 +3580,7 @@ export interface operations {
                         entity: "setting";
                         data: {
                             /** @enum {string} */
-                            key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow";
+                            key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind";
                             value: unknown;
                             /** Format: date-time */
                             updatedAt: string;
@@ -3711,7 +3719,7 @@ export interface operations {
                                 deleted: boolean;
                                 data: {
                                     /** @enum {string} */
-                                    key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow";
+                                    key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind";
                                     value: unknown;
                                     updatedAt: string;
                                 } | null;
@@ -3881,7 +3889,7 @@ export interface operations {
                             deleted: boolean;
                             data: {
                                 /** @enum {string} */
-                                key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow";
+                                key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind";
                                 value: unknown;
                                 updatedAt: string;
                             } | null;

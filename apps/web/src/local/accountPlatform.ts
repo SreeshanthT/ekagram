@@ -296,7 +296,8 @@ export async function createAccountPlatform(user: {
 
   return {
     capabilities: { ...webCapabilities, accounts: true },
-    tasks: store.tasks,
+    // One window per tab: other tabs' changes arrive through data.onChanged.
+    tasks: { ...store.tasks, onChanged: () => () => {} },
     settings,
     sessions: { getAll: () => store.sessions.getAll() },
     projects: store.projects,

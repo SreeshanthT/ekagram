@@ -32,6 +32,12 @@ import type {
 const api = {
   tasks: {
     getAll: (): Promise<Task[]> => ipcRenderer.invoke('tasks:getAll'),
+    /** Tasks changed in another window (the capture window): reload them. */
+    onChanged: (callback: () => void): (() => void) => {
+      const listener = (): void => callback()
+      ipcRenderer.on('tasks:changed', listener)
+      return () => ipcRenderer.removeListener('tasks:changed', listener)
+    },
     create: (input: NewTask): Promise<Task> => ipcRenderer.invoke('tasks:create', input),
     update: (id: string, updates: TaskUpdate): Promise<Task | null> => ipcRenderer.invoke('tasks:update', id, updates),
     delete: (id: string): Promise<void> => ipcRenderer.invoke('tasks:delete', id),

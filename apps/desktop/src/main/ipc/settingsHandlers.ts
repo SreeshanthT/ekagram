@@ -7,6 +7,7 @@ import {
   chimeChoiceSchema,
   dialBackgroundSchema,
   soundChoiceSchema,
+  settingsSchema,
   timerCountModeSchema,
   type Settings
 } from '@ekagram/contract'
@@ -58,7 +59,12 @@ function sanitizeSettings(input: Settings): Settings {
     chimeVolume: clampVolume(input.chimeVolume, DEFAULT_SETTINGS.chimeVolume),
     dialBackground: choice(dialBackgroundSchema, input.dialBackground, DEFAULT_SETTINGS.dialBackground),
     countMode: choice(timerCountModeSchema, input.countMode, DEFAULT_SETTINGS.countMode),
-    autoOpenFocusWindow: typeof input.autoOpenFocusWindow === 'boolean' ? input.autoOpenFocusWindow : false
+    autoOpenFocusWindow: typeof input.autoOpenFocusWindow === 'boolean' ? input.autoOpenFocusWindow : false,
+    quickCaptureKind: choice(
+      settingsSchema.shape.quickCaptureKind,
+      input.quickCaptureKind,
+      DEFAULT_SETTINGS.quickCaptureKind
+    )
   }
 }
 

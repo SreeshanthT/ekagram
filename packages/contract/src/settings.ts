@@ -26,6 +26,8 @@ export const settingsSchema = z.object({
   dialBackground: dialBackgroundSchema,
   countMode: timerCountModeSchema,
   /** Focus mode: auto-open the standalone Focus window as the enforced view when a session starts. */
-  autoOpenFocusWindow: z.boolean()
+  autoOpenFocusWindow: z.boolean(),
+  /** What quick capture makes unless switched (#139). */
+  quickCaptureKind: z.enum(['note', 'task'])
 })
 export type Settings = z.infer<typeof settingsSchema>

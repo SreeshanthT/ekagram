@@ -1,0 +1,9 @@
+/* The desktop capture window (#139): transparent around the box's rounded edge. */
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+}

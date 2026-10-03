@@ -14,7 +14,8 @@
       "tasks": "Tasks",
       "notes": "Notes",
       "stats": "Stats",
-      "settings": "Settings"
+      "settings": "Settings",
+      "capture": "Capture"
     }
   },
   "timer": {
@@ -215,6 +216,24 @@
       "loadFailed": "This note couldn’t be loaded."
     }
   },
+  "capture": {
+    "title": "Quick capture",
+    "railHint": "Quick capture (Ctrl+Alt+N)",
+    "kindLabel": "Save as",
+    "kind": {
+      "note": "Note",
+      "task": "Task"
+    },
+    "textLabel": "What’s on your mind",
+    "notePlaceholder": "Jot it down…",
+    "taskPlaceholder": "What needs doing? (the first line is the task, the rest its notes)",
+    "hint": "Enter to save · Shift+Enter for a new line · Alt+N note · Alt+T task · Esc to close",
+    "saveNote": "Save note",
+    "saveTask": "Add task",
+    "failed": "Couldn’t save it. Try again.",
+    "tooLong": "That’s too long to save as one note.",
+    "tooLongForTask": "That’s too long for a task’s notes. Save it as a note instead."
+  },
   "settings": {
     "title": "Settings",
     "timerBackground": "Timer background",
@@ -275,7 +294,11 @@
       "midnight": "Midnight"
     },
     "dataHintBrowser": "Your tasks, sessions and settings live in this browser. Back them up to a file you keep, or restore from one.",
-    "restoreFailed": "Couldn't restore the backup. Nothing was changed; try again."
+    "restoreFailed": "Couldn't restore the backup. Nothing was changed; try again.",
+    "quickCapture": "Quick capture",
+    "quickCaptureKind": "Save new captures as",
+    "quickCaptureHintDesktop": "Press Ctrl+Alt+N (Cmd+Option+N on a Mac) anywhere, even with Ekagram minimized, or use the tray menu.",
+    "quickCaptureHintWeb": "Press Ctrl+Alt+N (Cmd+Option+N on a Mac) while Ekagram is open, or use Capture in the sidebar."
   },
   "account": {
     "title": "Account & sync",
