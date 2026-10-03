@@ -74,5 +74,9 @@ describe('reading a backup file', () => {
     expect(readBackup(backup({ notes: [{ ...note, kind: 'board' }] }))).toBe('This backup is damaged.')
     expect(readBackup(backup({ notes: [{ ...note, body: 5 }] }))).toBe('This backup is damaged.')
     expect(readBackup(backup({ notes: 'nope' }))).toBe('This backup is damaged.')
+    // What the server would refuse, so it could never sync.
+    expect(readBackup(backup({ notes: [{ ...note, color: 'red' }] }))).toBe('This backup is damaged.')
+    expect(readBackup(backup({ notes: [{ ...note, taskId: 5 }] }))).toBe('This backup is damaged.')
+    expect(readBackup(backup({ notes: [{ ...note, title: 'x'.repeat(201) }] }))).toBe('This backup is damaged.')
   })
 })

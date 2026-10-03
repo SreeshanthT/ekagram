@@ -286,7 +286,7 @@ export function disableSync(): void {
 /** Anything this device would lose by being emptied: records (even deleted ones), settings, or
  *  changes not yet pushed. */
 export function hasLocalData(): boolean {
-  return ['tasks', 'projects', 'sessions', 'saved_filters', 'settings', 'outbox'].some(
+  return [...Object.values(RECORD_TABLES), 'settings', 'outbox'].some(
     (table) => db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get() !== undefined
   )
 }
@@ -1079,6 +1079,9 @@ function rowToNote(row: NoteRow): Note {
   }
 }
 
+/** The fields an edit may change. */
+const NOTE_FIELDS = ['kind', 'title', 'body', 'color', 'pinned', 'taskId', 'eventId', 'order'] as const
+
 const upsertNote = (note: Note): SyncMutation => ({
   mutationId: randomUUID(),
   op: 'upsert',
@@ -1089,7 +1092,8 @@ const upsertNote = (note: Note): SyncMutation => ({
 /** Live notes and sticky notes, in their manual order. */
 export function getNotes(): Note[] {
   const rows = db
-    .prepare('SELECT * FROM notes WHERE deletedAt IS NULL ORDER BY "order", rowid')
+    // Ties broken by id, as on the web, so every device shows the same order.
+    .prepare('SELECT * FROM notes WHERE deletedAt IS NULL ORDER BY "order", id')
     .all() as unknown as NoteRow[]
   return rows.map(rowToNote)
 }
@@ -1132,13 +1136,16 @@ export async function createNote(input: NewNote): Promise<Note> {
   return note
 }
 
-/** Applies a partial edit; null if the note doesn't exist (or was deleted). */
+/** Applies a partial edit; null if the note doesn't exist (or was deleted). An edit that changes
+ *  nothing writes nothing: a newer stamp on an unchanged copy could undo another device's edit. */
 export async function updateNote(id: string, updates: NoteUpdate): Promise<Note | null> {
   const now = nowIso()
   return write(() => {
     const row = db.prepare('SELECT * FROM notes WHERE id = ? AND deletedAt IS NULL').get(id) as NoteRow | undefined
     if (!row) return null
-    const next = { ...rowToNote(row), ...updates }
+    const current = rowToNote(row)
+    const next = { ...current, ...updates }
+    if (NOTE_FIELDS.every((key) => next[key] === current[key])) return current
     const updated = db
       .prepare(
         `UPDATE notes SET kind = ?, title = ?, body = ?, color = ?, pinned = ?, taskId = ?, eventId = ?, "order" = ?,

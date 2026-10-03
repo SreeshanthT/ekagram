@@ -1,4 +1,4 @@
-import type { SyncChange, SyncPullResult } from '@ekagram/contract'
+import { SYNC_PULL_MAX_BYTES, type SyncChange, type SyncPullResult } from '@ekagram/contract'
 import { and, asc, eq, gt } from 'drizzle-orm'
 import type { Db } from '../db/client'
 import { syncWatermarks, userSettings } from '../db/schema'
@@ -23,7 +23,13 @@ const byVersion = (a: Found, b: Found) => (a.version < b.version ? -1 : a.versio
  * from the beginning with `reset`. Its pages carry an `r` cursor, which continues the resync instead
  * of triggering a new one, and its last page returns a cursor at or above the watermark.
  */
-export async function pullChanges(db: Db, userId: string, cursor: string, limit: number): Promise<SyncPullResult> {
+export async function pullChanges(
+  db: Db,
+  userId: string,
+  cursor: string,
+  limit: number,
+  maxBytes = SYNC_PULL_MAX_BYTES
+): Promise<SyncPullResult> {
   return db.transaction(
     async (tx) => {
       const [mark] = await tx.select().from(syncWatermarks).where(eq(syncWatermarks.userId, userId))
@@ -57,12 +63,27 @@ export async function pullChanges(db: Db, userId: string, cursor: string, limit:
       // Each list is sorted and holds up to limit + 1 rows, so the first `limit` of the merged list
       // are exactly the next `limit` changes overall. Only those are converted.
       found.sort(byVersion)
-      const page = found.slice(0, limit)
-      const hasMore = found.length > limit
+      const candidates = found.slice(0, limit)
+      // The page also ends where its changes would pass maxBytes; the rest come on the next page.
+      const changes: SyncChange[] = []
+      let bytes = 0
+      let taken = 0
+      for (const f of candidates) {
+        const change = f.change()
+        if (change) {
+          const size = Buffer.byteLength(JSON.stringify(change))
+          if (changes.length > 0 && bytes + size > maxBytes) break
+          bytes += size
+          changes.push(change)
+        }
+        taken++
+      }
+      const page = candidates.slice(0, taken)
+      const hasMore = found.length > limit || taken < candidates.length
       const last = page.at(-1)?.version ?? from
       const next = !reset ? last.toString() : hasMore ? `r${last}` : (last > watermark ? last : watermark).toString()
       return {
-        changes: page.flatMap((f) => f.change() ?? []),
+        changes,
         cursor: next,
         hasMore,
         reset

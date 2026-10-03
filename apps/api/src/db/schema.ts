@@ -130,8 +130,8 @@ export const savedFilters = pgTable(
   ]
 )
 
-/** Notes and sticky notes (#136). No foreign key to the task or event: like tasks to projects, sync may
- *  deliver a note before the task it's about. */
+/** Notes and sticky notes (#136). No foreign key to the task or event: sync may deliver a note before
+ *  the task it's about, and the link outlives a deleted task (clients read it as no link). */
 export const notes = pgTable(
   'notes',
   {
