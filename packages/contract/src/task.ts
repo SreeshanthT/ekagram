@@ -1,9 +1,10 @@
 import { z } from 'zod'
 import { idSchema, isoDateSchema, isoDateTimeSchema, tagSchema, updatedAtSchema } from './common'
+import { TASK_NOTES_MAX_LENGTH, TASK_TITLE_MAX_LENGTH } from './constants'
 
 export const subtaskSchema = z.object({
   id: z.string().min(1).max(200),
-  title: z.string().trim().min(1).max(500),
+  title: z.string().trim().min(1).max(TASK_TITLE_MAX_LENGTH),
   completed: z.boolean()
 })
 export type Subtask = z.infer<typeof subtaskSchema>
@@ -27,8 +28,8 @@ export type RecurrenceRule = z.infer<typeof recurrenceRuleSchema>
 
 export const taskSchema = z.object({
   id: idSchema,
-  title: z.string().trim().min(1).max(500),
-  notes: z.string().max(5000).optional(),
+  title: z.string().trim().min(1).max(TASK_TITLE_MAX_LENGTH),
+  notes: z.string().max(TASK_NOTES_MAX_LENGTH).optional(),
   /** ISO date, "YYYY-MM-DD" — drives Today/Tomorrow/This Week/Planned bucketing */
   dueDate: isoDateSchema,
   completed: z.boolean(),

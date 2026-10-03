@@ -75,14 +75,14 @@ export function App() {
     []
   )
 
-  // Quick capture (#139). On the desktop the shortcut is system-wide and opens its own window; here it
-  // works while the app has the focus.
+  // Quick capture (#139), with the app focused. On the desktop the shortcut is also system-wide and
+  // opens its own window; the system then takes the keys first, so this only answers if registering it
+  // there failed (another app has it). Not over another dialog: two would answer Escape and Tab.
   const [capturing, setCapturing] = useState(false)
   const captureKind = useSettingsStore((s) => s.settings.quickCaptureKind)
   useEffect(() => {
-    if (platform.capabilities.globalShortcuts) return
     const onKey = (e: KeyboardEvent) => {
-      if (!isCaptureShortcut(e)) return
+      if (!isCaptureShortcut(e) || document.querySelector('[aria-modal="true"]')) return
       e.preventDefault()
       setCapturing(true)
     }

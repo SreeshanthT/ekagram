@@ -89,9 +89,12 @@
   outline: none;
 }
 
-/* The desktop capture window: the box fills a small frameless window, which its edge moves. */
+/* The desktop capture window: the box fills a small frameless window, which its edge moves. A message
+   takes room from the text area, so the footer always stays in view. */
 .capture-window {
   height: 100%;
+  display: flex;
+  flex-direction: column;
   padding: 14px;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -102,6 +105,16 @@
 .capture-window button,
 .capture-window textarea {
   -webkit-app-region: no-drag;
+}
+
+.capture-window .quick-capture {
+  flex: 1;
+  min-height: 0;
+}
+
+.capture-window .quick-capture-text {
+  flex: 1;
+  min-height: 48px;
 }
 
 .quick-capture-footer .btn {

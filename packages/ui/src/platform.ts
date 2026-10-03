@@ -111,6 +111,8 @@ export interface PlatformApi {
     closeFocus(): Promise<void>
     /** Floats a sticky note in its own always-on-top window (desktop only, #138). */
     openSticky?(noteId: string): Promise<void>
+    /** The desktop capture window is shown again for a new capture (#139). */
+    onCaptureOpened?(callback: () => void): () => void
   }
   backup: {
     export(): Promise<BackupResult>

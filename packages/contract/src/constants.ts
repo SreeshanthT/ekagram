@@ -47,6 +47,10 @@ export const PASSWORD_MAX_LENGTH = 128
 /** How long a deletion request waits (and can be cancelled) before the account is erased for good. */
 export const ACCOUNT_DELETION_GRACE_DAYS = 14
 
+/** A task's title and notes (the API, the apps and quick capture all hold to these). */
+export const TASK_TITLE_MAX_LENGTH = 500
+export const TASK_NOTES_MAX_LENGTH = 5000
+
 /** A color as stored: "#rrggbb". */
 export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
 

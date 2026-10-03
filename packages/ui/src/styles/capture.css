@@ -1,8 +1,9 @@
-/* The desktop capture window (#139): transparent around the box's rounded edge. */
+/* The desktop capture window (#139): transparent around the box's rounded edge. More specific than
+   global.css (which this window loads too, for its buttons), so its page background doesn't show. */
 
 html,
-body,
-#root {
+html body,
+html #root {
   height: 100%;
   margin: 0;
   background: transparent;

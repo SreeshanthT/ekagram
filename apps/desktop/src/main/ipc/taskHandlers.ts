@@ -4,10 +4,9 @@ import { taskSchemas } from './validation'
 import { broadcast } from '../windowManager'
 
 /** Every other window's task list can go stale after a window's edit (a task added from the capture
- *  window, say): re-broadcast the refreshed collection after each change, to the windows that didn't
- *  make it. */
+ *  window, say): tell the windows that didn't make it, which reload their tasks. */
 function broadcastTasks(event: IpcMainInvokeEvent): void {
-  broadcast('tasks:changed', getTasks(), event.sender)
+  broadcast('tasks:changed', null, event.sender)
 }
 
 export function registerTaskHandlers(): void {
