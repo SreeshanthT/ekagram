@@ -413,6 +413,11 @@ export function createLocalStore(
     },
 
     notes: {
+      async get(id: string): Promise<Note | null> {
+        const note = await db.notes.get(id)
+        return live(note) ? strip(note) : null
+      },
+
       /** Live notes and sticky notes, in their manual order. */
       async getAll(): Promise<Note[]> {
         return (await db.notes.toArray()).filter(live).map(strip).sort(byNoteOrder)

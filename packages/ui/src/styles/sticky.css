@@ -70,3 +70,21 @@ body,
 .floating-sticky-text::placeholder {
   color: rgba(29, 35, 43, 0.5);
 }
+
+.floating-sticky-problem {
+  padding: 12px;
+  font-size: 13px;
+}
+
+.floating-sticky-problem p {
+  margin: 0 0 8px;
+}
+
+.floating-sticky-problem button {
+  padding: 4px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.4);
+  color: inherit;
+  cursor: pointer;
+}
