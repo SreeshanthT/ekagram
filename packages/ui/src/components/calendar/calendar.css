@@ -627,6 +627,12 @@
   border-color: var(--text);
 }
 
+.event-form-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 .event-form-problem {
   margin: 0;
   color: var(--danger);

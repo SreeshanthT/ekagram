@@ -2,13 +2,15 @@ import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CalendarEvent, EventUpdate, Project } from '@ekagram/contract'
 import { EVENT_TITLE_MAX_LENGTH, EVENT_NOTES_MAX_LENGTH } from '@ekagram/contract/constants'
-import { eventProblems } from '@ekagram/contract/event-rules'
+import { eventProblems, isIsoDate } from '@ekagram/contract/event-rules'
 import type { Occurrence } from '@ekagram/core'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import {
   addDays,
   daysBetween,
+  isEditableRule,
   repeatFromRule,
+  weekdayOf,
   ruleFromRepeat,
   viewerZone,
   type EditScope,
@@ -113,6 +115,9 @@ export function fieldsFromDraft(d: EventDraft): EventUpdate & { start: string; e
 
 interface EventFormProps {
   initial: EventDraft
+  /** The event's rule as stored (and its start), for edits: kept unless the repeat is changed. */
+  initialRule: string | null
+  initialRuleStart: string
   /** Editing an occurrence of a repeating event: saving and deleting ask "this one or all?". */
   recurring: boolean
   /** Editing an override (one changed occurrence): its repeat belongs to the series. */
@@ -127,6 +132,8 @@ interface EventFormProps {
 /** The event dialog (#143): a new event, or a change to one (and to its repeat). */
 export function EventForm({
   initial,
+  initialRule,
+  initialRuleStart,
   recurring,
   isOverride,
   editing,
@@ -139,6 +146,10 @@ export function EventForm({
   const panelRef = useModalDialog<HTMLDivElement>(onClose)
   const [d, setD] = useState<EventDraft>(initial)
   const [problem, setProblem] = useState<string | null>(null)
+  /** Whether the repeat was changed here: if not, an edit leaves the event's rule as it is (a rule
+   *  from another app may say more than this editor can, and must not be rebuilt by a title change). */
+  const [repeatTouched, setRepeatTouched] = useState(!editing)
+  const [customRule, setCustomRule] = useState(editing && !isEditableRule(initialRule, initialRuleStart))
   const [asking, setAsking] = useState<null | 'save' | 'delete'>(null)
   const id = useId()
   const zones = useMemo(() => zoneChoices(initial.timeZone, viewerZone(), 'UTC'), [initial.timeZone])
@@ -146,18 +157,32 @@ export function EventForm({
     setD((prev) => ({ ...prev, ...patch }))
     setProblem(null)
   }
-  const setRepeat = (patch: Partial<RepeatForm>) => set({ repeat: { ...d.repeat, ...patch } })
+  const setRepeat = (patch: Partial<RepeatForm>) => {
+    setRepeatTouched(true)
+    set({ repeat: { ...d.repeat, ...patch } })
+  }
+  /** A new start date: a weekly repeat on just the old start's weekday moves to the new one. */
+  const setStartDate = (startDate: string) => {
+    const follows =
+      d.repeat.weekdays.length === 1 && d.repeat.weekdays[0] === weekdayOf(d.startDate) && isIsoDate(startDate)
+    set({ startDate, ...(follows ? { repeat: { ...d.repeat, weekdays: [weekdayOf(startDate)] } } : {}) })
+  }
+  const fields = () => {
+    const all = fieldsFromDraft(d)
+    if (!repeatTouched) delete all.rrule
+    return all
+  }
 
   /** The draft as a whole event, checked by the same rules as every store. */
   const check = (): string | null => {
     if (!d.title.trim()) return t('calendar.form.needTitle')
-    const fields = fieldsFromDraft(d)
     const problems = eventProblems({
       id: 'draft',
       exdates: [],
       recurringEventId: null,
       originalStart: null,
-      ...fields
+      ...fieldsFromDraft(d),
+      ...(repeatTouched ? {} : { rrule: initialRule })
     } as never)
     if (problems.length === 0) return null
     const p = problems[0]
@@ -172,7 +197,7 @@ export function EventForm({
       setAsking(null)
       return
     }
-    onSave(fieldsFromDraft(d), scope)
+    onSave(fields(), scope)
   }
 
   const repeatEditable = !isOverride
@@ -244,7 +269,7 @@ export function EventForm({
             <div className="event-form-row">
               <label className="event-form-field">
                 <span>{t('calendar.form.starts')}</span>
-                <input type="date" value={d.startDate} required onChange={(e) => set({ startDate: e.target.value })} />
+                <input type="date" value={d.startDate} required onChange={(e) => setStartDate(e.target.value)} />
               </label>
               {!d.allDay && (
                 <label className="event-form-field">
@@ -284,7 +309,16 @@ export function EventForm({
               </label>
             )}
 
-            {repeatEditable && (
+            {repeatEditable && customRule && (
+              <fieldset className="event-form-repeat">
+                <legend>{t('calendar.form.repeat')}</legend>
+                <p className="event-form-note">{t('calendar.repeat.custom')}</p>
+                <button type="button" className="btn btn-secondary" onClick={() => setCustomRule(false)}>
+                  {t('calendar.repeat.replace')}
+                </button>
+              </fieldset>
+            )}
+            {repeatEditable && !customRule && (
               <fieldset className="event-form-repeat">
                 <legend>{t('calendar.form.repeat')}</legend>
                 <div className="event-form-row">

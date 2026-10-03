@@ -242,7 +242,9 @@
         "after": "After a number of times"
       },
       "untilLabel": "Last date",
-      "countLabel": "Number of times"
+      "countLabel": "Number of times",
+      "custom": "Repeats by a rule set elsewhere, which this editor can’t show. It stays as it is unless you replace it.",
+      "replace": "Replace the repeat"
     },
     "reminder": {
       "atStart": "At the start",

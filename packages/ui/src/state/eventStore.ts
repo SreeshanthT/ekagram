@@ -3,6 +3,7 @@ import type { CalendarEvent, EventUpdate, NewEvent } from '@ekagram/contract'
 import { platform } from '../platform'
 import { useToastStore } from './toastStore'
 import { i18n } from '../i18n'
+import { createEditTracker, mergeLoaded } from './editTracker'
 
 interface EventStore {
   /** Every live event as stored: series, one-off events and overrides (the calendar expands them). */
@@ -20,10 +21,8 @@ interface EventStore {
 
 const replace = (events: CalendarEvent[], event: CalendarEvent) => events.map((e) => (e.id === event.id ? event : e))
 
-/** Per event: the number of the latest edit sent, and how many are still on their way (a saved copy,
- *  or a load, answering an older edit must not undo a newer one already shown). */
-const latestEdit = new Map<string, number>()
-const editsInFlight = new Map<string, number>()
+/** Edits on screen before they're saved (see editTracker). */
+const edits = createEditTracker()
 
 export const useEventStore = create<EventStore>((set, get) => ({
   events: [],
@@ -33,11 +32,7 @@ export const useEventStore = create<EventStore>((set, get) => ({
   load: async () => {
     try {
       const loaded = await platform.events.getAll()
-      set((state) => {
-        const shown = new Map(state.events.map((e) => [e.id, e]))
-        const events = loaded.map((e) => (editsInFlight.get(e.id) ? (shown.get(e.id) ?? e) : e))
-        return { events, loaded: true, loadFailed: false }
-      })
+      set((state) => ({ events: mergeLoaded(loaded, state.events, edits), loaded: true, loadFailed: false }))
     } catch (err) {
       console.error('Failed to load events', err)
       set({ loadFailed: true })
@@ -60,23 +55,20 @@ export const useEventStore = create<EventStore>((set, get) => ({
   updateEvent: async (id, updates) => {
     const current = get().events.find((e) => e.id === id)
     if (!current) return false
-    const edit = (latestEdit.get(id) ?? 0) + 1
-    latestEdit.set(id, edit)
-    editsInFlight.set(id, (editsInFlight.get(id) ?? 0) + 1)
+    const edit = edits.begin(id)
     set((state) => ({ events: replace(state.events, { ...current, ...updates }) }))
     try {
       const saved = await platform.events.update(id, updates)
       if (!saved) set((state) => ({ events: state.events.filter((e) => e.id !== id) }))
-      else if (latestEdit.get(id) === edit) set((state) => ({ events: replace(state.events, saved) }))
+      else if (edits.isLatest(id, edit)) set((state) => ({ events: replace(state.events, saved) }))
       return true
     } catch (err) {
       console.error('Failed to save event', err)
       useToastStore.getState().pushError(i18n.t('errors.saveEvent'))
-      editsInFlight.set(id, 0)
       void get().load()
       return false
     } finally {
-      editsInFlight.set(id, Math.max(0, (editsInFlight.get(id) ?? 1) - 1))
+      edits.end(id)
     }
   },
 
