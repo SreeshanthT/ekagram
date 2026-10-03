@@ -6,7 +6,26 @@ const backup = (overrides: object = {}) =>
     format: 'ekagram-backup',
     version: 1,
     exportedAt: '2026-10-03T09:00:00.000Z',
-    tasks: [{ id: 't1', updatedAt: '2026-10-03T09:00:00.000Z', deletedAt: null }],
+    tasks: [
+      {
+        id: 't1',
+        title: 'T',
+        dueDate: '2026-10-03',
+        completed: false,
+        createdAt: '2026-10-03T09:00:00.000Z',
+        completedAt: null,
+        estimatedPomodoros: 1,
+        completedPomodoros: 0,
+        priority: false,
+        subtasks: [],
+        recurrence: null,
+        projectId: null,
+        tags: [],
+        order: 0,
+        updatedAt: '2026-10-03T09:00:00.000Z',
+        deletedAt: null
+      }
+    ],
     projects: [],
     sessions: [],
     filters: [],
@@ -27,5 +46,11 @@ describe('reading a backup file', () => {
     expect(readBackup(backup({ version: 2 }))).toBe('This backup was made by a newer version of Ekagram.')
     expect(readBackup(backup({ tasks: [{ title: 'no id' }] }))).toBe('This backup is damaged.')
     expect(readBackup(backup({ settings: 'nope' }))).toBe('This backup is damaged.')
+  })
+
+  it('refuses records missing what the app needs', () => {
+    const noSubtasks = { id: 't1', updatedAt: 'x', deletedAt: null, title: 'T', dueDate: '2026-10-03' }
+    expect(readBackup(backup({ tasks: [noSubtasks] }))).toBe('This backup is damaged.')
+    expect(readBackup(backup({ settings: [{ key: 'workDurationMin', value: 1 }] }))).toBe('This backup is damaged.')
   })
 })

@@ -26,4 +26,12 @@ describe('CSV export', () => {
     expect(row).toContain('"{""type"":""weekly""}"')
     expect(row).not.toContain('[object Object]')
   })
+
+  it('shows formula-like text as text, so opening the export runs nothing', () => {
+    const row = tasksToCsv([{ ...task, title: '=HYPERLINK("http://x","y")', notes: '+1' }], []).split(
+      String.fromCharCode(10)
+    )[1]
+    expect(row).toContain(`"'=HYPERLINK(""http://x"",""y"")"`)
+    expect(row).toContain("'+1")
+  })
 })

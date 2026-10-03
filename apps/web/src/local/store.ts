@@ -381,7 +381,7 @@ export function createLocalStore(
      * account on first sign-in), queued for upload. Ids and edit times are kept, and a record this
      * database already has is taken only if the other copy is newer, as on the desktop.
      */
-    async adopt(from: LocalDatabase): Promise<number> {
+    async adopt(from: LocalDatabase, { deletions = false }: { deletions?: boolean } = {}): Promise<number> {
       const [tasks, projects, sessions, filters, settings] = await Promise.all([
         from.tasks.toArray(),
         from.projects.toArray(),
@@ -389,10 +389,13 @@ export function createLocalStore(
         from.filters.toArray(),
         from.settings.toArray()
       ])
-      const liveTasks = tasks.filter(live)
-      const liveProjects = projects.filter(live)
-      const liveSessions = sessions.filter(live)
-      const liveFilters = filters.filter(live)
+      // A first sign-in brings live records only. A restored backup also brings its deletions, so a
+      // record deleted after this copy was edited is deleted here too (whichever is newer wins).
+      const take = <T extends { deletedAt: string | null }>(rows: T[]) => (deletions ? rows : rows.filter(live))
+      const liveTasks = take(tasks)
+      const liveProjects = take(projects)
+      const liveSessions = take(sessions)
+      const liveFilters = take(filters)
       /** The incoming rows that are new here, or newer than what's here. */
       async function newer<T extends { updatedAt: string }>(table: Table, rows: T[], key: (row: T) => string) {
         const existing = (await table.bulkGet(rows.map(key))) as (T | undefined)[]
@@ -414,11 +417,16 @@ export function createLocalStore(
         await db.sessions.bulkPut(x)
         await db.filters.bulkPut(f)
         await db.settings.bulkPut(s)
+        const send = (
+          entity: DeletableSyncEntity,
+          r: Stored<{ id: string; updatedAt: string }>,
+          data: () => unknown
+        ) => (r.deletedAt ? remove(entity, r.id, r.updatedAt) : upsert(entity, data()))
         await queue(
-          ...t.map((r) => upsert('task', strip(r))),
-          ...p.map((r) => upsert('project', strip(r))),
-          ...x.map((r) => upsert('focusSession', strip(r))),
-          ...f.map((r) => upsert('savedFilter', filterData(r))),
+          ...t.map((r) => send('task', r, () => strip(r))),
+          ...p.map((r) => send('project', r, () => strip(r))),
+          ...x.map((r) => send('focusSession', r, () => strip(r))),
+          ...f.map((r) => send('savedFilter', r, () => filterData(r))),
           ...s.map((r) => upsert('setting', r))
         )
         return t.length + p.length + x.length + f.length

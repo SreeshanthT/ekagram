@@ -9,11 +9,13 @@ import { ENTITY_LIMITS } from '@ekagram/contract/limits'
 import { statusFailure } from '@ekagram/contract/auth'
 import { createApiClient } from '@ekagram/api-client'
 import { SyncEngine, createHttpTransport, type OnlineMonitor, type SyncStatus } from '@ekagram/sync-client'
+import { todayIso } from '@ekagram/core'
 import Dexie from 'dexie'
 import type { PlatformApi } from '@ekagram/ui'
 import { auth, useSession } from '../auth/session'
 import { API_URL } from '../config'
 import { savedTimer } from './browserTimer'
+import { download } from './files'
 import { browserOnboarding, createTimer, unavailable, webCapabilities, webFiles, webWindows } from './common'
 import { accountDatabaseName, openLocalDatabase } from './db'
 import { createLocalStore } from './store'
@@ -385,11 +387,8 @@ export async function createAccountPlatform(user: {
       async exportData() {
         const result = await call<unknown>(() => api.GET('/me/export'))
         if (!result.ok) return { success: false, error: result.reason }
-        const file = `ekagram-account-${new Date().toISOString().slice(0, 10)}.json`
-        const url = URL.createObjectURL(new Blob([JSON.stringify(result.value, null, 2)], { type: 'application/json' }))
-        const link = Object.assign(document.createElement('a'), { href: url, download: file })
-        link.click()
-        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+        const file = `ekagram-account-${todayIso()}.json`
+        download(file, JSON.stringify(result.value, null, 2), 'application/json')
         return { success: true, paths: [file] }
       },
 

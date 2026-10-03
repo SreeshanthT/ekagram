@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react'
 // browser allows it. The desktop opens it as its own window instead.
 
 let open = false
+/** A full-screen request in flight: closing waits for it, so it can't leave the page in full screen. */
+let entering: Promise<void> | null = null
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 
@@ -21,16 +23,18 @@ export const focusView = {
     open = true
     emit()
     document.addEventListener('fullscreenchange', onFullscreenChange)
-    try {
-      if (!document.fullscreenElement) await document.documentElement.requestFullscreen()
-    } catch {
+    if (document.fullscreenElement) return
+    entering = document.documentElement.requestFullscreen().catch(() => {
       // Full screen refused (an iframe, a phone browser): the view still covers the page.
-    }
+    })
+    await entering
+    entering = null
   },
   async close() {
     open = false
     emit()
     document.removeEventListener('fullscreenchange', onFullscreenChange)
+    if (entering) await entering
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {})
   },
   subscribe(listener: () => void) {

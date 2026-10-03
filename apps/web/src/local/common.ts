@@ -67,14 +67,21 @@ export const webWindows: PlatformApi['windows'] = {
  * data; signed in, it's merged into the account (`adopt`). Either way the page then reloads, as the
  * desktop relaunches, so every screen shows what was restored.
  */
-export function webFiles(db: LocalDatabase, store: LocalStore, signedIn: boolean) {
+export function webFiles(db: LocalDatabase, store: LocalStore, signedIn: boolean, replaced?: () => void) {
   const backup: PlatformApi['backup'] = {
     export: () => backUp(db),
     async import() {
-      const result = await restore(db, { replace: !signedIn, adopt: (from) => store.adopt(from) }, () =>
-        openLocalDatabase(`ekagram-restore-${crypto.randomUUID()}`)
+      const result = await restore(
+        db,
+        { replace: !signedIn, adopt: (from) => store.adopt(from, { deletions: true }) },
+        () => openLocalDatabase(`ekagram-restore-${crypto.randomUUID()}`)
       )
-      if (result.success) window.location.reload()
+      if (result.success) {
+        // Signed out the data was replaced under every tab: they start over too. (Signed in, the merge
+        // went through the store, which tells them as for any change.)
+        if (!signedIn) replaced?.()
+        window.location.reload()
+      }
       return result
     }
   }

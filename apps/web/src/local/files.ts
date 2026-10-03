@@ -1,12 +1,13 @@
 import type { BackupResult, ExportFormat, ExportResult } from '@ekagram/contract'
-import { dataToJson, sessionsToCsv, tasksToCsv } from '@ekagram/core'
+import { dataToJson, sessionsToCsv, tasksToCsv, todayIso } from '@ekagram/core'
 import type { LocalDatabase, Stored, StoredFilter, StoredSetting } from './db'
 import type { LocalStore } from './store'
 
 // Files on the web (#127): backups and exports are downloads, restoring is an upload. The desktop
 // writes the same exports to disk (the CSV and JSON come from @ekagram/core in both).
 
-const today = () => new Date().toISOString().slice(0, 10)
+/** The user's own date, for file names. */
+const today = () => todayIso()
 
 /** Offers `contents` to the user as a downloaded file. */
 export function download(name: string, contents: string, type: string): void {
@@ -21,8 +22,19 @@ export function download(name: string, contents: string, type: string): void {
 export function pickFile(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
     const input = Object.assign(document.createElement('input'), { type: 'file', accept })
-    input.addEventListener('change', () => resolve(input.files?.[0] ?? null), { once: true })
-    input.addEventListener('cancel', () => resolve(null), { once: true })
+    let settled = false
+    const done = (file: File | null) => {
+      if (settled) return
+      settled = true
+      window.removeEventListener('focus', onFocus)
+      resolve(file)
+    }
+    // Browsers without the input's 'cancel' event (older Safari): the page gets focus back when the
+    // picker closes; with no file chosen shortly after, it was cancelled.
+    const onFocus = () => setTimeout(() => done(input.files?.[0] ?? null), 1000)
+    input.addEventListener('change', () => done(input.files?.[0] ?? null), { once: true })
+    input.addEventListener('cancel', () => done(null), { once: true })
+    window.addEventListener('focus', onFocus)
     input.click()
   })
 }
@@ -42,6 +54,9 @@ export async function exportData(store: LocalStore, format: ExportFormat): Promi
   const tasksName = `ekagram-tasks-${today()}.csv`
   const sessionsName = `ekagram-focus-sessions-${today()}.csv`
   download(tasksName, tasksToCsv(tasks, projects), 'text/csv')
+  // Two downloads at once read as a burst some browsers ask about; a moment apart is gentler. (A browser
+  // may still ask once whether the site may download several files.)
+  await new Promise((resolve) => setTimeout(resolve, 500))
   download(sessionsName, sessionsToCsv(sessions, tasks), 'text/csv')
   return { success: true, paths: [tasksName, sessionsName] }
 }
@@ -81,11 +96,48 @@ export async function backUp(db: LocalDatabase): Promise<BackupResult> {
   return { success: true, path: name }
 }
 
-const isRecord = (r: unknown): r is { id: string; updatedAt: string } =>
-  typeof r === 'object' &&
-  r !== null &&
-  typeof (r as { id?: unknown }).id === 'string' &&
-  typeof (r as { updatedAt?: unknown }).updatedAt === 'string'
+type Field = 'string' | 'number' | 'boolean' | 'array' | 'string?' | 'nullable'
+
+/** The fields each kind of record must have, and their types: enough that a restored record can't
+ *  break the app, without bundling the contract's schema library into the web app. */
+const SHAPES: Record<'tasks' | 'projects' | 'sessions' | 'filters', Record<string, Field>> = {
+  tasks: {
+    title: 'string',
+    dueDate: 'string',
+    completed: 'boolean',
+    createdAt: 'string',
+    estimatedPomodoros: 'number',
+    completedPomodoros: 'number',
+    priority: 'boolean',
+    subtasks: 'array',
+    tags: 'array',
+    order: 'number',
+    completedAt: 'nullable',
+    projectId: 'nullable',
+    recurrence: 'nullable',
+    notes: 'string?'
+  },
+  projects: { name: 'string', color: 'string', createdAt: 'string' },
+  sessions: { startedAt: 'string', durationSeconds: 'number', taskId: 'nullable' },
+  filters: { name: 'string', tags: 'array', createdAt: 'string' }
+}
+
+const fits = (value: unknown, field: Field) =>
+  field === 'array'
+    ? Array.isArray(value)
+    : field === 'string?'
+      ? value === undefined || typeof value === 'string'
+      : field === 'nullable'
+        ? value === null || value === undefined || typeof value !== 'function'
+        : typeof value === field
+
+const isRecord = (r: unknown, shape: Record<string, Field>): boolean => {
+  if (typeof r !== 'object' || r === null) return false
+  const record = r as Record<string, unknown>
+  if (typeof record.id !== 'string' || typeof record.updatedAt !== 'string') return false
+  if (record.deletedAt !== null && typeof record.deletedAt !== 'string') return false
+  return Object.entries(shape).every(([key, field]) => fits(record[key], field))
+}
 
 /** Reads a backup file, or explains why it isn't one. */
 export function readBackup(text: string): BackupFile | string {
@@ -99,11 +151,10 @@ export function readBackup(text: string): BackupFile | string {
   if (file?.format !== 'ekagram-backup') return 'This file isn’t an Ekagram backup.'
   if (file.version !== 1) return 'This backup was made by a newer version of Ekagram.'
   for (const key of ['tasks', 'projects', 'sessions', 'filters'] as const) {
-    if (!Array.isArray(file[key]) || !file[key].every(isRecord)) return 'This backup is damaged.'
+    if (!Array.isArray(file[key]) || !file[key].every((r) => isRecord(r, SHAPES[key]))) return 'This backup is damaged.'
   }
-  if (!Array.isArray(file.settings) || !file.settings.every((s) => typeof s?.key === 'string')) {
-    return 'This backup is damaged.'
-  }
+  const settingOk = (s: StoredSetting) => typeof s?.key === 'string' && typeof s?.updatedAt === 'string'
+  if (!Array.isArray(file.settings) || !file.settings.every(settingOk)) return 'This backup is damaged.'
   return file as BackupFile
 }
 

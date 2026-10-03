@@ -95,11 +95,17 @@ export function SettingsScreen() {
     setConfirmingRestore(false)
     setRestoring(true)
     setBackupStatus(null)
-    // On success the main process relaunches the app, so this promise never resolves observably.
-    const result = await platform.backup.import()
-    if (!result.success) {
+    // On success the app relaunches (desktop) or reloads (web), so this promise never resolves observably.
+    try {
+      const result = await platform.backup.import()
+      if (!result.success) {
+        setRestoring(false)
+        if (result.error) setBackupStatus(result.error)
+      }
+    } catch (err) {
+      console.error('Restore failed', err)
       setRestoring(false)
-      if (result.error) setBackupStatus(result.error)
+      setBackupStatus(t('settings.restoreFailed'))
     }
   }
 
