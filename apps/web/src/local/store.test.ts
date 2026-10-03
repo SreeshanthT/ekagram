@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '@ekagram/contract/constants'
+import Dexie from 'dexie'
 import { openLocalDatabase, type LocalDatabase } from './db'
 import { createLocalStore } from './store'
 
@@ -132,6 +133,58 @@ describe('local store', () => {
     expect(await store.onboarding.getCompleted()).toBe(false)
     await store.onboarding.complete()
     expect(await store.onboarding.getCompleted()).toBe(true)
+  })
+})
+
+describe('notes', () => {
+  it('creates, edits, orders and deletes notes, keeping them across a reopen', async () => {
+    const { store, clock } = setup()
+    const a = await store.notes.create({ kind: 'note', title: 'Ideas', body: '# Plan' })
+    clock.t += 1000
+    const b = await store.notes.create({ kind: 'sticky', title: '', body: 'Call Sam', color: '#ffd54f' })
+    expect(a).toMatchObject({ kind: 'note', color: null, pinned: false, taskId: null, eventId: null })
+    expect((await store.notes.getAll()).map((x) => x.id)).toEqual([a.id, b.id])
+
+    const moved = await store.notes.update(b.id, { order: a.order - 1, pinned: true })
+    expect(moved).toMatchObject({ pinned: true, body: 'Call Sam' })
+    expect(Date.parse(moved!.updatedAt)).toBeGreaterThan(Date.parse(b.updatedAt))
+    expect((await store.notes.getAll()).map((x) => x.id)).toEqual([b.id, a.id])
+
+    await store.notes.delete(a.id)
+    expect(await store.notes.update(a.id, { title: 'Back?' })).toBeNull()
+    db.close()
+    db = openLocalDatabase(db.name)
+    const reopened = createLocalStore(db)
+    expect(await reopened.notes.getAll()).toEqual([moved])
+  })
+})
+
+describe('upgrading the database', () => {
+  it('adds notes to a database from before them, keeping its data', async () => {
+    const name = `upgrade-${++n}`
+    const old = new Dexie(name)
+    old.version(1).stores({
+      tasks: 'id, deletedAt, projectId',
+      projects: 'id, deletedAt',
+      sessions: 'id, deletedAt',
+      filters: 'id, deletedAt, createdAt',
+      settings: 'key',
+      kv: 'key'
+    })
+    old.version(2).stores({
+      outbox: '++seq, mutationId, [entity+recordId]',
+      unconfirmed: 'key',
+      held: '[entity+recordId], entity, [entity+heldAt]'
+    })
+    await old.table('tasks').put({ id: 't1', title: 'Kept', deletedAt: null })
+    old.close()
+
+    db = openLocalDatabase(name)
+    const store = createLocalStore(db)
+    expect((await store.tasks.getAll()).map((t) => t.title)).toEqual(['Kept'])
+    expect(await store.notes.getAll()).toEqual([])
+    await store.notes.create({ kind: 'note', title: 'New', body: '' })
+    expect(await store.notes.getAll()).toHaveLength(1)
   })
 })
 

@@ -1,9 +1,12 @@
 import type {
   DeletableSyncEntity,
   FocusSession,
+  NewNote,
   NewProject,
   NewSavedFilter,
   NewTask,
+  Note,
+  NoteUpdate,
   Project,
   SavedFilter,
   Settings,
@@ -15,7 +18,7 @@ import { DEFAULT_SETTINGS } from '@ekagram/contract/constants'
 import type { Table } from 'dexie'
 import { mutationRecordId } from '@ekagram/sync-client'
 import Dexie from 'dexie'
-import { tablesByEntity, type LocalDatabase, type Stored, type StoredFilter } from './db'
+import { recordTables, tablesByEntity, type LocalDatabase, type Stored, type StoredFilter } from './db'
 
 // Every read and write of the browser's local data, with the desktop's rules (apps/desktop/src/main/
 // db.ts) so both behave the same and sync the same way later:
@@ -78,7 +81,7 @@ export function createLocalStore(
   let changes = 0
   // The outbox counts too: queueing held records again changes nothing else, but must reach the tab
   // that syncs.
-  for (const table of [db.tasks, db.projects, db.sessions, db.filters, db.settings, db.outbox]) {
+  for (const table of [...recordTables(db), db.settings, db.outbox]) {
     table.hook('creating', () => {
       changes++
     })
@@ -157,10 +160,10 @@ export function createLocalStore(
     }
   }
 
-  const ENTITY_OF = { tasks: 'task', projects: 'project', filters: 'savedFilter' } as const
+  const ENTITY_OF = { tasks: 'task', projects: 'project', filters: 'savedFilter', notes: 'note' } as const
 
   /** Deletes a live record (leaving a tombstone) and queues the delete; false if it wasn't live. */
-  async function tombstone(table: 'tasks' | 'projects' | 'filters', id: string): Promise<boolean> {
+  async function tombstone(table: keyof typeof ENTITY_OF, id: string): Promise<boolean> {
     const record = await db.table(table).get(id)
     if (!live(record as { deletedAt: string | null } | undefined)) return false
     const at = stamp((record as { updatedAt: string }).updatedAt)
@@ -179,8 +182,8 @@ export function createLocalStore(
     /** Removes tombstones older than the retention window (on startup, like the desktop). */
     async purgeExpiredTombstones(): Promise<void> {
       const cutoff = new Date(now() - TOMBSTONE_RETENTION_MS).toISOString()
-      await db.transaction('rw', [db.tasks, db.projects, db.sessions, db.filters], async () => {
-        for (const table of [db.tasks, db.projects, db.sessions, db.filters]) {
+      await db.transaction('rw', recordTables(db), async () => {
+        for (const table of recordTables(db)) {
           await table.where('deletedAt').below(cutoff).delete()
         }
       })
@@ -376,17 +379,67 @@ export function createLocalStore(
       }
     },
 
+    notes: {
+      /** Live notes and sticky notes, in their manual order. */
+      async getAll(): Promise<Note[]> {
+        return (await db.notes.toArray())
+          .filter(live)
+          .map(strip)
+          .sort((a, b) => a.order - b.order)
+      },
+
+      async create(input: NewNote): Promise<Note> {
+        const at = stamp()
+        const note: Stored<Note> = {
+          id: newId(),
+          kind: input.kind,
+          title: input.title,
+          body: input.body,
+          color: input.color ?? null,
+          pinned: input.pinned ?? false,
+          taskId: input.taskId ?? null,
+          eventId: input.eventId ?? null,
+          // Same default as the desktop app: newest last unless placed.
+          order: input.order ?? Date.parse(at),
+          createdAt: at,
+          updatedAt: at,
+          deletedAt: null
+        }
+        await write([db.notes], async () => {
+          await db.notes.add(note)
+          await queue(upsert('note', strip(note)))
+        })
+        return strip(note)
+      },
+
+      async update(id: string, updates: NoteUpdate): Promise<Note | null> {
+        return write([db.notes], async () => {
+          const note = await db.notes.get(id)
+          if (!live(note)) return null
+          const next = { ...note, ...updates, updatedAt: stamp(note.updatedAt) }
+          await db.notes.put(next)
+          await queue(upsert('note', strip(next)))
+          return strip(next)
+        })
+      },
+
+      async delete(id: string): Promise<void> {
+        await write([db.notes], () => tombstone('notes', id))
+      }
+    },
+
     /**
      * Copies another database's live records and settings in (a browser's local data joining its
      * account on first sign-in), queued for upload. Ids and edit times are kept, and a record this
      * database already has is taken only if the other copy is newer, as on the desktop.
      */
     async adopt(from: LocalDatabase, { deletions = false }: { deletions?: boolean } = {}): Promise<number> {
-      const [tasks, projects, sessions, filters, settings] = await Promise.all([
+      const [tasks, projects, sessions, filters, notes, settings] = await Promise.all([
         from.tasks.toArray(),
         from.projects.toArray(),
         from.sessions.toArray(),
         from.filters.toArray(),
+        from.notes.toArray(),
         from.settings.toArray()
       ])
       // A first sign-in brings live records only. A restored backup also brings its deletions, so a
@@ -396,16 +449,18 @@ export function createLocalStore(
       const liveProjects = take(projects)
       const liveSessions = take(sessions)
       const liveFilters = take(filters)
+      const liveNotes = take(notes)
       /** The incoming rows that are new here, or newer than what's here. */
       async function newer<T extends { updatedAt: string }>(table: Table, rows: T[], key: (row: T) => string) {
         const existing = (await table.bulkGet(rows.map(key))) as (T | undefined)[]
         return rows.filter((row, i) => !existing[i] || Date.parse(row.updatedAt) > Date.parse(existing[i]!.updatedAt))
       }
-      return write([db.tasks, db.projects, db.sessions, db.filters, db.settings], async () => {
+      return write([...recordTables(db), db.settings], async () => {
         const t = await newer(db.tasks, liveTasks, (r) => r.id!)
         const p = await newer(db.projects, liveProjects, (r) => r.id!)
         const x = await newer(db.sessions, liveSessions, (r) => r.id!)
         const f = await newer(db.filters, liveFilters, (r) => r.id!)
+        const n = await newer(db.notes, liveNotes, (r) => r.id!)
         const known = new Set<string>(SETTING_KEYS)
         const s = await newer(
           db.settings,
@@ -416,6 +471,7 @@ export function createLocalStore(
         await db.projects.bulkPut(p)
         await db.sessions.bulkPut(x)
         await db.filters.bulkPut(f)
+        await db.notes.bulkPut(n)
         await db.settings.bulkPut(s)
         const send = (
           entity: DeletableSyncEntity,
@@ -427,9 +483,10 @@ export function createLocalStore(
           ...p.map((r) => send('project', r, () => strip(r))),
           ...x.map((r) => send('focusSession', r, () => strip(r))),
           ...f.map((r) => send('savedFilter', r, () => filterData(r))),
+          ...n.map((r) => send('note', r, () => strip(r))),
           ...s.map((r) => upsert('setting', r))
         )
-        return t.length + p.length + x.length + f.length
+        return t.length + p.length + x.length + f.length + n.length
       })
     },
 
@@ -452,7 +509,7 @@ export function createLocalStore(
      */
     async requeueHeld(room: Partial<Record<DeletableSyncEntity, number | null>>): Promise<number> {
       const tables = tablesByEntity(db)
-      return write([db.tasks, db.projects, db.sessions, db.filters], async () => {
+      return write(recordTables(db), async () => {
         let count = 0
         for (const [entity, max] of Object.entries(room) as [DeletableSyncEntity, number | null][]) {
           if (max === 0) continue
@@ -474,7 +531,7 @@ export function createLocalStore(
     /** Live records and settings here: what a user would bring along or lose. */
     async countRecords(): Promise<{ records: number; settings: number }> {
       const counts = await Promise.all(
-        [db.tasks, db.projects, db.sessions, db.filters].map(
+        recordTables(db).map(
           async (table) => (await (table as Table<{ deletedAt: string | null }>).toArray()).filter(live).length
         )
       )

@@ -1,11 +1,13 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import {
   focusSessionSchema,
+  noteSchema,
   projectSchema,
   savedFilterSchema,
   settingsSchema,
   taskSchema,
   type FocusSession,
+  type Note,
   type Project,
   type SavedFilter,
   type Settings,
@@ -18,6 +20,8 @@ import type { Db } from '../db/client'
 import {
   focusSessionFromRow,
   focusSessionToRow,
+  noteFromRow,
+  noteToRow,
   projectFromRow,
   projectToRow,
   savedFilterFromRow,
@@ -25,7 +29,17 @@ import {
   taskFromRow,
   taskToRow
 } from '../db/mappers'
-import { accounts, focusSessions, projects, savedFilters, sessions, tasks, users, userSettings } from '../db/schema'
+import {
+  accounts,
+  focusSessions,
+  notes,
+  projects,
+  savedFilters,
+  sessions,
+  tasks,
+  users,
+  userSettings
+} from '../db/schema'
 
 // Direct inserts for arranging test state quickly (no HTTP, no password hashing unless asked for).
 // Entity factories take any contract fields as overrides, validate the result against the contract
@@ -158,6 +172,26 @@ export async function createSavedFilter(
   } satisfies SavedFilter)
   const [row] = await db.insert(savedFilters).values(savedFilterToRow(userId, filter)).returning()
   return savedFilterFromRow(row)
+}
+
+export async function createNote(db: Db, userId: string, overrides: Partial<Note> = {}): Promise<Note> {
+  const { at, iso } = timestamps()
+  const note = noteSchema.parse({
+    id: randomUUID(),
+    kind: 'note',
+    title: 'Test note',
+    body: 'Some *Markdown*',
+    color: null,
+    pinned: false,
+    taskId: null,
+    eventId: null,
+    order: at.getTime(),
+    createdAt: iso,
+    updatedAt: iso,
+    ...overrides
+  } satisfies Note)
+  const [row] = await db.insert(notes).values(noteToRow(userId, note)).returning()
+  return noteFromRow(row)
 }
 
 export async function createFocusSession(

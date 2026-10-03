@@ -1,5 +1,13 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
-import type { DeletableSyncEntity, FocusSession, Project, SavedFilter, SyncMutation, Task } from '@ekagram/contract'
+import type {
+  DeletableSyncEntity,
+  FocusSession,
+  Note,
+  Project,
+  SavedFilter,
+  SyncMutation,
+  Task
+} from '@ekagram/contract'
 
 // The browser's own copy of the user's data (#125), in IndexedDB. Records keep the contract's shapes
 // (the same ones sync uses) plus a deletedAt tombstone, like the desktop's SQLite tables, so signing
@@ -46,6 +54,7 @@ export type LocalDatabase = Dexie & {
   projects: EntityTable<Stored<Project>, 'id'>
   sessions: EntityTable<Stored<FocusSession>, 'id'>
   filters: EntityTable<StoredFilter, 'id'>
+  notes: EntityTable<Stored<Note>, 'id'>
   settings: EntityTable<StoredSetting, 'key'>
   kv: EntityTable<KvEntry, 'key'>
   outbox: EntityTable<OutboxEntry, 'seq'>
@@ -56,8 +65,11 @@ export type LocalDatabase = Dexie & {
 
 /** Each synced entity's table: the one map every reader of records by entity uses. */
 export function tablesByEntity(db: LocalDatabase): Record<DeletableSyncEntity, Table> {
-  return { task: db.tasks, project: db.projects, focusSession: db.sessions, savedFilter: db.filters }
+  return { task: db.tasks, project: db.projects, focusSession: db.sessions, savedFilter: db.filters, note: db.notes }
 }
+
+/** Every synced record table. */
+export const recordTables = (db: LocalDatabase): Table[] => Object.values(tablesByEntity(db))
 
 /** The database a signed-in account's copy lives in; signed out, the browser uses `ekagram`. */
 export const accountDatabaseName = (userId: string) => `ekagram-${userId}`
@@ -81,5 +93,7 @@ export function openLocalDatabase(name = 'ekagram'): LocalDatabase {
     unconfirmed: 'key',
     held: '[entity+recordId], entity, [entity+heldAt]'
   })
+  // Notes and sticky notes (#136).
+  db.version(3).stores({ notes: 'id, deletedAt' })
   return db
 }

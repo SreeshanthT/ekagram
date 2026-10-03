@@ -75,17 +75,18 @@ Environment variables, validated at startup (`src/config.ts`). Invalid values st
 
 All require a signed-in user (401 otherwise) and only ever see that user's own records: another user's id is answered with **404**, never 403, so ids can't be probed. Bodies and responses use the contract's schemas (`packages/contract/src/resources.ts`).
 
-| Endpoint                                       | Notes                                                                                                                                                                                                  |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /tasks`, `GET /tasks/:id`                 | Live tasks. Lists page by id: `?limit` (≤ 500, default 100) and `?after=<nextCursor>`                                                                                                                  |
-| `POST /tasks`                                  | 201. Optional client-generated `id`: repeating the create returns the same task (200)                                                                                                                  |
-| `PATCH /tasks/:id`                             | Partial update; `updatedAt`/`createdAt` are always set by the server                                                                                                                                   |
-| `DELETE /tasks/:id`, `POST /tasks/:id/restore` | Soft delete (tombstone) and undo, like the desktop app                                                                                                                                                 |
-| `POST /tasks/:id/complete-recurring`           | Marks a recurring task done and creates `nextOccurrence`, atomically. The row is locked: a second completion is a 409, except a retry with the same `nextOccurrence.id`, which returns the same result |
-| `GET/POST /projects`, `DELETE /projects/:id`   | Deleting a project unlinks its tasks                                                                                                                                                                   |
-| `GET/POST /filters`, `DELETE /filters/:id`     | Saved tag filters                                                                                                                                                                                      |
-| `GET /sessions`, `POST /sessions`              | Focus sessions; `?from`/`?to` filter by start time. A session linked to a task adds one to its `completedPomodoros` (once, even if the create is retried)                                              |
-| `GET /settings`, `PATCH /settings`             | Effective settings (defaults + changes). Send **only the settings the user changed**, so a device with an out-of-date copy can't undo another device's edit; invalid values are rejected               |
+| Endpoint                                         | Notes                                                                                                                                                                                                  |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /tasks`, `GET /tasks/:id`                   | Live tasks. Lists page by id: `?limit` (≤ 500, default 100) and `?after=<nextCursor>`                                                                                                                  |
+| `POST /tasks`                                    | 201. Optional client-generated `id`: repeating the create returns the same task (200)                                                                                                                  |
+| `PATCH /tasks/:id`                               | Partial update; `updatedAt`/`createdAt` are always set by the server                                                                                                                                   |
+| `DELETE /tasks/:id`, `POST /tasks/:id/restore`   | Soft delete (tombstone) and undo, like the desktop app                                                                                                                                                 |
+| `POST /tasks/:id/complete-recurring`             | Marks a recurring task done and creates `nextOccurrence`, atomically. The row is locked: a second completion is a 409, except a retry with the same `nextOccurrence.id`, which returns the same result |
+| `GET/POST /projects`, `DELETE /projects/:id`     | Deleting a project unlinks its tasks                                                                                                                                                                   |
+| `GET/POST /filters`, `DELETE /filters/:id`       | Saved tag filters                                                                                                                                                                                      |
+| `GET/POST /notes`, `GET/PATCH/DELETE /notes/:id` | Notes and sticky notes                                                                                                                                                                                 |
+| `GET /sessions`, `POST /sessions`                | Focus sessions; `?from`/`?to` filter by start time. A session linked to a task adds one to its `completedPomodoros` (once, even if the create is retried)                                              |
+| `GET /settings`, `PATCH /settings`               | Effective settings (defaults + changes). Send **only the settings the user changed**, so a device with an out-of-date copy can't undo another device's edit; invalid values are rejected               |
 
 Reads never return tombstones, and there's no "changed since" filter: tracking changes incrementally, deletions included, is what sync (v0.10.0) is for. Dates must be real calendar dates (`2026-02-30` is rejected) and timestamps ISO 8601.
 
@@ -95,7 +96,7 @@ The offline-first protocol from [ADR 0004](../../docs/adr/0004-sync-protocol.md)
 
 - **`POST /sync/push`** takes up to 500 mutations and 4 MiB (`SYNC_PUSH_MAX_*` in the contract; clients split their outbox to fit), applied in order in one transaction:
   - A mutation is an **upsert** of a whole record, or a **delete** (a tombstone).
-  - Entities: `task`, `project`, `focusSession`, `savedFilter`, and `setting`, which merges per key and can't be deleted.
+  - Entities: `task`, `project`, `focusSession`, `savedFilter`, `note`, and `setting`, which merges per key and can't be deleted.
   - Each record keeps the write with the newest `updatedAt` (**last write wins**). The comparison and the write happen in one statement (`INSERT … ON CONFLICT DO UPDATE … WHERE stored < incoming`).
   - Timestamps ahead of the server's clock are clamped to now, so a fast clock can't win forever.
 - **Results:** each mutation gets one, and every status is final, so the client drops the mutation from its outbox.

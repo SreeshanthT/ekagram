@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { DEFAULT_SETTINGS, type SyncChange, type SyncMutation, type Task } from '@ekagram/contract'
+import { DEFAULT_SETTINGS, type Note, type SyncChange, type SyncMutation, type Task } from '@ekagram/contract'
 import { MemoryStorage, SyncEngine, mutationRecordId } from '@ekagram/sync-client'
 import { FakeNetwork, FakeServer } from '@ekagram/sync-client/testing'
 
@@ -442,6 +442,69 @@ describe('syncing through the engine', () => {
     expect(db.getTasks().map((t) => t.title)).toEqual(['Edited on phone'])
     expect(db.getSettings().workDurationMin).toBe(45)
     expect(await outbox()).toEqual([])
+  })
+})
+
+describe('notes', () => {
+  it('queues note writes and applies pulled notes, deletions included', async () => {
+    db.enableSync('alice')
+    const note = await db.createNote({ kind: 'note', title: 'Local', body: '' })
+    await db.updateNote(note.id, { pinned: true })
+    await db.deleteNote(note.id)
+    expect(summary(await outbox())).toEqual([
+      `upsert note ${note.id}`,
+      `upsert note ${note.id}`,
+      `delete note ${note.id}`
+    ])
+
+    const remote: Note = {
+      id: 'n1',
+      kind: 'sticky',
+      title: '',
+      body: 'From the web',
+      color: '#ffd54f',
+      pinned: false,
+      taskId: null,
+      eventId: null,
+      order: 3,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z'
+    }
+    const pulled = (version: string, deleted: boolean): SyncChange => ({
+      entity: 'note',
+      id: 'n1',
+      version,
+      updatedAt: deleted ? '2026-01-03T00:00:00.000Z' : remote.updatedAt,
+      deleted,
+      data: deleted ? null : remote
+    })
+    await storage().applyChanges([pulled('1', false)], '1')
+    expect(db.getNotes()).toEqual([remote])
+    await storage().applyChanges([pulled('2', true)], '2')
+    expect(db.getNotes()).toEqual([])
+  })
+
+  it('syncs sticky notes with another device through a server', async () => {
+    db.enableSync('alice')
+    const server = new FakeServer()
+    const desktop = new SyncEngine({ storage: storage(), transport: new FakeNetwork(server) })
+    const webStorage = new MemoryStorage()
+    const web = new SyncEngine({ storage: webStorage, transport: new FakeNetwork(server) })
+
+    const sticky = await db.createNote({ kind: 'sticky', title: '', body: 'Buy milk', color: '#ffd54f' })
+    await desktop.syncNow()
+    await web.syncNow()
+    expect(webStorage.live('note').get(sticky.id)).toEqual(sticky)
+
+    webStorage.write({
+      mutationId: 'web-1',
+      op: 'upsert',
+      entity: 'note',
+      data: { ...sticky, body: 'Buy oat milk', updatedAt: new Date(Date.now() + 1000).toISOString() }
+    })
+    await web.syncNow()
+    await desktop.syncNow()
+    expect(db.getNotes().map((n) => n.body)).toEqual(['Buy oat milk'])
   })
 })
 

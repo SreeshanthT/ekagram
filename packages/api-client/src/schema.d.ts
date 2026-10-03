@@ -265,6 +265,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List notes */
+        get: operations["listNotes"];
+        put?: never;
+        /** Create a note (idempotent with a client id) */
+        post: operations["createNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a note */
+        get: operations["getNote"];
+        put?: never;
+        post?: never;
+        /** Delete a note */
+        delete: operations["deleteNote"];
+        options?: never;
+        head?: never;
+        /** Change a note */
+        patch: operations["updateNote"];
+        trace?: never;
+    };
     "/sessions": {
         parameters: {
             query?: never;
@@ -761,6 +798,20 @@ export interface operations {
                             id: string;
                             name: string;
                             tags: string[];
+                            updatedAt: string;
+                        }[];
+                        notes: {
+                            id: string;
+                            /** @enum {string} */
+                            kind: "note" | "sticky";
+                            title: string;
+                            body: string;
+                            color: string | null;
+                            pinned: boolean;
+                            taskId: string | null;
+                            eventId: string | null;
+                            order: number;
+                            createdAt: string;
                             updatedAt: string;
                         }[];
                         settings: {
@@ -2163,6 +2214,389 @@ export interface operations {
             };
         };
     };
+    listNotes: {
+        parameters: {
+            query?: {
+                limit?: number;
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            /** @enum {string} */
+                            kind: "note" | "sticky";
+                            title: string;
+                            body: string;
+                            color: string | null;
+                            pinned: boolean;
+                            taskId: string | null;
+                            eventId: string | null;
+                            order: number;
+                            createdAt: string;
+                            updatedAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    createNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "note" | "sticky";
+                    title: string;
+                    body: string;
+                    color?: string | null;
+                    pinned?: boolean;
+                    taskId?: string | null;
+                    eventId?: string | null;
+                    order?: number;
+                    id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "note" | "sticky";
+                        title: string;
+                        body: string;
+                        color: string | null;
+                        pinned: boolean;
+                        taskId: string | null;
+                        eventId: string | null;
+                        order: number;
+                        createdAt: string;
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "note" | "sticky";
+                        title: string;
+                        body: string;
+                        color: string | null;
+                        pinned: boolean;
+                        taskId: string | null;
+                        eventId: string | null;
+                        order: number;
+                        createdAt: string;
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "note" | "sticky";
+                        title: string;
+                        body: string;
+                        color: string | null;
+                        pinned: boolean;
+                        taskId: string | null;
+                        eventId: string | null;
+                        order: number;
+                        createdAt: string;
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    updateNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind?: "note" | "sticky";
+                    title?: string;
+                    body?: string;
+                    color?: string | null;
+                    pinned?: boolean;
+                    taskId?: string | null;
+                    eventId?: string | null;
+                    order?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "note" | "sticky";
+                        title: string;
+                        body: string;
+                        color: string | null;
+                        pinned: boolean;
+                        taskId: string | null;
+                        eventId: string | null;
+                        order: number;
+                        createdAt: string;
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     listFocusSessions: {
         parameters: {
             query?: {
@@ -3113,6 +3547,28 @@ export interface operations {
                         /** @enum {string} */
                         op: "upsert";
                         /** @enum {string} */
+                        entity: "note";
+                        data: {
+                            id: string;
+                            /** @enum {string} */
+                            kind: "note" | "sticky";
+                            title: string;
+                            body: string;
+                            color: string | null;
+                            pinned: boolean;
+                            taskId: string | null;
+                            eventId: string | null;
+                            order: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    } | {
+                        mutationId: string;
+                        /** @enum {string} */
+                        op: "upsert";
+                        /** @enum {string} */
                         entity: "setting";
                         data: {
                             /** @enum {string} */
@@ -3126,7 +3582,7 @@ export interface operations {
                         /** @enum {string} */
                         op: "delete";
                         /** @enum {string} */
-                        entity: "task" | "project" | "focusSession" | "savedFilter";
+                        entity: "task" | "project" | "focusSession" | "savedFilter" | "note";
                         id: string;
                         /** Format: date-time */
                         updatedAt: string;
@@ -3223,6 +3679,27 @@ export interface operations {
                                     id: string;
                                     name: string;
                                     tags: string[];
+                                    updatedAt: string;
+                                } | null;
+                            } | {
+                                /** @enum {string} */
+                                entity: "note";
+                                id: string;
+                                version: string;
+                                updatedAt: string;
+                                deleted: boolean;
+                                data: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "note" | "sticky";
+                                    title: string;
+                                    body: string;
+                                    color: string | null;
+                                    pinned: boolean;
+                                    taskId: string | null;
+                                    eventId: string | null;
+                                    order: number;
+                                    createdAt: string;
                                     updatedAt: string;
                                 } | null;
                             } | {
@@ -3372,6 +3849,27 @@ export interface operations {
                                 id: string;
                                 name: string;
                                 tags: string[];
+                                updatedAt: string;
+                            } | null;
+                        } | {
+                            /** @enum {string} */
+                            entity: "note";
+                            id: string;
+                            version: string;
+                            updatedAt: string;
+                            deleted: boolean;
+                            data: {
+                                id: string;
+                                /** @enum {string} */
+                                kind: "note" | "sticky";
+                                title: string;
+                                body: string;
+                                color: string | null;
+                                pinned: boolean;
+                                taskId: string | null;
+                                eventId: string | null;
+                                order: number;
+                                createdAt: string;
                                 updatedAt: string;
                             } | null;
                         } | {

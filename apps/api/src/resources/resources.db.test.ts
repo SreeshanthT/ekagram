@@ -4,6 +4,7 @@ import {
   type ApiError,
   type CompleteRecurringResult,
   type FocusSession,
+  type Note,
   type Project,
   type SavedFilter,
   type Settings,
@@ -58,6 +59,8 @@ describe('authentication', () => {
       ['POST', '/tasks'],
       ['GET', '/projects'],
       ['GET', '/filters'],
+      ['GET', '/notes'],
+      ['POST', '/notes'],
       ['GET', '/sessions'],
       ['GET', '/settings'],
       ['PATCH', '/settings']
@@ -322,6 +325,53 @@ describe('projects and filters', () => {
     expect(
       (await call(alice, 'GET', '/filters')).json<{ items: SavedFilter[] }>().items.map((f) => f.id)
     ).not.toContain(filter.id)
+  })
+})
+
+describe('notes', () => {
+  it('creates notes and sticky notes with defaults, idempotently', async () => {
+    const res = await call(alice, 'POST', '/notes', { id: 'note-1', kind: 'note', title: ' Ideas ', body: '# Plan' })
+    expect(res.statusCode).toBe(201)
+    const note = res.json<Note>()
+    expect(note).toMatchObject({
+      id: 'note-1',
+      kind: 'note',
+      title: 'Ideas',
+      body: '# Plan',
+      color: null,
+      pinned: false,
+      taskId: null,
+      eventId: null
+    })
+    const again = await call(alice, 'POST', '/notes', { id: 'note-1', kind: 'note', title: 'Other', body: '' })
+    expect(again.statusCode).toBe(200)
+    expect(again.json<Note>().title).toBe('Ideas')
+
+    const sticky = await call(alice, 'POST', '/notes', {
+      kind: 'sticky',
+      title: '',
+      body: 'Call Sam',
+      color: '#ffd54f'
+    })
+    expect(sticky.json<Note>()).toMatchObject({ kind: 'sticky', color: '#ffd54f' })
+    expect((await call(alice, 'POST', '/notes', { kind: 'board', title: '', body: '' })).statusCode).toBe(400)
+    expect((await call(alice, 'POST', '/notes', { kind: 'note', title: '', body: '', color: 'red' })).statusCode).toBe(
+      400
+    )
+  })
+
+  it('patches, lists and deletes, and keeps notes private', async () => {
+    const task = await createTask(alice)
+    const res = await call(alice, 'PATCH', '/notes/note-1', { pinned: true, taskId: task.id, order: 5 })
+    expect(res.json<Note>()).toMatchObject({ pinned: true, taskId: task.id, order: 5 })
+    expect((await call(bob, 'GET', '/notes/note-1')).statusCode).toBe(404)
+    expect((await call(bob, 'GET', '/notes')).json<{ items: Note[] }>().items).toEqual([])
+
+    expect((await call(alice, 'DELETE', '/notes/note-1')).statusCode).toBe(204)
+    expect((await call(alice, 'GET', '/notes/note-1')).statusCode).toBe(404)
+    const ids = (await call(alice, 'GET', '/notes')).json<{ items: Note[] }>().items.map((n) => n.id)
+    expect(ids).not.toContain('note-1')
+    expect(ids).toHaveLength(1)
   })
 })
 

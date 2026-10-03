@@ -120,6 +120,16 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'admin',
     signedIn: true
   },
+  'GET /notes': { operationId: 'listNotes', summary: 'List notes', tag: 'notes', signedIn: true },
+  'GET /notes/:id': { operationId: 'getNote', summary: 'Get a note', tag: 'notes', signedIn: true },
+  'POST /notes': {
+    operationId: 'createNote',
+    summary: 'Create a note (idempotent with a client id)',
+    tag: 'notes',
+    signedIn: true
+  },
+  'PATCH /notes/:id': { operationId: 'updateNote', summary: 'Change a note', tag: 'notes', signedIn: true },
+  'DELETE /notes/:id': { operationId: 'deleteNote', summary: 'Delete a note', tag: 'notes', signedIn: true },
   'GET /tasks': { operationId: 'listTasks', summary: 'List tasks', tag: 'tasks', signedIn: true },
   'GET /tasks/:id': { operationId: 'getTask', summary: 'Get a task', tag: 'tasks', signedIn: true },
   'POST /tasks': {
@@ -269,6 +279,7 @@ export async function registerOpenApi(app: FastifyInstance, config: Pick<Config,
         { name: 'tasks', description: 'Tasks, including recurring ones' },
         { name: 'projects', description: 'Projects that group tasks' },
         { name: 'filters', description: 'Saved tag filters' },
+        { name: 'notes', description: 'Notes and sticky notes' },
         { name: 'sessions', description: 'Completed focus (work) sessions' },
         { name: 'settings', description: 'Timer and sound preferences' },
         {

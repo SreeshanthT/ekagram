@@ -78,6 +78,26 @@ describe('web sync', () => {
     expect(Date.parse(edited!.updatedAt)).toBeGreaterThan(Date.parse((await b.store.tasks.getAll())[0].updatedAt))
   })
 
+  it('syncs notes between browsers, edits and deletes included', async () => {
+    const server = new FakeServer()
+    const a = device(server)
+    const b = device(server)
+    const sticky = await a.store.notes.create({ kind: 'sticky', title: '', body: 'Buy milk', color: '#ffd54f' })
+    await a.sync()
+    await b.sync()
+    expect(await b.store.notes.getAll()).toEqual([sticky])
+
+    await b.store.notes.update(sticky.id, { body: 'Buy oat milk' })
+    await b.sync()
+    await a.sync()
+    expect((await a.store.notes.getAll()).map((x) => x.body)).toEqual(['Buy oat milk'])
+
+    await a.store.notes.delete(sticky.id)
+    await a.sync()
+    await b.sync()
+    expect(await b.store.notes.getAll()).toEqual([])
+  })
+
   it('keeps a queued newer local edit over an older pulled copy', async () => {
     const server = new FakeServer()
     const a = device(server)

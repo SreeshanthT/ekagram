@@ -10,7 +10,10 @@ import type {
   ExportResult,
   FocusSession,
   NewProject,
+  NewNote,
   NewSavedFilter,
+  Note,
+  NoteUpdate,
   NewTask,
   Project,
   SavedFilter,
@@ -57,6 +60,18 @@ const api = {
     getAll: (): Promise<SavedFilter[]> => ipcRenderer.invoke('filters:getAll'),
     create: (input: NewSavedFilter): Promise<SavedFilter> => ipcRenderer.invoke('filters:create', input),
     delete: (id: string): Promise<void> => ipcRenderer.invoke('filters:delete', id)
+  },
+  notes: {
+    getAll: (): Promise<Note[]> => ipcRenderer.invoke('notes:getAll'),
+    create: (input: NewNote): Promise<Note> => ipcRenderer.invoke('notes:create', input),
+    update: (id: string, updates: NoteUpdate): Promise<Note | null> => ipcRenderer.invoke('notes:update', id, updates),
+    delete: (id: string): Promise<void> => ipcRenderer.invoke('notes:delete', id),
+    /** Notes changed in any window: reload them. */
+    onChanged: (callback: () => void): (() => void) => {
+      const listener = (): void => callback()
+      ipcRenderer.on('notes:changed', listener)
+      return () => ipcRenderer.removeListener('notes:changed', listener)
+    }
   },
   windows: {
     openFocus: (): Promise<void> => ipcRenderer.invoke('windows:openFocus'),

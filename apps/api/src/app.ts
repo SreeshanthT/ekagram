@@ -5,6 +5,7 @@ import type { Auth } from './auth/auth'
 import { authPlugin } from './auth/plugin'
 import type { Config } from './config'
 import type { Db } from './db/client'
+import { noteRoutes } from './resources/notes'
 import { projectRoutes, savedFilterRoutes } from './resources/projects'
 import { focusSessionRoutes } from './resources/sessions'
 import { settingsRoutes } from './resources/settings'
@@ -94,7 +95,14 @@ export async function buildApp({
   if (auth && db) {
     const service = entitlements ?? createEntitlementService()
     await app.register(accountRoutes, { db })
-    for (const routes of [taskRoutes, projectRoutes, savedFilterRoutes, focusSessionRoutes, settingsRoutes]) {
+    for (const routes of [
+      taskRoutes,
+      projectRoutes,
+      savedFilterRoutes,
+      noteRoutes,
+      focusSessionRoutes,
+      settingsRoutes
+    ]) {
       await app.register(routes, { db, entitlements: service })
     }
     await app.register(meEntitlementRoutes, { db, entitlements: service })

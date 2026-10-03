@@ -9,7 +9,10 @@ import type {
   ExportResult,
   FocusSession,
   NewProject,
+  NewNote,
   NewSavedFilter,
+  Note,
+  NoteUpdate,
   NewTask,
   Project,
   SavedFilter,
@@ -86,6 +89,15 @@ export interface PlatformApi {
     getAll(): Promise<SavedFilter[]>
     create(input: NewSavedFilter): Promise<SavedFilter>
     delete(id: string): Promise<void>
+  }
+  /** Notes and sticky notes (#136). */
+  notes: {
+    getAll(): Promise<Note[]>
+    create(input: NewNote): Promise<Note>
+    update(id: string, updates: NoteUpdate): Promise<Note | null>
+    delete(id: string): Promise<void>
+    /** Notes changed in another window of this app (data.onChanged covers other devices and tabs). */
+    onChanged(callback: () => void): () => void
   }
   windows: {
     openFocus(): Promise<void>

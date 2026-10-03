@@ -130,6 +130,29 @@ export const savedFilters = pgTable(
   ]
 )
 
+/** Notes and sticky notes (#136). No foreign key to the task or event: like tasks to projects, sync may
+ *  deliver a note before the task it's about. */
+export const notes = pgTable(
+  'notes',
+  {
+    ...syncColumns(),
+    kind: text('kind').notNull(),
+    title: text('title').notNull().default(''),
+    body: text('body').notNull().default(''),
+    color: text('color'),
+    pinned: boolean('pinned').notNull().default(false),
+    taskId: text('task_id'),
+    eventId: text('event_id'),
+    sortOrder: doublePrecision('sort_order').notNull().default(0),
+    createdAt: timestamptz('created_at').notNull()
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('notes_sync_idx').on(t.userId, t.serverVersion),
+    tombstones('notes', t)
+  ]
+)
+
 /** One row per changed setting (absent = default), mirroring the desktop store so edits to different
  *  settings on different devices merge. Keyed by setting name, so there is no `id`/tombstone. */
 export const userSettings = pgTable(
@@ -263,4 +286,4 @@ export const adminAuditLog = pgTable(
 )
 
 /** Tables that take part in sync, i.e. carry server_version and get the bump trigger. */
-export const SYNCED_TABLES = ['tasks', 'projects', 'focus_sessions', 'saved_filters', 'user_settings'] as const
+export const SYNCED_TABLES = ['tasks', 'projects', 'focus_sessions', 'saved_filters', 'notes', 'user_settings'] as const

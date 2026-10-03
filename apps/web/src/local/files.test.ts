@@ -53,4 +53,26 @@ describe('reading a backup file', () => {
     expect(readBackup(backup({ tasks: [noSubtasks] }))).toBe('This backup is damaged.')
     expect(readBackup(backup({ settings: [{ key: 'workDurationMin', value: 1 }] }))).toBe('This backup is damaged.')
   })
+
+  it('accepts backups from before notes, and checks notes in newer ones', () => {
+    expect((readBackup(backup()) as { notes: unknown[] }).notes).toEqual([])
+    const note = {
+      id: 'n1',
+      kind: 'sticky',
+      title: '',
+      body: 'Hi',
+      color: '#ffd54f',
+      pinned: false,
+      taskId: null,
+      eventId: null,
+      order: 1,
+      createdAt: '2026-10-03T09:00:00.000Z',
+      updatedAt: '2026-10-03T09:00:00.000Z',
+      deletedAt: null
+    }
+    expect((readBackup(backup({ notes: [note] })) as { notes: unknown[] }).notes).toEqual([note])
+    expect(readBackup(backup({ notes: [{ ...note, kind: 'board' }] }))).toBe('This backup is damaged.')
+    expect(readBackup(backup({ notes: [{ ...note, body: 5 }] }))).toBe('This backup is damaged.')
+    expect(readBackup(backup({ notes: 'nope' }))).toBe('This backup is damaged.')
+  })
 })
