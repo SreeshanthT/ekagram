@@ -5,7 +5,7 @@ import { useTaskStore } from '../../state/taskStore'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { ChecklistIcon, InboxIcon, PinIcon, PlusIcon, SearchIcon, StickyNoteIcon } from '../shared/icons'
 import { NoteEditor, type EditorMode } from './NoteEditor'
-import { linkedTask, noteHeading, noteSnippet, visibleNotes, type NoteView } from './noteList'
+import { linkedTask, noteHeading, noteSnippet, tasksById, viewCounts, visibleNotes, type NoteView } from './noteList'
 import '../todo/todo.css'
 import './notes.css'
 
@@ -21,6 +21,7 @@ export function NotesScreen() {
   const { t } = useTranslation()
   const notes = useNoteStore((s) => s.notes)
   const loaded = useNoteStore((s) => s.loaded)
+  const loadFailed = useNoteStore((s) => s.loadFailed)
   const load = useNoteStore((s) => s.load)
   const addNote = useNoteStore((s) => s.addNote)
   const removeNote = useNoteStore((s) => s.removeNote)
@@ -35,6 +36,8 @@ export function NotesScreen() {
   const [mode, setMode] = useState<EditorMode>('split')
   const [deleting, setDeleting] = useState<string | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  /** The note made with "New note" and not yet left: discarded on leaving if still empty. */
+  const fresh = useRef<string | null>(null)
 
   useEffect(() => {
     if (!loaded) void load()
@@ -43,14 +46,35 @@ export function NotesScreen() {
     if (!tasksLoaded) void loadTasks()
   }, [tasksLoaded, loadTasks])
 
-  const shown = useMemo(() => visibleNotes(notes, tasks, view, query), [notes, tasks, view, query])
-  const counts = useMemo(
-    () => Object.fromEntries(VIEWS.map(({ key }) => [key, visibleNotes(notes, tasks, key, '').length])),
-    [notes, tasks]
-  ) as Record<NoteView, number>
+  /** Leaves the fresh note: deleted if nothing was written in it. Checked once the editor has saved
+   *  what was typed (its own cleanup runs as it closes). */
+  const leaveFresh = () => {
+    const id = fresh.current
+    fresh.current = null
+    if (!id) return
+    setTimeout(() => {
+      const note = useNoteStore.getState().notes.find((n) => n.id === id)
+      if (note && !note.title.trim() && !note.body.trim()) void useNoteStore.getState().removeNote(id)
+    }, 0)
+  }
+  // Leaving the screen leaves the note too.
+  useEffect(() => leaveFresh, [])
+
+  const taskMap = useMemo(() => tasksById(tasks), [tasks])
+  const shown = useMemo(() => visibleNotes(notes, taskMap, view, query), [notes, taskMap, view, query])
+  const counts = useMemo(() => viewCounts(notes, taskMap), [notes, taskMap])
   const selected = notes.find((n) => n.id === selectedId) ?? null
 
+  const select = (id: string) => {
+    if (id === selectedId) return
+    if (fresh.current !== id) leaveFresh()
+    // Only a note just created takes the focus; picking one keeps it in the list.
+    setCreatedId(null)
+    setSelectedId(id)
+  }
+
   const create = async () => {
+    leaveFresh()
     const note = await addNote({
       kind: view === 'sticky' ? 'sticky' : 'note',
       title: '',
@@ -60,6 +84,7 @@ export function NotesScreen() {
     if (!note) return
     if (view === 'linked') setView('all')
     setQuery('')
+    fresh.current = note.id
     setSelectedId(note.id)
     setCreatedId(note.id)
   }
@@ -78,6 +103,7 @@ export function NotesScreen() {
     const id = deleting
     setDeleting(null)
     if (!id) return
+    if (fresh.current === id) fresh.current = null
     await removeNote(id)
     if (selectedId === id) setSelectedId(null)
   }
@@ -121,11 +147,22 @@ export function NotesScreen() {
           </button>
         </div>
         {shown.length === 0 ? (
-          <p className="note-empty">{loaded ? t(query ? 'notes.noMatches' : 'notes.empty') : ''}</p>
+          <div className="note-empty">
+            {loaded ? (
+              t(query ? 'notes.noMatches' : 'notes.empty')
+            ) : loadFailed ? (
+              <>
+                <p>{t('notes.loadFailed')}</p>
+                <button type="button" className="btn btn-secondary" onClick={() => void load()}>
+                  {t('notes.retry')}
+                </button>
+              </>
+            ) : null}
+          </div>
         ) : (
           <ul className="note-list" ref={listRef} onKeyDown={onListKeyDown} aria-label={t('notes.listLabel')}>
             {shown.map((note) => {
-              const task = linkedTask(note, tasks)
+              const task = linkedTask(note, taskMap)
               const heading = noteHeading(note)
               return (
                 <li key={note.id}>
@@ -133,11 +170,7 @@ export function NotesScreen() {
                     type="button"
                     className={`note-list-item${note.id === selectedId ? ' active' : ''}`}
                     aria-current={note.id === selectedId ? 'true' : undefined}
-                    onClick={() => {
-                      // Only a note just created takes the focus; picking one keeps it in the list.
-                      setCreatedId(null)
-                      setSelectedId(note.id)
-                    }}
+                    onClick={() => select(note.id)}
                   >
                     <span className="note-list-heading">
                       {note.kind === 'sticky' && (

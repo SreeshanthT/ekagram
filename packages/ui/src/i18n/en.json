@@ -166,6 +166,8 @@
     },
     "empty": "No notes here yet. Start one with “New note”.",
     "noMatches": "No notes match your search.",
+    "loadFailed": "Your notes couldn’t be loaded.",
+    "retry": "Try again",
     "untitled": "Untitled note",
     "pinned": "Pinned",
     "pickOne": "Pick a note, or start a new one.",
@@ -472,7 +474,8 @@
     "resetTimer": "Failed to reset timer.",
     "loadNotes": "Failed to load notes.",
     "saveNote": "Failed to save the note.",
-    "deleteNote": "Failed to delete the note."
+    "deleteNote": "Failed to delete the note.",
+    "noteGone": "This note was deleted, so your last changes to it weren’t saved."
   },
   "web": {
     "auth": {
