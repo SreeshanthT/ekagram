@@ -19,12 +19,13 @@ Every file has the same envelope:
 
 ## Files
 
-| File              | Covers                                                                                                                                                |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dates.json`      | `addDays`, `addMonths` (month-end clamping, leap years), `bucketForDueDate`, `isOverdue`, `sortTasks`                                                 |
-| `recurrence.json` | `nextRecurrenceDate` for every rule type (including invalid custom intervals), `isRecurrenceFinished`                                                 |
-| `stats.json`      | `bucketTotals` and `taskCompletionRate` per granularity, `pomodoroTotalsByProject`, current/best streaks, streak badges, all from one shared data set |
-| `timer.json`      | Timer state-machine scenarios: a sequence of steps, each with the expected state, `isPhaseDue` and (for `complete`) the phase transition              |
+| File                    | Covers                                                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `dates.json`            | `addDays`, `addMonths` (month-end clamping, leap years), `bucketForDueDate`, `isOverdue`, `sortTasks`                                                                          |
+| `recurrence.json`       | `nextRecurrenceDate` for every rule type (including invalid custom intervals), `isRecurrenceFinished`                                                                          |
+| `stats.json`            | `bucketTotals` and `taskCompletionRate` per granularity, `pomodoroTotalsByProject`, current/best streaks, streak badges, all from one shared data set                          |
+| `timer.json`            | Timer state-machine scenarios: a sequence of steps, each with the expected state, `isPhaseDue` and (for `complete`) the phase transition                                       |
+| `event-recurrence.json` | Calendar event occurrences in a range (`expandEvents`): every RRULE form, COUNT/UNTIL, exdates, overrides, all-day events, and DST gaps and overlaps; plus `wallTimeToInstant` |
 
 ### Replaying `timer.json`
 
@@ -33,6 +34,10 @@ For each scenario, create a machine with `settings`, then for each step in order
 1. `now = startEpochMs + at * 1000`
 2. Apply the action: `start(taskId)`, `pause`, `resume`, `complete` (→ transition), `reset`, `settings` (merge into the current settings, applied from the next transition), or `check` (no-op).
 3. Assert `expectedTransition` (if present), `isPhaseDue(now) == expectedDue`, and `getState(now) == expectedState`.
+
+### Replaying `event-recurrence.json`
+
+Events are in the contract's shape: timed events have local wall times (`YYYY-MM-DDTHH:mm`) in their own IANA `timeZone`; all-day events have dates, ends exclusive. For each case, expand `events` over `range` (`from`/`to` are UTC instants; all-day days begin in `viewZone`) and compare with `expected`, in order. Instants are UTC ISO strings. A wall time the clocks skip is read with the offset from before the jump; one that happens twice is the first (RFC 5545).
 
 ## Updating
 

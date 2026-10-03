@@ -1,0 +1,1445 @@
+{
+  "formatVersion": 1,
+  "description": "Occurrences of calendar events in a range: RRULE expansion in the event’s own wall time and zone, exdates and overrides.",
+  "cases": {
+    "wallTimeToInstant": [
+      {
+        "wall": "2026-01-15T09:00",
+        "timeZone": "Europe/London",
+        "expected": "2026-01-15T09:00:00.000Z"
+      },
+      {
+        "wall": "2026-07-15T09:00",
+        "timeZone": "Europe/London",
+        "expected": "2026-07-15T08:00:00.000Z"
+      },
+      {
+        "wall": "2026-10-05T09:00",
+        "timeZone": "Asia/Kolkata",
+        "expected": "2026-10-05T03:30:00.000Z"
+      },
+      {
+        "wall": "2026-03-08T02:30",
+        "timeZone": "America/New_York",
+        "expected": "2026-03-08T07:30:00.000Z"
+      },
+      {
+        "wall": "2026-11-01T01:30",
+        "timeZone": "America/New_York",
+        "expected": "2026-11-01T05:30:00.000Z"
+      }
+    ],
+    "expandEvents": [
+      {
+        "name": "daily with COUNT",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "daily",
+            "title": "daily",
+            "rrule": "FREQ=DAILY;COUNT=5",
+            "timeZone": "Europe/London",
+            "start": "2026-10-01T09:00",
+            "end": "2026-10-01T09:30"
+          }
+        ],
+        "range": {
+          "from": "2026-10-01T00:00:00Z",
+          "to": "2026-10-31T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "daily",
+            "seriesId": "daily",
+            "occurrenceKey": "2026-10-01T09:00",
+            "allDay": false,
+            "start": "2026-10-01T08:00:00.000Z",
+            "end": "2026-10-01T08:30:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "daily",
+            "seriesId": "daily",
+            "occurrenceKey": "2026-10-02T09:00",
+            "allDay": false,
+            "start": "2026-10-02T08:00:00.000Z",
+            "end": "2026-10-02T08:30:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "daily",
+            "seriesId": "daily",
+            "occurrenceKey": "2026-10-03T09:00",
+            "allDay": false,
+            "start": "2026-10-03T08:00:00.000Z",
+            "end": "2026-10-03T08:30:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "daily",
+            "seriesId": "daily",
+            "occurrenceKey": "2026-10-04T09:00",
+            "allDay": false,
+            "start": "2026-10-04T08:00:00.000Z",
+            "end": "2026-10-04T08:30:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "daily",
+            "seriesId": "daily",
+            "occurrenceKey": "2026-10-05T09:00",
+            "allDay": false,
+            "start": "2026-10-05T08:00:00.000Z",
+            "end": "2026-10-05T08:30:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "daily, every 3rd day, UNTIL a date",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "d3",
+            "title": "d3",
+            "rrule": "FREQ=DAILY;INTERVAL=3;UNTIL=20261015",
+            "timeZone": "Europe/London",
+            "start": "2026-10-01T07:00",
+            "end": "2026-10-01T08:00"
+          }
+        ],
+        "range": {
+          "from": "2026-10-01T00:00:00Z",
+          "to": "2026-11-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "d3",
+            "seriesId": "d3",
+            "occurrenceKey": "2026-10-01T07:00",
+            "allDay": false,
+            "start": "2026-10-01T06:00:00.000Z",
+            "end": "2026-10-01T07:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "d3",
+            "seriesId": "d3",
+            "occurrenceKey": "2026-10-04T07:00",
+            "allDay": false,
+            "start": "2026-10-04T06:00:00.000Z",
+            "end": "2026-10-04T07:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "d3",
+            "seriesId": "d3",
+            "occurrenceKey": "2026-10-07T07:00",
+            "allDay": false,
+            "start": "2026-10-07T06:00:00.000Z",
+            "end": "2026-10-07T07:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "d3",
+            "seriesId": "d3",
+            "occurrenceKey": "2026-10-10T07:00",
+            "allDay": false,
+            "start": "2026-10-10T06:00:00.000Z",
+            "end": "2026-10-10T07:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "d3",
+            "seriesId": "d3",
+            "occurrenceKey": "2026-10-13T07:00",
+            "allDay": false,
+            "start": "2026-10-13T06:00:00.000Z",
+            "end": "2026-10-13T07:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "daily UNTIL an instant (inclusive)",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "du",
+            "title": "du",
+            "rrule": "FREQ=DAILY;UNTIL=20261006T080000Z",
+            "timeZone": "Europe/London",
+            "start": "2026-10-05T09:00",
+            "end": "2026-10-05T10:00"
+          }
+        ],
+        "range": {
+          "from": "2026-10-01T00:00:00Z",
+          "to": "2026-11-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "du",
+            "seriesId": "du",
+            "occurrenceKey": "2026-10-05T09:00",
+            "allDay": false,
+            "start": "2026-10-05T08:00:00.000Z",
+            "end": "2026-10-05T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "du",
+            "seriesId": "du",
+            "occurrenceKey": "2026-10-06T09:00",
+            "allDay": false,
+            "start": "2026-10-06T08:00:00.000Z",
+            "end": "2026-10-06T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "weekly across the end of summer time (London)",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "wk",
+            "title": "wk",
+            "rrule": "FREQ=WEEKLY;COUNT=3",
+            "timeZone": "Europe/London",
+            "start": "2026-10-19T09:00",
+            "end": "2026-10-19T09:15"
+          }
+        ],
+        "range": {
+          "from": "2026-10-01T00:00:00Z",
+          "to": "2026-12-01T00:00:00Z",
+          "viewZone": "Europe/London"
+        },
+        "expected": [
+          {
+            "eventId": "wk",
+            "seriesId": "wk",
+            "occurrenceKey": "2026-10-19T09:00",
+            "allDay": false,
+            "start": "2026-10-19T08:00:00.000Z",
+            "end": "2026-10-19T08:15:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "wk",
+            "seriesId": "wk",
+            "occurrenceKey": "2026-10-26T09:00",
+            "allDay": false,
+            "start": "2026-10-26T09:00:00.000Z",
+            "end": "2026-10-26T09:15:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "wk",
+            "seriesId": "wk",
+            "occurrenceKey": "2026-11-02T09:00",
+            "allDay": false,
+            "start": "2026-11-02T09:00:00.000Z",
+            "end": "2026-11-02T09:15:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "weekly across the start of summer time (New York)",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "ny",
+            "title": "ny",
+            "rrule": "FREQ=WEEKLY;COUNT=3",
+            "timeZone": "America/New_York",
+            "start": "2026-03-01T09:00",
+            "end": "2026-03-01T10:00"
+          }
+        ],
+        "range": {
+          "from": "2026-02-01T00:00:00Z",
+          "to": "2026-04-01T00:00:00Z",
+          "viewZone": "America/New_York"
+        },
+        "expected": [
+          {
+            "eventId": "ny",
+            "seriesId": "ny",
+            "occurrenceKey": "2026-03-01T09:00",
+            "allDay": false,
+            "start": "2026-03-01T14:00:00.000Z",
+            "end": "2026-03-01T15:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "ny",
+            "seriesId": "ny",
+            "occurrenceKey": "2026-03-08T09:00",
+            "allDay": false,
+            "start": "2026-03-08T13:00:00.000Z",
+            "end": "2026-03-08T14:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "ny",
+            "seriesId": "ny",
+            "occurrenceKey": "2026-03-15T09:00",
+            "allDay": false,
+            "start": "2026-03-15T13:00:00.000Z",
+            "end": "2026-03-15T14:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "weekly in a skipped hour (New York, 8 Mar)",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "gap",
+            "title": "gap",
+            "rrule": "FREQ=WEEKLY;COUNT=2",
+            "timeZone": "America/New_York",
+            "start": "2026-03-01T02:30",
+            "end": "2026-03-01T03:00"
+          }
+        ],
+        "range": {
+          "from": "2026-02-01T00:00:00Z",
+          "to": "2026-04-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "gap",
+            "seriesId": "gap",
+            "occurrenceKey": "2026-03-01T02:30",
+            "allDay": false,
+            "start": "2026-03-01T07:30:00.000Z",
+            "end": "2026-03-01T08:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "gap",
+            "seriesId": "gap",
+            "occurrenceKey": "2026-03-08T02:30",
+            "allDay": false,
+            "start": "2026-03-08T07:30:00.000Z",
+            "end": "2026-03-08T07:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "weekly in a repeated hour (New York, 1 Nov)",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "overlap",
+            "title": "overlap",
+            "rrule": "FREQ=WEEKLY;COUNT=2",
+            "timeZone": "America/New_York",
+            "start": "2026-10-25T01:30",
+            "end": "2026-10-25T02:00"
+          }
+        ],
+        "range": {
+          "from": "2026-10-01T00:00:00Z",
+          "to": "2026-12-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "overlap",
+            "seriesId": "overlap",
+            "occurrenceKey": "2026-10-25T01:30",
+            "allDay": false,
+            "start": "2026-10-25T05:30:00.000Z",
+            "end": "2026-10-25T06:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "overlap",
+            "seriesId": "overlap",
+            "occurrenceKey": "2026-11-01T01:30",
+            "allDay": false,
+            "start": "2026-11-01T05:30:00.000Z",
+            "end": "2026-11-01T07:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "weekly BYDAY=MO,WE,FR",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "mwf",
+            "title": "mwf",
+            "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
+            "timeZone": "Europe/London",
+            "start": "2026-10-05T09:00",
+            "end": "2026-10-05T10:00"
+          }
+        ],
+        "range": {
+          "from": "2026-10-05T00:00:00Z",
+          "to": "2026-10-19T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "mwf",
+            "seriesId": "mwf",
+            "occurrenceKey": "2026-10-05T09:00",
+            "allDay": false,
+            "start": "2026-10-05T08:00:00.000Z",
+            "end": "2026-10-05T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mwf",
+            "seriesId": "mwf",
+            "occurrenceKey": "2026-10-07T09:00",
+            "allDay": false,
+            "start": "2026-10-07T08:00:00.000Z",
+            "end": "2026-10-07T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mwf",
+            "seriesId": "mwf",
+            "occurrenceKey": "2026-10-09T09:00",
+            "allDay": false,
+            "start": "2026-10-09T08:00:00.000Z",
+            "end": "2026-10-09T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mwf",
+            "seriesId": "mwf",
+            "occurrenceKey": "2026-10-12T09:00",
+            "allDay": false,
+            "start": "2026-10-12T08:00:00.000Z",
+            "end": "2026-10-12T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mwf",
+            "seriesId": "mwf",
+            "occurrenceKey": "2026-10-14T09:00",
+            "allDay": false,
+            "start": "2026-10-14T08:00:00.000Z",
+            "end": "2026-10-14T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mwf",
+            "seriesId": "mwf",
+            "occurrenceKey": "2026-10-16T09:00",
+            "allDay": false,
+            "start": "2026-10-16T08:00:00.000Z",
+            "end": "2026-10-16T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "every other Tuesday, weeks starting Sunday",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "tu2",
+            "title": "tu2",
+            "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU;WKST=SU",
+            "timeZone": "Europe/London",
+            "start": "2026-10-06T09:00",
+            "end": "2026-10-06T10:00"
+          }
+        ],
+        "range": {
+          "from": "2026-10-01T00:00:00Z",
+          "to": "2026-12-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "tu2",
+            "seriesId": "tu2",
+            "occurrenceKey": "2026-10-06T09:00",
+            "allDay": false,
+            "start": "2026-10-06T08:00:00.000Z",
+            "end": "2026-10-06T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "tu2",
+            "seriesId": "tu2",
+            "occurrenceKey": "2026-10-20T09:00",
+            "allDay": false,
+            "start": "2026-10-20T08:00:00.000Z",
+            "end": "2026-10-20T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "tu2",
+            "seriesId": "tu2",
+            "occurrenceKey": "2026-11-03T09:00",
+            "allDay": false,
+            "start": "2026-11-03T09:00:00.000Z",
+            "end": "2026-11-03T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "tu2",
+            "seriesId": "tu2",
+            "occurrenceKey": "2026-11-17T09:00",
+            "allDay": false,
+            "start": "2026-11-17T09:00:00.000Z",
+            "end": "2026-11-17T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "monthly on the 31st (skips shorter months)",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "m31",
+            "title": "m31",
+            "rrule": "FREQ=MONTHLY;BYMONTHDAY=31",
+            "timeZone": "Europe/London",
+            "start": "2026-01-31T09:00",
+            "end": "2026-01-31T10:00"
+          }
+        ],
+        "range": {
+          "from": "2026-01-01T00:00:00Z",
+          "to": "2026-09-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "m31",
+            "seriesId": "m31",
+            "occurrenceKey": "2026-01-31T09:00",
+            "allDay": false,
+            "start": "2026-01-31T09:00:00.000Z",
+            "end": "2026-01-31T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "m31",
+            "seriesId": "m31",
+            "occurrenceKey": "2026-03-31T09:00",
+            "allDay": false,
+            "start": "2026-03-31T08:00:00.000Z",
+            "end": "2026-03-31T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "m31",
+            "seriesId": "m31",
+            "occurrenceKey": "2026-05-31T09:00",
+            "allDay": false,
+            "start": "2026-05-31T08:00:00.000Z",
+            "end": "2026-05-31T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "m31",
+            "seriesId": "m31",
+            "occurrenceKey": "2026-07-31T09:00",
+            "allDay": false,
+            "start": "2026-07-31T08:00:00.000Z",
+            "end": "2026-07-31T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "m31",
+            "seriesId": "m31",
+            "occurrenceKey": "2026-08-31T09:00",
+            "allDay": false,
+            "start": "2026-08-31T08:00:00.000Z",
+            "end": "2026-08-31T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "monthly on the last day",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "mlast",
+            "title": "mlast",
+            "rrule": "FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=4",
+            "timeZone": "Europe/London",
+            "start": "2026-01-31T09:00",
+            "end": "2026-01-31T10:00"
+          }
+        ],
+        "range": {
+          "from": "2026-01-01T00:00:00Z",
+          "to": "2027-01-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "mlast",
+            "seriesId": "mlast",
+            "occurrenceKey": "2026-01-31T09:00",
+            "allDay": false,
+            "start": "2026-01-31T09:00:00.000Z",
+            "end": "2026-01-31T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mlast",
+            "seriesId": "mlast",
+            "occurrenceKey": "2026-02-28T09:00",
+            "allDay": false,
+            "start": "2026-02-28T09:00:00.000Z",
+            "end": "2026-02-28T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mlast",
+            "seriesId": "mlast",
+            "occurrenceKey": "2026-03-31T09:00",
+            "allDay": false,
+            "start": "2026-03-31T08:00:00.000Z",
+            "end": "2026-03-31T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mlast",
+            "seriesId": "mlast",
+            "occurrenceKey": "2026-04-30T09:00",
+            "allDay": false,
+            "start": "2026-04-30T08:00:00.000Z",
+            "end": "2026-04-30T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "monthly on the last Friday",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "mfri",
+            "title": "mfri",
+            "rrule": "FREQ=MONTHLY;BYDAY=-1FR;COUNT=6",
+            "timeZone": "Europe/London",
+            "start": "2026-01-30T09:00",
+            "end": "2026-01-30T10:00"
+          }
+        ],
+        "range": {
+          "from": "2026-01-01T00:00:00Z",
+          "to": "2027-01-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "mfri",
+            "seriesId": "mfri",
+            "occurrenceKey": "2026-01-30T09:00",
+            "allDay": false,
+            "start": "2026-01-30T09:00:00.000Z",
+            "end": "2026-01-30T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mfri",
+            "seriesId": "mfri",
+            "occurrenceKey": "2026-02-27T09:00",
+            "allDay": false,
+            "start": "2026-02-27T09:00:00.000Z",
+            "end": "2026-02-27T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mfri",
+            "seriesId": "mfri",
+            "occurrenceKey": "2026-03-27T09:00",
+            "allDay": false,
+            "start": "2026-03-27T09:00:00.000Z",
+            "end": "2026-03-27T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mfri",
+            "seriesId": "mfri",
+            "occurrenceKey": "2026-04-24T09:00",
+            "allDay": false,
+            "start": "2026-04-24T08:00:00.000Z",
+            "end": "2026-04-24T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mfri",
+            "seriesId": "mfri",
+            "occurrenceKey": "2026-05-29T09:00",
+            "allDay": false,
+            "start": "2026-05-29T08:00:00.000Z",
+            "end": "2026-05-29T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mfri",
+            "seriesId": "mfri",
+            "occurrenceKey": "2026-06-26T09:00",
+            "allDay": false,
+            "start": "2026-06-26T08:00:00.000Z",
+            "end": "2026-06-26T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "monthly on the second Tuesday",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "m2tu",
+            "title": "m2tu",
+            "rrule": "FREQ=MONTHLY;BYDAY=2TU;COUNT=6",
+            "timeZone": "Europe/London",
+            "start": "2026-01-13T09:00",
+            "end": "2026-01-13T10:00"
+          }
+        ],
+        "range": {
+          "from": "2026-01-01T00:00:00Z",
+          "to": "2027-01-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "m2tu",
+            "seriesId": "m2tu",
+            "occurrenceKey": "2026-01-13T09:00",
+            "allDay": false,
+            "start": "2026-01-13T09:00:00.000Z",
+            "end": "2026-01-13T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "m2tu",
+            "seriesId": "m2tu",
+            "occurrenceKey": "2026-02-10T09:00",
+            "allDay": false,
+            "start": "2026-02-10T09:00:00.000Z",
+            "end": "2026-02-10T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "m2tu",
+            "seriesId": "m2tu",
+            "occurrenceKey": "2026-03-10T09:00",
+            "allDay": false,
+            "start": "2026-03-10T09:00:00.000Z",
+            "end": "2026-03-10T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "m2tu",
+            "seriesId": "m2tu",
+            "occurrenceKey": "2026-04-14T09:00",
+            "allDay": false,
+            "start": "2026-04-14T08:00:00.000Z",
+            "end": "2026-04-14T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "m2tu",
+            "seriesId": "m2tu",
+            "occurrenceKey": "2026-05-12T09:00",
+            "allDay": false,
+            "start": "2026-05-12T08:00:00.000Z",
+            "end": "2026-05-12T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "m2tu",
+            "seriesId": "m2tu",
+            "occurrenceKey": "2026-06-09T09:00",
+            "allDay": false,
+            "start": "2026-06-09T08:00:00.000Z",
+            "end": "2026-06-09T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "monthly on the last weekday (BYSETPOS)",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "mwd",
+            "title": "mwd",
+            "rrule": "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=6",
+            "timeZone": "Europe/London",
+            "start": "2026-01-30T09:00",
+            "end": "2026-01-30T10:00"
+          }
+        ],
+        "range": {
+          "from": "2026-01-01T00:00:00Z",
+          "to": "2027-01-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "mwd",
+            "seriesId": "mwd",
+            "occurrenceKey": "2026-01-30T09:00",
+            "allDay": false,
+            "start": "2026-01-30T09:00:00.000Z",
+            "end": "2026-01-30T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mwd",
+            "seriesId": "mwd",
+            "occurrenceKey": "2026-02-27T09:00",
+            "allDay": false,
+            "start": "2026-02-27T09:00:00.000Z",
+            "end": "2026-02-27T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mwd",
+            "seriesId": "mwd",
+            "occurrenceKey": "2026-03-31T09:00",
+            "allDay": false,
+            "start": "2026-03-31T08:00:00.000Z",
+            "end": "2026-03-31T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mwd",
+            "seriesId": "mwd",
+            "occurrenceKey": "2026-04-30T09:00",
+            "allDay": false,
+            "start": "2026-04-30T08:00:00.000Z",
+            "end": "2026-04-30T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mwd",
+            "seriesId": "mwd",
+            "occurrenceKey": "2026-05-29T09:00",
+            "allDay": false,
+            "start": "2026-05-29T08:00:00.000Z",
+            "end": "2026-05-29T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "mwd",
+            "seriesId": "mwd",
+            "occurrenceKey": "2026-06-30T09:00",
+            "allDay": false,
+            "start": "2026-06-30T08:00:00.000Z",
+            "end": "2026-06-30T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "yearly on its date",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "y",
+            "title": "y",
+            "rrule": "FREQ=YEARLY;COUNT=3",
+            "timeZone": "Europe/London",
+            "start": "2026-03-15T09:00",
+            "end": "2026-03-15T10:00"
+          }
+        ],
+        "range": {
+          "from": "2026-01-01T00:00:00Z",
+          "to": "2030-01-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "y",
+            "seriesId": "y",
+            "occurrenceKey": "2026-03-15T09:00",
+            "allDay": false,
+            "start": "2026-03-15T09:00:00.000Z",
+            "end": "2026-03-15T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "y",
+            "seriesId": "y",
+            "occurrenceKey": "2027-03-15T09:00",
+            "allDay": false,
+            "start": "2027-03-15T09:00:00.000Z",
+            "end": "2027-03-15T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "y",
+            "seriesId": "y",
+            "occurrenceKey": "2028-03-15T09:00",
+            "allDay": false,
+            "start": "2028-03-15T09:00:00.000Z",
+            "end": "2028-03-15T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "yearly on 29 February",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "leap",
+            "title": "leap",
+            "rrule": "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29",
+            "timeZone": "Europe/London",
+            "start": "2024-02-29T09:00",
+            "end": "2024-02-29T10:00"
+          }
+        ],
+        "range": {
+          "from": "2024-01-01T00:00:00Z",
+          "to": "2033-01-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "leap",
+            "seriesId": "leap",
+            "occurrenceKey": "2024-02-29T09:00",
+            "allDay": false,
+            "start": "2024-02-29T09:00:00.000Z",
+            "end": "2024-02-29T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "leap",
+            "seriesId": "leap",
+            "occurrenceKey": "2028-02-29T09:00",
+            "allDay": false,
+            "start": "2028-02-29T09:00:00.000Z",
+            "end": "2028-02-29T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "leap",
+            "seriesId": "leap",
+            "occurrenceKey": "2032-02-29T09:00",
+            "allDay": false,
+            "start": "2032-02-29T09:00:00.000Z",
+            "end": "2032-02-29T10:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "yearly on the last Thursday of November",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "thx",
+            "title": "thx",
+            "rrule": "FREQ=YEARLY;BYMONTH=11;BYDAY=-1TH;COUNT=3",
+            "timeZone": "Europe/London",
+            "start": "2026-11-26T12:00",
+            "end": "2026-11-26T14:00"
+          }
+        ],
+        "range": {
+          "from": "2026-01-01T00:00:00Z",
+          "to": "2030-01-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "thx",
+            "seriesId": "thx",
+            "occurrenceKey": "2026-11-26T12:00",
+            "allDay": false,
+            "start": "2026-11-26T12:00:00.000Z",
+            "end": "2026-11-26T14:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "thx",
+            "seriesId": "thx",
+            "occurrenceKey": "2027-11-25T12:00",
+            "allDay": false,
+            "start": "2027-11-25T12:00:00.000Z",
+            "end": "2027-11-25T14:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "thx",
+            "seriesId": "thx",
+            "occurrenceKey": "2028-11-30T12:00",
+            "allDay": false,
+            "start": "2028-11-30T12:00:00.000Z",
+            "end": "2028-11-30T14:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "yearly on the 20th Monday",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "y20",
+            "title": "y20",
+            "rrule": "FREQ=YEARLY;BYDAY=20MO;COUNT=2",
+            "timeZone": "Europe/London",
+            "start": "2026-05-18T09:00",
+            "end": "2026-05-18T10:00"
+          }
+        ],
+        "range": {
+          "from": "2026-01-01T00:00:00Z",
+          "to": "2028-01-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "y20",
+            "seriesId": "y20",
+            "occurrenceKey": "2026-05-18T09:00",
+            "allDay": false,
+            "start": "2026-05-18T08:00:00.000Z",
+            "end": "2026-05-18T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "y20",
+            "seriesId": "y20",
+            "occurrenceKey": "2027-05-17T09:00",
+            "allDay": false,
+            "start": "2027-05-17T08:00:00.000Z",
+            "end": "2027-05-17T09:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "removed occurrences and an override",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [
+              "2026-10-12T09:00"
+            ],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "series",
+            "title": "series",
+            "rrule": "FREQ=WEEKLY;BYDAY=MO",
+            "timeZone": "Europe/London",
+            "start": "2026-10-05T09:00",
+            "end": "2026-10-05T09:30"
+          },
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": "series",
+            "originalStart": "2026-10-19T09:00",
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "moved",
+            "title": "moved",
+            "rrule": null,
+            "timeZone": "Europe/London",
+            "start": "2026-10-20T10:00",
+            "end": "2026-10-20T10:30"
+          }
+        ],
+        "range": {
+          "from": "2026-10-01T00:00:00Z",
+          "to": "2026-11-01T00:00:00Z",
+          "viewZone": "Europe/London"
+        },
+        "expected": [
+          {
+            "eventId": "series",
+            "seriesId": "series",
+            "occurrenceKey": "2026-10-05T09:00",
+            "allDay": false,
+            "start": "2026-10-05T08:00:00.000Z",
+            "end": "2026-10-05T08:30:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "moved",
+            "seriesId": "series",
+            "occurrenceKey": "2026-10-19T09:00",
+            "allDay": false,
+            "start": "2026-10-20T09:00:00.000Z",
+            "end": "2026-10-20T09:30:00.000Z",
+            "startDate": null,
+            "endDate": null
+          },
+          {
+            "eventId": "series",
+            "seriesId": "series",
+            "occurrenceKey": "2026-10-26T09:00",
+            "allDay": false,
+            "start": "2026-10-26T09:00:00.000Z",
+            "end": "2026-10-26T09:30:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      },
+      {
+        "name": "all-day, two days, yearly, seen from New York",
+        "events": [
+          {
+            "notes": "",
+            "allDay": true,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "holiday",
+            "title": "holiday",
+            "rrule": "FREQ=YEARLY;COUNT=2",
+            "timeZone": "UTC",
+            "start": "2026-12-24",
+            "end": "2026-12-26"
+          }
+        ],
+        "range": {
+          "from": "2026-01-01T00:00:00Z",
+          "to": "2029-01-01T00:00:00Z",
+          "viewZone": "America/New_York"
+        },
+        "expected": [
+          {
+            "eventId": "holiday",
+            "seriesId": "holiday",
+            "occurrenceKey": "2026-12-24",
+            "allDay": true,
+            "start": "2026-12-24T05:00:00.000Z",
+            "end": "2026-12-26T05:00:00.000Z",
+            "startDate": "2026-12-24",
+            "endDate": "2026-12-26"
+          },
+          {
+            "eventId": "holiday",
+            "seriesId": "holiday",
+            "occurrenceKey": "2027-12-24",
+            "allDay": true,
+            "start": "2027-12-24T05:00:00.000Z",
+            "end": "2027-12-26T05:00:00.000Z",
+            "startDate": "2027-12-24",
+            "endDate": "2027-12-26"
+          }
+        ]
+      },
+      {
+        "name": "a one-off event in another zone",
+        "events": [
+          {
+            "notes": "",
+            "allDay": false,
+            "exdates": [],
+            "recurringEventId": null,
+            "originalStart": null,
+            "reminders": [],
+            "color": null,
+            "projectId": null,
+            "createdAt": "2026-10-01T00:00:00.000Z",
+            "updatedAt": "2026-10-01T00:00:00.000Z",
+            "id": "once",
+            "title": "once",
+            "rrule": null,
+            "timeZone": "Asia/Kolkata",
+            "start": "2026-10-05T09:00",
+            "end": "2026-10-05T10:30"
+          }
+        ],
+        "range": {
+          "from": "2026-10-01T00:00:00Z",
+          "to": "2026-11-01T00:00:00Z",
+          "viewZone": "UTC"
+        },
+        "expected": [
+          {
+            "eventId": "once",
+            "seriesId": null,
+            "occurrenceKey": null,
+            "allDay": false,
+            "start": "2026-10-05T03:30:00.000Z",
+            "end": "2026-10-05T05:00:00.000Z",
+            "startDate": null,
+            "endDate": null
+          }
+        ]
+      }
+    ]
+  }
+}
