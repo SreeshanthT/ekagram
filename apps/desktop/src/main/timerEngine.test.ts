@@ -26,7 +26,8 @@ const mockSettings: Settings = {
   dialBackground: 'blueGalaxy',
   countMode: 'countdown',
   autoOpenFocusWindow: false,
-  quickCaptureKind: 'note'
+  quickCaptureKind: 'note',
+  reminderEmails: false
 }
 
 const FIXED_NOW = new Date('2026-01-14T12:00:00.000Z')

@@ -11,13 +11,12 @@
 docs
 branding
 
-# Other workspaces: only their package.json (required by `npm ci` for the shared lockfile)
+# Other workspaces: only their package.json (required by `npm ci` for the shared lockfile). The API
+# bundles @ekagram/contract and @ekagram/core, so those come whole.
 apps/desktop/*
 !apps/desktop/package.json
 packages/ui/*
 !packages/ui/package.json
-packages/core/*
-!packages/core/package.json
 
 # Secrets and local files never go into an image
 **/.env

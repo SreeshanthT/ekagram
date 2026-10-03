@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CalendarEvent, EventUpdate, NewEvent } from '@ekagram/contract'
 import { expandEvents, instantToWallTime, type Occurrence } from '@ekagram/core'
+import { platform } from '../../platform'
 import { useEventStore } from '../../state/eventStore'
 import { useProjectStore } from '../../state/projectStore'
 import { useTaskStore } from '../../state/taskStore'
@@ -151,6 +152,8 @@ export function CalendarScreen() {
     if (dialog?.kind !== 'form') return
     const occurrence = dialog.occurrence
     setDialog(null)
+    // Reminders in the browser need its permission, asked for on this click.
+    if ((fields.reminders?.length ?? 0) > 0) platform.askNotificationPermission?.()
     if (!occurrence) {
       await useEventStore.getState().addEvent(fields as NewEvent)
       return

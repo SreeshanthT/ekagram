@@ -25,7 +25,8 @@ export const DEFAULT_SETTINGS: Settings = {
   dialBackground: 'blueGalaxy',
   countMode: 'countdown',
   autoOpenFocusWindow: false,
-  quickCaptureKind: 'note'
+  quickCaptureKind: 'note',
+  reminderEmails: false
 }
 
 /** Largest batch one sync push may carry; clients split bigger outboxes by count and by size. */

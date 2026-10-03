@@ -1367,6 +1367,16 @@ export async function deleteEvent(id: string): Promise<void> {
   })
 }
 
+/** A device-local value (never synced), or null. */
+export function getKvValue(key: string): string | null {
+  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(key) as { value: string } | undefined
+  return row?.value ?? null
+}
+
+export function setKvValue(key: string, value: string): void {
+  db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(key, value)
+}
+
 const ONBOARDING_KV_KEY = 'onboardingCompleted'
 
 /** false (never seen the walkthrough) unless a kv row explicitly says otherwise - a brand-new db

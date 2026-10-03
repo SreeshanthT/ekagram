@@ -18,6 +18,7 @@ import { savedTimer } from './browserTimer'
 import { download } from './files'
 import { browserOnboarding, createTimer, unavailable, webCapabilities, webFiles, webWindows } from './common'
 import { accountDatabaseName, openLocalDatabase } from './db'
+import { askForReminderNotifications, startReminders } from './reminders'
 import { createLocalStore } from './store'
 import { createIndexedDbSyncStorage } from './syncStorage'
 
@@ -98,6 +99,7 @@ export async function createAccountPlatform(user: {
       post({ type: 'changed' })
     }
   })
+  const stopReminders = startReminders(() => store.events.getAll(), name)
   await store.purgeExpiredTombstones()
   const { timer, settings, settingsChanged, dispose: disposeTimer } = await createTimer(store, user.id)
 
@@ -294,6 +296,7 @@ export async function createAccountPlatform(user: {
    *  (signing out: until the database is deleted, so no other tab starts syncing on it). */
   function dispose({ keepLock = false } = {}) {
     recheck.cancel()
+    stopReminders()
     if (!open) return
     open = false
     engine?.stop()
@@ -317,6 +320,7 @@ export async function createAccountPlatform(user: {
     // One window per tab: other tabs' changes arrive through data.onChanged.
     notes: { ...store.notes, onChanged: () => () => {} },
     events: { ...store.events, onChanged: () => () => {} },
+    askNotificationPermission: askForReminderNotifications,
     onboarding: browserOnboarding,
     timer,
     data: {

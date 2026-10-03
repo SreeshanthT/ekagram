@@ -105,6 +105,8 @@ export interface PlatformApi {
     /** Events changed in another window of this app (data.onChanged covers other devices and tabs). */
     onChanged(callback: () => void): () => void
   }
+  /** Asks to show notifications (the web's event reminders); call it from a click. Desktop needs none. */
+  askNotificationPermission?(): void
   /** Notes and sticky notes (#136). */
   notes: {
     getAll(): Promise<Note[]>

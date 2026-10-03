@@ -122,6 +122,9 @@ services:
         - action: sync
           path: ../../packages/contract/src
           target: /app/packages/contract/src
+        - action: sync
+          path: ../../packages/core/src
+          target: /app/packages/core/src
         - action: rebuild
           path: ../../package.json
         - action: rebuild

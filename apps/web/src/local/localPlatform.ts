@@ -2,6 +2,7 @@ import type { PlatformApi } from '@ekagram/ui'
 import { createTimer, unavailable, webCapabilities, webFiles, webWindows } from './common'
 import { openLocalDatabase } from './db'
 import { createLocalStore } from './store'
+import { askForReminderNotifications, startReminders } from './reminders'
 
 // PlatformApi for using Ekagram in the browser without an account (#125): data in IndexedDB, the
 // timer in the page. Features this mode doesn't have are reported unavailable, so the UI hides them
@@ -17,6 +18,8 @@ async function createLocalPlatform(): Promise<PlatformApi> {
   const db = openLocalDatabase()
   const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL)
   const store = createLocalStore(db, { onWrite: () => channel?.postMessage('changed') })
+  // For the page's lifetime, like the platform itself.
+  startReminders(() => store.events.getAll(), 'local')
   await store.purgeExpiredTombstones()
 
   const { timer, settings, settingsChanged } = await createTimer(store, 'local')
@@ -39,6 +42,7 @@ async function createLocalPlatform(): Promise<PlatformApi> {
     // One window per tab: other tabs' changes arrive through data.onChanged.
     notes: { ...store.notes, onChanged: () => () => {} },
     events: { ...store.events, onChanged: () => () => {} },
+    askNotificationPermission: askForReminderNotifications,
     onboarding: store.onboarding,
     timer,
     data: {
