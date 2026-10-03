@@ -148,13 +148,17 @@ export function TimeGrid(props: TimeGridProps) {
     }
   }
 
-  const dayName = (date: string) =>
-    new Intl.DateTimeFormat(i18n.language, { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(
-      new Date(`${date}T12:00:00Z`)
-    )
+  const dayFormat = useMemo(
+    () => new Intl.DateTimeFormat(i18n.language, { weekday: 'short', day: 'numeric', timeZone: 'UTC' }),
+    [i18n.language]
+  )
+  const dayName = (date: string) => dayFormat.format(new Date(`${date}T12:00:00Z`))
   const hours = Array.from({ length: 24 }, (_, h) => h)
   // The grid's hours are wall-clock hours of the day, whatever the zone.
-  const hourFormat = new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', timeZone: 'UTC' })
+  const hourFormat = useMemo(
+    () => new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', timeZone: 'UTC' }),
+    [i18n.language]
+  )
   const hourLabel = (h: number) => hourFormat.format(new Date(Date.UTC(2026, 0, 1, h)))
 
   return (

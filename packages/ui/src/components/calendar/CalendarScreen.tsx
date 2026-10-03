@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { CalendarEvent, NewEvent } from '@ekagram/contract'
+import type { CalendarEvent, EventUpdate, NewEvent } from '@ekagram/contract'
 import { expandEvents, instantToWallTime, type Occurrence } from '@ekagram/core'
 import { useEventStore } from '../../state/eventStore'
 import { useProjectStore } from '../../state/projectStore'
@@ -49,7 +49,13 @@ type Dialog =
 export function CalendarScreen() {
   const { t, i18n } = useTranslation()
   const zone = useMemo(() => viewerZone(), [])
-  const today = dateIn(Date.now(), zone)
+  // Today moves on at midnight, with the screen open.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  const today = dateIn(now, zone)
   const events = useEventStore((s) => s.events)
   const loaded = useEventStore((s) => s.loaded)
   const loadFailed = useEventStore((s) => s.loadFailed)
@@ -97,6 +103,13 @@ export function CalendarScreen() {
     (o: Occurrence): CalendarEvent | null => (o.seriesId ? (byId.get(o.seriesId) ?? null) : null),
     [byId]
   )
+  const overridesOf = (series: CalendarEvent | null) =>
+    series ? events.filter((e) => e.recurringEventId === series.id) : []
+  /** The steps for a change to an occurrence, with its series and the series' overrides. */
+  const changeSteps = (occurrence: Occurrence, changes: EventUpdate, scope: EditScope) => {
+    const series = seriesOf(occurrence)
+    return planChange(occurrence, series, overridesOf(series), changes, scope)
+  }
 
   const timeFormat = useMemo(
     () => new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit', timeZone: zone }),
@@ -121,7 +134,7 @@ export function CalendarScreen() {
     setDialog({ kind: 'form', draft: newDraft(start, end, allDay), occurrence: null })
   const move = (occurrence: Occurrence, changes: { start: string; end: string }) => {
     if (isRecurring(occurrence)) setDialog({ kind: 'scope', occurrence, changes })
-    else void run(planChange(occurrence, null, changes, 'this'))
+    else void run(changeSteps(occurrence, changes, 'this'))
   }
   /** Whole days, in the event's own wall time (so a timed event keeps its time across a DST change). */
   const moveDays = (occurrence: Occurrence, n: number) => {
@@ -142,10 +155,7 @@ export function CalendarScreen() {
       await useEventStore.getState().addEvent(fields as NewEvent)
       return
     }
-    const changes = { ...fields }
-    // An override doesn't repeat: its form shows the series' repeat, which isn't its to change.
-    if (occurrence.event.recurringEventId !== null) delete changes.rrule
-    await run(planChange(occurrence, seriesOf(occurrence), changes, scope))
+    await run(changeSteps(occurrence, fields, scope))
   }
   const remove = async (scope: EditScope) => {
     if (dialog?.kind !== 'form' || !dialog.occurrence) return
@@ -282,6 +292,12 @@ export function CalendarScreen() {
       {dialog?.kind === 'form' && (
         <EventForm
           initial={dialog.draft}
+          initialRule={
+            dialog.occurrence ? ((seriesOf(dialog.occurrence) ?? dialog.occurrence.event).rrule ?? null) : null
+          }
+          initialRuleStart={
+            dialog.occurrence ? (seriesOf(dialog.occurrence) ?? dialog.occurrence.event).start : dialog.draft.startDate
+          }
           editing={dialog.occurrence !== null}
           recurring={dialog.occurrence !== null && isRecurring(dialog.occurrence)}
           isOverride={dialog.occurrence?.event.recurringEventId != null}
@@ -297,7 +313,7 @@ export function CalendarScreen() {
           onChoose={(scope) => {
             const { occurrence, changes } = dialog
             setDialog(null)
-            void run(planChange(occurrence, seriesOf(occurrence), changes, scope))
+            void run(changeSteps(occurrence, changes, scope))
           }}
         />
       )}

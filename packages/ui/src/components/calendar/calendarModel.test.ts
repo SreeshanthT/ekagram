@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CalendarEvent } from '@ekagram/contract'
 import { expandEvents } from '@ekagram/core'
 import {
+  isEditableRule,
   layoutDay,
   movedTimes,
   planChange,
@@ -115,7 +116,7 @@ describe('changing one occurrence of a repeating event', () => {
   it('makes an override for "this event"', () => {
     const moved = movedTimes(second, 60)
     expect(moved).toEqual({ start: '2026-10-12T10:00', end: '2026-10-12T11:00' })
-    expect(planChange(second, series, moved, 'this')).toEqual([
+    expect(planChange(second, series, [], moved, 'this')).toEqual([
       {
         kind: 'create',
         input: expect.objectContaining({
@@ -130,7 +131,7 @@ describe('changing one occurrence of a repeating event', () => {
 
   it('moves the whole series, its weekdays and exclusions for "all events"', () => {
     const nextDay = movedTimes(second, 24 * 60 + 30)
-    expect(planChange(second, series, nextDay, 'all')).toEqual([
+    expect(planChange(second, series, [], nextDay, 'all')).toEqual([
       {
         kind: 'update',
         id: 's',
@@ -146,7 +147,7 @@ describe('changing one occurrence of a repeating event', () => {
 
   it('changes a one-off event directly, and resizes by the end only', () => {
     const [once] = expand([event({ id: 'o' })])
-    expect(planChange(once, null, movedTimes(once, 0, 30), 'this')).toEqual([
+    expect(planChange(once, null, [], movedTimes(once, 0, 30), 'this')).toEqual([
       { kind: 'update', id: 'o', updates: { start: '2026-10-05T09:00', end: '2026-10-05T10:30' } }
     ])
   })
@@ -156,5 +157,73 @@ describe('changing one occurrence of a repeating event', () => {
       { kind: 'update', id: 's', updates: { exdates: ['2026-10-26T09:00', '2026-10-12T09:00'] } }
     ])
     expect(planDelete(second, series, 'all')).toEqual([{ kind: 'delete', id: 's' }])
+  })
+})
+
+describe('review fixes', () => {
+  it('draws events by clock time on a day the clocks change', () => {
+    // 8 Mar 2026 in New York: the clocks jump 02:00 → 03:00. A 10:00 event sits at the 10:00 line.
+    const ny = event({ id: 'ny', start: '2026-03-08T10:00', end: '2026-03-08T11:00', timeZone: 'America/New_York' })
+    const occurrences = expandEvents([ny], {
+      from: Date.parse('2026-03-08T00:00:00Z'),
+      to: Date.parse('2026-03-10T00:00:00Z'),
+      viewZone: 'America/New_York'
+    })
+    const [placed] = layoutDay(occurrences, '2026-03-08', 'America/New_York')
+    expect([placed.top, placed.height]).toEqual([600, 60])
+  })
+
+  it('knows which rules the repeat editor can show as they are', () => {
+    expect(isEditableRule('FREQ=WEEKLY;BYDAY=MO', '2026-10-05T09:00')).toBe(true)
+    expect(isEditableRule('FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=-1', '2026-10-05T09:00')).toBe(false)
+    expect(isEditableRule('FREQ=MONTHLY;BYMONTHDAY=1,15', '2026-10-01T09:00')).toBe(false)
+    expect(isEditableRule(null, '2026-10-05T09:00')).toBe(true)
+  })
+
+  const series = event({ id: 's', rrule: 'FREQ=WEEKLY;BYDAY=MO', exdates: ['2026-10-26T09:00'] })
+  const override = event({
+    id: 'o',
+    start: '2026-10-13T10:00',
+    end: '2026-10-13T11:00',
+    recurringEventId: 's',
+    originalStart: '2026-10-12T09:00',
+    title: 'Offsite'
+  })
+
+  it('"all" on a changed occurrence changes the series and shows the change on that occurrence', () => {
+    const [shown] = expand([series, override]).filter((o) => o.event.id === 'o')
+    const steps = planChange(
+      shown,
+      series,
+      [override],
+      { title: 'Retro', start: '2026-10-13T11:00', end: '2026-10-13T12:00' },
+      'all'
+    )
+    expect(steps).toEqual([
+      { kind: 'update', id: 's', updates: { title: 'Retro' } },
+      { kind: 'update', id: 'o', updates: { title: 'Retro', start: '2026-10-13T11:00', end: '2026-10-13T12:00' } }
+    ])
+  })
+
+  it('moving the whole series moves its overrides’ occurrences too', () => {
+    const [first] = expand([series, override])
+    const steps = planChange(first, series, [override], movedTimes(first, 60), 'all')
+    expect(steps).toEqual([
+      expect.objectContaining({
+        id: 's',
+        updates: expect.objectContaining({ start: '2026-10-05T10:00', exdates: ['2026-10-26T10:00'] })
+      }),
+      { kind: 'update', id: 'o', updates: { originalStart: '2026-10-12T10:00' } }
+    ])
+  })
+
+  it('making a whole series all day keeps its first date and turns its exclusions into dates', () => {
+    const [, second] = expand([series])
+    const steps = planChange(second, series, [], { allDay: true, start: '2026-10-12', end: '2026-10-13' }, 'all')
+    expect(steps[0]).toEqual({
+      kind: 'update',
+      id: 's',
+      updates: { allDay: true, start: '2026-10-05', end: '2026-10-06', exdates: ['2026-10-26'] }
+    })
   })
 })

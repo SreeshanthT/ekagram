@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Task } from '@ekagram/contract'
 import type { Occurrence } from '@ekagram/core'
-import { daysBetween, dateIn, onDay, weekdayOf } from './calendarModel'
+import { daysBetween, onDay, weekdayOf } from './calendarModel'
 
 /** Items a day shows before "+N more". */
 const SHOWN = 3
@@ -45,7 +45,9 @@ export function MonthView(props: MonthViewProps) {
     onToggleTask
   } = props
   const { t, i18n } = useTranslation()
-  const [dragging, setDragging] = useState<Occurrence | null>(null)
+  /** The occurrence being dragged, and the day it was picked up from (a multi-day event shows on
+   *  several: it moves by the days between the one grabbed and the one dropped on). */
+  const [dragging, setDragging] = useState<{ occurrence: Occurrence; from: string } | null>(null)
   const [over, setOver] = useState<string | null>(null)
 
   const cells = useMemo(
@@ -96,10 +98,9 @@ export function MonthView(props: MonthViewProps) {
                 e.preventDefault()
                 setOver(null)
                 if (!dragging) return
-                const from = dragging.allDay ? dragging.startDate! : dateIn(dragging.startMs, zone)
-                const shift = daysBetween(from, date)
+                const shift = daysBetween(dragging.from, date)
                 setDragging(null)
-                if (shift !== 0) onMoveDays(dragging, shift)
+                if (shift !== 0) onMoveDays(dragging.occurrence, shift)
               }}
             >
               <button
@@ -120,7 +121,7 @@ export function MonthView(props: MonthViewProps) {
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = 'move'
                     e.dataTransfer.setData('text/plain', o.event.id)
-                    setDragging(o)
+                    setDragging({ occurrence: o, from: date })
                   }}
                   onDragEnd={() => setDragging(null)}
                   onClick={() => onOpen(o)}

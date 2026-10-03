@@ -1,8 +1,10 @@
 import type { CalendarEvent, EventUpdate, NewEvent } from '@ekagram/contract'
 import {
+  addDaysToIso,
+  addMonthsToIso,
+  dateStartInstant,
   instantToWallTime,
   utcFieldsToWallTime,
-  wallTimeToInstant,
   wallTimeToUtcFields,
   type Occurrence
 } from '@ekagram/core'
@@ -21,18 +23,15 @@ export const viewerZone = (): string => Intl.DateTimeFormat().resolvedOptions().
 // ---- dates (YYYY-MM-DD) as calendar values
 
 const dayMs = (date: string) => wallTimeToUtcFields(`${date}T00:00`)
-const dateOfMs = (ms: number) => utcFieldsToWallTime(ms).slice(0, 10)
-export const addDays = (date: string, n: number): string => dateOfMs(dayMs(date) + n * DAY)
+/** Whole days onward (core's calendar arithmetic). */
+export const addDays = (date: string, n: number): string => addDaysToIso(date, n)
 export const daysBetween = (from: string, to: string): number => Math.round((dayMs(to) - dayMs(from)) / DAY)
 /** Monday 0 … Sunday 6. */
 export const weekdayOf = (date: string): number => (new Date(dayMs(date)).getUTCDay() + 6) % 7
 export const startOfWeek = (date: string): string => addDays(date, -weekdayOf(date))
 export const startOfMonth = (date: string): string => `${date.slice(0, 7)}-01`
-export const addMonths = (date: string, n: number): string => {
-  const d = new Date(dayMs(startOfMonth(date)))
-  d.setUTCMonth(d.getUTCMonth() + n)
-  return dateOfMs(d.getTime())
-}
+/** The first of the month `n` months on. */
+export const addMonths = (date: string, n: number): string => addMonthsToIso(startOfMonth(date), n)
 /** The date an instant falls on in a zone. */
 export const dateIn = (ms: number, zone: string): string => instantToWallTime(ms, zone).slice(0, 10)
 /** Minutes after midnight of an instant's wall time in a zone. */
@@ -62,8 +61,8 @@ export function viewDays(view: CalendarView, anchor: string): string[] {
 /** The view's days as instants in the viewer's zone: [first midnight, the midnight after the last). */
 export function viewRange(days: string[], zone: string): { from: number; to: number } {
   return {
-    from: wallTimeToInstant(`${days[0]}T00:00`, zone),
-    to: wallTimeToInstant(`${addDays(days[days.length - 1], 1)}T00:00`, zone)
+    from: dateStartInstant(days[0], zone),
+    to: dateStartInstant(addDays(days[days.length - 1], 1), zone)
   }
 }
 
@@ -77,8 +76,8 @@ export function stepAnchor(view: CalendarView, anchor: string, direction: -1 | 1
 
 /** The occurrences on a day in the viewer's zone. */
 export function onDay(occurrences: Occurrence[], date: string, zone: string): Occurrence[] {
-  const from = wallTimeToInstant(`${date}T00:00`, zone)
-  const to = wallTimeToInstant(`${addDays(date, 1)}T00:00`, zone)
+  const from = dateStartInstant(date, zone)
+  const to = dateStartInstant(addDays(date, 1), zone)
   return occurrences.filter((o) => o.startMs < to && (o.endMs > from || (o.endMs === o.startMs && o.startMs >= from)))
 }
 
@@ -95,14 +94,15 @@ export interface Placed {
 /** Timed occurrences laid out in one day's column: overlapping ones side by side, each group as
  *  narrow as it needs. Short events get a minimum height so they can be read and grabbed. */
 export function layoutDay(occurrences: Occurrence[], date: string, zone: string, minHeight = 20): Placed[] {
-  const dayStart = wallTimeToInstant(`${date}T00:00`, zone)
-  const dayEnd = wallTimeToInstant(`${addDays(date, 1)}T00:00`, zone)
-  const dayMinutes = (dayEnd - dayStart) / MINUTE
+  const dayStart = dateStartInstant(date, zone)
+  const dayEnd = dateStartInstant(addDays(date, 1), zone)
+  // By clock time, as the grid's hours are labelled: on a day the clocks change, 10:00 is still drawn
+  // at the 10:00 line (however many real minutes after midnight it is).
   const items = occurrences
     .filter((o) => !o.allDay)
     .map((occurrence) => {
-      const top = Math.max(0, (occurrence.startMs - dayStart) / MINUTE)
-      const bottom = Math.min(dayMinutes, (occurrence.endMs - dayStart) / MINUTE)
+      const top = occurrence.startMs <= dayStart ? 0 : minutesIn(occurrence.startMs, zone)
+      const bottom = occurrence.endMs >= dayEnd ? 24 * 60 : minutesIn(occurrence.endMs, zone)
       return { occurrence, top, height: Math.max(minHeight, bottom - top), column: 0, columns: 1 }
     })
     .sort((a, b) => a.top - b.top || b.height - a.height)
@@ -188,6 +188,13 @@ export function repeatFromRule(rrule: string | null, start: string): RepeatForm 
   return form
 }
 
+/** Whether the repeat editor can show a rule as it is (a rule made elsewhere may use parts it doesn't
+ *  offer: then it's kept unless the user replaces it). */
+export function isEditableRule(rrule: string | null, start: string): boolean {
+  if (rrule === null) return true
+  return ruleFromRepeat(repeatFromRule(rrule, start), start) === rrule
+}
+
 /** The RRULE for the repeat editor's choices (and the event's start), or null for no repeat. */
 export function ruleFromRepeat(form: RepeatForm, start: string): string | null {
   if (form.frequency === 'none') return null
@@ -254,27 +261,43 @@ function shiftRule(rrule: string, days: number): string {
     .join(';')
 }
 
+/** The fields of a change other than times and the repeat (which belong to one record or the other). */
+function sharedFields(changes: EventUpdate): EventUpdate {
+  const out: EventUpdate = { ...changes }
+  delete out.start
+  delete out.end
+  delete out.allDay
+  delete out.rrule
+  return out
+}
+
 /**
  * The steps that change one occurrence: `changes` are the fields as the occurrence should end up
- * (start and end in the event's own form). A one-off event (or an override) just changes. For an
- * occurrence of a series: 'this' makes (or changes) an override for that occurrence only; 'all'
- * changes the series, moving it by as much as this occurrence moved.
+ * (start and end in the event's own form; rrule only if the repeat itself was changed). A one-off
+ * event just changes. For an occurrence of a series: 'this' makes (or changes) an override for that
+ * occurrence only; 'all' changes the series (moved by as much as this occurrence moved, its
+ * exclusions and overrides moving with it). `overrides` are the series' overrides.
  */
 export function planChange(
   occurrence: Occurrence,
   series: CalendarEvent | null,
+  overrides: CalendarEvent[],
   changes: EventUpdate,
   scope: EditScope
 ): EditStep[] {
   const event = occurrence.event
   if (!isRecurring(occurrence) || !series) return [{ kind: 'update', id: event.id, updates: changes }]
   if (event.id !== series.id) {
-    // Already an override: 'this' changes it; 'all' changes the series (without the move).
-    if (scope === 'this') return [{ kind: 'update', id: event.id, updates: changes }]
-    const rest = Object.fromEntries(
-      Object.entries(changes).filter(([k]) => k !== 'start' && k !== 'end')
-    ) as EventUpdate
-    return Object.keys(rest).length > 0 ? [{ kind: 'update', id: series.id, updates: rest }] : []
+    // Already an override. 'this' changes it; 'all' gives the series the shared fields (and the
+    // repeat, if changed), and this occurrence the whole change, so what's on screen shows it.
+    const own: EventUpdate = { ...changes }
+    delete own.rrule
+    if (scope === 'this') return [{ kind: 'update', id: event.id, updates: own }]
+    const forSeries = sharedFields(changes)
+    if (changes.rrule !== undefined) forSeries.rrule = changes.rrule
+    const steps: EditStep[] = [{ kind: 'update', id: event.id, updates: own }]
+    if (Object.keys(forSeries).length > 0) steps.unshift({ kind: 'update', id: series.id, updates: forSeries })
+    return steps
   }
   const key = occurrence.occurrenceKey!
   if (scope === 'this') {
@@ -295,22 +318,47 @@ export function planChange(
     }
     return [{ kind: 'create', input }]
   }
-  // 'all': the series moves by the occurrence's move, and its exclusions with it.
+
+  // 'all': the series changes, and the occurrence keys (exclusions, overrides) follow its times.
   const updates: EventUpdate = { ...changes }
-  if (changes.start !== undefined && (changes.allDay === undefined || changes.allDay === series.allDay)) {
+  let rekey: ((key: string) => string) | null = null
+  const toggled = changes.allDay !== undefined && changes.allDay !== series.allDay
+  if (toggled && changes.start !== undefined && changes.end !== undefined) {
+    // To or from all day: the series keeps its first date, with this occurrence's times and length.
+    const firstDate = series.start.slice(0, 10)
+    if (changes.allDay) {
+      updates.start = firstDate
+      updates.end = addDays(firstDate, Math.max(1, daysBetween(changes.start.slice(0, 10), changes.end.slice(0, 10))))
+      rekey = (k) => k.slice(0, 10)
+    } else {
+      const time = changes.start.slice(10)
+      updates.start = `${firstDate}${time}`
+      updates.end = shiftTime(updates.start, shiftOf(changes.start, changes.end), false)
+      rekey = (k) => `${k.slice(0, 10)}${time}`
+    }
+  } else if (changes.start !== undefined) {
     const moved = shiftOf(key, changes.start)
     const newLength =
       changes.end !== undefined ? shiftOf(changes.start, changes.end) : shiftOf(series.start, series.end)
     updates.start = shiftTime(series.start, moved, series.allDay)
     updates.end = shiftTime(updates.start, newLength, series.allDay)
-    updates.exdates = series.exdates.map((d) => shiftTime(d, moved, series.allDay))
+    if (moved !== 0) rekey = (k) => shiftTime(k, moved, series.allDay)
     const days = series.allDay ? moved / (24 * 60) : Math.round(moved / (24 * 60))
-    // A drag moves the weekdays with it; a rule given with the change (from the form) is taken as it is.
+    // A drag moves the weekdays with it; a repeat given with the change (from the form) is taken as is.
     if (changes.rrule === undefined && series.rrule && Number.isInteger(days) && days !== 0) {
       updates.rrule = shiftRule(series.rrule, days)
     }
   }
-  return [{ kind: 'update', id: series.id, updates }]
+  const steps: EditStep[] = []
+  if (rekey) {
+    updates.exdates = series.exdates.map(rekey)
+    for (const o of overrides) {
+      if (o.originalStart !== null) {
+        steps.push({ kind: 'update', id: o.id, updates: { originalStart: rekey(o.originalStart) } })
+      }
+    }
+  }
+  return [{ kind: 'update', id: series.id, updates }, ...steps]
 }
 
 /** The steps that delete an occurrence: 'this' removes it from its series (or deletes its override,
