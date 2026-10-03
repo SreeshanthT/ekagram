@@ -1,5 +1,5 @@
 import type { CalendarEvent } from '@ekagram/contract'
-import { REMINDER_CHECK_MS, createReminderClock, type DueReminder } from '@ekagram/core'
+import { REMINDER_CHECK_MS, createReminderClock, reminderLeadUnit, type DueReminder } from '@ekagram/core'
 import { i18n } from '@ekagram/ui/i18n'
 
 // Event reminders in the browser (#144): while a tab is open, one tab (a Web Lock picks it) checks for
@@ -15,14 +15,9 @@ function show(reminder: DueReminder) {
     : new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' }).format(
         new Date(occurrence.startMs)
       )
+  const { unit, count } = reminderLeadUnit(minutes)
   const lead =
-    minutes === 0
-      ? i18n.t('calendar.reminderNotice.now')
-      : minutes < 60
-        ? i18n.t('calendar.reminderNotice.minutes', { count: minutes })
-        : minutes < 1440
-          ? i18n.t('calendar.reminderNotice.hours', { count: minutes / 60 })
-          : i18n.t('calendar.reminderNotice.days', { count: minutes / 1440 })
+    unit === 'now' ? i18n.t('calendar.reminderNotice.now') : i18n.t(`calendar.reminderNotice.${unit}`, { count })
   try {
     new Notification(occurrence.event.title, {
       body: `${lead} · ${time}`,
@@ -61,17 +56,25 @@ export function startReminders(getEvents: () => Promise<CalendarEvent[]>, name: 
     const clock = createReminderClock(readCheckedTo(storageKey), Date.now())
     while (!stop.signal.aborted) {
       try {
-        for (const reminder of clock.check(await getEvents(), Date.now())) show(reminder)
+        for (const reminder of clock.check(await getEvents(), Date.now(), (err) =>
+          console.error('A reminder could not be worked out', err)
+        ))
+          show(reminder)
         writeCheckedTo(storageKey, clock.checkedTo)
       } catch (err) {
         console.error('Reminder check failed', err)
       }
+      // Waits for the next check, or for stop; either way nothing is left behind on the signal.
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, REMINDER_CHECK_MS)
-        stop.signal.addEventListener('abort', () => {
+        const onAbort = () => {
           clearTimeout(timer)
           resolve()
-        })
+        }
+        const timer = setTimeout(() => {
+          stop.signal.removeEventListener('abort', onAbort)
+          resolve()
+        }, REMINDER_CHECK_MS)
+        stop.signal.addEventListener('abort', onAbort, { once: true })
       })
     }
   }
@@ -87,8 +90,14 @@ export function startReminders(getEvents: () => Promise<CalendarEvent[]>, name: 
   return () => stop.abort()
 }
 
-/** Asks for permission to notify (only from a click, as browsers require). */
-export function askForReminderNotifications(): void {
-  if (typeof Notification === 'undefined' || Notification.permission !== 'default') return
-  void Notification.requestPermission().catch(() => {})
+/** Asks for permission to notify (only from a click, as browsers require); resolves with the answer
+ *  once the person has given it. */
+export async function askForReminderNotifications(): Promise<NotificationPermission | 'unsupported'> {
+  if (typeof Notification === 'undefined') return 'unsupported'
+  if (Notification.permission !== 'default') return Notification.permission
+  try {
+    return await Notification.requestPermission()
+  } catch {
+    return Notification.permission
+  }
 }

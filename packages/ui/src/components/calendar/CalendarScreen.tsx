@@ -153,7 +153,7 @@ export function CalendarScreen() {
     const occurrence = dialog.occurrence
     setDialog(null)
     // Reminders in the browser need its permission, asked for on this click.
-    if ((fields.reminders?.length ?? 0) > 0) platform.askNotificationPermission?.()
+    if ((fields.reminders?.length ?? 0) > 0) void platform.askNotificationPermission?.()
     if (!occurrence) {
       await useEventStore.getState().addEvent(fields as NewEvent)
       return

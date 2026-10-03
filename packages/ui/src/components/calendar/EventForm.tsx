@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { CalendarEvent, EventUpdate, Project } from '@ekagram/contract'
 import { EVENT_TITLE_MAX_LENGTH, EVENT_NOTES_MAX_LENGTH } from '@ekagram/contract/constants'
 import { eventProblems, isIsoDate } from '@ekagram/contract/event-rules'
-import type { Occurrence } from '@ekagram/core'
+import { reminderLeadUnit, type Occurrence } from '@ekagram/core'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import {
   addDays,
@@ -200,6 +200,10 @@ export function EventForm({
     onSave(fields(), scope)
   }
 
+  const reminderLabel = (minutes: number) => {
+    const { unit, count } = reminderLeadUnit(minutes)
+    return unit === 'now' ? t('calendar.reminder.atStart') : t(`calendar.reminder.${unit}`, { count })
+  }
   const repeatEditable = !isOverride
   const f = (name: string) => `${id}-${name}`
 
@@ -437,13 +441,7 @@ export function EventForm({
                       })
                     }
                   >
-                    {m === 0
-                      ? t('calendar.reminder.atStart')
-                      : m < 60
-                        ? t('calendar.reminder.minutes', { count: m })
-                        : m < 1440
-                          ? t('calendar.reminder.hours', { count: m / 60 })
-                          : t('calendar.reminder.days', { count: m / 1440 })}
+                    {reminderLabel(m)}
                   </button>
                 ))}
               </div>

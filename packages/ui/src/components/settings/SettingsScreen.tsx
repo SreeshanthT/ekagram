@@ -279,9 +279,8 @@ export function SettingsScreen() {
                 type="button"
                 className="settings-toggle-btn"
                 onClick={() => {
-                  platform.askNotificationPermission?.()
-                  // The answer comes from the browser's prompt: read it again shortly.
-                  setTimeout(() => setNotificationPermission(currentPermission()), 1500)
+                  // Updated when the browser's prompt is answered, however long that takes.
+                  void platform.askNotificationPermission?.().then(setNotificationPermission)
                 }}
               >
                 {t('settings.allowNotifications')}

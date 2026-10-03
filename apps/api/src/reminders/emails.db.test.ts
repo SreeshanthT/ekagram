@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createMemoryMailer, type Mailer } from '../mail/mailer'
 import { createTestDatabase, type TestDatabase } from '../test/db'
 import { createEvent, createSignedInUser, setSettings } from '../test/factories'
+import { eq } from 'drizzle-orm'
+import { users } from '../db/schema'
 import { sendReminderEmails } from './emails'
 
 let t: TestDatabase
@@ -78,7 +80,26 @@ describe('reminder emails', () => {
     expect(sent).toEqual(['Starting now: A', 'Starting now: B'])
   })
 
-  it('let only one instance send at a time', async () => {
+  it('skip banned accounts and accounts on their way to deletion', async () => {
+    const banned = await createSignedInUser(t.db)
+    const leaving = await createSignedInUser(t.db)
+    for (const user of [banned, leaving]) {
+      await setSettings(t.db, user.id, { reminderEmails: true })
+      await createEvent(t.db, user.id, {
+        title: 'Hidden',
+        start: '2026-11-20T10:00',
+        end: '2026-11-20T10:30',
+        timeZone: 'UTC',
+        reminders: [0]
+      })
+    }
+    await t.db.update(users).set({ banned: true }).where(eq(users.id, banned.id))
+    await t.db.update(users).set({ deletionRequestedAt: new Date() }).where(eq(users.id, leaving.id))
+    const mailer = createMemoryMailer()
+    expect(await sendReminderEmails(t.db, mailer, { now: utc('2026-11-20T10:00:05Z') })).toBe(0)
+  })
+
+  it('send once even when two instances run at the same moment', async () => {
     const user = await createSignedInUser(t.db)
     await setSettings(t.db, user.id, { reminderEmails: true })
     await createEvent(t.db, user.id, {
@@ -92,6 +113,6 @@ describe('reminder emails', () => {
     const at = { now: utc('2026-12-01T10:00:05Z') }
     const results = await Promise.all([sendReminderEmails(t.db, mailer, at), sendReminderEmails(t.db, mailer, at)])
     expect(mailer.messages.filter((m) => m.subject.endsWith('Once'))).toHaveLength(1)
-    expect(results).toContain(1)
+    expect(results.reduce((a, b) => a + b, 0)).toBe(1)
   })
 })

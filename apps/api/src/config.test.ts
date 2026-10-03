@@ -34,6 +34,7 @@ describe('loadConfig', () => {
       logLevel: 'info',
       trustProxy: false,
       publicUrl: 'https://api.ekagram.app',
+      appUrl: null,
       authSecret: BETTER_AUTH_SECRET,
       trustedOrigins: [],
       smtpUrl: 'smtps://resend:key@smtp.resend.com:465',
@@ -52,6 +53,7 @@ describe('loadConfig', () => {
       HOST: '127.0.0.1',
       DATABASE_URL: 'postgresql://u:p@db.internal:6543/app',
       PUBLIC_URL: 'https://api.ekagram.app/',
+      APP_URL: 'https://app.ekagram.app/',
       TRUSTED_ORIGINS: 'https://app.ekagram.app, https://admin.ekagram.app',
       GOOGLE_CLIENT_ID: 'client-id',
       GOOGLE_CLIENT_SECRET: 'client-secret'
@@ -63,6 +65,7 @@ describe('loadConfig', () => {
       host: '127.0.0.1',
       databaseUrl: 'postgresql://u:p@db.internal:6543/app',
       publicUrl: 'https://api.ekagram.app',
+      appUrl: 'https://app.ekagram.app',
       trustedOrigins: ['https://app.ekagram.app', 'https://admin.ekagram.app'],
       google: { clientId: 'client-id', clientSecret: 'client-secret' }
     })
