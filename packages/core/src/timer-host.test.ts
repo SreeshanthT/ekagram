@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { TimerHost } from './timer-host'
+import { TimerHost, type Ticker } from './timer-host'
 import type { TimerSettings } from './timer'
 
 const settings: TimerSettings = {
@@ -91,5 +91,56 @@ describe('TimerHost', () => {
     expect(timer.getState().status).toBe('idle')
     expect(ticks.length).toBeGreaterThan(5)
     timer.dispose()
+  })
+
+  it('restores a saved running timer, counting the time it was away', async () => {
+    vi.useFakeTimers({ now: 0 })
+    const { timer } = host()
+    timer.start('task-1')
+    const saved = timer.snapshot()
+    timer.dispose()
+
+    vi.setSystemTime(20_000) // a reload, 20 s later
+    const { timer: reloaded } = host()
+    reloaded.init(saved)
+    expect(reloaded.getState()).toMatchObject({ status: 'running', displaySeconds: 40, linkedTaskId: 'task-1' })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(reloaded.getState().displaySeconds).toBe(39)
+    reloaded.dispose()
+  })
+
+  it('reports every change, and leaves a due phase to the host that completes them', async () => {
+    vi.useFakeTimers({ now: 0 })
+    const changes: string[] = []
+    const follower = host({ canComplete: () => false, onChange: (s) => changes.push(s.status) })
+    const leader = host()
+    follower.timer.start(null)
+    leader.timer.adopt(follower.timer.snapshot())
+    expect(changes).toEqual(['running'])
+
+    await vi.advanceTimersByTimeAsync(61_000)
+    // The leader completed it and saved the session once; the follower waits for its state.
+    expect(leader.deps.addFocusSession).toHaveBeenCalledOnce()
+    expect(follower.deps.addFocusSession).not.toHaveBeenCalled()
+    expect(follower.timer.getState().phase).toBe('work')
+    follower.timer.adopt(leader.timer.snapshot())
+    expect(follower.timer.getState().phase).toBe('shortBreak')
+
+    const heard = vi.fn()
+    follower.timer.onSessionComplete(heard)
+    follower.timer.announce({ completedPhase: 'work', nextPhase: 'shortBreak', linkedTaskId: null })
+    expect(heard).toHaveBeenCalledOnce()
+    follower.timer.dispose()
+    leader.timer.dispose()
+  })
+
+  it('ticks from the ticker it is given', () => {
+    const stop = vi.fn()
+    const ticker = vi.fn<Ticker>(() => stop)
+    const { timer } = host({ ticker })
+    timer.start(null)
+    expect(ticker).toHaveBeenCalledWith(expect.any(Function), 1000)
+    timer.pause()
+    expect(stop).toHaveBeenCalledOnce()
   })
 })

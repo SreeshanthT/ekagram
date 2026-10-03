@@ -1,6 +1,6 @@
 import type { Settings } from '@ekagram/contract'
-import { TimerHost } from '@ekagram/core'
 import type { PlatformApi } from '@ekagram/ui'
+import { createBrowserTimer } from './browserTimer'
 import { openLocalDatabase } from './db'
 import { createLocalStore, type LocalStore } from './store'
 
@@ -10,39 +10,28 @@ export const unavailable = (what: string) => () =>
   Promise.reject(new Error(`${what} isn't available in the browser yet`))
 
 /**
- * The page's timer: TimerHost (@ekagram/core, the desktop's too) over this store. It reads settings
- * synchronously, so they're kept in memory: loaded now, refreshed on every save here and whenever
- * `settingsChanged` is called (another tab, or a pull).
+ * The page's timer over this store (browserTimer.ts): one per browser and `scope` (local mode, or an
+ * account), shared by its tabs and kept across reloads. It reads settings synchronously, so they're kept
+ * in memory: loaded now, refreshed on every save here and whenever `settingsChanged` is called (another
+ * tab, or a pull).
  */
-export async function createTimer(store: LocalStore) {
+export async function createTimer(store: LocalStore, scope: string) {
   let settings: Settings = await store.settings.get()
-  const host = new TimerHost({
+  const { timer, dispose } = createBrowserTimer({
+    scope,
     getSettings: () => settings,
     incrementCompletedPomodoro: (taskId) => store.tasks.incrementCompletedPomodoro(taskId),
-    addFocusSession: (focus) => store.sessions.add(focus),
-    onError: (message, err) => console.error(message, err)
+    addFocusSession: (focus) => store.sessions.add(focus)
   })
-  host.init()
-
-  const timer: PlatformApi['timer'] = {
-    getState: async () => host.getState(),
-    start: async (taskId) => host.start(taskId),
-    pause: async () => host.pause(),
-    resume: async () => host.resume(),
-    skip: () => host.skip(),
-    reset: async () => host.reset(),
-    onTick: (listener) => host.onTick(listener),
-    onSessionComplete: (listener) => host.onSessionComplete(listener)
-  }
   const settingsApi: PlatformApi['settings'] = {
     get: () => store.settings.get(),
     save: async (next) => (settings = await store.settings.save(next))
   }
   return {
-    timer,
+    timer: timer as PlatformApi['timer'],
     settings: settingsApi,
     settingsChanged: () => void store.settings.get().then((s) => (settings = s)),
-    dispose: () => host.dispose()
+    dispose
   }
 }
 

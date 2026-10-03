@@ -96,7 +96,7 @@ export async function createAccountPlatform(user: {
     }
   })
   await store.purgeExpiredTombstones()
-  const { timer, settings, settingsChanged, dispose: disposeTimer } = await createTimer(store)
+  const { timer, settings, settingsChanged, dispose: disposeTimer } = await createTimer(store, user.id)
 
   const api = createApiClient({ baseUrl: API_URL, credentials: 'include' })
   const storage = createIndexedDbSyncStorage(db, {

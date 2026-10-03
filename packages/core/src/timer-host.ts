@@ -1,5 +1,14 @@
 import type { SessionCompleteEvent, TimerState } from '@ekagram/contract'
-import { TimerMachine, type CompletedFocus, type TimerSettings } from './timer'
+import { TimerMachine, type CompletedFocus, type TimerSettings, type TimerSnapshot } from './timer'
+
+/** Calls `tick` every `ms` until the returned function is called. A browser runs it in a worker, whose
+ *  timers aren't throttled in a background tab the way the page's are. */
+export type Ticker = (tick: () => void, ms: number) => () => void
+
+const intervalTicker: Ticker = (tick, ms) => {
+  const id = setInterval(tick, ms)
+  return () => clearInterval(id)
+}
 
 /** What a host needs from its app: settings and where finished work is saved. */
 export interface TimerHostDeps {
@@ -15,6 +24,14 @@ export interface TimerHostDeps {
   now?(): number
   /** How often to tick while running. Default 1 s. */
   tickMs?: number
+  /** What drives the ticks. Default setInterval. */
+  ticker?: Ticker
+  /** Called with the machine's state after every change (to save it, or share it with other tabs). */
+  onChange?(snapshot: TimerSnapshot): void
+  /** Whether this host completes phases that come due. Where several hosts share one timer (a
+   *  browser's tabs), only one may, so a finished session is saved once; the rest wait for its change
+   *  (`adopt`). Default true. */
+  canComplete?(): boolean
 }
 
 /**
@@ -24,15 +41,38 @@ export interface TimerHostDeps {
  */
 export class TimerHost {
   private machine: TimerMachine | null = null
-  private interval: ReturnType<typeof setInterval> | null = null
+  private stopTicker: (() => void) | null = null
   private readonly tickListeners = new Set<(state: TimerState) => void>()
   private readonly completeListeners = new Set<(event: SessionCompleteEvent) => void>()
 
   constructor(private readonly deps: TimerHostDeps) {}
 
-  /** Starts over from the current settings (an idle timer at the first work phase). */
-  init(): void {
+  /** Starts over from the current settings (an idle timer at the first work phase), or from a saved
+   *  snapshot (a reload). */
+  init(snapshot?: TimerSnapshot | null): void {
     this.machine = new TimerMachine(this.deps.getSettings())
+    if (snapshot) {
+      this.machine.restore(snapshot)
+      if (this.machine.getState(this.now()).status === 'running') this.startTicking()
+    }
+  }
+
+  /** The machine's state, to save or share. */
+  snapshot(): TimerSnapshot {
+    return this.timer.snapshot()
+  }
+
+  /** Takes over a state another host decided (another tab's start, pause or completed phase). */
+  adopt(snapshot: TimerSnapshot): void {
+    this.timer.restore(snapshot)
+    if (this.timer.getState(this.now()).status === 'running') this.startTicking()
+    else this.stopTicking()
+    this.emitTick()
+  }
+
+  /** Tells this host's listeners about a phase another host completed (they chime, reload lists). */
+  announce(event: SessionCompleteEvent): void {
+    for (const listener of this.completeListeners) listener(event)
   }
 
   onTick(listener: (state: TimerState) => void): () => void {
@@ -52,19 +92,19 @@ export class TimerHost {
   start(taskId: string | null): void {
     this.timer.start(taskId, this.deps.getSettings(), this.now())
     this.startTicking()
-    this.emitTick()
+    this.changed()
   }
 
   pause(): void {
     if (!this.timer.pause(this.now())) return
     this.stopTicking()
-    this.emitTick()
+    this.changed()
   }
 
   resume(): void {
     if (!this.timer.resume(this.now())) return
     this.startTicking()
-    this.emitTick()
+    this.changed()
   }
 
   /** Advances to the next phase now: the natural "done" in count-up mode, or a skip in countdown. */
@@ -75,7 +115,7 @@ export class TimerHost {
   reset(): void {
     this.stopTicking()
     this.timer.reset(this.deps.getSettings())
-    this.emitTick()
+    this.changed()
   }
 
   /** Stops ticking for good (the host's page or process is going away). */
@@ -94,18 +134,24 @@ export class TimerHost {
   }
 
   private startTicking(): void {
-    if (this.interval !== null) return
-    this.interval = setInterval(() => this.tick(), this.deps.tickMs ?? 1000)
+    if (this.stopTicker !== null) return
+    this.stopTicker = (this.deps.ticker ?? intervalTicker)(() => this.tick(), this.deps.tickMs ?? 1000)
   }
 
   private stopTicking(): void {
-    if (this.interval === null) return
-    clearInterval(this.interval)
-    this.interval = null
+    this.stopTicker?.()
+    this.stopTicker = null
+  }
+
+  /** A state change made here: listeners, and whoever saves or shares it. */
+  private changed(): void {
+    this.deps.onChange?.(this.timer.snapshot())
+    this.emitTick()
   }
 
   private tick(): void {
-    if (this.timer.isPhaseDue(this.now())) {
+    // Due, and this host completes phases: complete it. Another host completing it will be adopted.
+    if (this.timer.isPhaseDue(this.now()) && (this.deps.canComplete?.() ?? true)) {
       void this.completeCurrentPhase().catch((err) => this.deps.onError?.('Failed to complete timer phase', err))
     } else {
       this.emitTick()
@@ -119,6 +165,7 @@ export class TimerHost {
     if (!transition) return
     if (this.timer.getState(this.now()).status === 'running') this.startTicking()
     else this.stopTicking()
+    this.deps.onChange?.(this.timer.snapshot())
 
     if (transition.focus) await this.save(transition.focus)
     for (const listener of this.completeListeners) listener(transition.event)

@@ -483,6 +483,16 @@
     },
     "account": {
       "unavailable": "This browser isn't letting Ekagram store your account's data (private windows and some privacy settings block it). Try a regular window."
+    },
+    "timer": {
+      "workDone": {
+        "title": "Focus session done",
+        "body": "Nice work. Time for a break."
+      },
+      "breakDone": {
+        "title": "Break over",
+        "body": "Ready for the next focus session?"
+      }
     }
   }
 }
