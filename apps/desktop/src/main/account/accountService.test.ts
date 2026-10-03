@@ -127,13 +127,17 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
     cancelDeletion: vi.fn(async () => {
       deletionScheduledFor = null
       return { ok: true as const, value: null }
-    })
+    }),
+    getCalendar: vi.fn(async () => ({ ok: true as const, value: { connected: false } })),
+    connectCalendar: vi.fn(async () => ({ ok: true as const, value: { url: 'https://accounts.google.test/consent' } })),
+    disconnectCalendar: vi.fn(async () => ({ ok: true as const, value: null }))
   }
   const deps: AccountDeps = {
     auth: auth as unknown as AuthApi,
     accountApi: () => accountApi as never,
     googleSignIn: vi.fn(async () => ({ ok: true as const, value: { token: 'google-token', user: alice } })),
     providers: vi.fn(async () => ({ google: true })),
+    openExternal: vi.fn(async () => {}),
     session: {
       load: () => stored,
       save: (s) => {
@@ -357,6 +361,20 @@ describe('AccountService', () => {
       expect(await t.service.listDevices()).toEqual({ ok: true, devices: [{ id: 's1', current: true }] })
       expect(await t.service.revokeDevice('s2')).toEqual({ ok: true })
       expect(t.accountApi.revokeDevice).toHaveBeenCalledWith('s2')
+      t.service.shutdown()
+    })
+
+    it('connects Google Calendar in the browser, and disconnects it', async () => {
+      const t = setup()
+      t.service.init()
+      expect(await t.service.connectCalendar()).toEqual({ ok: false, reason: 'unavailable' })
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      expect(await t.service.calendar()).toEqual({ ok: true, connection: { connected: false } })
+      expect(await t.service.connectCalendar()).toEqual({ ok: true })
+      expect(t.deps.openExternal).toHaveBeenCalledWith('https://accounts.google.test/consent')
+      expect(await t.service.disconnectCalendar()).toEqual({ ok: true })
+      t.accountApi.connectCalendar.mockResolvedValueOnce({ ok: false, reason: 'unavailable' } as never)
+      expect(await t.service.connectCalendar()).toEqual({ ok: false, reason: 'unavailable' })
       t.service.shutdown()
     })
   })

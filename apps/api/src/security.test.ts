@@ -253,6 +253,8 @@ describe('authorization', () => {
     // Desktop sign-in through the browser (#187): starting it, finishing it, trading the one-time code.
     /^(GET|HEAD) \/desktop-sign-in\/(providers|start|finish|error)$/,
     /^POST \/desktop-sign-in\/exchange$/,
+    // Google returns the browser here after calendar consent (#146); the state it carries says whose.
+    /^(GET|HEAD) \/calendar\/google\/callback$/,
     // The API reference and its assets (off in production unless DOCS_ENABLED=true).
     /^(GET|HEAD) \/docs(\/.*)?$/,
     // CORS preflights, answered by @fastify/cors without running any handler.

@@ -1,5 +1,6 @@
 import type {
   AccountResult,
+  CalendarConnectionResult,
   AccountStatus,
   DevicesResult,
   CompleteSignInResult,
@@ -155,6 +156,12 @@ export interface PlatformApi {
     listDevices(): Promise<DevicesResult>
     /** Signs another device out. */
     revokeDevice(id: string): Promise<AccountResult>
+    /** The account's Google Calendar connection (#146). */
+    calendar(): Promise<CalendarConnectionResult>
+    /** Opens Google's consent page (the web app goes there and comes back). */
+    connectCalendar(): Promise<AccountResult>
+    /** Stops syncing with Google Calendar and removes Ekagram's access. */
+    disconnectCalendar(): Promise<AccountResult>
     /** Schedules the account's deletion (after a grace period); the date shows in the status. */
     requestDeletion(): Promise<AccountResult>
     cancelDeletion(): Promise<AccountResult>

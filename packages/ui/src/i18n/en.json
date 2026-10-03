@@ -749,5 +749,32 @@
       "details": "Details",
       "ok": "Got it"
     }
+  },
+  "calendarSync": {
+    "title": "Google Calendar",
+    "hint": "Sync your events with your Google Calendar, both ways, and see your tasks there in a calendar of their own.",
+    "connect": "Connect Google Calendar",
+    "reconnect": "Connect again",
+    "continueInBrowser": "Continue in your browser. Your calendar shows as connected here once you have agreed there.",
+    "connected": "Connected.",
+    "connectedAs": "Connected as {{email}}.",
+    "lastSynced": "Last synced {{time}}.",
+    "notSyncedYet": "Not synced yet: the first sync starts within a few minutes.",
+    "failing": "The last sync failed ({{error}}). It will be tried again.",
+    "reauth": "Google no longer accepts Ekagram’s permission to your calendar. Connect again to keep syncing.",
+    "skipped_one": "{{count}} Google event couldn’t be brought in (it repeats in a way Ekagram can’t show yet).",
+    "skipped_other": "{{count}} Google events couldn’t be brought in (they repeat in ways Ekagram can’t show yet).",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": {
+      "title": "Disconnect Google Calendar?",
+      "message": "Events stay in both Ekagram and Google Calendar, but changes stop syncing. Ekagram’s access to your calendar is removed."
+    },
+    "outcome": {
+      "connected": "Google Calendar is connected.",
+      "cancelled": "Google Calendar wasn’t connected.",
+      "missing_permission": "Ekagram needs permission for your calendar: connect again and leave the calendar boxes ticked on Google’s page.",
+      "expired": "That connection attempt expired. Try connecting again.",
+      "failed": "Google Calendar couldn’t be connected. Try again."
+    }
   }
 }

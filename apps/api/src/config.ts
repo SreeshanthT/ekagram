@@ -1,3 +1,4 @@
+import { hkdfSync } from 'node:crypto'
 import { isIP } from 'node:net'
 import { z } from 'zod'
 
@@ -92,9 +93,18 @@ const envSchema = z
     /** Serve the interactive API reference at /docs. Defaults to on, except in production. */
     DOCS_ENABLED: z.enum(['true', 'false']).optional(),
 
-    /** Google sign-in; enabled only when both are set. */
+    /** Google sign-in and Google Calendar sync; enabled only when both are set. */
     GOOGLE_CLIENT_ID: optionalSetting,
-    GOOGLE_CLIENT_SECRET: optionalSetting
+    GOOGLE_CLIENT_SECRET: optionalSetting,
+    /** Encrypts the Google Calendar tokens stored for each account (#146): 32 random bytes, base64
+     *  (`openssl rand -base64 32`). Optional: without it a key is derived from BETTER_AUTH_SECRET, so
+     *  changing that secret means everyone connects their calendar again. */
+    CALENDAR_TOKEN_KEY: optionalSetting.refine((v) => v === undefined || Buffer.from(v, 'base64').length === 32, {
+      error: 'must be 32 bytes, base64 (use `openssl rand -base64 32`)'
+    }),
+    /** Development and tests only: a stand-in for Google's OAuth and Calendar endpoints, serving
+     *  /o/oauth2/v2/auth, /token, /revoke and /calendar/v3 under this URL. */
+    GOOGLE_ENDPOINTS_URL: url(/^https?$/, 'an http(s) URL').optional()
   })
   .superRefine((e, ctx) => {
     if (!!e.GOOGLE_CLIENT_ID !== !!e.GOOGLE_CLIENT_SECRET) {
@@ -103,6 +113,9 @@ const envSchema = z
         path: ['GOOGLE_CLIENT_ID'],
         message: 'set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither'
       })
+    }
+    if (e.NODE_ENV === 'production' && e.GOOGLE_ENDPOINTS_URL) {
+      ctx.addIssue({ code: 'custom', path: ['GOOGLE_ENDPOINTS_URL'], message: 'is for development and tests only' })
     }
     if (e.NODE_ENV === 'production' && !e.SMTP_URL) {
       ctx.addIssue({ code: 'custom', path: ['SMTP_URL'], message: 'is required in production' })
@@ -145,7 +158,42 @@ export interface Config {
   smtpUrl: string
   mailFrom: string
   google: { clientId: string; clientSecret: string } | null
+  /** Google's OAuth and Calendar endpoints (a stand-in's, in tests). */
+  googleEndpoints: GoogleEndpoints
+  /** Encrypts stored Google Calendar tokens (AES-256-GCM). */
+  calendarTokenKey: Buffer
   docsEnabled: boolean
+}
+
+export interface GoogleEndpoints {
+  auth: string
+  token: string
+  revoke: string
+  calendar: string
+}
+
+const GOOGLE_ENDPOINTS: GoogleEndpoints = {
+  auth: 'https://accounts.google.com/o/oauth2/v2/auth',
+  token: 'https://oauth2.googleapis.com/token',
+  revoke: 'https://oauth2.googleapis.com/revoke',
+  calendar: 'https://www.googleapis.com/calendar/v3'
+}
+
+function googleEndpoints(base: string | undefined): GoogleEndpoints {
+  if (!base) return GOOGLE_ENDPOINTS
+  const root = base.replace(/\/+$/, '')
+  return {
+    auth: `${root}/o/oauth2/v2/auth`,
+    token: `${root}/token`,
+    revoke: `${root}/revoke`,
+    calendar: `${root}/calendar/v3`
+  }
+}
+
+/** The calendar token key: the configured one, or one derived from the auth secret. */
+function calendarTokenKey(configured: string | undefined, authSecret: string): Buffer {
+  if (configured) return Buffer.from(configured, 'base64')
+  return Buffer.from(hkdfSync('sha256', authSecret, 'ekagram', 'calendar-tokens', 32))
 }
 
 export class ConfigError extends Error {
@@ -189,6 +237,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET
         ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET }
         : null,
+    googleEndpoints: googleEndpoints(e.GOOGLE_ENDPOINTS_URL),
+    calendarTokenKey: calendarTokenKey(e.CALENDAR_TOKEN_KEY, e.BETTER_AUTH_SECRET),
     docsEnabled: e.DOCS_ENABLED ? e.DOCS_ENABLED === 'true' : e.NODE_ENV !== 'production'
   }
 }

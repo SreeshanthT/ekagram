@@ -4,6 +4,7 @@ import type {
   AccountExport,
   AccountResult,
   AccountStatus,
+  CalendarConnectionResult,
   CompleteSignInResult,
   DevicesResult,
   FirstSyncChoice,
@@ -49,6 +50,8 @@ export interface AccountDeps {
   googleSignIn(signal: AbortSignal): Promise<AuthOutcome<{ token: string; user: SignedInUser }>>
   /** Which browser sign-in methods the server offers. */
   providers(): Promise<SignInProviders>
+  /** Opens a page in the user's browser (connecting Google Calendar). */
+  openExternal(url: string): Promise<void>
   session: {
     load(): StoredSession | null
     save(session: StoredSession): void
@@ -336,6 +339,28 @@ export class AccountService {
   async revokeDevice(id: string): Promise<AccountResult> {
     if (!this.session) return { ok: false, reason: 'unavailable' }
     const result = this.checked(await this.api().revokeDevice(id))
+    return result.ok ? { ok: true } : result
+  }
+
+  /** The account's Google Calendar connection (#146). */
+  async calendar(): Promise<CalendarConnectionResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = this.checked(await this.api().getCalendar())
+    return result.ok ? { ok: true, connection: result.value } : result
+  }
+
+  /** Opens Google's consent page in the browser; the connection shows once it's agreed to there. */
+  async connectCalendar(): Promise<AccountResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = this.checked(await this.api().connectCalendar())
+    if (!result.ok) return result
+    await this.deps.openExternal(result.value.url)
+    return { ok: true }
+  }
+
+  async disconnectCalendar(): Promise<AccountResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = this.checked(await this.api().disconnectCalendar())
     return result.ok ? { ok: true } : result
   }
 

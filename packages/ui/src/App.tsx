@@ -23,6 +23,10 @@ import { useEventStore } from './state/eventStore'
 import { useSettingsStore } from './state/settingsStore'
 import { useAccountStore } from './state/accountStore'
 import { platform } from './platform'
+import { takeCalendarReturn } from './components/settings/calendarReturn'
+
+/** Back from Google's calendar consent page (the web app, #146): open on Settings, where it shows. */
+const openedFromCalendarConsent = takeCalendarReturn() !== null
 
 type Screen = 'timer' | 'todo' | 'calendar' | 'notes' | 'stats' | 'settings'
 
@@ -36,7 +40,7 @@ const RAIL_ITEMS: { key: Screen; labelKey: string; Icon: typeof ChecklistIcon }[
 
 export function App() {
   const { t } = useTranslation()
-  const [screen, setScreen] = useState<Screen>('timer')
+  const [screen, setScreen] = useState<Screen>(openedFromCalendarConsent ? 'settings' : 'timer')
   const [timerMinimized, setTimerMinimized] = useState(false)
   const [previousScreen, setPreviousScreen] = useState<Screen>('todo')
 

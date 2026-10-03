@@ -40,6 +40,13 @@ describe('loadConfig', () => {
       smtpUrl: 'smtps://resend:key@smtp.resend.com:465',
       mailFrom: 'Ekagram <no-reply@ekagram.local>',
       google: null,
+      googleEndpoints: {
+        auth: 'https://accounts.google.com/o/oauth2/v2/auth',
+        token: 'https://oauth2.googleapis.com/token',
+        revoke: 'https://oauth2.googleapis.com/revoke',
+        calendar: 'https://www.googleapis.com/calendar/v3'
+      },
+      calendarTokenKey: expect.any(Buffer),
       docsEnabled: false
     })
   })
@@ -165,6 +172,31 @@ describe('loadConfig', () => {
       clientId: 'id',
       clientSecret: 'secret'
     })
+  })
+
+  it('takes a 32-byte calendar token key, or derives a steady one from the auth secret', () => {
+    const key = Buffer.alloc(32, 7).toString('base64')
+    expect(loadConfig({ ...base, CALENDAR_TOKEN_KEY: key }).calendarTokenKey.toString('base64')).toBe(key)
+    expect(issuesOf({ ...base, CALENDAR_TOKEN_KEY: 'c2hvcnQ=' })).toEqual([
+      'CALENDAR_TOKEN_KEY: must be 32 bytes, base64 (use `openssl rand -base64 32`)'
+    ])
+    const derived = loadConfig(base).calendarTokenKey
+    expect(derived).toHaveLength(32)
+    expect(loadConfig(base).calendarTokenKey.equals(derived)).toBe(true)
+    expect(derived.toString('utf8')).not.toContain(BETTER_AUTH_SECRET)
+  })
+
+  it('points at Google, or at a stand-in outside production only', () => {
+    expect(loadConfig(base).googleEndpoints.token).toBe('https://oauth2.googleapis.com/token')
+    expect(loadConfig({ ...base, GOOGLE_ENDPOINTS_URL: 'http://127.0.0.1:9999/' }).googleEndpoints).toEqual({
+      auth: 'http://127.0.0.1:9999/o/oauth2/v2/auth',
+      token: 'http://127.0.0.1:9999/token',
+      revoke: 'http://127.0.0.1:9999/revoke',
+      calendar: 'http://127.0.0.1:9999/calendar/v3'
+    })
+    expect(issuesOf({ ...production, GOOGLE_ENDPOINTS_URL: 'http://127.0.0.1:9999' })).toEqual([
+      'GOOGLE_ENDPOINTS_URL: is for development and tests only'
+    ])
   })
 
   it('requires SMTP_URL in production and validates its scheme', () => {

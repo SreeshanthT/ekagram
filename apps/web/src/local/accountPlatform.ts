@@ -1,4 +1,6 @@
 import type {
+  CalendarConnection,
+  CalendarConnectStart,
   AccountFailure,
   AccountStatus,
   DeletableSyncEntity,
@@ -424,6 +426,27 @@ export async function createAccountPlatform(user: {
         // Already gone is what was asked for.
         if (!result.ok && result.reason === 'unavailable') return { ok: true }
         return accountResult(result)
+      },
+
+      async calendar() {
+        const result = await call<CalendarConnection>(() => api.GET('/calendar/google'))
+        return result.ok ? { ok: true, connection: result.value } : result
+      },
+
+      // Google's consent page opens in this tab, and returns to this page (with ?calendar=<outcome>).
+      async connectCalendar() {
+        const back = new URL(window.location.href)
+        back.searchParams.delete('calendar')
+        const result = await call<CalendarConnectStart>(() =>
+          api.POST('/calendar/google/connect', { body: { returnTo: back.toString() } })
+        )
+        if (!result.ok) return result
+        window.location.assign(result.value.url)
+        return { ok: true }
+      },
+
+      async disconnectCalendar() {
+        return accountResult(await call<null>(() => api.DELETE('/calendar/google')))
       },
 
       async requestDeletion() {
