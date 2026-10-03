@@ -59,6 +59,7 @@ describe('migrations', () => {
       'entitlements',
       'focus_sessions',
       'limit_overrides',
+      'notes',
       'plan_limits',
       'projects',
       'rate_limits',

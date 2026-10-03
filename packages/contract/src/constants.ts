@@ -42,3 +42,8 @@ export const PASSWORD_MAX_LENGTH = 128
 
 /** How long a deletion request waits (and can be cancelled) before the account is erased for good. */
 export const ACCOUNT_DELETION_GRACE_DAYS = 14
+
+/** Notes (#136): a title fits one line; a body is long enough for real notes, bounded so a sync push of
+ *  one note always fits (SYNC_PUSH_MAX_BYTES). */
+export const NOTE_TITLE_MAX_LENGTH = 200
+export const NOTE_BODY_MAX_LENGTH = 50_000

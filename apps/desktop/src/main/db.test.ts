@@ -210,6 +210,50 @@ describe('saved filters', () => {
   })
 })
 
+describe('notes', () => {
+  it('creates notes and sticky notes with defaults, newest last', async () => {
+    const note = await db.createNote({ kind: 'note', title: 'Ideas', body: '# Plan' })
+    const sticky = await db.createNote({ kind: 'sticky', title: '', body: 'Call Sam', color: '#ffd54f' })
+    expect(note).toMatchObject({
+      kind: 'note',
+      title: 'Ideas',
+      body: '# Plan',
+      color: null,
+      pinned: false,
+      taskId: null
+    })
+    expect(note.createdAt).toBe(note.updatedAt)
+    expect(db.getNotes()).toEqual([note, sticky])
+  })
+
+  it('applies partial edits, stamping updatedAt, and ignores deleted notes', async () => {
+    const note = await db.createNote({ kind: 'note', title: 'Ideas', body: '' })
+    const edited = await db.updateNote(note.id, { pinned: true, body: 'More', order: -1 })
+    expect(edited).toMatchObject({ title: 'Ideas', pinned: true, body: 'More', order: -1 })
+    expect(Date.parse(edited!.updatedAt)).toBeGreaterThan(Date.parse(note.updatedAt))
+    expect(db.getNotes()).toEqual([edited])
+
+    await db.deleteNote(note.id)
+    expect(db.getNotes()).toEqual([])
+    expect(await db.updateNote(note.id, { title: 'Back?' })).toBeNull()
+  })
+
+  it('adds the notes table to a database from before notes, keeping its data', async () => {
+    const task = await db.createTask({ title: 'Kept', dueDate: '2026-01-01' })
+    const path = db.getActiveDbPath()
+    db.closeDb()
+    const raw = new DatabaseSync(path)
+    raw.exec('DROP TABLE notes')
+    raw.close()
+
+    await db.initDb()
+    expect(db.getTasks()).toEqual([task])
+    expect(db.getNotes()).toEqual([])
+    await db.createNote({ kind: 'sticky', title: '', body: 'Works' })
+    expect(db.getNotes()).toHaveLength(1)
+  })
+})
+
 describe('onboarding', () => {
   it('is false on a fresh db', () => {
     expect(db.getOnboardingCompleted()).toBe(false)

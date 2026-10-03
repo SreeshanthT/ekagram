@@ -6,9 +6,12 @@ import { randomUUID } from 'crypto'
 import type {
   DeletableSyncEntity,
   FocusSession,
+  NewNote,
   NewProject,
   NewSavedFilter,
   NewTask,
+  Note,
+  NoteUpdate,
   Project,
   SavedFilter,
   Settings,
@@ -80,6 +83,22 @@ CREATE TABLE IF NOT EXISTS saved_filters (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   tags TEXT NOT NULL,
+  createdAt TEXT NOT NULL,
+  updatedAt TEXT NOT NULL,
+  deletedAt TEXT
+);
+-- Notes and sticky notes (#136). Added after the first release: CREATE TABLE IF NOT EXISTS adds it to
+-- existing databases at startup, so it needs no migration.
+CREATE TABLE IF NOT EXISTS notes (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  color TEXT,
+  pinned INTEGER NOT NULL DEFAULT 0,
+  taskId TEXT,
+  eventId TEXT,
+  "order" REAL NOT NULL DEFAULT 0,
   createdAt TEXT NOT NULL,
   updatedAt TEXT NOT NULL,
   deletedAt TEXT
@@ -293,9 +312,9 @@ export function releaseSyncAccount(): void {
   db.prepare('DELETE FROM kv WHERE key = ?').run(SYNC_ACCOUNT_KEY)
 }
 
-/** Live tasks, projects, focus sessions and saved filters on this device (what a user would lose). */
+/** Live records on this device (what a user would lose). */
 export function countLocalRecords(): number {
-  const tables = ['tasks', 'projects', 'sessions', 'saved_filters']
+  const tables = Object.values(RECORD_TABLES)
   return tables.reduce(
     (sum, table) =>
       sum + (db.prepare(`SELECT count(*) AS n FROM ${table} WHERE deletedAt IS NULL`).get() as { n: number }).n,
@@ -314,6 +333,7 @@ export function resetLocalData(): void {
       'projects',
       'sessions',
       'saved_filters',
+      'notes',
       'settings',
       'outbox',
       'sync_unconfirmed',
@@ -332,7 +352,8 @@ export const RECORD_TABLES = {
   task: 'tasks',
   project: 'projects',
   focusSession: 'sessions',
-  savedFilter: 'saved_filters'
+  savedFilter: 'saved_filters',
+  note: 'notes'
 } as const satisfies Record<DeletableSyncEntity, string>
 
 /**
@@ -411,6 +432,8 @@ function recordMutations(entity: DeletableSyncEntity, rows: Record<string, unkno
           data: { id, name: f.name, tags: JSON.parse(f.tags), updatedAt }
         }
       }
+      case 'note':
+        return upsertNote(rowToNote(row as unknown as NoteRow))
     }
   })
 }
@@ -475,11 +498,13 @@ const upsertTask = (task: Task): SyncMutation => ({
   entity: 'task',
   data: task
 })
-const deleteRecord = (
-  entity: 'task' | 'project' | 'focusSession' | 'savedFilter',
-  id: string,
-  updatedAt: string
-): SyncMutation => ({ mutationId: randomUUID(), op: 'delete', entity, id, updatedAt })
+const deleteRecord = (entity: DeletableSyncEntity, id: string, updatedAt: string): SyncMutation => ({
+  mutationId: randomUUID(),
+  op: 'delete',
+  entity,
+  id,
+  updatedAt
+})
 
 /** Replaces `table` with a copy in the latest shape: creates it under a temporary name, copies rows
  *  with `select` (which must yield the new table's columns in order), then swaps it in. */
@@ -673,7 +698,7 @@ function migrateFromLegacyJson(): void {
 /** Hard-deletes tombstones older than the retention window. */
 function purgeExpiredTombstones(): void {
   const cutoff = new Date(Date.now() - TOMBSTONE_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString()
-  for (const table of ['tasks', 'projects', 'sessions', 'saved_filters']) {
+  for (const table of Object.values(RECORD_TABLES)) {
     db.prepare(`DELETE FROM ${table} WHERE deletedAt IS NOT NULL AND deletedAt < ?`).run(cutoff)
   }
 }
@@ -1020,6 +1045,132 @@ export async function deleteSavedFilter(id: string): Promise<void> {
       )
       .get(now, now, id) as { updatedAt: string } | undefined
     if (deleted) queue(deleteRecord('savedFilter', id, deleted.updatedAt))
+  })
+}
+
+interface NoteRow {
+  id: string
+  kind: string
+  title: string
+  body: string
+  color: string | null
+  pinned: number
+  taskId: string | null
+  eventId: string | null
+  order: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+function rowToNote(row: NoteRow): Note {
+  return {
+    id: row.id,
+    kind: row.kind === 'sticky' ? 'sticky' : 'note',
+    title: row.title,
+    body: row.body,
+    color: row.color,
+    pinned: row.pinned === 1,
+    taskId: row.taskId,
+    eventId: row.eventId,
+    order: row.order,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt
+  }
+}
+
+const upsertNote = (note: Note): SyncMutation => ({
+  mutationId: randomUUID(),
+  op: 'upsert',
+  entity: 'note',
+  data: note
+})
+
+/** Live notes and sticky notes, in their manual order. */
+export function getNotes(): Note[] {
+  const rows = db
+    .prepare('SELECT * FROM notes WHERE deletedAt IS NULL ORDER BY "order", rowid')
+    .all() as unknown as NoteRow[]
+  return rows.map(rowToNote)
+}
+
+export async function createNote(input: NewNote): Promise<Note> {
+  const now = nowIso()
+  const note: Note = {
+    id: randomUUID(),
+    kind: input.kind,
+    title: input.title,
+    body: input.body,
+    color: input.color ?? null,
+    pinned: input.pinned ?? false,
+    taskId: input.taskId ?? null,
+    eventId: input.eventId ?? null,
+    // Newest last unless placed.
+    order: input.order ?? Date.parse(now),
+    createdAt: now,
+    updatedAt: now
+  }
+  write(() => {
+    db.prepare(
+      `INSERT INTO notes (id, kind, title, body, color, pinned, taskId, eventId, "order", createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      note.id,
+      note.kind,
+      note.title,
+      note.body,
+      note.color,
+      note.pinned ? 1 : 0,
+      note.taskId,
+      note.eventId,
+      note.order,
+      note.createdAt,
+      note.updatedAt
+    )
+    queue(upsertNote(note))
+  })
+  return note
+}
+
+/** Applies a partial edit; null if the note doesn't exist (or was deleted). */
+export async function updateNote(id: string, updates: NoteUpdate): Promise<Note | null> {
+  const now = nowIso()
+  return write(() => {
+    const row = db.prepare('SELECT * FROM notes WHERE id = ? AND deletedAt IS NULL').get(id) as NoteRow | undefined
+    if (!row) return null
+    const next = { ...rowToNote(row), ...updates }
+    const updated = db
+      .prepare(
+        `UPDATE notes SET kind = ?, title = ?, body = ?, color = ?, pinned = ?, taskId = ?, eventId = ?, "order" = ?,
+           updatedAt = ${STAMP} WHERE id = ? RETURNING *`
+      )
+      .get(
+        next.kind,
+        next.title,
+        next.body,
+        next.color,
+        next.pinned ? 1 : 0,
+        next.taskId,
+        next.eventId,
+        next.order,
+        now,
+        id
+      ) as unknown as NoteRow
+    const note = rowToNote(updated)
+    queue(upsertNote(note))
+    return note
+  })
+}
+
+export async function deleteNote(id: string): Promise<void> {
+  const now = nowIso()
+  write(() => {
+    const deleted = db
+      .prepare(
+        `UPDATE notes SET deletedAt = ?, updatedAt = ${STAMP} WHERE id = ? AND deletedAt IS NULL RETURNING updatedAt`
+      )
+      .get(now, now, id) as { updatedAt: string } | undefined
+    if (deleted) queue(deleteRecord('note', id, deleted.updatedAt))
   })
 }
 

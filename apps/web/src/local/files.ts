@@ -70,15 +70,18 @@ interface BackupFile {
   projects: Stored<object>[]
   sessions: Stored<object>[]
   filters: StoredFilter[]
+  /** Since #136; older backups have none. */
+  notes?: Stored<object>[]
   settings: StoredSetting[]
 }
 
 export async function backUp(db: LocalDatabase): Promise<BackupResult> {
-  const [tasks, projects, sessions, filters, settings] = await Promise.all([
+  const [tasks, projects, sessions, filters, notes, settings] = await Promise.all([
     db.tasks.toArray(),
     db.projects.toArray(),
     db.sessions.toArray(),
     db.filters.toArray(),
+    db.notes.toArray(),
     db.settings.toArray()
   ])
   const file: BackupFile = {
@@ -89,6 +92,7 @@ export async function backUp(db: LocalDatabase): Promise<BackupResult> {
     projects,
     sessions,
     filters,
+    notes,
     settings
   }
   const name = `ekagram-backup-${today()}.json`
@@ -100,7 +104,7 @@ type Field = 'string' | 'number' | 'boolean' | 'array' | 'string?' | 'nullable'
 
 /** The fields each kind of record must have, and their types: enough that a restored record can't
  *  break the app, without bundling the contract's schema library into the web app. */
-const SHAPES: Record<'tasks' | 'projects' | 'sessions' | 'filters', Record<string, Field>> = {
+const SHAPES: Record<'tasks' | 'projects' | 'sessions' | 'filters' | 'notes', Record<string, Field>> = {
   tasks: {
     title: 'string',
     dueDate: 'string',
@@ -119,7 +123,18 @@ const SHAPES: Record<'tasks' | 'projects' | 'sessions' | 'filters', Record<strin
   },
   projects: { name: 'string', color: 'string', createdAt: 'string' },
   sessions: { startedAt: 'string', durationSeconds: 'number', taskId: 'nullable' },
-  filters: { name: 'string', tags: 'array', createdAt: 'string' }
+  filters: { name: 'string', tags: 'array', createdAt: 'string' },
+  notes: {
+    kind: 'string',
+    title: 'string',
+    body: 'string',
+    pinned: 'boolean',
+    order: 'number',
+    createdAt: 'string',
+    color: 'nullable',
+    taskId: 'nullable',
+    eventId: 'nullable'
+  }
 }
 
 const fits = (value: unknown, field: Field) =>
@@ -153,6 +168,9 @@ export function readBackup(text: string): BackupFile | string {
   for (const key of ['tasks', 'projects', 'sessions', 'filters'] as const) {
     if (!Array.isArray(file[key]) || !file[key].every((r) => isRecord(r, SHAPES[key]))) return 'This backup is damaged.'
   }
+  file.notes ??= []
+  const noteOk = (r: unknown) => isRecord(r, SHAPES.notes) && ['note', 'sticky'].includes((r as { kind: string }).kind)
+  if (!Array.isArray(file.notes) || !file.notes.every(noteOk)) return 'This backup is damaged.'
   const settingOk = (s: StoredSetting) => typeof s?.key === 'string' && typeof s?.updatedAt === 'string'
   if (!Array.isArray(file.settings) || !file.settings.every(settingOk)) return 'This backup is damaged.'
   return file as BackupFile
@@ -177,7 +195,7 @@ export async function restore(
   try {
     await target.transaction(
       'rw',
-      [target.tasks, target.projects, target.sessions, target.filters, target.settings],
+      [target.tasks, target.projects, target.sessions, target.filters, target.notes, target.settings],
       async () => {
         if (replace) {
           await Promise.all([
@@ -185,6 +203,7 @@ export async function restore(
             target.projects.clear(),
             target.sessions.clear(),
             target.filters.clear(),
+            target.notes.clear(),
             target.settings.clear()
           ])
         }
@@ -192,6 +211,7 @@ export async function restore(
         await target.projects.bulkPut(file.projects as never[])
         await target.sessions.bulkPut(file.sessions as never[])
         await target.filters.bulkPut(file.filters)
+        await target.notes.bulkPut(file.notes as never[])
         await target.settings.bulkPut(file.settings)
       }
     )

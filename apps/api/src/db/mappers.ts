@@ -1,5 +1,5 @@
-import type { FocusSession, Project, SavedFilter, Task } from '@ekagram/contract'
-import type { focusSessions, projects, savedFilters, tasks } from './schema'
+import type { Note, FocusSession, Project, SavedFilter, Task } from '@ekagram/contract'
+import type { focusSessions, notes, projects, savedFilters, tasks } from './schema'
 
 // Conversions between database rows and contract entities. Timestamps are Date in the database layer
 // and ISO strings in the contract; tombstone and sync columns never leave this layer.
@@ -108,5 +108,40 @@ export function savedFilterToRow(
     tags: filter.tags,
     createdAt,
     updatedAt: new Date(filter.updatedAt)
+  }
+}
+
+type NoteRow = typeof notes.$inferSelect
+
+export function noteFromRow(row: NoteRow): Note {
+  return {
+    id: row.id,
+    kind: row.kind === 'sticky' ? 'sticky' : 'note',
+    title: row.title,
+    body: row.body,
+    color: row.color,
+    pinned: row.pinned,
+    taskId: row.taskId,
+    eventId: row.eventId,
+    order: row.sortOrder,
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt)
+  }
+}
+
+export function noteToRow(userId: string, note: Note): typeof notes.$inferInsert {
+  return {
+    userId,
+    id: note.id,
+    kind: note.kind,
+    title: note.title,
+    body: note.body,
+    color: note.color,
+    pinned: note.pinned,
+    taskId: note.taskId,
+    eventId: note.eventId,
+    sortOrder: note.order,
+    createdAt: new Date(note.createdAt),
+    updatedAt: new Date(note.updatedAt)
   }
 }

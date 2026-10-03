@@ -301,6 +301,8 @@ export async function createAccountPlatform(user: {
     sessions: { getAll: () => store.sessions.getAll() },
     projects: store.projects,
     filters: store.filters,
+    // One window per tab: other tabs' changes arrive through data.onChanged.
+    notes: { ...store.notes, onChanged: () => () => {} },
     onboarding: browserOnboarding,
     timer,
     data: {

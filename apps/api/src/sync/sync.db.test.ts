@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   SYNC_PUSH_MAX_MUTATIONS,
+  type Note,
   type SyncChange,
   type SyncMutation,
   type SyncMutationResult,
@@ -160,6 +161,37 @@ describe('push and pull', () => {
     const made = await createTask(t.db, user.id, { title: 'From REST' })
     const { changes } = await pull(user.headers)
     expect(changes).toEqual([expect.objectContaining({ entity: 'task', id: made.id, data: made })])
+  })
+
+  it('syncs notes and sticky notes, edits and deletes included', async () => {
+    const { headers } = await createSignedInUser(t.db)
+    const note: Note = {
+      id: randomUUID(),
+      kind: 'sticky',
+      title: '',
+      body: 'Buy milk',
+      color: '#ffd54f',
+      pinned: false,
+      taskId: null,
+      eventId: null,
+      order: 2,
+      createdAt: at(0),
+      updatedAt: at(1)
+    }
+    const upsert = (data: Note): SyncMutation => ({ mutationId: randomUUID(), op: 'upsert', entity: 'note', data })
+    await push(headers, [upsert(note), upsert({ ...note, body: 'Buy oat milk', updatedAt: at(2) })])
+    expect((await pull(headers)).changes).toEqual([
+      expect.objectContaining({
+        entity: 'note',
+        id: note.id,
+        deleted: false,
+        data: { ...note, body: 'Buy oat milk', updatedAt: at(2) }
+      })
+    ])
+    await push(headers, [{ mutationId: randomUUID(), op: 'delete', entity: 'note', id: note.id, updatedAt: at(3) }])
+    expect((await pull(headers)).changes).toEqual([
+      expect.objectContaining({ entity: 'note', id: note.id, deleted: true })
+    ])
   })
 
   it("keeps each account's records apart, even with the same ids", async () => {

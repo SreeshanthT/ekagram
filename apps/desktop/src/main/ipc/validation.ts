@@ -3,8 +3,10 @@ import {
   exportFormatSchema,
   idSchema,
   newProjectSchema,
+  newNoteSchema,
   newSavedFilterSchema,
   newTaskSchema,
+  noteUpdateSchema,
   taskUpdateSchema
 } from '@ekagram/contract'
 
@@ -28,6 +30,12 @@ export const projectSchemas = {
 export const filterSchemas = {
   id: idSchema,
   newSavedFilter: newSavedFilterSchema
+}
+
+export const noteSchemas = {
+  id: idSchema,
+  newNote: newNoteSchema,
+  noteUpdate: noteUpdateSchema
 }
 
 export const exportSchemas = {

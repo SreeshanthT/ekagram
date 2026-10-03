@@ -50,6 +50,10 @@ function statements(db: DatabaseSync) {
       `INSERT INTO saved_filters (id, name, tags, createdAt, updatedAt, deletedAt) VALUES (?, ?, ?, ?, ?, NULL)
        ON CONFLICT(id) DO UPDATE SET name = excluded.name, tags = excluded.tags, updatedAt = excluded.updatedAt, deletedAt = NULL`
     ),
+    note: db.prepare(
+      `INSERT OR REPLACE INTO notes (id, kind, title, body, color, pinned, taskId, eventId, "order", createdAt, updatedAt,
+         deletedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`
+    ),
     setting: db.prepare('INSERT OR REPLACE INTO settings (key, value, updatedAt) VALUES (?, ?, ?)')
   }
 }
@@ -93,6 +97,23 @@ function writeRecord(s: Statements, change: SyncChange) {
     case 'savedFilter': {
       const f = change.data!
       s.filter.run(f.id, f.name, JSON.stringify(f.tags), f.updatedAt, f.updatedAt)
+      return
+    }
+    case 'note': {
+      const n = change.data!
+      s.note.run(
+        n.id,
+        n.kind,
+        n.title,
+        n.body,
+        n.color,
+        n.pinned ? 1 : 0,
+        n.taskId,
+        n.eventId,
+        n.order,
+        n.createdAt,
+        n.updatedAt
+      )
       return
     }
     case 'setting': {
