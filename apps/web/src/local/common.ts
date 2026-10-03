@@ -28,7 +28,7 @@ export async function createTimer(store: LocalStore, scope: string) {
     save: async (next) => (settings = await store.settings.save(next))
   }
   return {
-    timer: timer as PlatformApi['timer'],
+    timer,
     settings: settingsApi,
     settingsChanged: () => void store.settings.get().then((s) => (settings = s)),
     dispose

@@ -5,7 +5,8 @@ import { TimerMachine, type CompletedFocus, type TimerSettings, type TimerSnapsh
  *  timers aren't throttled in a background tab the way the page's are. */
 export type Ticker = (tick: () => void, ms: number) => () => void
 
-const intervalTicker: Ticker = (tick, ms) => {
+/** Ticks with setInterval (the default). */
+export const intervalTicker: Ticker = (tick, ms) => {
   const id = setInterval(tick, ms)
   return () => clearInterval(id)
 }
@@ -62,12 +63,18 @@ export class TimerHost {
     return this.timer.snapshot()
   }
 
-  /** Takes over a state another host decided (another tab's start, pause or completed phase). */
-  adopt(snapshot: TimerSnapshot): void {
+  /**
+   * Takes over a state another host decided (another tab's start, pause or completed phase). A
+   * snapshot of an earlier phase than this host's is ignored (false): a pause sent from a tab that
+   * hadn't yet heard the phase was over must not bring the finished phase back.
+   */
+  adopt(snapshot: TimerSnapshot): boolean {
+    if ((snapshot.phaseSeq ?? 0) < (this.timer.snapshot().phaseSeq ?? 0)) return false
     this.timer.restore(snapshot)
     if (this.timer.getState(this.now()).status === 'running') this.startTicking()
     else this.stopTicking()
     this.emitTick()
+    return true
   }
 
   /** Tells this host's listeners about a phase another host completed (they chime, reload lists). */

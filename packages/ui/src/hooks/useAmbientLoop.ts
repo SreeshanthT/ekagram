@@ -41,16 +41,20 @@ function getAudioContext(): AudioContext {
   if (!sharedCtx) {
     const ctx = new AudioContext()
     sharedCtx = ctx
-    // Browsers start a context suspended until the page has had a click or key press. A timer restored
-    // running after a reload asks to play before any: the first interaction lets it start.
+    // Browsers start a context suspended until the page has had a click, tap or key press. A timer
+    // restored running after a reload asks to play before any: the next such interaction lets it start.
+    // Taps unlock on release (pointerup/touchend), not on pointerdown; listening stops once it worked.
     if (ctx.state === 'suspended' && typeof document !== 'undefined') {
+      const events = ['pointerup', 'touchend', 'keydown', 'click'] as const
       const unlock = () => {
-        void ctx.resume().catch(() => {})
-        document.removeEventListener('pointerdown', unlock, true)
-        document.removeEventListener('keydown', unlock, true)
+        void ctx.resume().then(
+          () => {
+            if (ctx.state === 'running') for (const e of events) document.removeEventListener(e, unlock, true)
+          },
+          () => {}
+        )
       }
-      document.addEventListener('pointerdown', unlock, true)
-      document.addEventListener('keydown', unlock, true)
+      for (const e of events) document.addEventListener(e, unlock, true)
     }
   }
   return sharedCtx

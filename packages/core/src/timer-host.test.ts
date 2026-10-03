@@ -143,4 +143,21 @@ describe('TimerHost', () => {
     timer.pause()
     expect(stop).toHaveBeenCalledOnce()
   })
+
+  it('ignores a state from a phase that is already over', async () => {
+    vi.useFakeTimers({ now: 0 })
+    const leader = host()
+    const follower = host({ canComplete: () => false })
+    leader.timer.start(null)
+    follower.timer.adopt(leader.timer.snapshot())
+    await vi.advanceTimersByTimeAsync(61_000) // the leader completes the work phase
+    // The follower hasn't heard yet and pauses the finished work phase.
+    follower.timer.pause()
+    expect(leader.timer.adopt(follower.timer.snapshot())).toBe(false)
+    expect(leader.timer.getState()).toMatchObject({ phase: 'shortBreak', status: 'running' })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(leader.deps.addFocusSession).toHaveBeenCalledOnce()
+    leader.timer.dispose()
+    follower.timer.dispose()
+  })
 })

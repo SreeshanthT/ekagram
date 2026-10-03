@@ -13,6 +13,7 @@ import Dexie from 'dexie'
 import type { PlatformApi } from '@ekagram/ui'
 import { auth, useSession } from '../auth/session'
 import { API_URL } from '../config'
+import { savedTimer } from './browserTimer'
 import { browserOnboarding, createTimer, unavailable } from './common'
 import { accountDatabaseName, openLocalDatabase } from './db'
 import { createLocalStore } from './store'
@@ -372,6 +373,8 @@ export async function createAccountPlatform(user: {
         // Other tabs close their copy before it's deleted, and none takes over syncing it.
         post({ type: 'signed-out' })
         dispose({ keepLock: true })
+        // A timer left running mustn't finish (and log a session) on this account's next visit.
+        savedTimer(user.id).clear()
         try {
           if (pending === 0) await deleteAccountData(user.id)
         } finally {
