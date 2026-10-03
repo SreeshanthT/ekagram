@@ -46,6 +46,7 @@
   "devDependencies": {
     "@ekagram/api-client": "*",
     "@ekagram/contract": "*",
+    "@ekagram/core": "*",
     "@ekagram/sync-client": "*",
     "@redocly/cli": "^2.54.3",
     "@testcontainers/postgresql": "^12.1.0",

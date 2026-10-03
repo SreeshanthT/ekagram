@@ -6,6 +6,8 @@ import { createDatabase, databaseReadinessCheck } from './db/client'
 import { createSmtpMailer } from './mail/mailer'
 import { purgeExpiredSyncData } from './sync/retention'
 import { purgeDeletedAccounts } from './account/deletion'
+import { sendReminderEmails } from './reminders/emails'
+import { REMINDER_CHECK_MS } from '@ekagram/core'
 
 /** How often expired sync data and accounts past their deletion grace period are purged. */
 const RETENTION_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -15,10 +17,11 @@ async function main() {
   // The pool connects lazily (first query), so logging its idle-connection errors can be wired up
   // once the app - and its logger - exists.
   const database = createDatabase(config.databaseUrl)
+  const mailer = createSmtpMailer(config.smtpUrl, config.mailFrom)
   const auth = createAuth({
     config,
     db: database.db,
-    mailer: createSmtpMailer(config.smtpUrl, config.mailFrom),
+    mailer,
     onMailError: (err, subject) => app.log.error({ err, subject }, 'Failed to send email')
   })
   const app = await buildApp({
@@ -45,6 +48,20 @@ async function main() {
       app.log.error({ err }, 'Account deletion failed')
     }
   }
+  // Reminder emails (#144), for people who turned them on: checked often enough to arrive within a
+  // minute; one instance at a time does it (src/reminders/emails.ts).
+  const remind = async () => {
+    try {
+      const sent = await sendReminderEmails(database.db, mailer, {
+        appUrl: config.trustedOrigins[0] ?? null,
+        onError: (err) => app.log.error({ err }, 'Failed to send a reminder email')
+      })
+      if (sent) app.log.info({ sent }, 'Sent reminder emails')
+    } catch (err) {
+      app.log.error({ err }, 'Reminder emails failed')
+    }
+  }
+  const reminderTimer = setInterval(remind, REMINDER_CHECK_MS).unref()
   const firstPurge = setTimeout(purge, 60_000).unref()
   const purgeTimer = setInterval(purge, RETENTION_INTERVAL_MS).unref()
 
@@ -55,6 +72,7 @@ async function main() {
     else app.log.info({ signal }, 'Shutting down')
     clearTimeout(firstPurge)
     clearInterval(purgeTimer)
+    clearInterval(reminderTimer)
     await app.close()
     await database.close()
   })

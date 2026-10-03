@@ -60,7 +60,8 @@ function sanitizeSettings(input: Settings): Settings {
     dialBackground: choice(dialBackgroundSchema, input.dialBackground, DEFAULT_SETTINGS.dialBackground),
     countMode: choice(timerCountModeSchema, input.countMode, DEFAULT_SETTINGS.countMode),
     autoOpenFocusWindow: typeof input.autoOpenFocusWindow === 'boolean' ? input.autoOpenFocusWindow : false,
-    quickCaptureKind: choice(quickCaptureKindSchema, input.quickCaptureKind, DEFAULT_SETTINGS.quickCaptureKind)
+    quickCaptureKind: choice(quickCaptureKindSchema, input.quickCaptureKind, DEFAULT_SETTINGS.quickCaptureKind),
+    reminderEmails: typeof input.reminderEmails === 'boolean' ? input.reminderEmails : false
   }
 }
 

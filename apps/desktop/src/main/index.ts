@@ -21,6 +21,7 @@ import { accountService } from './account'
 import { createTray } from './tray'
 import { registerGlobalShortcuts, unregisterGlobalShortcuts } from './globalShortcuts'
 import { initAutoUpdater } from './autoUpdate'
+import { startReminders, stopReminders } from './reminders'
 
 // As early as possible, before anything else can fail: persisted logging (so field failures are
 // diagnosable after the fact, not just visible in a terminal that's rarely attached in
@@ -58,6 +59,7 @@ app.whenReady().then(async () => {
     accountService().init()
     createTray()
     registerGlobalShortcuts()
+    startReminders()
     initAutoUpdater()
 
     app.on('activate', () => {
@@ -76,5 +78,6 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', () => {
   unregisterGlobalShortcuts()
+  stopReminders()
   accountService().shutdown()
 })

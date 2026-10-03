@@ -64,6 +64,7 @@ describe('migrations', () => {
       'plan_limits',
       'projects',
       'rate_limits',
+      'reminder_deliveries',
       'saved_filters',
       'sessions',
       'sync_devices',

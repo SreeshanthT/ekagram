@@ -26,6 +26,7 @@ RUN npm ci --workspace=@ekagram/api --ignore-scripts --no-audit --no-fund
 FROM deps AS build
 COPY tsconfig.base.json ./
 COPY packages/contract packages/contract
+COPY packages/core packages/core
 COPY apps/api apps/api
 RUN npm run build --workspace=@ekagram/api
 
@@ -44,6 +45,7 @@ FROM deps AS dev
 ENV NODE_ENV=development     PATH=/app/node_modules/.bin:/app/apps/api/node_modules/.bin:$PATH
 COPY --chown=node:node tsconfig.base.json ./
 COPY --chown=node:node packages/contract packages/contract
+COPY --chown=node:node packages/core packages/core
 COPY --chown=node:node apps/api apps/api
 USER node
 WORKDIR /app/apps/api

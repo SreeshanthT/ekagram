@@ -1205,6 +1205,9 @@
                             "note",
                             "task"
                           ]
+                        },
+                        "reminderEmails": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -1219,7 +1222,8 @@
                         "dialBackground",
                         "countMode",
                         "autoOpenFocusWindow",
-                        "quickCaptureKind"
+                        "quickCaptureKind",
+                        "reminderEmails"
                       ],
                       "additionalProperties": false
                     },
@@ -9410,6 +9414,9 @@
                         "note",
                         "task"
                       ]
+                    },
+                    "reminderEmails": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -9424,7 +9431,8 @@
                     "dialBackground",
                     "countMode",
                     "autoOpenFocusWindow",
-                    "quickCaptureKind"
+                    "quickCaptureKind",
+                    "reminderEmails"
                   ],
                   "additionalProperties": false
                 }
@@ -9624,6 +9632,9 @@
                       "note",
                       "task"
                     ]
+                  },
+                  "reminderEmails": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -9720,6 +9731,9 @@
                         "note",
                         "task"
                       ]
+                    },
+                    "reminderEmails": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -9734,7 +9748,8 @@
                     "dialBackground",
                     "countMode",
                     "autoOpenFocusWindow",
-                    "quickCaptureKind"
+                    "quickCaptureKind",
+                    "reminderEmails"
                   ],
                   "additionalProperties": false
                 }
@@ -12393,7 +12408,8 @@
                                     "dialBackground",
                                     "countMode",
                                     "autoOpenFocusWindow",
-                                    "quickCaptureKind"
+                                    "quickCaptureKind",
+                                    "reminderEmails"
                                   ]
                                 },
                                 "value": {},
@@ -13294,7 +13310,8 @@
                                                   "dialBackground",
                                                   "countMode",
                                                   "autoOpenFocusWindow",
-                                                  "quickCaptureKind"
+                                                  "quickCaptureKind",
+                                                  "reminderEmails"
                                                 ]
                                               },
                                               "value": {},
@@ -14278,7 +14295,8 @@
                                           "dialBackground",
                                           "countMode",
                                           "autoOpenFocusWindow",
-                                          "quickCaptureKind"
+                                          "quickCaptureKind",
+                                          "reminderEmails"
                                         ]
                                       },
                                       "value": {},

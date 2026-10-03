@@ -32,6 +32,8 @@ export const settingsSchema = z.object({
   /** Focus mode: auto-open the standalone Focus window as the enforced view when a session starts. */
   autoOpenFocusWindow: z.boolean(),
   /** What quick capture makes unless switched (#139). */
-  quickCaptureKind: quickCaptureKindSchema
+  quickCaptureKind: quickCaptureKindSchema,
+  /** Event reminders by email too, from the server (#144): for when no app is open. Signed in only. */
+  reminderEmails: z.boolean()
 })
 export type Settings = z.infer<typeof settingsSchema>

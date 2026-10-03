@@ -887,6 +887,7 @@ export interface operations {
                             autoOpenFocusWindow: boolean;
                             /** @enum {string} */
                             quickCaptureKind: "note" | "task";
+                            reminderEmails: boolean;
                         };
                         devices: {
                             id: string;
@@ -3251,6 +3252,7 @@ export interface operations {
                         autoOpenFocusWindow: boolean;
                         /** @enum {string} */
                         quickCaptureKind: "note" | "task";
+                        reminderEmails: boolean;
                     };
                 };
             };
@@ -3317,6 +3319,7 @@ export interface operations {
                     autoOpenFocusWindow?: boolean;
                     /** @enum {string} */
                     quickCaptureKind?: "note" | "task";
+                    reminderEmails?: boolean;
                 };
             };
         };
@@ -3345,6 +3348,7 @@ export interface operations {
                         autoOpenFocusWindow: boolean;
                         /** @enum {string} */
                         quickCaptureKind: "note" | "task";
+                        reminderEmails: boolean;
                     };
                 };
             };
@@ -4072,7 +4076,7 @@ export interface operations {
                         entity: "setting";
                         data: {
                             /** @enum {string} */
-                            key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind";
+                            key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind" | "reminderEmails";
                             value: unknown;
                             /** Format: date-time */
                             updatedAt: string;
@@ -4236,7 +4240,7 @@ export interface operations {
                                 deleted: boolean;
                                 data: {
                                     /** @enum {string} */
-                                    key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind";
+                                    key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind" | "reminderEmails";
                                     value: unknown;
                                     updatedAt: string;
                                 } | null;
@@ -4431,7 +4435,7 @@ export interface operations {
                             deleted: boolean;
                             data: {
                                 /** @enum {string} */
-                                key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind";
+                                key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind" | "reminderEmails";
                                 value: unknown;
                                 updatedAt: string;
                             } | null;

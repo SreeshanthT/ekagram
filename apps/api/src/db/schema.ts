@@ -183,6 +183,17 @@ export const events = pgTable(
   ]
 )
 
+/** Reminder emails sent (#144), so none goes out twice; kept for a while, then pruned. */
+export const reminderDeliveries = pgTable(
+  'reminder_deliveries',
+  {
+    userId: userIdColumn(),
+    key: text('key').notNull(),
+    sentAt: timestamptz('sent_at').notNull()
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] }), index('reminder_deliveries_sent_idx').on(t.sentAt)]
+)
+
 /** One row per changed setting (absent = default), mirroring the desktop store so edits to different
  *  settings on different devices merge. Keyed by setting name, so there is no `id`/tombstone. */
 export const userSettings = pgTable(

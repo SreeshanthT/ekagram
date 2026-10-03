@@ -262,6 +262,15 @@
       "moveQuestion": "This event repeats. Move only this one, or all of them?",
       "this": "Only this one",
       "all": "All of them"
+    },
+    "reminderNotice": {
+      "now": "Starting now",
+      "minutes_one": "In {{count}} minute",
+      "minutes_other": "In {{count}} minutes",
+      "hours_one": "In {{count}} hour",
+      "hours_other": "In {{count}} hours",
+      "days_one": "In {{count}} day",
+      "days_other": "In {{count}} days"
     }
   },
   "notes": {
@@ -410,7 +419,16 @@
     "quickCapture": "Quick capture",
     "quickCaptureKind": "Save new captures as",
     "quickCaptureHintDesktop": "Press Ctrl+Alt+N (Cmd+Option+N on a Mac) anywhere, even with Ekagram minimized, or use the tray menu.",
-    "quickCaptureHintWeb": "Press Ctrl+Alt+N (Cmd+Option+N on a Mac) while Ekagram is open, or use Capture in the sidebar."
+    "quickCaptureHintWeb": "Press Ctrl+Alt+N (Cmd+Option+N on a Mac) while Ekagram is open, or use Capture in the sidebar.",
+    "reminders": "Event reminders",
+    "reminderNotifications": "Browser notifications",
+    "allowNotifications": "Allow",
+    "notificationsOn": "Allowed",
+    "notificationsBlocked": "Blocked in this browser’s settings",
+    "reminderEmails": "Email me reminders too",
+    "reminderEmailsNeedAccount": "Sign in to get reminders by email as well.",
+    "remindersHintWeb": "Reminders show while Ekagram is open in a tab. With every tab closed, turn on email to still get them.",
+    "remindersHintDesktop": "Reminders show as notifications while Ekagram is running, even minimized. Turn on email to get them with the app closed."
   },
   "account": {
     "title": "Account & sync",

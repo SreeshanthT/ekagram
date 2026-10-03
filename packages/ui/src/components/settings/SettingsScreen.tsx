@@ -9,7 +9,12 @@ import { Select } from '../shared/Select'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { Button } from '../shared/Button'
 import { AccountSection } from './AccountSection'
+import { useAccountStore } from '../../state/accountStore'
 import './settings.css'
+
+/** The browser's notification permission, if it has notifications. */
+const currentPermission = (): NotificationPermission | 'unsupported' =>
+  typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
 
 const AMBIENT_OPTION_KEYS: { value: Settings['ambientSound']; labelKey: string }[] = [
   { value: 'none', labelKey: 'settings.ambientOptions.none' },
@@ -66,6 +71,8 @@ export function SettingsScreen() {
   const [exportFormat, setExportFormat] = useState<ExportFormat>('json')
   const [exportStatus, setExportStatus] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  const signedIn = useAccountStore((st) => st.status.user !== null)
+  const [notificationPermission, setNotificationPermission] = useState(currentPermission)
 
   useEffect(() => {
     if (!loaded) load()
@@ -257,6 +264,52 @@ export function SettingsScreen() {
           </div>
         </section>
       )}
+
+      <section className="settings-section">
+        <h2>{t('settings.reminders')}</h2>
+        {platform.askNotificationPermission && (
+          <div className="settings-inline-row">
+            <span>{t('settings.reminderNotifications')}</span>
+            {notificationPermission === 'granted' ? (
+              <span className="settings-data-hint">{t('settings.notificationsOn')}</span>
+            ) : notificationPermission === 'denied' ? (
+              <span className="settings-data-hint">{t('settings.notificationsBlocked')}</span>
+            ) : (
+              <button
+                type="button"
+                className="settings-toggle-btn"
+                onClick={() => {
+                  platform.askNotificationPermission?.()
+                  // The answer comes from the browser's prompt: read it again shortly.
+                  setTimeout(() => setNotificationPermission(currentPermission()), 1500)
+                }}
+              >
+                {t('settings.allowNotifications')}
+              </button>
+            )}
+          </div>
+        )}
+        {signedIn ? (
+          <div className="settings-inline-row">
+            <span>{t('settings.reminderEmails')}</span>
+            <button
+              type="button"
+              className={`settings-toggle-btn${draft.reminderEmails ? ' active' : ''}`}
+              onClick={() => patch({ reminderEmails: !draft.reminderEmails })}
+              aria-pressed={draft.reminderEmails}
+            >
+              {draft.reminderEmails ? t('settings.on') : t('settings.off')}
+            </button>
+          </div>
+        ) : (
+          platform.capabilities.accounts && (
+            <p className="settings-data-hint">{t('settings.reminderEmailsNeedAccount')}</p>
+          )
+        )}
+        <p className="settings-data-hint">
+          {t(platform.capabilities.browser ? 'settings.remindersHintWeb' : 'settings.remindersHintDesktop')}
+        </p>
+      </section>
 
       <section className="settings-section">
         <h2>{t('settings.quickCapture')}</h2>
