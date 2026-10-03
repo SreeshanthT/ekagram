@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { LegalLinks } from './SitePage'
 
 /** The centred card every account page sits in. */
 export function AuthLayout({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
@@ -14,10 +14,8 @@ export function AuthLayout({ title, children, footer }: { title: string; childre
         {children}
         {footer && <div className="auth-footer">{footer}</div>}
       </div>
-      <nav className="auth-legal" aria-label="About Ekagram">
-        <Link to="/welcome">About</Link>
-        <Link to="/privacy">Privacy</Link>
-        <Link to="/terms">Terms</Link>
+      <nav className="auth-legal" aria-label="Ekagram">
+        <LegalLinks />
       </nav>
     </main>
   )

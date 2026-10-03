@@ -193,13 +193,9 @@ a {
   overflow: auto;
 }
 
-/* A new version is ready (#128). */
-.web-update {
+/* Bottom banners: a new version (#128), the storage notice (#129). */
+.web-banner {
   position: fixed;
-  left: 50%;
-  bottom: 20px;
-  transform: translateX(-50%);
-  z-index: 1100;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -208,11 +204,11 @@ a {
   background: #1b2633;
   border: 1px solid var(--border);
   box-shadow: var(--shadow-md);
-  font-size: 14px;
-  max-width: calc(100% - 32px);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
-.web-update button {
+.web-banner button {
   border: none;
   border-radius: var(--radius-sm);
   padding: 6px 12px;
@@ -220,48 +216,35 @@ a {
   color: #fff;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
-.web-update .web-update-later {
+.web-banner .web-update-later {
   background: transparent;
   color: var(--text-muted);
 }
 
-.auth-legal {
-  display: flex;
-  gap: 16px;
-  margin-top: 16px;
-  font-size: 12px;
+/* A new version: bottom centre, above everything. */
+.web-update {
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 1100;
+  max-width: calc(100% - 32px);
 }
 
-.auth-legal a {
-  color: var(--text-muted);
-}
-
-/* The cookie and storage notice (#129). */
+/* The cookie and storage notice (#129): bottom left, clear of the update prompt (centre), the mini timer
+   and toasts (right), and under the focus view (z-index 1000). On narrow screens, at the top. */
 body.has-storage-notice .site-page,
 body.has-storage-notice .auth-page {
   padding-bottom: 110px;
 }
 
 .storage-notice {
-  position: fixed;
   left: 16px;
-  right: 16px;
   bottom: 16px;
-  z-index: 1050;
-  max-width: 560px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
-  background: #1b2633;
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
-  font-size: 13px;
-  line-height: 1.45;
+  z-index: 900;
+  max-width: min(440px, calc(100% - 32px));
 }
 
 .storage-notice p {
@@ -269,15 +252,18 @@ body.has-storage-notice .auth-page {
   flex: 1;
 }
 
-.storage-notice button {
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: 7px 14px;
-  background: var(--work);
-  color: #fff;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
+@media (max-width: 720px) {
+  .storage-notice {
+    top: 16px;
+    bottom: auto;
+    right: 16px;
+  }
+
+  body.has-storage-notice .site-page,
+  body.has-storage-notice .auth-page {
+    padding-bottom: 0;
+    padding-top: 110px;
+  }
 }
 
 /* The public site: landing page and legal documents (#129). */

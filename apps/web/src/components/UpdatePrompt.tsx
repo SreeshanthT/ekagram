@@ -29,7 +29,7 @@ export function UpdatePrompt() {
 
   if (!needRefresh) return null
   return (
-    <div className="web-update" role="status">
+    <div className="web-banner web-update" role="status">
       <span>{t('web.update.ready')}</span>
       <button
         type="button"

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 const DISMISSED_KEY = 'ekagram.storageNoticeSeen'
@@ -18,6 +19,7 @@ const seen = () => {
  * load.
  */
 export function StorageNotice() {
+  const { t } = useTranslation()
   const [hidden, setHidden] = useState(seen)
   // While it shows, pages get room below their content, so it never sits over the last links.
   useEffect(() => {
@@ -35,13 +37,12 @@ export function StorageNotice() {
     setHidden(true)
   }
   return (
-    <div className="storage-notice" role="region" aria-label="Cookies and storage">
+    <div className="web-banner storage-notice" role="region" aria-label={t('web.notice.label')}>
       <p>
-        Ekagram uses a sign-in cookie and this browser&rsquo;s storage only to work: to keep you signed in and to save
-        your tasks and timer. No ads, no tracking. <Link to="/privacy#cookies">Details</Link>
+        {t('web.notice.text')} <Link to="/privacy#cookies">{t('web.notice.details')}</Link>
       </p>
       <button type="button" onClick={dismiss}>
-        Got it
+        {t('web.notice.ok')}
       </button>
     </div>
   )

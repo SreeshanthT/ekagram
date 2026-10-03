@@ -85,6 +85,14 @@ export function PrivacyPage() {
         </li>
       </ul>
 
+      <h3>Support access and suspensions</h3>
+      <p>
+        When you ask us for help, or to investigate abuse, a member of our support team can sign in as your account to
+        see what you see. Every such session is recorded and appears in your list of signed-in devices, marked as
+        support, and you can end it there. If we suspend an account for breaking our terms, we record that, why and
+        until when.
+      </p>
+
       <h2>Emails</h2>
       <p>
         We email you only about your account: to confirm your address and to reset your password. They&rsquo;re sent
@@ -97,8 +105,9 @@ export function PrivacyPage() {
       </p>
       <ul>
         <li>
-          <strong>Sign-in cookie</strong> (<code>better-auth.session_token</code>): keeps you signed in, for up to 30
-          days after you last use Ekagram. It can&rsquo;t be read by scripts on the page.
+          <strong>Sign-in cookie</strong> (<code>__Secure-better-auth.session_token</code>, or{' '}
+          <code>better-auth.session_token</code> on a non-secure local copy): keeps you signed in, for up to 30 days
+          after you last use Ekagram. It can&rsquo;t be read by scripts on the page.
         </li>
         <li>
           <strong>Sign-in with Google:</strong> short-lived cookies that protect the sign-in from forgery while
@@ -171,9 +180,9 @@ export function PrivacyPage() {
 
       <h2>Security</h2>
       <p>
-        Connections are encrypted (HTTPS), passwords are hashed, the sign-in cookie can&rsquo;t be read by page scripts,
-        and access to your data is limited to your own account. No system is perfectly secure; if a breach affects you,
-        we&rsquo;ll tell you as the law requires.
+        Connections are encrypted (HTTPS), passwords are hashed, and the sign-in cookie can&rsquo;t be read by page
+        scripts. Your data is available to your own account, and to our support team only as described above. No system
+        is perfectly secure; if a breach affects you, we&rsquo;ll tell you as the law requires.
       </p>
 
       <h2>Children</h2>

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 /** A business detail the owner fills in before launch (#129): shown highlighted so none is missed. */
@@ -6,14 +7,24 @@ export function Placeholder({ children }: { children: ReactNode }) {
   return <mark className="site-placeholder">[{children}]</mark>
 }
 
+/** The links to the public pages, wherever they're listed (site footer, account pages). */
+export function LegalLinks({ withApp = false }: { withApp?: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <Link to="/welcome">{t('web.site.about')}</Link>
+      <Link to="/privacy">{t('web.site.privacy')}</Link>
+      <Link to="/terms">{t('web.site.terms')}</Link>
+      {withApp && <Link to="/">{t('web.site.openApp')}</Link>}
+    </>
+  )
+}
+
 /** Links every public page carries. */
 export function SiteFooter() {
   return (
     <footer className="site-footer">
-      <Link to="/welcome">About Ekagram</Link>
-      <Link to="/privacy">Privacy</Link>
-      <Link to="/terms">Terms</Link>
-      <Link to="/">Open the app</Link>
+      <LegalLinks withApp />
     </footer>
   )
 }
