@@ -62,6 +62,40 @@ describe('events in the browser', () => {
     expect(await store.events.getAll()).toEqual([other])
   })
 
+  it('keeps the same copy as the other platforms: trimmed, with occurrences and projects kept in step', async () => {
+    const db = open()
+    const store = createLocalStore(db)
+    const project = await store.projects.create({ name: 'Work', color: '#4f46e5' })
+    const series = await store.events.create({
+      ...standup,
+      title: '  Standup  ',
+      rrule: 'FREQ=DAILY',
+      projectId: project.id
+    })
+    expect(series.title).toBe('Standup')
+    const override = await store.events.create({
+      ...standup,
+      start: '2026-10-06T11:00',
+      end: '2026-10-06T11:15',
+      recurringEventId: series.id,
+      originalStart: '2026-10-06T09:00'
+    })
+
+    // Deleting an override removes that occurrence from the series.
+    await store.events.delete(override.id)
+    expect((await store.events.getAll())[0].exdates).toEqual(['2026-10-06T09:00'])
+
+    // Deleting a project unlinks its events.
+    await store.projects.delete(project.id)
+    expect((await store.events.getAll())[0].projectId).toBeNull()
+
+    // An override that arrives after its series was deleted still goes with it.
+    await store.events.delete(series.id)
+    await db.events.put({ ...override, id: 'late', deletedAt: null })
+    await store.events.delete(series.id)
+    expect(await store.events.getAll()).toEqual([])
+  })
+
   it('refuses what the server would refuse, storing nothing', async () => {
     const store = createLocalStore(open())
     await expect(store.events.create({ ...standup, end: '2026-10-05T08:00' })).rejects.toThrow('end')

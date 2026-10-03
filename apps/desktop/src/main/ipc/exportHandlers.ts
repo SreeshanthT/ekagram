@@ -2,7 +2,7 @@ import { dialog, ipcMain } from 'electron'
 import { writeFileSync } from 'fs'
 import { join } from 'path'
 import type { ExportResult } from '@ekagram/contract'
-import { getNotes, getProjects, getSessions, getTasks } from '../db'
+import { getEvents, getNotes, getProjects, getSessions, getTasks } from '../db'
 import { dataToJson, sessionsToCsv, tasksToCsv } from '../export'
 import { exportSchemas } from './validation'
 
@@ -13,6 +13,7 @@ export function registerExportHandlers(): void {
     const sessions = getSessions()
     const projects = getProjects()
     const notes = getNotes()
+    const events = getEvents()
     const dateStamp = new Date().toISOString().slice(0, 10)
 
     if (parsedFormat === 'json') {
@@ -23,7 +24,7 @@ export function registerExportHandlers(): void {
       })
       if (canceled || !filePath) return { success: false }
 
-      writeFileSync(filePath, dataToJson({ tasks, sessions, projects, notes }), 'utf-8')
+      writeFileSync(filePath, dataToJson({ tasks, sessions, projects, notes, events }), 'utf-8')
       return { success: true, paths: [filePath] }
     }
 

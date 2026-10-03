@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { eventFromNew, eventSchema, isTimeZone, rruleProblem, type CalendarEvent } from './event'
-import { eventProblems } from './event-rules'
+import { eventFromNew, eventSchema, type CalendarEvent } from './event'
+import { eventProblems, isTimeZone, rruleProblem } from './event-rules'
 import { syncMutationSchema } from './sync'
 
 const at = '2026-10-03T09:00:00.000Z'
@@ -44,6 +44,12 @@ describe('events', () => {
     expect(isTimeZone('Asia/Kolkata')).toBe(true)
     expect(isTimeZone('Mars/Olympus')).toBe(false)
     expect(isTimeZone('')).toBe(false)
+    // IANA names as written, not offsets or other spellings an engine may also accept.
+    expect(isTimeZone('America/Argentina/Buenos_Aires')).toBe(true)
+    expect(isTimeZone('Etc/GMT+5')).toBe(true)
+    expect(isTimeZone('UTC')).toBe(true)
+    expect(isTimeZone('europe/london')).toBe(false)
+    expect(isTimeZone('+05:30')).toBe(false)
     expect(ok(timed({ timeZone: 'GMT+5:30' }))).toBe(false)
   })
 
@@ -71,6 +77,9 @@ describe('events', () => {
     const override = timed({ id: 'e2', recurringEventId: 'e1', originalStart: '2026-10-12T09:00' })
     expect(ok(override)).toBe(true)
     expect(ok(timed({ recurringEventId: 'e1' }))).toBe(false)
+    // One occurrence of an all-day series moved to 9:00 keeps the series' date as originalStart.
+    expect(ok(timed({ id: 'e3', recurringEventId: 'e1', originalStart: '2026-10-12' }))).toBe(true)
+    expect(ok(timed({ id: 'e3', recurringEventId: 'e1', originalStart: 'next week' }))).toBe(false)
     expect(ok({ ...override, rrule: 'FREQ=DAILY' })).toBe(false)
     expect(ok(timed({ rrule: 'FREQ=WEEKLY', exdates: ['2026-10-12T09:00'] }))).toBe(true)
     expect(ok(timed({ rrule: 'FREQ=WEEKLY', exdates: ['2026-10-12'] }))).toBe(false)

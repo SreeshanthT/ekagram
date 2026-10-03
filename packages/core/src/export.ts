@@ -1,4 +1,4 @@
-import type { FocusSession, Note, Project, Task } from '@ekagram/contract'
+import type { CalendarEvent, FocusSession, Note, Project, Task } from '@ekagram/contract'
 
 // Exports of tasks and focus history as CSV and JSON, the same in every app (desktop files, web
 // downloads). Pure: no I/O.
@@ -74,8 +74,10 @@ export interface ExportData {
   projects: Project[]
   /** Notes and sticky notes (#140). */
   notes: Note[]
+  /** Calendar events, as stored: series, one-off events and overrides (#141). */
+  events: CalendarEvent[]
 }
 
-export function dataToJson({ tasks, sessions, projects, notes }: ExportData): string {
-  return JSON.stringify({ exportedAt: new Date().toISOString(), tasks, sessions, projects, notes }, null, 2)
+export function dataToJson({ tasks, sessions, projects, notes, events }: ExportData): string {
+  return JSON.stringify({ exportedAt: new Date().toISOString(), tasks, sessions, projects, notes, events }, null, 2)
 }

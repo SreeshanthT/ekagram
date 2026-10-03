@@ -12,7 +12,9 @@ import {
   type Task
 } from '@ekagram/contract'
 import type { LightMyRequestResponse } from 'fastify'
+import { eq } from 'drizzle-orm'
 import type { App } from '../app'
+import { events } from '../db/schema'
 import { createTestApp } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
 import { createSignedInUser } from '../test/factories'
@@ -420,6 +422,39 @@ describe('events', () => {
     const res = await call(alice, 'PATCH', '/events/ev-1', { end: '2026-10-05T08:00' })
     expect(res.statusCode).toBe(400)
     expect(errorCode(res)).toBe('validation_failed')
+  })
+
+  it('writes nothing for an edit that changes nothing, and stamps a real edit after the stored one', async () => {
+    const created = (await call(alice, 'POST', '/events', { ...standup, title: 'Stamps' })).json<CalendarEvent>()
+    const same = await call(alice, 'PATCH', `/events/${created.id}`, { title: 'Stamps' })
+    expect(same.json<CalendarEvent>().updatedAt).toBe(created.updatedAt)
+    // A copy stamped in the future (a device whose clock runs ahead): a real edit still comes after it.
+    const ahead = new Date(Date.now() + 60_000)
+    await t.db.update(events).set({ updatedAt: ahead }).where(eq(events.id, created.id))
+    const edited = await call(alice, 'PATCH', `/events/${created.id}`, { title: 'Later' })
+    expect(Date.parse(edited.json<CalendarEvent>().updatedAt)).toBeGreaterThan(ahead.getTime())
+  })
+
+  it('removes an occurrence from its series when its override is deleted, and unlinks deleted projects', async () => {
+    const project = (await call(alice, 'POST', '/projects', { name: 'Work', color: '#4f46e5' })).json<Project>()
+    const series = (
+      await call(alice, 'POST', '/events', { ...standup, rrule: 'FREQ=DAILY', projectId: project.id })
+    ).json<CalendarEvent>()
+    const override = (
+      await call(alice, 'POST', '/events', {
+        ...standup,
+        start: '2026-10-06T11:00',
+        end: '2026-10-06T11:15',
+        recurringEventId: series.id,
+        originalStart: '2026-10-06T09:00'
+      })
+    ).json<CalendarEvent>()
+    expect((await call(alice, 'DELETE', `/events/${override.id}`)).statusCode).toBe(204)
+    expect((await call(alice, 'GET', `/events/${series.id}`)).json<CalendarEvent>().exdates).toEqual([
+      '2026-10-06T09:00'
+    ])
+    expect((await call(alice, 'DELETE', `/projects/${project.id}`)).statusCode).toBe(204)
+    expect((await call(alice, 'GET', `/events/${series.id}`)).json<CalendarEvent>().projectId).toBeNull()
   })
 
   it('patches, keeps events private, and deletes a series with its overrides', async () => {

@@ -13,7 +13,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
 import { projectFromRow, savedFilterFromRow } from '../db/mappers'
-import { projects, savedFilters, tasks } from '../db/schema'
+import { events, projects, savedFilters, tasks } from '../db/schema'
 import { AppError, notFound } from '../errors'
 import { ownedLive, pageConditions, pageOrder, toPage, type ResourceOptions } from './common'
 
@@ -62,7 +62,7 @@ export const projectRoutes: FastifyPluginAsyncZod<ResourceOptions> = async (app,
     }
   )
 
-  // Tombstones the project and unlinks its tasks, as the desktop app does.
+  // Tombstones the project and unlinks its tasks and events, as the apps do.
   app.delete(
     '/projects/:id',
     { schema: { tags: ['projects'], params: idParamsSchema, response: { 204: z.null() } } },
@@ -81,6 +81,10 @@ export const projectRoutes: FastifyPluginAsyncZod<ResourceOptions> = async (app,
           .update(tasks)
           .set({ projectId: null, updatedAt: now })
           .where(and(eq(tasks.userId, userId), eq(tasks.projectId, id)))
+        await tx
+          .update(events)
+          .set({ projectId: null, updatedAt: now })
+          .where(and(eq(events.userId, userId), eq(events.projectId, id)))
       })
       return reply.status(204).send(null)
     }

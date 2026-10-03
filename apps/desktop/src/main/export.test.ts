@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { noteSchema, type FocusSession, type Note, type Project, type Task } from '@ekagram/contract'
+import {
+  eventFromNew,
+  eventSchema,
+  noteSchema,
+  type FocusSession,
+  type Note,
+  type Project,
+  type Task
+} from '@ekagram/contract'
 import { dataToJson, sessionsToCsv, tasksToCsv } from './export'
 
 function makeTask(overrides: Partial<Task>): Task {
@@ -119,12 +127,27 @@ describe('dataToJson', () => {
       createdAt: '2026-01-14T09:00:00.000Z',
       updatedAt: '2026-01-14T09:00:00.000Z'
     }
-    const parsed = JSON.parse(dataToJson({ tasks: [task], sessions: [session], projects: [project], notes: [note] }))
+    const event = eventFromNew(
+      {
+        title: 'Standup',
+        allDay: false,
+        start: '2026-10-05T09:00',
+        end: '2026-10-05T09:15',
+        timeZone: 'Europe/London',
+        rrule: 'FREQ=DAILY'
+      },
+      'e1',
+      '2026-01-14T09:00:00.000Z'
+    )
+    const parsed = JSON.parse(
+      dataToJson({ tasks: [task], sessions: [session], projects: [project], notes: [note], events: [event] })
+    )
     expect(parsed.tasks).toEqual([task])
     expect(parsed.sessions).toEqual([session])
     expect(parsed.projects).toEqual([project])
     // Every field, Markdown included, comes back as it went in.
     expect(noteSchema.array().parse(parsed.notes)).toEqual([note])
+    expect(eventSchema.array().parse(parsed.events)).toEqual([event])
     expect(typeof parsed.exportedAt).toBe('string')
   })
 })

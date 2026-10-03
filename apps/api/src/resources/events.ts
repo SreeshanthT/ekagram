@@ -3,6 +3,7 @@ import {
   createEventSchema,
   eventFromNew,
   eventSchema,
+  EVENT_FIELDS,
   eventUpdateSchema,
   idParamsSchema,
   listQuerySchema,
@@ -97,7 +98,14 @@ export const eventRoutes: FastifyPluginAsyncZod<ResourceOptions> = async (app, {
           .where(ownedLive(events, userId, request.params.id))
           .for('update')
         if (!row) throw notFound('Event not found')
-        const next = checked({ ...eventFromRow(row), ...request.body, updatedAt: new Date().toISOString() })
+        const current = eventFromRow(row)
+        const edited = checked({ ...current, ...request.body })
+        // An edit that changes nothing writes nothing: a newer stamp on an unchanged copy could undo
+        // another device's edit (last write wins). A real edit is stamped after the stored one, even
+        // if that came from a device whose clock runs ahead.
+        if (EVENT_FIELDS.every((key) => JSON.stringify(edited[key]) === JSON.stringify(current[key]))) return current
+        const stamp = new Date(Math.max(Date.now(), row.updatedAt.getTime() + 1)).toISOString()
+        const next = { ...edited, updatedAt: stamp }
         const [saved] = await tx
           .update(events)
           .set({ ...eventToRow(userId, next), createdAt: row.createdAt })
@@ -108,7 +116,10 @@ export const eventRoutes: FastifyPluginAsyncZod<ResourceOptions> = async (app, {
     }
   )
 
-  /** Deletes an event, and for a series its overrides too, leaving tombstones so the deletion syncs. */
+  /**
+   * Deletes an event, leaving tombstones so the deletion syncs. A series takes its overrides with it;
+   * deleting an override removes that occurrence from its series (in exdates), so it doesn't come back.
+   */
   app.delete(
     '/events/:id',
     { schema: { tags: ['events'], params: idParamsSchema, response: { 204: z.null() } } },
@@ -121,13 +132,29 @@ export const eventRoutes: FastifyPluginAsyncZod<ResourceOptions> = async (app, {
           .set({ deletedAt: now, updatedAt: now })
           .where(ownedLive(events, userId, request.params.id))
           .returning({ id: events.id })
-        if (deleted.length > 0) {
-          await tx
-            .update(events)
-            .set({ deletedAt: now, updatedAt: now })
-            .where(
-              and(eq(events.userId, userId), eq(events.recurringEventId, request.params.id), isNull(events.deletedAt))
-            )
+        if (deleted.length === 0) return deleted
+        await tx
+          .update(events)
+          .set({ deletedAt: now, updatedAt: now })
+          .where(
+            and(eq(events.userId, userId), eq(events.recurringEventId, request.params.id), isNull(events.deletedAt))
+          )
+        const [override] = await tx
+          .select()
+          .from(events)
+          .where(and(eq(events.userId, userId), eq(events.id, request.params.id)))
+        if (override?.recurringEventId && override.originalStart) {
+          const [series] = await tx
+            .select()
+            .from(events)
+            .where(ownedLive(events, userId, override.recurringEventId))
+            .for('update')
+          if (series && !series.exdates.includes(override.originalStart)) {
+            await tx
+              .update(events)
+              .set({ exdates: [...series.exdates, override.originalStart], updatedAt: now })
+              .where(ownedLive(events, userId, series.id))
+          }
         }
         return deleted
       })

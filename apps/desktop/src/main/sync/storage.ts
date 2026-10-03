@@ -1,7 +1,15 @@
 import type { SyncChange, SyncEntity, SyncMutation } from '@ekagram/contract'
 import { recordKey, type SyncStorage } from '@ekagram/sync-client'
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
-import { RECORD_TABLES, SYNC_CURSOR_KEY, getDatabase, isSyncEnabled, runInTransaction } from '../db'
+import {
+  EVENT_COLUMN_NAMES,
+  RECORD_TABLES,
+  SYNC_CURSOR_KEY,
+  eventColumns,
+  getDatabase,
+  isSyncEnabled,
+  runInTransaction
+} from '../db'
 
 // The desktop's SyncStorage (ADR 0004, packages/sync-client): the outbox table that db.ts fills on
 // every local write, the cursor in kv, and pulled changes written straight into the record tables,
@@ -55,9 +63,10 @@ function statements(db: DatabaseSync) {
          deletedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`
     ),
     event: db.prepare(
-      `INSERT OR REPLACE INTO events (id, title, notes, allDay, start, "end", timeZone, rrule, exdates, recurringEventId,
-         originalStart, reminders, color, projectId, createdAt, updatedAt, deletedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`
+      `INSERT OR REPLACE INTO events (id, ${EVENT_COLUMN_NAMES}, createdAt, updatedAt, deletedAt)
+       VALUES (?, ${EVENT_COLUMN_NAMES.split(', ')
+         .map(() => '?')
+         .join(', ')}, ?, ?, NULL)`
     ),
     setting: db.prepare('INSERT OR REPLACE INTO settings (key, value, updatedAt) VALUES (?, ?, ?)')
   }
@@ -123,24 +132,7 @@ function writeRecord(s: Statements, change: SyncChange) {
     }
     case 'event': {
       const e = change.data!
-      s.event.run(
-        e.id,
-        e.title,
-        e.notes,
-        e.allDay ? 1 : 0,
-        e.start,
-        e.end,
-        e.timeZone,
-        e.rrule,
-        JSON.stringify(e.exdates),
-        e.recurringEventId,
-        e.originalStart,
-        JSON.stringify(e.reminders),
-        e.color,
-        e.projectId,
-        e.createdAt,
-        e.updatedAt
-      )
+      s.event.run(e.id, ...eventColumns(e), e.createdAt, e.updatedAt)
       return
     }
     case 'setting': {
