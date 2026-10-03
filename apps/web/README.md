@@ -79,8 +79,9 @@ Switching identity (signing in or out) with the app already open reloads the pag
 
 - **Installable:** a web app manifest (`vite.config.ts`, with icons made from `branding/Ekagram.png`, including a maskable one) lets Chrome and Edge install the app.
 - **Offline:** a Workbox service worker (`vite-plugin-pwa`) precaches the whole built app: code, styles, images and sounds. After the first visit, every address opens offline. The data was already local (IndexedDB), and sync catches up when the connection returns.
-- **Signed in or out, offline:** the browser remembers who was signed in when the server last answered (`ekagram.lastSession` in `localStorage`; the session itself stays the API's cookie). Offline, the right app opens with a "can't reach the server" banner. Only a browser that has never had an answer shows the retry screen.
-- **Updates:** when a new version is deployed, a prompt offers to load it (`UpdatePrompt.tsx`). It never reloads by itself, because that would interrupt a running timer.
+- **Signed in or out, offline:** the browser remembers who was signed in when the server last answered (`ekagram.lastSession` in `localStorage`; the session itself stays the API's cookie). The app opens straight from it (offline too, or on a connection that hangs, since account requests time out after 10 s), and the server's answer corrects it. Only a browser that has never had an answer shows the retry screen. It holds the user's id, name and email; it's cleared on sign-out (as soon as the server confirms) and whenever the server says nobody is signed in. A captive portal's page answering the check counts as "can't reach the server", never as signed out.
+- **Updates:** when a new version is deployed, a prompt offers to load it (`UpdatePrompt.tsx`). Open apps check hourly. It never reloads by itself, because that would interrupt a running timer: only the tab where Reload was pressed reloads.
+- **API addresses:** where the API is served from the same host (`/api`, `/auth`), the service worker leaves those addresses to the server.
 
 The service worker runs only in production builds. Try it with `npm run build -w @ekagram/web`, then `npm run preview -w @ekagram/web`.
 

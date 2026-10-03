@@ -15,6 +15,9 @@ export interface SessionUser {
 /** A failure keeps Better Auth's own `code` (e.g. INVALID_TOKEN) for pages that need the detail. */
 export type AuthResult<T = null> = { ok: true; value: T } | { ok: false; reason: AccountFailure; code?: string }
 
+/** How long an account request may take before it counts as offline. */
+const REQUEST_TIMEOUT_MS = 10_000
+
 export function createAuthClient(apiUrl: string, origin: string, fetchImpl: typeof fetch = fetch) {
   async function call<T>(path: string, init: RequestInit = {}): Promise<AuthResult<T>> {
     let res: Response
@@ -22,12 +25,22 @@ export function createAuthClient(apiUrl: string, origin: string, fetchImpl: type
       res = await fetchImpl(`${apiUrl}/auth${path}`, {
         ...init,
         credentials: 'include',
-        headers: init.body ? { 'content-type': 'application/json' } : undefined
+        headers: init.body ? { 'content-type': 'application/json' } : undefined,
+        // A connection that hangs counts as offline after a while, rather than leaving the page waiting.
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
       })
     } catch {
       return { ok: false, reason: 'offline' }
     }
-    const body = (await res.json().catch(() => null)) as unknown
+    const text = await res.text().catch(() => '')
+    let body: unknown = null
+    try {
+      body = text ? JSON.parse(text) : null
+    } catch {
+      // Not the API answering (a captive portal's or proxy's page): as good as unreachable, and never
+      // to be read as "nobody is signed in".
+      return { ok: false, reason: res.ok ? 'unavailable' : authFailure(res.status, undefined) }
+    }
     if (!res.ok) {
       const raw = (body as { code?: unknown } | null)?.code
       const code = typeof raw === 'string' ? raw : undefined
