@@ -32,7 +32,8 @@ export function createMemoryMailer(): Mailer & { messages: MailMessage[] } {
   }
 }
 
-const escapeHtml = (s: string) =>
+/** Text made safe to put in HTML. */
+export const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 /** A plain transactional email with one call-to-action link, as text and minimal HTML. */

@@ -58,6 +58,9 @@ const envSchema = z
     /** Where clients reach this API, including any path prefix; used for links in emails and OAuth
      *  callback URLs. Required (and https) in production; defaults to http://localhost:3000 elsewhere. */
     PUBLIC_URL: url(/^https?$/, 'an http(s) URL').optional(),
+    /** Where people open the web app, for links in emails that aren't about signing in (event
+     *  reminders). Optional: without it those emails carry no link. */
+    APP_URL: url(/^https?$/, 'an http(s) URL').optional(),
     /** Signs sessions and tokens. At least 32 random characters, e.g. `openssl rand -base64 32`. */
     BETTER_AUTH_SECRET: z
       .string({ error: 'is required' })
@@ -135,6 +138,8 @@ export interface Config {
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent'
   trustProxy: TrustProxy
   publicUrl: string
+  /** The web app, for links in reminder emails; null if not configured. */
+  appUrl: string | null
   authSecret: string
   trustedOrigins: string[]
   smtpUrl: string
@@ -175,6 +180,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     logLevel: e.LOG_LEVEL,
     trustProxy: e.TRUST_PROXY,
     publicUrl: (e.PUBLIC_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
+    appUrl: e.APP_URL ? e.APP_URL.replace(/\/+$/, '') : null,
     authSecret: e.BETTER_AUTH_SECRET,
     trustedOrigins: e.TRUSTED_ORIGINS,
     smtpUrl: e.SMTP_URL ?? 'smtp://localhost:1025',

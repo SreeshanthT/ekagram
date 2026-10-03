@@ -49,11 +49,11 @@ async function main() {
     }
   }
   // Reminder emails (#144), for people who turned them on: checked often enough to arrive within a
-  // minute; one instance at a time does it (src/reminders/emails.ts).
+  // minute. Every instance may run it: each email is claimed before it's sent (src/reminders/emails.ts).
   const remind = async () => {
     try {
       const sent = await sendReminderEmails(database.db, mailer, {
-        appUrl: config.trustedOrigins[0] ?? null,
+        appUrl: config.appUrl,
         onError: (err) => app.log.error({ err }, 'Failed to send a reminder email')
       })
       if (sent) app.log.info({ sent }, 'Sent reminder emails')

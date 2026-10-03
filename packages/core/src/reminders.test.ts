@@ -91,14 +91,35 @@ describe('reminders', () => {
   })
 
   it('say how far ahead in words', () => {
-    expect([0, 1, 10, 60, 120, 1440, 2880].map(reminderLead)).toEqual([
+    expect([0, 1, 10, 60, 90, 100, 120, 1440, 2880, 2160].map(reminderLead)).toEqual([
       'Starting now',
       'In 1 minute',
       'In 10 minutes',
       'In 1 hour',
+      'In 90 minutes', // not "1.5 hours"
+      'In 100 minutes',
       'In 2 hours',
       'In 1 day',
-      'In 2 days'
+      'In 2 days',
+      'In 36 hours'
     ])
+  })
+
+  it('skip an event that can’t be expanded, and keep the others', () => {
+    const errors: unknown[] = []
+    const broken = event({ id: 'broken', timeZone: 'Not/AZone' })
+    const due = dueReminders(
+      [broken, event({ id: 'fine' })],
+      utc('2026-10-05T00:00:00Z'),
+      utc('2026-10-06T00:00:00Z'),
+      (e) => errors.push(e)
+    )
+    expect(due.map((r) => r.occurrence.event.id)).toEqual(['fine'])
+    expect(errors).toHaveLength(1)
+  })
+
+  it('treat a saved point in the future as now', () => {
+    const clock = createReminderClock(utc('2027-01-01T00:00:00Z'), utc('2026-10-05T07:45:00Z'))
+    expect(clock.check([event({})], utc('2026-10-05T07:50:20Z')).map((r) => r.occurrence.event.id)).toEqual(['e'])
   })
 })

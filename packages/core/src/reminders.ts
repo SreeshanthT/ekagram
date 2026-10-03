@@ -5,8 +5,6 @@ import { expandEvents, type Occurrence } from './event-occurrences'
 // and on the server (for reminder emails), so they agree.
 
 const MINUTE = 60_000
-/** The furthest ahead a reminder can be (the contract's limit: four weeks). */
-const MAX_LEAD_MS = 40_320 * MINUTE
 
 export interface DueReminder {
   /** Names this reminder for one occurrence at its current time: moving the event makes a new one,
@@ -21,9 +19,16 @@ export interface DueReminder {
 
 /**
  * The reminders due in [from, to), in order. All-day events are reminded of in their own zone (their
- * day begins at midnight there). Pass all live events (series, one-off events and overrides).
+ * day begins at midnight there). Pass all live events (series, one-off events and overrides). An
+ * event that can't be expanded (bad data from elsewhere) is skipped, and reported to `onError`, so it
+ * can't stop the others' reminders.
  */
-export function dueReminders(events: CalendarEvent[], from: number, to: number): DueReminder[] {
+export function dueReminders(
+  events: CalendarEvent[],
+  from: number,
+  to: number,
+  onError?: (err: unknown) => void
+): DueReminder[] {
   if (to <= from) return []
   // Each series with its overrides, expanded in its own zone.
   const groups = new Map<string, CalendarEvent[]>()
@@ -36,9 +41,17 @@ export function dueReminders(events: CalendarEvent[], from: number, to: number):
   const due: DueReminder[] = []
   for (const group of groups.values()) {
     const root = group.find((e) => e.recurringEventId === null)
+    // Only as far ahead as this group's longest reminder: a reminder due in the window is for an
+    // occurrence starting at most that long after it.
+    const lead = Math.max(0, ...group.flatMap((e) => e.reminders))
     if (!root || !group.some((e) => e.reminders.length > 0)) continue
-    // A reminder due in the window is for an occurrence starting up to four weeks after it.
-    const occurrences = expandEvents(group, { from, to: to + MAX_LEAD_MS, viewZone: root.timeZone })
+    let occurrences: Occurrence[]
+    try {
+      occurrences = expandEvents(group, { from, to: to + lead * MINUTE + 1, viewZone: root.timeZone })
+    } catch (err) {
+      onError?.(err)
+      continue
+    }
     for (const occurrence of occurrences) {
       for (const minutes of occurrence.event.reminders) {
         const at = occurrence.startMs - minutes * MINUTE
@@ -63,13 +76,17 @@ export const REMINDER_CHECK_MS = 20_000
  * last check (perhaps in a previous run) left off.
  */
 export function createReminderClock(since: number | null, now: number) {
-  let checkedTo = Math.max(since ?? now, now - REMINDER_CATCH_UP_MS)
+  // A saved point in the future (the clock was wrong when it was saved) counts as now: otherwise
+  // reminders would stay silent until real time caught up with it.
+  let checkedTo = Math.max(Math.min(since ?? now, now), now - REMINDER_CATCH_UP_MS)
   return {
-    /** The reminders due since the last check, given the events as they are now. */
-    check(events: CalendarEvent[], at: number): DueReminder[] {
+    /** The reminders due since the last check, given the events as they are now. The window is used
+     *  up only once its reminders are worked out (a failure leaves it for the next check). */
+    check(events: CalendarEvent[], at: number, onError?: (err: unknown) => void): DueReminder[] {
       const from = Math.max(checkedTo, at - REMINDER_CATCH_UP_MS)
+      const due = dueReminders(events, from, at, onError)
       checkedTo = Math.max(checkedTo, at)
-      return dueReminders(events, from, at)
+      return due
     },
     /** Where checking has got to (to remember across runs). */
     get checkedTo() {
@@ -78,10 +95,19 @@ export function createReminderClock(since: number | null, now: number) {
   }
 }
 
-/** The words for "in 10 minutes" / "now", in English (emails and the desktop's notifications). */
+/** A reminder's lead in the largest unit that says it exactly (90 minutes stays 90 minutes, not
+ *  "1.5 hours"); every app words it from this. */
+export function reminderLeadUnit(minutes: number): { unit: 'now' | 'minutes' | 'hours' | 'days'; count: number } {
+  if (minutes === 0) return { unit: 'now', count: 0 }
+  if (minutes % 1440 === 0) return { unit: 'days', count: minutes / 1440 }
+  if (minutes % 60 === 0) return { unit: 'hours', count: minutes / 60 }
+  return { unit: 'minutes', count: minutes }
+}
+
+/** The words for "in 10 minutes" / "starting now", in English (emails, the desktop's notifications). */
 export function reminderLead(minutes: number): string {
-  if (minutes === 0) return 'Starting now'
-  if (minutes < 60) return `In ${minutes} minute${minutes === 1 ? '' : 's'}`
-  if (minutes < 1440) return `In ${minutes / 60} hour${minutes === 60 ? '' : 's'}`
-  return `In ${minutes / 1440} day${minutes === 1440 ? '' : 's'}`
+  const { unit, count } = reminderLeadUnit(minutes)
+  if (unit === 'now') return 'Starting now'
+  const word = { minutes: 'minute', hours: 'hour', days: 'day' }[unit]
+  return `In ${count} ${word}${count === 1 ? '' : 's'}`
 }

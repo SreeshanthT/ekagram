@@ -21,6 +21,7 @@ x-api-env: &api-env # Pinned, so host-only values in apps/api/.env (read by the 
   BETTER_AUTH_SECRET: local-dev-secret-not-for-production-use
   SMTP_URL: smtp://mailpit:1025
   PUBLIC_URL: http://localhost:3000
+  APP_URL: http://localhost:5180
 
 # The dev services: the API from source (the `dev` target of apps/api/Dockerfile, NODE_ENV=development).
 x-api-dev: &api-dev

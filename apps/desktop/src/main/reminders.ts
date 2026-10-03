@@ -12,6 +12,8 @@ import icon from '../../resources/icon.png?asset'
 const CHECKED_KEY = 'reminders.checkedTo'
 
 let timer: ReturnType<typeof setInterval> | null = null
+/** Notifications on screen: held here, or one could be collected (and its click lost) while shown. */
+const showing = new Set<Notification>()
 
 function notify(reminder: DueReminder): void {
   if (!Notification.isSupported()) return
@@ -24,7 +26,12 @@ function notify(reminder: DueReminder): void {
     body: `${reminderLead(reminder.minutes)} · ${time}`,
     icon
   })
-  notification.on('click', () => showMainWindow())
+  showing.add(notification)
+  notification.on('click', () => {
+    showing.delete(notification)
+    showMainWindow()
+  })
+  notification.on('close', () => showing.delete(notification))
   notification.show()
 }
 
@@ -35,7 +42,11 @@ export function startReminders(now = Date.now()): void {
   const clock = createReminderClock(Number.isFinite(saved) && saved > 0 ? saved : null, now)
   const check = () => {
     try {
-      for (const reminder of clock.check(getEvents(), Date.now())) notify(reminder)
+      for (const reminder of clock.check(getEvents(), Date.now(), (err) =>
+        log.error('A reminder could not be worked out', err)
+      )) {
+        notify(reminder)
+      }
       setKvValue(CHECKED_KEY, String(clock.checkedTo))
     } catch (err) {
       log.error('Reminder check failed', err)
