@@ -271,6 +271,28 @@ describe('events', () => {
     expect(db.getEvents()).toEqual([other])
   })
 
+  it('removes an occurrence from its series when its override is deleted', async () => {
+    const series = await db.createEvent({ ...standup, rrule: 'FREQ=DAILY' })
+    const override = await db.createEvent({
+      ...standup,
+      start: '2026-10-06T11:00',
+      end: '2026-10-06T11:15',
+      recurringEventId: series.id,
+      originalStart: '2026-10-06T09:00'
+    })
+    await db.deleteEvent(override.id)
+    expect(db.getEvents()).toEqual([expect.objectContaining({ id: series.id, exdates: ['2026-10-06T09:00'] })])
+  })
+
+  it('unlinks events from a deleted project, and ignores fields an edit sends as undefined', async () => {
+    const project = await db.createProject({ name: 'Work', color: '#4f46e5' })
+    const event = await db.createEvent({ ...standup, projectId: project.id, color: '#a8c8ff' })
+    await db.deleteProject(project.id)
+    expect(db.getEvent(event.id)?.projectId).toBeNull()
+    const edited = await db.updateEvent(event.id, { title: 'Renamed', color: undefined })
+    expect(edited).toMatchObject({ title: 'Renamed', color: '#a8c8ff' })
+  })
+
   it('adds the events table to a database from before events, keeping its data', async () => {
     const task = await db.createTask({ title: 'Kept', dueDate: '2026-01-01' })
     const path = db.getActiveDbPath()

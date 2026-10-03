@@ -63,8 +63,6 @@ export const eventFieldsSchema = z.object({
 
 type EventFields = z.infer<typeof eventFieldsSchema>
 
-export { isTimeZone, rruleProblem }
-
 /** The rules between fields (./event-rules), for every whole event: stored, synced, or an edit's result. */
 export function checkEvent(event: EventFields, ctx: z.RefinementCtx): void {
   for (const problem of eventCrossProblems(event)) {

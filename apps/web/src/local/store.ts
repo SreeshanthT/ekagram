@@ -23,7 +23,7 @@ import {
   NOTE_BODY_MAX_LENGTH,
   NOTE_TITLE_MAX_LENGTH
 } from '@ekagram/contract/constants'
-import { eventProblems, newEventRecord } from '@ekagram/contract/event-rules'
+import { EVENT_FIELDS, eventProblems, newEventRecord, normalizeEvent } from '@ekagram/contract/event-rules'
 import type { Table } from 'dexie'
 import { mutationRecordId } from '@ekagram/sync-client'
 import Dexie from 'dexie'
@@ -85,29 +85,14 @@ function checkNote<T extends Omit<Note, 'id' | 'createdAt' | 'updatedAt'>>(note:
 /** Notes in their manual order, ties by id (as on the desktop), so every device agrees. */
 export const byNoteOrder = (a: Note, b: Note) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
-/** The fields an event edit may change. */
-const EVENT_FIELDS = [
-  'title',
-  'notes',
-  'allDay',
-  'start',
-  'end',
-  'timeZone',
-  'rrule',
-  'exdates',
-  'recurringEventId',
-  'originalStart',
-  'reminders',
-  'color',
-  'projectId'
-] as const
-
 /** The event, or an error naming what's wrong with it: the same rules as the desktop and the API, so
  *  this browser never stores an event the server would refuse. */
 function checkEvent<T extends CalendarEvent>(event: T): T {
-  const problems = eventProblems(event)
+  // Trimmed as the schema trims, so this browser keeps the same copy as the desktop and the server.
+  const normalized = normalizeEvent(event)
+  const problems = eventProblems(normalized)
   if (problems.length > 0) throw new Error(`Invalid event: ${problems.map((p) => `${p.path} ${p.message}`).join('; ')}`)
-  return event
+  return normalized
 }
 
 const live = <T extends { deletedAt: string | null }>(record: T | undefined): record is T =>
@@ -414,15 +399,19 @@ export function createLocalStore(
         return strip(project)
       },
 
-      /** Deletes the project and unlinks every task that was in it (deleted ones too). */
+      /** Deletes the project and unlinks every task and event that was in it (deleted ones too). */
       async delete(id: string): Promise<void> {
-        await write([db.projects, db.tasks], async () => {
+        await write([db.projects, db.tasks, db.events], async () => {
           await tombstone('projects', id)
           const linked = await db.tasks.where('projectId').equals(id).toArray()
           const unlinked = linked.map((t) => ({ ...t, projectId: null, updatedAt: stamp(t.updatedAt) }))
           await db.tasks.bulkPut(unlinked)
           // Only live tasks are pushed: an upsert of a deleted one would bring it back.
           await queue(...unlinked.filter((t) => live(t)).map((t) => upsert('task', strip(t))))
+          const linkedEvents = await db.events.where('projectId').equals(id).toArray()
+          const unlinkedEvents = linkedEvents.map((e) => ({ ...e, projectId: null, updatedAt: stamp(e.updatedAt) }))
+          await db.events.bulkPut(unlinkedEvents)
+          await queue(...unlinkedEvents.filter((e) => live(e)).map((e) => upsert('event', strip(e))))
         })
       }
     },
@@ -546,12 +535,27 @@ export function createLocalStore(
         })
       },
 
-      /** Deletes an event; a series takes its overrides with it. */
+      /**
+       * Deletes an event. A series takes its overrides with it (even ones that arrived after the series
+       * was deleted elsewhere). Deleting an override removes that occurrence from its series (in
+       * exdates), so the original occurrence doesn't come back.
+       */
       async delete(id: string): Promise<void> {
         await write([db.events], async () => {
-          if (!(await tombstone('events', id))) return
+          const event = await db.events.get(id)
+          await tombstone('events', id)
           const overrides = await db.events.where('recurringEventId').equals(id).toArray()
           for (const o of overrides.filter(live)) await tombstone('events', o.id)
+          if (!live(event) || !event.recurringEventId || !event.originalStart) return
+          const series = await db.events.get(event.recurringEventId)
+          if (!live(series) || series.exdates.includes(event.originalStart)) return
+          const next = {
+            ...series,
+            exdates: [...series.exdates, event.originalStart],
+            updatedAt: stamp(series.updatedAt)
+          }
+          await db.events.put(next)
+          await queue(upsert('event', strip(next)))
         })
       }
     },

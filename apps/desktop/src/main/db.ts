@@ -22,7 +22,7 @@ import type {
   Task,
   TaskUpdate
 } from '@ekagram/contract'
-import { DEFAULT_SETTINGS, eventFromNew, eventSchema } from '@ekagram/contract'
+import { DEFAULT_SETTINGS, EVENT_FIELDS, eventFromNew, eventSchema } from '@ekagram/contract'
 import { mutationRecordId } from '@ekagram/sync-client'
 import { log } from './logger'
 
@@ -1024,7 +1024,7 @@ export async function createProject(input: NewProject): Promise<Project> {
   return project
 }
 
-/** Tombstones the project and unlinks every task (including deleted ones) that referenced it. */
+/** Tombstones the project and unlinks every task and event (including deleted ones) that referenced it. */
 export async function deleteProject(id: string): Promise<void> {
   const now = nowIso()
   write(() => {
@@ -1039,6 +1039,10 @@ export async function deleteProject(id: string): Promise<void> {
       .all(now, id) as unknown as TaskRow[]
     // Only live tasks are pushed: an upsert of a deleted one would bring it back.
     queue(...unlinked.filter((row) => !row.deletedAt).map((row) => upsertTask(rowToTask(row))))
+    const unlinkedEvents = db
+      .prepare(`UPDATE events SET projectId = NULL, updatedAt = ${STAMP} WHERE projectId = ? RETURNING *`)
+      .all(now, id) as unknown as EventRow[]
+    queue(...unlinkedEvents.filter((row) => !row.deletedAt).map((row) => upsertEvent(rowToEvent(row))))
   })
 }
 
@@ -1257,44 +1261,18 @@ function rowToEvent(row: EventRow): CalendarEvent {
   }
 }
 
-/** The event's fields as the columns after id, in table order (for INSERT and UPDATE alike). */
-function eventColumns(e: CalendarEvent): (string | number | null)[] {
-  return [
-    e.title,
-    e.notes,
-    e.allDay ? 1 : 0,
-    e.start,
-    e.end,
-    e.timeZone,
-    e.rrule,
-    JSON.stringify(e.exdates),
-    e.recurringEventId,
-    e.originalStart,
-    JSON.stringify(e.reminders),
-    e.color,
-    e.projectId
-  ]
+/** An event's fields as column values, in EVENT_FIELDS order (for INSERT and UPDATE alike). */
+export function eventColumns(e: CalendarEvent): (string | number | null)[] {
+  return EVENT_FIELDS.map((key) => {
+    const value = e[key]
+    if (typeof value === 'boolean') return value ? 1 : 0
+    if (Array.isArray(value)) return JSON.stringify(value)
+    return value
+  })
 }
 
-const EVENT_COLUMN_NAMES =
-  'title, notes, allDay, start, "end", timeZone, rrule, exdates, recurringEventId, originalStart, reminders, color, projectId'
-
-/** The fields an edit may change. */
-const EVENT_FIELDS = [
-  'title',
-  'notes',
-  'allDay',
-  'start',
-  'end',
-  'timeZone',
-  'rrule',
-  'exdates',
-  'recurringEventId',
-  'originalStart',
-  'reminders',
-  'color',
-  'projectId'
-] as const
+/** The columns for EVENT_FIELDS, in the same order ("end" is a keyword in SQL). */
+export const EVENT_COLUMN_NAMES = EVENT_FIELDS.map((key) => (key === 'end' ? '"end"' : key)).join(', ')
 
 const upsertEvent = (event: CalendarEvent): SyncMutation => ({
   mutationId: randomUUID(),
@@ -1340,7 +1318,9 @@ export async function updateEvent(id: string, updates: EventUpdate): Promise<Cal
     const row = db.prepare('SELECT * FROM events WHERE id = ? AND deletedAt IS NULL').get(id) as EventRow | undefined
     if (!row) return null
     const current = rowToEvent(row)
-    const next = checkedEvent({ ...current, ...updates })
+    // Only fields the edit gives a value: one sent as undefined leaves the field as it is.
+    const given = Object.fromEntries(Object.entries(updates).filter(([, v]) => v !== undefined))
+    const next = checkedEvent({ ...current, ...given })
     const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
     if (EVENT_FIELDS.every((key) => same(next[key], current[key]))) return current
     const set = EVENT_COLUMN_NAMES.split(', ')
@@ -1355,10 +1335,15 @@ export async function updateEvent(id: string, updates: EventUpdate): Promise<Cal
   })
 }
 
-/** Deletes an event; a series takes its overrides with it. */
+/**
+ * Deletes an event. A series takes its overrides with it (even ones that arrived after the series was
+ * deleted elsewhere). Deleting an override removes that occurrence from its series (in exdates), so
+ * the original occurrence doesn't come back.
+ */
 export async function deleteEvent(id: string): Promise<void> {
   const now = nowIso()
   write(() => {
+    const row = db.prepare('SELECT * FROM events WHERE id = ? AND deletedAt IS NULL').get(id) as EventRow | undefined
     const deleted = db
       .prepare(
         `UPDATE events SET deletedAt = ?, updatedAt = ${STAMP}
@@ -1366,6 +1351,19 @@ export async function deleteEvent(id: string): Promise<void> {
       )
       .all(now, now, id, id) as { id: string; updatedAt: string }[]
     queue(...deleted.map((d) => deleteRecord('event', d.id, d.updatedAt)))
+    const override = row ? rowToEvent(row) : null
+    if (!override?.recurringEventId || !override.originalStart) return
+    const seriesRow = db
+      .prepare('SELECT * FROM events WHERE id = ? AND deletedAt IS NULL')
+      .get(override.recurringEventId) as EventRow | undefined
+    if (!seriesRow) return
+    const series = rowToEvent(seriesRow)
+    if (series.exdates.includes(override.originalStart)) return
+    const exdates = [...series.exdates, override.originalStart]
+    const updated = db
+      .prepare(`UPDATE events SET exdates = ?, updatedAt = ${STAMP} WHERE id = ? RETURNING *`)
+      .get(JSON.stringify(exdates), now, series.id) as unknown as EventRow
+    queue(upsertEvent(rowToEvent(updated)))
   })
 }
 

@@ -104,7 +104,7 @@ export function openLocalDatabase(name = 'ekagram'): LocalDatabase {
   })
   // Notes and sticky notes (#136).
   db.version(3).stores({ notes: 'id, deletedAt' })
-  // Calendar events (#141); a series' overrides are found by recurringEventId.
-  db.version(4).stores({ events: 'id, deletedAt, recurringEventId' })
+  // Calendar events (#141); a series' overrides are found by recurringEventId, a project's by projectId.
+  db.version(4).stores({ events: 'id, deletedAt, recurringEventId, projectId' })
   return db
 }

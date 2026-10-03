@@ -29,6 +29,35 @@ export interface EventLike {
   projectId: string | null
 }
 
+/** The fields an edit may change, in storage order: the one list every store uses. */
+export const EVENT_FIELDS = [
+  'title',
+  'notes',
+  'allDay',
+  'start',
+  'end',
+  'timeZone',
+  'rrule',
+  'exdates',
+  'recurringEventId',
+  'originalStart',
+  'reminders',
+  'color',
+  'projectId'
+] as const satisfies readonly (keyof EventLike)[]
+
+/** An event with its text fields trimmed as the schema trims them (title and ids), so every store
+ *  keeps the same copy. */
+export function normalizeEvent<T extends EventLike>(e: T): T {
+  const trim = (v: string | null) => (typeof v === 'string' ? v.trim() : v)
+  return {
+    ...e,
+    title: typeof e.title === 'string' ? e.title.trim() : e.title,
+    recurringEventId: trim(e.recurringEventId),
+    projectId: trim(e.projectId)
+  }
+}
+
 /** An event as stored: its fields and when it was made and last changed. */
 export interface EventRecord extends EventLike {
   createdAt: string
@@ -83,7 +112,9 @@ export function isLocalDateTime(value: string): boolean {
 
 /** Whether this runtime knows the IANA time zone (every supported browser and Node do, fully). */
 export function isTimeZone(value: string): boolean {
-  if (!value || value.length > 64) return false
+  // An IANA name as written ("Europe/London", "America/Argentina/Buenos_Aires", "Etc/GMT+5", "UTC"),
+  // not an offset ("+05:30") or another spelling ("europe/london") an engine might also accept.
+  if (!value || value.length > 64 || !/^(UTC|[A-Z][A-Za-z_]+(\/[A-Z0-9][A-Za-z0-9_+-]*)+)$/.test(value)) return false
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value })
     return true
@@ -172,7 +203,11 @@ export function eventCrossProblems(e: EventLike): EventProblem[] {
   at('start', e.start)
   at('end', e.end)
   if (Array.isArray(e.exdates)) e.exdates.forEach((d, i) => at(`exdates.${i}`, d))
-  if (e.originalStart !== null) at('originalStart', e.originalStart)
+  // The occurrence an override replaces is in the series' form, which may differ from the override's
+  // own (one occurrence of an all-day series moved to 9:00): either form will do.
+  if (e.originalStart !== null && !(isIsoDate(e.originalStart) || isLocalDateTime(e.originalStart))) {
+    add('originalStart', 'must be a date (YYYY-MM-DD) or a local date and time (YYYY-MM-DDTHH:mm)')
+  }
   if (e.allDay ? e.end <= e.start : e.end < e.start) {
     add('end', e.allDay ? 'must be after start' : 'must not be before start')
   }
