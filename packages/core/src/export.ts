@@ -52,7 +52,7 @@ export function tasksToCsv(tasks: Task[], projects: Project[]): string {
   return toCsv(TASK_HEADERS, rows)
 }
 
-const SESSION_HEADERS = ['id', 'taskId', 'taskTitle', 'startedAt', 'durationSeconds']
+const SESSION_HEADERS = ['id', 'taskId', 'taskTitle', 'startedAt', 'durationSeconds', 'eventId']
 
 /** taskTitle is blank if the session's task was later hard-deleted (not just soft-deleted). */
 export function sessionsToCsv(sessions: FocusSession[], tasks: Task[]): string {
@@ -62,7 +62,8 @@ export function sessionsToCsv(sessions: FocusSession[], tasks: Task[]): string {
     s.taskId ?? '',
     s.taskId ? (titleById.get(s.taskId) ?? '') : '',
     s.startedAt,
-    s.durationSeconds
+    s.durationSeconds,
+    s.eventId ?? ''
   ])
   return toCsv(SESSION_HEADERS, rows)
 }

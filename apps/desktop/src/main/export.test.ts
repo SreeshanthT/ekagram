@@ -92,7 +92,7 @@ describe('sessionsToCsv', () => {
     const csv = sessionsToCsv([makeSession({})], [])
     const lines = csv.split('\n')
     expect(lines).toHaveLength(2)
-    expect(lines[0]).toBe('id,taskId,taskTitle,startedAt,durationSeconds')
+    expect(lines[0]).toBe('id,taskId,taskTitle,startedAt,durationSeconds,eventId')
   })
 
   it('resolves taskId to the task title when the task still exists', () => {
@@ -104,8 +104,13 @@ describe('sessionsToCsv', () => {
   it('leaves taskTitle blank for sessions with no linked task, or a since-deleted one', () => {
     const csv = sessionsToCsv([makeSession({ taskId: null }), makeSession({ id: 's2', taskId: 'gone' })], [])
     const lines = csv.split('\n').slice(1)
-    expect(lines[0]).toBe('s1,,,2026-01-14T09:00:00.000Z,1500')
-    expect(lines[1]).toBe('s2,gone,,2026-01-14T09:00:00.000Z,1500')
+    expect(lines[0]).toBe('s1,,,2026-01-14T09:00:00.000Z,1500,')
+    expect(lines[1]).toBe('s2,gone,,2026-01-14T09:00:00.000Z,1500,')
+  })
+
+  it('names the calendar event a session was time-blocked for', () => {
+    const csv = sessionsToCsv([makeSession({ eventId: 'standup' })], [])
+    expect(csv.split('\n')[1]).toBe('s1,,,2026-01-14T09:00:00.000Z,1500,standup')
   })
 })
 

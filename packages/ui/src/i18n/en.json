@@ -215,7 +215,8 @@
       "endBeforeStart": "The event must end after it starts.",
       "invalid": "Something in the event isn’t valid",
       "startFocus": "Start focus",
-      "focusRunning": "A focus session is already running"
+      "focusRunning": "A focus session is already running",
+      "saveBeforeFocus": "Save your changes first"
     },
     "repeat": {
       "none": "Does not repeat",

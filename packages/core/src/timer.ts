@@ -176,6 +176,9 @@ export class TimerMachine {
     this.elapsedAtRunStart = 0
     this.runStartedAt = null
     this.workPhaseStartedAt = null
+    // A reset ends the time-block: focus started later (say from the mini widget, which restarts with
+    // the last links) isn't credited to an event from before.
+    this.linkedEventId = null
     this.phaseSeq++
   }
 

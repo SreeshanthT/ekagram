@@ -136,4 +136,11 @@ describe('TimerMachine', () => {
     restored.restore(older)
     expect(restored.getState(T0).linkedEventId).toBeNull()
   })
+
+  it('ends the time-block on reset, so later focus isn’t credited to the event', () => {
+    const m = new TimerMachine(SETTINGS)
+    m.start(null, SETTINGS, T0, 'event-1')
+    m.reset(SETTINGS)
+    expect(m.getState(T0).linkedEventId).toBeNull()
+  })
 })

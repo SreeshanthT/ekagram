@@ -262,7 +262,8 @@ export function TimeGrid(props: TimeGridProps) {
                 const isDragged = drag && drag.kind !== 'create' && drag.occurrence === o
                 const shiftTop = isDragged && drag.kind === 'move' ? drag.minuteShift : 0
                 const shiftHeight = isDragged && drag.kind === 'resize' ? drag.minuteShift : 0
-                const shiftX = isDragged && drag.kind === 'move' ? `translateX(${drag.dayShift * 100}%)` : undefined
+                const shiftX =
+                  isDragged && drag.kind === 'move' ? `translateX(${drag.dayShift * columnWidth()}px)` : undefined
                 return (
                   <button
                     key={`${o.event.id}-${o.occurrenceKey ?? ''}`}

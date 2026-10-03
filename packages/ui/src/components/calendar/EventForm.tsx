@@ -210,6 +210,8 @@ export function EventForm({
     const { unit, count } = reminderLeadUnit(minutes)
     return unit === 'now' ? t('calendar.reminder.atStart') : t(`calendar.reminder.${unit}`, { count })
   }
+  /** Changed here and not saved: starting focus would close the form and lose it. */
+  const dirty = d !== initial || (editing && repeatTouched)
   const repeatEditable = !isOverride
   const f = (name: string) => `${id}-${name}`
 
@@ -511,8 +513,8 @@ export function EventForm({
                 <button
                   type="button"
                   className="btn btn-secondary event-form-focus"
-                  disabled={focusBlocked !== null}
-                  title={focusBlocked ?? undefined}
+                  disabled={focusBlocked !== null || dirty}
+                  title={focusBlocked ?? (dirty ? t('calendar.form.saveBeforeFocus') : undefined)}
                   onClick={onStartFocus}
                 >
                   {t('calendar.form.startFocus')}

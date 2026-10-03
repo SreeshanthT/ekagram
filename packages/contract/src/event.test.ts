@@ -134,3 +134,20 @@ describe('the rules without zod (for the web app)', () => {
     }
   })
 })
+
+describe('focus sessions time-blocked for an event (#145)', () => {
+  it('sync checks the event id as REST does, and accepts sessions without one', () => {
+    const upsert = (eventId: unknown) =>
+      syncMutationSchema.safeParse({
+        mutationId: 'm',
+        op: 'upsert',
+        entity: 'focusSession',
+        data: { id: 's1', taskId: null, eventId, startedAt: at, durationSeconds: 1500, updatedAt: at }
+      }).success
+    expect(upsert('standup')).toBe(true)
+    expect(upsert(null)).toBe(true)
+    expect(upsert(undefined)).toBe(true)
+    expect(upsert('')).toBe(false)
+    expect(upsert('x'.repeat(1000))).toBe(false)
+  })
+})

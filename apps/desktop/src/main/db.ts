@@ -998,18 +998,12 @@ export function getSessions(): FocusSession[] {
 }
 
 export async function addFocusSession(input: Omit<FocusSession, 'id' | 'updatedAt'>): Promise<FocusSession> {
-  const session: FocusSession = { id: randomUUID(), ...input, eventId: input.eventId ?? null, updatedAt: nowIso() }
+  const eventId = input.eventId ?? null
+  const session: FocusSession = { id: randomUUID(), ...input, eventId, updatedAt: nowIso() }
   write(() => {
     db.prepare(
       'INSERT INTO sessions (id, taskId, eventId, startedAt, durationSeconds, updatedAt) VALUES (?, ?, ?, ?, ?, ?)'
-    ).run(
-      session.id,
-      session.taskId,
-      session.eventId ?? null,
-      session.startedAt,
-      session.durationSeconds,
-      session.updatedAt
-    )
+    ).run(session.id, session.taskId, eventId, session.startedAt, session.durationSeconds, session.updatedAt)
     queue({ mutationId: randomUUID(), op: 'upsert', entity: 'focusSession', data: session })
   })
   return session
