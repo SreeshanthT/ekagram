@@ -159,6 +159,39 @@ describe('notes', () => {
   })
 })
 
+describe('note rules', () => {
+  it('takes only note fields, trims titles, and refuses what the server would', async () => {
+    const { store } = setup()
+    const note = await store.notes.create({ kind: 'note', title: '  Ideas  ', body: '' })
+    expect(note.title).toBe('Ideas')
+    const edited = await store.notes.update(note.id, { title: ' New ', id: 'other', createdAt: 'x' } as never)
+    expect(edited).toMatchObject({ id: note.id, title: 'New', createdAt: note.createdAt })
+
+    await expect(store.notes.create({ kind: 'note', title: 'x'.repeat(201), body: '' })).rejects.toThrow('title')
+    await expect(store.notes.update(note.id, { body: 'x'.repeat(50_001) })).rejects.toThrow('body')
+    await expect(store.notes.update(note.id, { color: 'red' })).rejects.toThrow('color')
+    await expect(store.notes.create({ kind: 'board' as never, title: '', body: '' })).rejects.toThrow('kind')
+    expect(await store.notes.getAll()).toEqual([edited])
+  })
+
+  it('writes nothing for an edit that changes nothing', async () => {
+    const { store, onWrite } = setup()
+    const note = await store.notes.create({ kind: 'note', title: 'Same', body: '' })
+    onWrite.mockClear()
+    expect(await store.notes.update(note.id, { title: 'Same', body: '' })).toEqual(note)
+    expect(await store.notes.update(note.id, {})).toEqual(note)
+    expect(onWrite).not.toHaveBeenCalled()
+  })
+
+  it('breaks ties in order by id, as the desktop does', async () => {
+    const { store } = setup()
+    const made = []
+    for (let i = 0; i < 4; i++) made.push(await store.notes.create({ kind: 'sticky', title: '', body: '', order: 1 }))
+    const ids = made.map((x) => x.id).sort()
+    expect((await store.notes.getAll()).map((x) => x.id)).toEqual(ids)
+  })
+})
+
 describe('upgrading the database', () => {
   it('adds notes to a database from before them, keeping its data', async () => {
     const name = `upgrade-${++n}`

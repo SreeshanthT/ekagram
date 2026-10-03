@@ -35,6 +35,9 @@ export const SYNC_PUSH_MAX_BYTES = 4 * 1024 * 1024
 
 export const SYNC_PULL_DEFAULT_LIMIT = 500
 export const SYNC_PULL_MAX_LIMIT = 1000
+/** A pull page also stops once its changes reach this many bytes (always at least one change), so a
+ *  page of large records, such as long notes, stays a reasonable response. */
+export const SYNC_PULL_MAX_BYTES = 4 * 1024 * 1024
 
 /** Password length rules for accounts, enforced by the API and checked early by sign-up forms. */
 export const PASSWORD_MIN_LENGTH = 10
@@ -42,6 +45,9 @@ export const PASSWORD_MAX_LENGTH = 128
 
 /** How long a deletion request waits (and can be cancelled) before the account is erased for good. */
 export const ACCOUNT_DELETION_GRACE_DAYS = 14
+
+/** A color as stored: "#rrggbb". */
+export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
 
 /** Notes (#136): a title fits one line; a body is long enough for real notes, bounded so a sync push of
  *  one note always fits (SYNC_PUSH_MAX_BYTES). */

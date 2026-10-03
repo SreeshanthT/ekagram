@@ -19,7 +19,8 @@ export const noteSchema = z.object({
   color: hexColorSchema.nullable(),
   /** Pinned notes list first. */
   pinned: z.boolean(),
-  /** The task this note is about, if any. */
+  /** The task this note is about, if any. Kept when the task is deleted (so undoing the delete keeps the
+   *  link, and sync may bring a note before its task): a link to a task that isn't there reads as none. */
   taskId: idSchema.nullable(),
   /** The calendar event this note is about, if any (events come with v0.14). */
   eventId: idSchema.nullable(),
@@ -31,9 +32,9 @@ export const noteSchema = z.object({
 export type Note = z.infer<typeof noteSchema>
 
 /** What creating a note takes; everything else starts at its default. */
-export const newNoteSchema = noteSchema.pick({ kind: true, title: true, body: true }).extend(
-  noteSchema.pick({ color: true, pinned: true, taskId: true, eventId: true, order: true }).partial().shape
-)
+export const newNoteSchema = noteSchema
+  .pick({ kind: true, title: true, body: true })
+  .extend(noteSchema.pick({ color: true, pinned: true, taskId: true, eventId: true, order: true }).partial().shape)
 export type NewNote = z.infer<typeof newNoteSchema>
 
 /** A partial edit: any field but the id and timestamps. */

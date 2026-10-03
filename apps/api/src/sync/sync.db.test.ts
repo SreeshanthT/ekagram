@@ -16,6 +16,7 @@ import { createTestApp } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
 import { createSignedInUser, createTask } from '../test/factories'
 import type { SyncEntitlements } from './push'
+import { pullChanges } from './pull'
 import { purgeExpiredSyncData } from './retention'
 
 let t: TestDatabase
@@ -192,6 +193,47 @@ describe('push and pull', () => {
     expect((await pull(headers)).changes).toEqual([
       expect.objectContaining({ entity: 'note', id: note.id, deleted: true })
     ])
+  })
+
+  it('ends a page early when its changes reach the size budget, without skipping any', async () => {
+    const user = await createSignedInUser(t.db)
+    const big = (i: number): SyncMutation => ({
+      mutationId: randomUUID(),
+      op: 'upsert',
+      entity: 'note',
+      data: {
+        id: `big-${i}`,
+        kind: 'note',
+        title: '',
+        body: 'x'.repeat(40_000),
+        color: null,
+        pinned: false,
+        taskId: null,
+        eventId: null,
+        order: i,
+        createdAt: at(0),
+        updatedAt: at(i + 1)
+      }
+    })
+    await push(user.headers, [0, 1, 2, 3, 4].map(big))
+    const seen: string[] = []
+    let cursor = '0'
+    let pages = 0
+    for (;;) {
+      // Room for two notes a page (each is a little over 40 kB as JSON).
+      const page = await pullChanges(t.db, user.id, cursor, 100, 90_000)
+      expect(page.changes.length).toBeLessThanOrEqual(2)
+      seen.push(...page.changes.map((c) => c.id))
+      cursor = page.cursor
+      pages++
+      if (!page.hasMore) break
+    }
+    expect(seen).toEqual(['big-0', 'big-1', 'big-2', 'big-3', 'big-4'])
+    expect(pages).toBe(3)
+    // A single change bigger than the budget still goes through, alone.
+    const one = await pullChanges(t.db, user.id, '0', 100, 10)
+    expect(one.changes.map((c) => c.id)).toEqual(['big-0'])
+    expect(one.hasMore).toBe(true)
   })
 
   it("keeps each account's records apart, even with the same ids", async () => {

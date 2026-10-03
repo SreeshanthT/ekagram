@@ -484,6 +484,22 @@ describe('notes', () => {
     expect(db.getNotes()).toEqual([])
   })
 
+  it("writes nothing for an edit that changes nothing, so a stale copy can't win", async () => {
+    db.enableSync('alice')
+    const note = await db.createNote({ kind: 'note', title: 'Same', body: 'Body' })
+    await drainOutbox()
+    expect(await db.updateNote(note.id, { title: 'Same', body: 'Body' })).toEqual(note)
+    expect(await db.updateNote(note.id, {})).toEqual(note)
+    expect(await outbox()).toEqual([])
+  })
+
+  it('counts notes as local data, so signing in never discards them unasked', async () => {
+    expect(db.hasLocalData()).toBe(false)
+    await db.createNote({ kind: 'sticky', title: '', body: 'Only this' })
+    expect(db.hasLocalData()).toBe(true)
+    expect(db.countLocalRecords()).toBe(1)
+  })
+
   it('syncs sticky notes with another device through a server', async () => {
     db.enableSync('alice')
     const server = new FakeServer()

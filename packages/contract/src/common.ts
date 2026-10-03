@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { HEX_COLOR_PATTERN } from './constants'
 
 // Field-level schemas reused across entities. These are the single source of truth for the
 // bounds every client and the API enforce - never re-declare a limit locally.
@@ -17,4 +18,4 @@ export const tagSchema = z.string().trim().min(1).max(50)
  *  client input. Sync resolves conflicting edits by it (last write wins, ADR 0004). */
 export const updatedAtSchema = z.string()
 
-export const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a 6-digit hex color')
+export const hexColorSchema = z.string().regex(HEX_COLOR_PATTERN, 'must be a 6-digit hex color')

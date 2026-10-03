@@ -1,7 +1,7 @@
 import type { BackupResult, ExportFormat, ExportResult } from '@ekagram/contract'
 import { dataToJson, sessionsToCsv, tasksToCsv, todayIso } from '@ekagram/core'
 import type { LocalDatabase, Stored, StoredFilter, StoredSetting } from './db'
-import type { LocalStore } from './store'
+import { noteProblem, type LocalStore } from './store'
 
 // Files on the web (#127): backups and exports are downloads, restoring is an upload. The desktop
 // writes the same exports to disk (the CSV and JSON come from @ekagram/core in both).
@@ -61,6 +61,9 @@ export async function exportData(store: LocalStore, format: ExportFormat): Promi
   return { success: true, paths: [tasksName, sessionsName] }
 }
 
+/** The record tables a backup holds, by their name in it and in the database. */
+const BACKUP_TABLES = ['tasks', 'projects', 'sessions', 'filters', 'notes'] as const
+
 /** A backup file: every record (deletions included, so a restore can't bring them back) and setting. */
 interface BackupFile {
   format: 'ekagram-backup'
@@ -76,25 +79,14 @@ interface BackupFile {
 }
 
 export async function backUp(db: LocalDatabase): Promise<BackupResult> {
-  const [tasks, projects, sessions, filters, notes, settings] = await Promise.all([
-    db.tasks.toArray(),
-    db.projects.toArray(),
-    db.sessions.toArray(),
-    db.filters.toArray(),
-    db.notes.toArray(),
-    db.settings.toArray()
-  ])
-  const file: BackupFile = {
+  const records = await Promise.all(BACKUP_TABLES.map((name) => db.table(name).toArray()))
+  const file = {
     format: 'ekagram-backup',
     version: 1,
     exportedAt: new Date().toISOString(),
-    tasks,
-    projects,
-    sessions,
-    filters,
-    notes,
-    settings
-  }
+    ...Object.fromEntries(BACKUP_TABLES.map((name, i) => [name, records[i]])),
+    settings: await db.settings.toArray()
+  } as BackupFile
   const name = `ekagram-backup-${today()}.json`
   download(name, JSON.stringify(file, null, 2), 'application/json')
   return { success: true, path: name }
@@ -165,12 +157,12 @@ export function readBackup(text: string): BackupFile | string {
   const file = data as Partial<BackupFile>
   if (file?.format !== 'ekagram-backup') return 'This file isn’t an Ekagram backup.'
   if (file.version !== 1) return 'This backup was made by a newer version of Ekagram.'
-  for (const key of ['tasks', 'projects', 'sessions', 'filters'] as const) {
+  file.notes ??= []
+  for (const key of BACKUP_TABLES) {
     if (!Array.isArray(file[key]) || !file[key].every((r) => isRecord(r, SHAPES[key]))) return 'This backup is damaged.'
   }
-  file.notes ??= []
-  const noteOk = (r: unknown) => isRecord(r, SHAPES.notes) && ['note', 'sticky'].includes((r as { kind: string }).kind)
-  if (!Array.isArray(file.notes) || !file.notes.every(noteOk)) return 'This backup is damaged.'
+  // Notes are checked by the contract's rules too: one the server would refuse could never sync.
+  if (file.notes.some((n) => noteProblem(n as never) !== null)) return 'This backup is damaged.'
   const settingOk = (s: StoredSetting) => typeof s?.key === 'string' && typeof s?.updatedAt === 'string'
   if (!Array.isArray(file.settings) || !file.settings.every(settingOk)) return 'This backup is damaged.'
   return file as BackupFile
@@ -193,28 +185,12 @@ export async function restore(
 
   const target = replace ? db : openScratch()
   try {
-    await target.transaction(
-      'rw',
-      [target.tasks, target.projects, target.sessions, target.filters, target.notes, target.settings],
-      async () => {
-        if (replace) {
-          await Promise.all([
-            target.tasks.clear(),
-            target.projects.clear(),
-            target.sessions.clear(),
-            target.filters.clear(),
-            target.notes.clear(),
-            target.settings.clear()
-          ])
-        }
-        await target.tasks.bulkPut(file.tasks as never[])
-        await target.projects.bulkPut(file.projects as never[])
-        await target.sessions.bulkPut(file.sessions as never[])
-        await target.filters.bulkPut(file.filters)
-        await target.notes.bulkPut(file.notes as never[])
-        await target.settings.bulkPut(file.settings)
-      }
-    )
+    const tables = [...BACKUP_TABLES.map((name) => target.table(name)), target.settings]
+    await target.transaction('rw', tables, async () => {
+      if (replace) await Promise.all(tables.map((table) => table.clear()))
+      for (const name of BACKUP_TABLES) await target.table(name).bulkPut(file[name] ?? [])
+      await target.settings.bulkPut(file.settings)
+    })
     if (!replace) await adopt?.(target)
   } finally {
     if (!replace) {

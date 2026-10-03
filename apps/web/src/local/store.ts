@@ -14,7 +14,12 @@ import type {
   Task,
   TaskUpdate
 } from '@ekagram/contract'
-import { DEFAULT_SETTINGS } from '@ekagram/contract/constants'
+import {
+  DEFAULT_SETTINGS,
+  HEX_COLOR_PATTERN,
+  NOTE_BODY_MAX_LENGTH,
+  NOTE_TITLE_MAX_LENGTH
+} from '@ekagram/contract/constants'
 import type { Table } from 'dexie'
 import { mutationRecordId } from '@ekagram/sync-client'
 import Dexie from 'dexie'
@@ -47,6 +52,34 @@ const TASK_FIELDS: (keyof TaskUpdate)[] = [
   'tags',
   'order'
 ]
+
+/** The fields a note edit may change. */
+const NOTE_FIELDS = ['kind', 'title', 'body', 'color', 'pinned', 'taskId', 'eventId', 'order'] as const
+
+const optionalId = (v: unknown) => v === null || (typeof v === 'string' && v.trim().length > 0 && v.length <= 200)
+
+/** What's wrong with a note by the contract's rules, or null: the web app checks here what the desktop
+ *  and the API check with the contract's schemas, so it never stores a note the server would refuse. */
+export function noteProblem(note: Omit<Note, 'id' | 'createdAt' | 'updatedAt'>): string | null {
+  if (note.kind !== 'note' && note.kind !== 'sticky') return 'kind'
+  if (typeof note.title !== 'string' || note.title.length > NOTE_TITLE_MAX_LENGTH) return 'title'
+  if (typeof note.body !== 'string' || note.body.length > NOTE_BODY_MAX_LENGTH) return 'body'
+  if (note.color !== null && !(typeof note.color === 'string' && HEX_COLOR_PATTERN.test(note.color))) return 'color'
+  if (typeof note.pinned !== 'boolean') return 'pinned'
+  if (!optionalId(note.taskId)) return 'taskId'
+  if (!optionalId(note.eventId)) return 'eventId'
+  if (typeof note.order !== 'number' || !Number.isFinite(note.order)) return 'order'
+  return null
+}
+
+function checkNote<T extends Omit<Note, 'id' | 'createdAt' | 'updatedAt'>>(note: T): T {
+  const problem = noteProblem(note)
+  if (problem) throw new Error(`Invalid note: ${problem}`)
+  return note
+}
+
+/** Notes in their manual order, ties by id (as on the desktop), so every device agrees. */
+export const byNoteOrder = (a: Note, b: Note) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
 const live = <T extends { deletedAt: string | null }>(record: T | undefined): record is T =>
   record !== undefined && record.deletedAt === null
@@ -382,10 +415,7 @@ export function createLocalStore(
     notes: {
       /** Live notes and sticky notes, in their manual order. */
       async getAll(): Promise<Note[]> {
-        return (await db.notes.toArray())
-          .filter(live)
-          .map(strip)
-          .sort((a, b) => a.order - b.order)
+        return (await db.notes.toArray()).filter(live).map(strip).sort(byNoteOrder)
       },
 
       async create(input: NewNote): Promise<Note> {
@@ -393,7 +423,7 @@ export function createLocalStore(
         const note: Stored<Note> = {
           id: newId(),
           kind: input.kind,
-          title: input.title,
+          title: input.title.trim(),
           body: input.body,
           color: input.color ?? null,
           pinned: input.pinned ?? false,
@@ -405,6 +435,7 @@ export function createLocalStore(
           updatedAt: at,
           deletedAt: null
         }
+        checkNote(note)
         await write([db.notes], async () => {
           await db.notes.add(note)
           await queue(upsert('note', strip(note)))
@@ -412,11 +443,20 @@ export function createLocalStore(
         return strip(note)
       },
 
+      /** Applies a partial edit; null if the note isn't there. An edit that changes nothing writes
+       *  nothing: a newer stamp on an unchanged copy could undo another device's edit. */
       async update(id: string, updates: NoteUpdate): Promise<Note | null> {
         return write([db.notes], async () => {
           const note = await db.notes.get(id)
           if (!live(note)) return null
-          const next = { ...note, ...updates, updatedAt: stamp(note.updatedAt) }
+          const changes: Partial<Note> = {}
+          for (const key of NOTE_FIELDS) {
+            if (updates[key] !== undefined) (changes as Record<string, unknown>)[key] = updates[key]
+          }
+          if (typeof changes.title === 'string') changes.title = changes.title.trim()
+          const merged = checkNote({ ...note, ...changes })
+          if (NOTE_FIELDS.every((key) => merged[key] === note[key])) return strip(note)
+          const next = { ...merged, updatedAt: stamp(note.updatedAt) }
           await db.notes.put(next)
           await queue(upsert('note', strip(next)))
           return strip(next)
