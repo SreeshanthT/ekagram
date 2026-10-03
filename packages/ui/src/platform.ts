@@ -93,6 +93,8 @@ export interface PlatformApi {
   /** Notes and sticky notes (#136). */
   notes: {
     getAll(): Promise<Note[]>
+    /** One live note, or null. */
+    get(id: string): Promise<Note | null>
     create(input: NewNote): Promise<Note>
     update(id: string, updates: NoteUpdate): Promise<Note | null>
     delete(id: string): Promise<void>

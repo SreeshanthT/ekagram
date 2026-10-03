@@ -77,7 +77,7 @@ export function NotesScreen() {
   const create = async () => {
     leaveFresh()
     const note = await addNote({
-      kind: view === 'sticky' ? 'sticky' : 'note',
+      kind: 'note',
       title: '',
       body: '',
       pinned: view === 'pinned'
@@ -129,7 +129,11 @@ export function NotesScreen() {
               type="button"
               className={`task-sidebar-item${view === key ? ' active' : ''}`}
               aria-current={view === key ? 'page' : undefined}
-              onClick={() => setView(key)}
+              onClick={() => {
+                // The board replaces the list and editor: leaving the note open there.
+                if (key === 'sticky') leaveFresh()
+                setView(key)
+              }}
             >
               <Icon />
               <span>{t(labelKey)}</span>
@@ -140,7 +144,13 @@ export function NotesScreen() {
       </aside>
 
       {view === 'sticky' ? (
-        <StickyBoard notes={notes} query={query} onDelete={setDeleting} />
+        <StickyBoard
+          notes={notes}
+          tasks={taskMap}
+          query={query}
+          onClearQuery={() => setQuery('')}
+          onDelete={setDeleting}
+        />
       ) : (
         <>
           <div className="notes-list-pane">

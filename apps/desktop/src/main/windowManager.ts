@@ -2,6 +2,7 @@ import { join } from 'path'
 import { BrowserWindow, shell, type WebContents } from 'electron'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { getNote } from './db'
 
 let mainWindow: BrowserWindow | null = null
 let focusWindow: BrowserWindow | null = null
@@ -154,7 +155,9 @@ export function openMiniWindow(): void {
   loadPage(miniWindow, 'mini.html')
 }
 
-/** Sends an event to every currently open window (main, focus, mini) that's listening. */
+/** A sticky note's color until it has one of its own (the board's first color, packages/ui). */
+const DEFAULT_STICKY_COLOR = '#f6d365'
+
 /** A sticky note's window shows that note only: reading, changing and hearing about notes. */
 const stickyPreferences = {
   ...sharedPreferences,
@@ -166,6 +169,8 @@ const stickyWindows = new Map<string, BrowserWindow>()
 
 /** Floats a sticky note in a small always-on-top window (#138), or brings its window forward. */
 export function openStickyWindow(noteId: string): void {
+  const note = getNote(noteId)
+  if (!note || note.kind !== 'sticky') return
   const open = stickyWindows.get(noteId)
   if (open && !open.isDestroyed()) {
     open.show()
@@ -183,7 +188,8 @@ export function openStickyWindow(noteId: string): void {
     fullscreenable: false,
     maximizable: false,
     skipTaskbar: true,
-    backgroundColor: '#f6d365',
+    // The note's own color from the first frame.
+    backgroundColor: note.color ?? DEFAULT_STICKY_COLOR,
     title: 'Sticky note',
     icon,
     webPreferences: stickyPreferences
@@ -196,7 +202,8 @@ export function openStickyWindow(noteId: string): void {
   loadPage(win, 'sticky.html', { id: noteId })
 }
 
-/** Sends to every window, except `except` (the window that made the change, which knows already). */
+/** Sends an event to every open window (main, focus, mini, sticky notes) that's listening, except
+ *  `except` (the window that made the change, which knows already). */
 export function broadcast(channel: string, payload: unknown, except?: WebContents): void {
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed() && win.webContents !== except) win.webContents.send(channel, payload)

@@ -211,7 +211,8 @@
       "float": "Float on top of other windows",
       "close": "Close",
       "textLabel": "Sticky note text",
-      "placeholder": "Write something…"
+      "placeholder": "Write something…",
+      "loadFailed": "This note couldn’t be loaded."
     }
   },
   "settings": {

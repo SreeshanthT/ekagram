@@ -1098,6 +1098,12 @@ export function getNotes(): Note[] {
   return rows.map(rowToNote)
 }
 
+/** One live note, or null. */
+export function getNote(id: string): Note | null {
+  const row = db.prepare('SELECT * FROM notes WHERE id = ? AND deletedAt IS NULL').get(id) as NoteRow | undefined
+  return row ? rowToNote(row) : null
+}
+
 export async function createNote(input: NewNote): Promise<Note> {
   const now = nowIso()
   const note: Note = {

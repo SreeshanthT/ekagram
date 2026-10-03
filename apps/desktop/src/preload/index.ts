@@ -63,6 +63,7 @@ const api = {
   },
   notes: {
     getAll: (): Promise<Note[]> => ipcRenderer.invoke('notes:getAll'),
+    get: (id: string): Promise<Note | null> => ipcRenderer.invoke('notes:get', id),
     create: (input: NewNote): Promise<Note> => ipcRenderer.invoke('notes:create', input),
     update: (id: string, updates: NoteUpdate): Promise<Note | null> => ipcRenderer.invoke('notes:update', id, updates),
     delete: (id: string): Promise<void> => ipcRenderer.invoke('notes:delete', id),

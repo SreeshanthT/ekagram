@@ -1,5 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
-import { createNote, deleteNote, getNotes, updateNote } from '../db'
+import { createNote, deleteNote, getNote, getNotes, updateNote } from '../db'
 import { noteSchemas } from './validation'
 import { broadcast } from '../windowManager'
 
@@ -11,6 +11,7 @@ function broadcastNotes(event: IpcMainInvokeEvent): void {
 
 export function registerNoteHandlers(): void {
   ipcMain.handle('notes:getAll', () => getNotes())
+  ipcMain.handle('notes:get', (_event, id: unknown) => getNote(noteSchemas.id.parse(id)))
   ipcMain.handle('notes:create', async (event, input: unknown) => {
     const note = await createNote(noteSchemas.newNote.parse(input))
     broadcastNotes(event)

@@ -10,6 +10,8 @@ interface NoteStore {
   /** The last load failed (the screen offers to try again). */
   loadFailed: boolean
   load: () => Promise<void>
+  /** Loads just one note, as the only one held (a floating sticky note's window). */
+  loadOne: (id: string) => Promise<void>
   /** The new note, or null if it couldn't be saved (the user has been told). */
   addNote: (input: NewNote) => Promise<Note | null>
   /** Shown at once; the saved copy replaces it when the platform answers, unless a newer edit has
@@ -43,6 +45,20 @@ export const useNoteStore = create<NoteStore>((set, get) => ({
       console.error('Failed to load notes', err)
       set({ loadFailed: true })
       useToastStore.getState().pushError(i18n.t('errors.loadNotes'))
+    }
+  },
+
+  loadOne: async (id) => {
+    try {
+      const loaded = await platform.notes.get(id)
+      set((state) => {
+        const shown = state.notes.find((n) => n.id === id)
+        const note = loaded && editsInFlight.get(id) && shown ? shown : loaded
+        return { notes: note ? [note] : [], loaded: true, loadFailed: false }
+      })
+    } catch (err) {
+      console.error('Failed to load the note', err)
+      set({ loadFailed: true })
     }
   },
 
