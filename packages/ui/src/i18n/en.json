@@ -12,6 +12,7 @@
   "app": {
     "rail": {
       "tasks": "Tasks",
+      "calendar": "Calendar",
       "notes": "Notes",
       "stats": "Stats",
       "settings": "Settings",
@@ -151,6 +152,114 @@
       "tasksToComplete": "Tasks to be Completed",
       "elapsedTime": "Elapsed Time",
       "completedTasks": "Completed Tasks"
+    }
+  },
+  "calendar": {
+    "title": "Calendar",
+    "today": "Today",
+    "previous": "Previous",
+    "next": "Next",
+    "viewLabel": "Calendar view",
+    "view": {
+      "month": "Month",
+      "week": "Week",
+      "day": "Day",
+      "agenda": "Agenda"
+    },
+    "newEvent": "New event",
+    "allDay": "All day",
+    "allDayOn": "All day on {{date}}",
+    "more_one": "+{{count}} more",
+    "more_other": "+{{count}} more",
+    "agendaEmpty": "Nothing on in the next 30 days.",
+    "loadFailed": "Your calendar couldn’t be loaded.",
+    "weekday": {
+      "mo": "Monday",
+      "tu": "Tuesday",
+      "we": "Wednesday",
+      "th": "Thursday",
+      "fr": "Friday",
+      "sa": "Saturday",
+      "su": "Sunday"
+    },
+    "weekdayShort": {
+      "mo": "Mon",
+      "tu": "Tue",
+      "we": "Wed",
+      "th": "Thu",
+      "fr": "Fri",
+      "sa": "Sat",
+      "su": "Sun"
+    },
+    "form": {
+      "newTitle": "New event",
+      "editTitle": "Edit event",
+      "title": "Title",
+      "allDay": "All day",
+      "starts": "Starts",
+      "ends": "Ends",
+      "startTime": "Start time",
+      "endTime": "End time",
+      "timeZone": "Time zone",
+      "repeat": "Repeat",
+      "reminders": "Reminders",
+      "color": "Color",
+      "defaultColor": "Default color",
+      "project": "Project",
+      "noProject": "No project",
+      "notes": "Notes",
+      "save": "Save",
+      "delete": "Delete",
+      "needTitle": "Give the event a title.",
+      "endBeforeStart": "The event must end after it starts.",
+      "invalid": "Something in the event isn’t valid"
+    },
+    "repeat": {
+      "none": "Does not repeat",
+      "DAILY": "Daily",
+      "WEEKLY": "Weekly",
+      "MONTHLY": "Monthly",
+      "YEARLY": "Yearly",
+      "every": "Every",
+      "unit": {
+        "DAILY_one": "day",
+        "DAILY_other": "days",
+        "WEEKLY_one": "week",
+        "WEEKLY_other": "weeks",
+        "MONTHLY_one": "month",
+        "MONTHLY_other": "months",
+        "YEARLY_one": "year",
+        "YEARLY_other": "years"
+      },
+      "onDays": "On these days",
+      "monthlyLabel": "Repeat on",
+      "dayOfMonth": "The same day of the month",
+      "weekdayOfMonth": "The same weekday (e.g. 2nd Tuesday)",
+      "endsLabel": "Ends",
+      "ends": {
+        "never": "Never",
+        "on": "On a date",
+        "after": "After a number of times"
+      },
+      "untilLabel": "Last date",
+      "countLabel": "Number of times"
+    },
+    "reminder": {
+      "atStart": "At the start",
+      "minutes_one": "{{count}} minute before",
+      "minutes_other": "{{count}} minutes before",
+      "hours_one": "{{count}} hour before",
+      "hours_other": "{{count}} hours before",
+      "days_one": "{{count}} day before",
+      "days_other": "{{count}} days before"
+    },
+    "scope": {
+      "label": "Repeating event",
+      "saveQuestion": "This event repeats. Change only this one, or all of them?",
+      "deleteQuestion": "This event repeats. Delete only this one, or all of them?",
+      "moveQuestion": "This event repeats. Move only this one, or all of them?",
+      "this": "Only this one",
+      "all": "All of them"
     }
   },
   "notes": {
@@ -522,7 +631,10 @@
     "loadNotes": "Failed to load notes.",
     "saveNote": "Failed to save the note.",
     "deleteNote": "Failed to delete the note.",
-    "noteGone": "This note was deleted, so your last changes to it weren’t saved."
+    "noteGone": "This note was deleted, so your last changes to it weren’t saved.",
+    "loadEvents": "Failed to load the calendar.",
+    "saveEvent": "Failed to save the event.",
+    "deleteEvent": "Failed to delete the event."
   },
   "web": {
     "auth": {

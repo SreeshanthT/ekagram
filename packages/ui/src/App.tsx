@@ -4,11 +4,12 @@ import { TimerScreen } from './components/timer/TimerScreen'
 import { TodoScreen } from './components/todo/TodoScreen'
 import { StatisticsScreen } from './components/stats/StatisticsScreen'
 import { NotesScreen } from './components/notes/NotesScreen'
+import { CalendarScreen } from './components/calendar/CalendarScreen'
 import { SettingsScreen } from './components/settings/SettingsScreen'
 import { MiniTimerBar } from './components/timer/MiniTimerBar'
 import { ToastContainer } from './components/shared/ToastContainer'
 import { OnboardingWalkthrough } from './components/onboarding/OnboardingWalkthrough'
-import { BarChartIcon, ChecklistIcon, NoteIcon, PlusIcon, SettingsIcon } from './components/shared/icons'
+import { BarChartIcon, CalendarIcon, ChecklistIcon, NoteIcon, PlusIcon, SettingsIcon } from './components/shared/icons'
 import { QuickCaptureDialog } from './components/capture/QuickCapture'
 import { isCaptureShortcut } from './components/capture/capture'
 import { useTimerSounds } from './hooks/useTimerSounds'
@@ -18,14 +19,16 @@ import { useProjectStore } from './state/projectStore'
 import { useSessionStore } from './state/sessionStore'
 import { useFilterStore } from './state/filterStore'
 import { useNoteStore } from './state/noteStore'
+import { useEventStore } from './state/eventStore'
 import { useSettingsStore } from './state/settingsStore'
 import { useAccountStore } from './state/accountStore'
 import { platform } from './platform'
 
-type Screen = 'timer' | 'todo' | 'notes' | 'stats' | 'settings'
+type Screen = 'timer' | 'todo' | 'calendar' | 'notes' | 'stats' | 'settings'
 
 const RAIL_ITEMS: { key: Screen; labelKey: string; Icon: typeof ChecklistIcon }[] = [
   { key: 'todo', labelKey: 'app.rail.tasks', Icon: ChecklistIcon },
+  { key: 'calendar', labelKey: 'app.rail.calendar', Icon: CalendarIcon },
   { key: 'notes', labelKey: 'app.rail.notes', Icon: NoteIcon },
   { key: 'stats', labelKey: 'app.rail.stats', Icon: BarChartIcon },
   { key: 'settings', labelKey: 'app.rail.settings', Icon: SettingsIcon }
@@ -62,6 +65,7 @@ export function App() {
         void useFilterStore.getState().load()
         void useSettingsStore.getState().load()
         if (useNoteStore.getState().loaded) void useNoteStore.getState().load()
+        if (useEventStore.getState().loaded) void useEventStore.getState().load()
       }),
     []
   )
@@ -89,6 +93,15 @@ export function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  // Events changed in another window of this app, once they're shown.
+  useEffect(
+    () =>
+      platform.events.onChanged(() => {
+        if (useEventStore.getState().loaded) void useEventStore.getState().load()
+      }),
+    []
+  )
 
   // Notes changed in another window of this app (a floating sticky note, say), once they're shown.
   useEffect(
@@ -143,6 +156,7 @@ export function App() {
       <div className="app-content">
         {screen === 'timer' && <TimerScreen onMinimize={minimizeTimer} />}
         {screen === 'todo' && <TodoScreen />}
+        {screen === 'calendar' && <CalendarScreen />}
         {screen === 'notes' && <NotesScreen />}
         {screen === 'stats' && <StatisticsScreen />}
         {screen === 'settings' && <SettingsScreen />}

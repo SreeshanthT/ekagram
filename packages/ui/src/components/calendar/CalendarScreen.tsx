@@ -1,0 +1,306 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { CalendarEvent, NewEvent } from '@ekagram/contract'
+import { expandEvents, instantToWallTime, type Occurrence } from '@ekagram/core'
+import { useEventStore } from '../../state/eventStore'
+import { useProjectStore } from '../../state/projectStore'
+import { useTaskStore } from '../../state/taskStore'
+import { PlusIcon } from '../shared/icons'
+import { AgendaView } from './AgendaView'
+import { EventForm, ScopeDialog, draftFor, newDraft, type EventDraft, fieldsFromDraft } from './EventForm'
+import { MonthView } from './MonthView'
+import { TimeGrid } from './TimeGrid'
+import {
+  addDays,
+  dateIn,
+  isRecurring,
+  movedTimes,
+  planChange,
+  planDelete,
+  stepAnchor,
+  viewDays,
+  viewRange,
+  viewerZone,
+  type CalendarView,
+  type EditScope,
+  type EditStep
+} from './calendarModel'
+import './calendar.css'
+
+const VIEWS: CalendarView[] = ['month', 'week', 'day', 'agenda']
+const VIEW_KEY = 'ekagram.calendarView'
+
+/** The view to open with: the last one used, or the agenda on a narrow screen. */
+function initialView(): CalendarView {
+  try {
+    const saved = localStorage.getItem(VIEW_KEY) as CalendarView | null
+    if (saved && VIEWS.includes(saved)) return saved
+  } catch {
+    // Storage can be unavailable (private windows): the default will do.
+  }
+  return typeof window !== 'undefined' && window.innerWidth < 700 ? 'agenda' : 'week'
+}
+
+type Dialog =
+  | { kind: 'form'; draft: EventDraft; occurrence: Occurrence | null }
+  | { kind: 'scope'; occurrence: Occurrence; changes: { start: string; end: string } }
+
+/** The calendar (#143): events and tasks together, by month, week, day or as an agenda. */
+export function CalendarScreen() {
+  const { t, i18n } = useTranslation()
+  const zone = useMemo(() => viewerZone(), [])
+  const today = dateIn(Date.now(), zone)
+  const events = useEventStore((s) => s.events)
+  const loaded = useEventStore((s) => s.loaded)
+  const loadFailed = useEventStore((s) => s.loadFailed)
+  const load = useEventStore((s) => s.load)
+  const tasks = useTaskStore((s) => s.tasks)
+  const tasksLoaded = useTaskStore((s) => s.loaded)
+  const loadTasks = useTaskStore((s) => s.load)
+  const toggleTask = useTaskStore((s) => s.toggleComplete)
+  const projects = useProjectStore((s) => s.projects)
+  const projectsLoaded = useProjectStore((s) => s.loaded)
+  const loadProjects = useProjectStore((s) => s.load)
+
+  const [view, setViewState] = useState<CalendarView>(initialView)
+  const [anchor, setAnchor] = useState(today)
+  const [dialog, setDialog] = useState<Dialog | null>(null)
+
+  useEffect(() => {
+    if (!loaded) void load()
+  }, [loaded, load])
+  useEffect(() => {
+    if (!tasksLoaded) void loadTasks()
+  }, [tasksLoaded, loadTasks])
+  useEffect(() => {
+    if (!projectsLoaded) void loadProjects()
+  }, [projectsLoaded, loadProjects])
+
+  const setView = (v: CalendarView) => {
+    setViewState(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      // Not remembered; nothing else depends on it.
+    }
+  }
+
+  const days = useMemo(() => viewDays(view, anchor), [view, anchor])
+  const range = useMemo(() => viewRange(days, zone), [days, zone])
+  const occurrences = useMemo(() => expandEvents(events, { ...range, viewZone: zone }), [events, range, zone])
+  const shownTasks = useMemo(
+    () => tasks.filter((task) => task.dueDate >= days[0] && task.dueDate <= days[days.length - 1]),
+    [tasks, days]
+  )
+  const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events])
+  const seriesOf = useCallback(
+    (o: Occurrence): CalendarEvent | null => (o.seriesId ? (byId.get(o.seriesId) ?? null) : null),
+    [byId]
+  )
+
+  const timeFormat = useMemo(
+    () => new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit', timeZone: zone }),
+    [i18n.language, zone]
+  )
+  const timeLabel = useCallback((ms: number) => timeFormat.format(new Date(ms)), [timeFormat])
+  const label = useCallback((o: Occurrence) => o.event.title, [])
+
+  /** Carries out an edit's steps in order. */
+  const run = async (steps: EditStep[]) => {
+    const store = useEventStore.getState()
+    for (const step of steps) {
+      if (step.kind === 'update') await store.updateEvent(step.id, step.updates)
+      else if (step.kind === 'create') await store.addEvent(step.input)
+      else await store.removeEvent(step.id)
+    }
+  }
+
+  const open = (occurrence: Occurrence) =>
+    setDialog({ kind: 'form', draft: draftFor(occurrence, seriesOf(occurrence)), occurrence })
+  const create = (start: string, end: string, allDay: boolean) =>
+    setDialog({ kind: 'form', draft: newDraft(start, end, allDay), occurrence: null })
+  const move = (occurrence: Occurrence, changes: { start: string; end: string }) => {
+    if (isRecurring(occurrence)) setDialog({ kind: 'scope', occurrence, changes })
+    else void run(planChange(occurrence, null, changes, 'this'))
+  }
+  /** Whole days, in the event's own wall time (so a timed event keeps its time across a DST change). */
+  const moveDays = (occurrence: Occurrence, n: number) => {
+    if (occurrence.allDay) return move(occurrence, movedTimes(occurrence, n * 24 * 60))
+    const zoneOf = occurrence.event.timeZone
+    const shift = (ms: number) => {
+      const wall = instantToWallTime(ms, zoneOf)
+      return `${addDays(wall.slice(0, 10), n)}${wall.slice(10)}`
+    }
+    move(occurrence, { start: shift(occurrence.startMs), end: shift(occurrence.endMs) })
+  }
+
+  const save = async (fields: ReturnType<typeof fieldsFromDraft>, scope: EditScope) => {
+    if (dialog?.kind !== 'form') return
+    const occurrence = dialog.occurrence
+    setDialog(null)
+    if (!occurrence) {
+      await useEventStore.getState().addEvent(fields as NewEvent)
+      return
+    }
+    const changes = { ...fields }
+    // An override doesn't repeat: its form shows the series' repeat, which isn't its to change.
+    if (occurrence.event.recurringEventId !== null) delete changes.rrule
+    await run(planChange(occurrence, seriesOf(occurrence), changes, scope))
+  }
+  const remove = async (scope: EditScope) => {
+    if (dialog?.kind !== 'form' || !dialog.occurrence) return
+    const occurrence = dialog.occurrence
+    setDialog(null)
+    await run(planDelete(occurrence, seriesOf(occurrence), scope))
+  }
+
+  const title = useMemo(() => {
+    const at = (date: string, options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(i18n.language, { ...options, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+    if (view === 'month') return at(anchor, { month: 'long', year: 'numeric' })
+    if (view === 'day') return at(anchor, { dateStyle: 'full' })
+    const first = days[0]
+    const last = days[days.length - 1]
+    return `${at(first, { day: 'numeric', month: 'short' })} – ${at(last, { day: 'numeric', month: 'short', year: 'numeric' })}`
+  }, [view, anchor, days, i18n.language])
+
+  return (
+    <div className="calendar-screen">
+      <div className="calendar-toolbar">
+        <h1 className="screen-title">{t('calendar.title')}</h1>
+        <div className="calendar-nav">
+          <button type="button" className="btn btn-secondary" onClick={() => setAnchor(today)}>
+            {t('calendar.today')}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t('calendar.previous')}
+            onClick={() => setAnchor(stepAnchor(view, anchor, -1))}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t('calendar.next')}
+            onClick={() => setAnchor(stepAnchor(view, anchor, 1))}
+          >
+            ›
+          </button>
+          <h2 className="calendar-range" aria-live="polite">
+            {title}
+          </h2>
+        </div>
+        <div className="calendar-views" role="group" aria-label={t('calendar.viewLabel')}>
+          {VIEWS.map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              className={view === v ? 'active' : undefined}
+              onClick={() => setView(v)}
+            >
+              {t(`calendar.view.${v}`)}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary calendar-new"
+          onClick={() =>
+            create(
+              `${view === 'month' || view === 'agenda' ? today : anchor}T09:00`,
+              `${view === 'month' || view === 'agenda' ? today : anchor}T10:00`,
+              false
+            )
+          }
+        >
+          <PlusIcon />
+          {t('calendar.newEvent')}
+        </button>
+      </div>
+
+      {loadFailed && !loaded ? (
+        <div className="calendar-empty">
+          <p>{t('calendar.loadFailed')}</p>
+          <button type="button" className="btn btn-secondary" onClick={() => void load()}>
+            {t('notes.retry')}
+          </button>
+        </div>
+      ) : view === 'month' ? (
+        <MonthView
+          days={days}
+          month={anchor.slice(0, 7)}
+          occurrences={occurrences}
+          tasks={shownTasks}
+          zone={zone}
+          today={today}
+          label={label}
+          timeLabel={timeLabel}
+          onOpen={open}
+          onOpenDay={(date) => {
+            setAnchor(date)
+            setView('day')
+          }}
+          onCreateOn={(date) => create(`${date}T09:00`, `${date}T10:00`, false)}
+          onMoveDays={moveDays}
+          onToggleTask={(id) => void toggleTask(id)}
+        />
+      ) : view === 'agenda' ? (
+        <AgendaView
+          days={days}
+          occurrences={occurrences}
+          tasks={shownTasks}
+          zone={zone}
+          today={today}
+          label={label}
+          timeLabel={timeLabel}
+          onOpen={open}
+          onToggleTask={(id) => void toggleTask(id)}
+        />
+      ) : (
+        <TimeGrid
+          days={days}
+          occurrences={occurrences}
+          tasks={shownTasks}
+          zone={zone}
+          today={today}
+          label={label}
+          timeLabel={timeLabel}
+          onOpen={open}
+          onCreate={create}
+          onMove={(o, minutes, length) => move(o, movedTimes(o, minutes, length))}
+          onOpenDay={(date) => {
+            setAnchor(date)
+            setView('day')
+          }}
+          onToggleTask={(id) => void toggleTask(id)}
+        />
+      )}
+
+      {dialog?.kind === 'form' && (
+        <EventForm
+          initial={dialog.draft}
+          editing={dialog.occurrence !== null}
+          recurring={dialog.occurrence !== null && isRecurring(dialog.occurrence)}
+          isOverride={dialog.occurrence?.event.recurringEventId != null}
+          projects={projects}
+          onSave={(fields, scope) => void save(fields, scope)}
+          onDelete={dialog.occurrence ? (scope) => void remove(scope) : undefined}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'scope' && (
+        <ScopeDialog
+          onCancel={() => setDialog(null)}
+          onChoose={(scope) => {
+            const { occurrence, changes } = dialog
+            setDialog(null)
+            void run(planChange(occurrence, seriesOf(occurrence), changes, scope))
+          }}
+        />
+      )}
+    </div>
+  )
+}
