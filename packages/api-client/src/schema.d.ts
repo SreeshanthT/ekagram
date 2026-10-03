@@ -827,6 +827,7 @@ export interface operations {
                         focusSessions: {
                             id: string;
                             taskId: string | null;
+                            eventId?: string | null;
                             startedAt: string;
                             durationSeconds: number;
                             updatedAt: string;
@@ -3090,6 +3091,7 @@ export interface operations {
                         items: {
                             id: string;
                             taskId: string | null;
+                            eventId?: string | null;
                             startedAt: string;
                             durationSeconds: number;
                             updatedAt: string;
@@ -3146,6 +3148,7 @@ export interface operations {
                 "application/json": {
                     id?: string;
                     taskId: string | null;
+                    eventId?: string | null;
                     /** Format: date-time */
                     startedAt: string;
                     durationSeconds: number;
@@ -3162,6 +3165,7 @@ export interface operations {
                     "application/json": {
                         id: string;
                         taskId: string | null;
+                        eventId?: string | null;
                         startedAt: string;
                         durationSeconds: number;
                         updatedAt: string;
@@ -3177,6 +3181,7 @@ export interface operations {
                     "application/json": {
                         id: string;
                         taskId: string | null;
+                        eventId?: string | null;
                         startedAt: string;
                         durationSeconds: number;
                         updatedAt: string;
@@ -4001,6 +4006,7 @@ export interface operations {
                         data: {
                             id: string;
                             taskId: string | null;
+                            eventId?: string | null;
                             /** Format: date-time */
                             startedAt: string;
                             durationSeconds: number;
@@ -4168,6 +4174,7 @@ export interface operations {
                                 data: {
                                     id: string;
                                     taskId: string | null;
+                                    eventId?: string | null;
                                     startedAt: string;
                                     durationSeconds: number;
                                     updatedAt: string;
@@ -4363,6 +4370,7 @@ export interface operations {
                             data: {
                                 id: string;
                                 taskId: string | null;
+                                eventId?: string | null;
                                 startedAt: string;
                                 durationSeconds: number;
                                 updatedAt: string;
