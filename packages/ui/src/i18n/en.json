@@ -496,6 +496,11 @@
         "title": "Break over",
         "body": "Ready for the next focus session?"
       }
+    },
+    "update": {
+      "ready": "A new version of Ekagram is ready.",
+      "reload": "Reload",
+      "later": "Later"
     }
   }
 }
