@@ -6,6 +6,7 @@ import type { SessionUser } from '../auth/authClient'
 import { createAccountPlatform, type AccountPlatform } from '../local/accountPlatform'
 import { accountDatabaseName, openLocalDatabase } from '../local/db'
 import { createLocalStore } from '../local/store'
+import { savedTimer } from '../local/browserTimer'
 import { AuthLayout, Notice } from '../components/AuthLayout'
 import { useAppPlatform } from './useAppPlatform'
 
@@ -50,6 +51,8 @@ async function addLocalDataToAccount(userId: string): Promise<void> {
     await store.adopt(local)
     // The first upload's size, for the progress bar in Settings → Account.
     await account.kv.put({ key: 'sync.uploadTotal', value: await account.outbox.count() })
+    // The signed-out timer may be linked to a task that now lives in the account.
+    savedTimer('local').clear()
     // A tab already signed in to this account syncs it: tell it there's something to push.
     if (typeof BroadcastChannel !== 'undefined') {
       const channel = new BroadcastChannel(`ekagram:${accountDatabaseName(userId)}`)

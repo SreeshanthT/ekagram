@@ -52,6 +52,9 @@ export interface TimerSnapshot {
   sessionsCompleted: number
   linkedTaskId: string | null
   workPhaseStartedAt: number | null
+  /** Counts phases begun (started, completed into the next, reset): a snapshot with a lower count
+   *  describes a phase that's already over, so hosts sharing a timer ignore it. */
+  phaseSeq?: number
 }
 
 /**
@@ -74,6 +77,7 @@ export class TimerMachine {
   private sessionsCompleted = 0
   private linkedTaskId: string | null = null
   private workPhaseStartedAt: number | null = null
+  private phaseSeq = 0
 
   constructor(settings: TimerSettings) {
     this.mode = settings.countMode
@@ -90,7 +94,8 @@ export class TimerMachine {
       runStartedAt: this.runStartedAt,
       sessionsCompleted: this.sessionsCompleted,
       linkedTaskId: this.linkedTaskId,
-      workPhaseStartedAt: this.workPhaseStartedAt
+      workPhaseStartedAt: this.workPhaseStartedAt,
+      phaseSeq: this.phaseSeq
     }
   }
 
@@ -105,6 +110,7 @@ export class TimerMachine {
     this.sessionsCompleted = snapshot.sessionsCompleted
     this.linkedTaskId = snapshot.linkedTaskId
     this.workPhaseStartedAt = snapshot.workPhaseStartedAt
+    this.phaseSeq = snapshot.phaseSeq ?? 0
   }
 
   getState(now: number): TimerState {
@@ -132,6 +138,7 @@ export class TimerMachine {
     this.status = 'running'
     this.runStartedAt = now
     this.workPhaseStartedAt = now
+    this.phaseSeq++
   }
 
   /** Returns false (and changes nothing) unless the timer is running. */
@@ -160,6 +167,7 @@ export class TimerMachine {
     this.elapsedAtRunStart = 0
     this.runStartedAt = null
     this.workPhaseStartedAt = null
+    this.phaseSeq++
   }
 
   /** True when a running countdown has reached zero and the host should call `completePhase`. */
@@ -203,6 +211,7 @@ export class TimerMachine {
     this.runStartedAt = stayPaused ? null : now
     this.workPhaseStartedAt = nextPhase === 'work' ? now : null
     this.status = stayPaused ? 'paused' : 'running'
+    this.phaseSeq++
 
     return { event: { completedPhase, nextPhase, linkedTaskId: this.linkedTaskId }, focus }
   }
