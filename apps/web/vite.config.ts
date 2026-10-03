@@ -18,7 +18,6 @@ export default defineConfig(({ command, mode }) => {
       // (UpdatePrompt), so a running timer is never reloaded out from under them.
       VitePWA({
         registerType: 'prompt',
-        includeAssets: ['favicon.png', 'apple-touch-icon.png', 'robots.txt'],
         manifest: {
           name: 'Ekagram',
           short_name: 'Ekagram',
@@ -36,8 +35,10 @@ export default defineConfig(({ command, mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,png,webp,svg,wav,txt,webmanifest}'],
-          // Every address is the app (client-side routes): offline, they all open it.
+          // Every address is the app (client-side routes): offline, they all open it. Except the API's,
+          // where it's served from the same host (under /api, or its /auth links): those go to the server.
           navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/auth\//],
           cleanupOutdatedCaches: true
         }
       })

@@ -77,4 +77,9 @@ describe('auth client', () => {
     // A proxy's error page has no code.
     expect(await auth.signIn('a@example.com', 'x')).toEqual({ ok: false, reason: 'unavailable', code: undefined })
   })
+
+  it('treats a non-JSON answer (a captive portal) as unreachable, never as signed out', async () => {
+    const { auth } = client(new Response('<html>Log in to the Wi-Fi</html>', { status: 200 }))
+    expect(await auth.getSession()).toEqual({ ok: false, reason: 'unavailable' })
+  })
 })

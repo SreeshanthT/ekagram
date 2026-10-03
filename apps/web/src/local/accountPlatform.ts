@@ -362,6 +362,8 @@ export async function createAccountPlatform(user: {
         // not remove anything). 401: the session had already ended.
         const ended = await auth.signOut()
         if (!ended.ok && ended.reason !== 'invalid_credentials') throw new Error(ended.reason)
+        // Signed out on the server: a browser reopened from here on (offline too) mustn't open this account.
+        useSession.getState().stopRemembering()
 
         const pending = await storage.outboxSize()
         // Other tabs close their copy before it's deleted, and none takes over syncing it.
