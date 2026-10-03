@@ -419,6 +419,7 @@
         "projects": "Projects",
         "tasks": "Tasks",
         "savedFilters": "Saved filters",
+        "notes": "Notes",
         "devices": "Synced devices"
       },
       "held_one": "{{count}} item is on this computer only: it's past your plan's limit. It syncs once there's room (delete something, or when Pro is available).",

@@ -764,6 +764,30 @@ describe('plan limits', () => {
     t.service.shutdown()
   })
 
+  it('reads the plan again a few seconds after a refusal, once for refusals that come together', async () => {
+    vi.useFakeTimers()
+    const t = setup()
+    t.service.init()
+    await t.service.signIn({ email: alice.email, password: 'pw' })
+    await vi.advanceTimersByTimeAsync(0)
+    await t.service.syncNow()
+    t.server.limits.project = 0
+    t.setEntitlements({ limits: { 'projects.active': 0 } as Entitlements['limits'], usage: { 'projects.active': 0 } })
+    const reads = t.accountApi.getEntitlements.mock.calls.length
+    for (const id of ['a', 'b']) t.storage.write(project(id))
+    await t.service.syncNow()
+    await vi.advanceTimersByTimeAsync(0)
+    // Not at once (the sign-in read was just now), but well before the minute-long recheck.
+    expect(t.accountApi.getEntitlements.mock.calls.length).toBe(reads)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(t.accountApi.getEntitlements.mock.calls.length).toBe(reads + 1)
+    // Nothing had room, so nothing was sent again and refused again.
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(t.accountApi.getEntitlements.mock.calls.length).toBe(reads + 1)
+    t.service.shutdown()
+    vi.useRealTimers()
+  })
+
   it('reports a device over the plan limit without retrying it in a loop', async () => {
     const t = setup()
     t.service.init()

@@ -85,6 +85,7 @@ export function LandingPage() {
               <li>{free('projects.active')} projects</li>
               <li>{free('tasks.active')} tasks</li>
               <li>{free('savedFilters.active')} saved filters</li>
+              <li>{free('notes.active')} notes</li>
               <li>{free('devices.synced')} synced devices</li>
               <li>statistics for the last {free('history.days')} days</li>
             </ul>

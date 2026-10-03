@@ -39,16 +39,18 @@ export function pickFile(accept: string): Promise<File | null> {
   })
 }
 
-/** Exports tasks and focus history: one JSON file, or one CSV per table (two downloads). */
+/** Exports tasks, focus history and notes as one JSON file, or tasks and focus history as one CSV per
+ *  table (two downloads). */
 export async function exportData(store: LocalStore, format: ExportFormat): Promise<ExportResult> {
-  const [tasks, sessions, projects] = await Promise.all([
+  const [tasks, sessions, projects, notes] = await Promise.all([
     store.tasks.getAll(),
     store.sessions.getAll(),
-    store.projects.getAll()
+    store.projects.getAll(),
+    store.notes.getAll()
   ])
   if (format === 'json') {
     const name = `ekagram-export-${today()}.json`
-    download(name, dataToJson(tasks, sessions, projects), 'application/json')
+    download(name, dataToJson({ tasks, sessions, projects, notes }), 'application/json')
     return { success: true, paths: [name] }
   }
   const tasksName = `ekagram-tasks-${today()}.csv`
@@ -65,7 +67,7 @@ export async function exportData(store: LocalStore, format: ExportFormat): Promi
 const BACKUP_TABLES = ['tasks', 'projects', 'sessions', 'filters', 'notes'] as const
 
 /** A backup file: every record (deletions included, so a restore can't bring them back) and setting. */
-interface BackupFile {
+export interface BackupFile {
   format: 'ekagram-backup'
   version: 1
   exportedAt: string
@@ -78,15 +80,20 @@ interface BackupFile {
   settings: StoredSetting[]
 }
 
-export async function backUp(db: LocalDatabase): Promise<BackupResult> {
+/** Everything in the database, as a backup file's contents. */
+export async function backupFile(db: LocalDatabase): Promise<BackupFile> {
   const records = await Promise.all(BACKUP_TABLES.map((name) => db.table(name).toArray()))
-  const file = {
+  return {
     format: 'ekagram-backup',
     version: 1,
     exportedAt: new Date().toISOString(),
     ...Object.fromEntries(BACKUP_TABLES.map((name, i) => [name, records[i]])),
     settings: await db.settings.toArray()
   } as BackupFile
+}
+
+export async function backUp(db: LocalDatabase): Promise<BackupResult> {
+  const file = await backupFile(db)
   const name = `ekagram-backup-${today()}.json`
   download(name, JSON.stringify(file, null, 2), 'application/json')
   return { success: true, path: name }
@@ -168,6 +175,16 @@ export function readBackup(text: string): BackupFile | string {
   return file as BackupFile
 }
 
+/** Writes a backup's records and settings into a database, first emptying it when `replace`. */
+export async function writeBackup(target: LocalDatabase, file: BackupFile, replace: boolean): Promise<void> {
+  const tables = [...BACKUP_TABLES.map((name) => target.table(name)), target.settings]
+  await target.transaction('rw', tables, async () => {
+    if (replace) await Promise.all(tables.map((table) => table.clear()))
+    for (const name of BACKUP_TABLES) await target.table(name).bulkPut(file[name] ?? [])
+    await target.settings.bulkPut(file.settings)
+  })
+}
+
 /**
  * Restores a backup the user picks. Signed out (`replace`), it replaces everything in this browser.
  * Signed in, it's added to the account through `adopt` (queued for upload, keeping whichever copy of
@@ -185,12 +202,7 @@ export async function restore(
 
   const target = replace ? db : openScratch()
   try {
-    const tables = [...BACKUP_TABLES.map((name) => target.table(name)), target.settings]
-    await target.transaction('rw', tables, async () => {
-      if (replace) await Promise.all(tables.map((table) => table.clear()))
-      for (const name of BACKUP_TABLES) await target.table(name).bulkPut(file[name] ?? [])
-      await target.settings.bulkPut(file.settings)
-    })
+    await writeBackup(target, file, replace)
     if (!replace) await adopt?.(target)
   } finally {
     if (!replace) {
