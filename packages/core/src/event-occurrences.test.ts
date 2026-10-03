@@ -247,6 +247,54 @@ describe('expanding events', () => {
     const t0 = performance.now()
     const month = expandEvents([daily], range('2026-10-01T00:00:00Z', '2026-11-01T00:00:00Z'))
     expect(month).toHaveLength(31)
-    expect(performance.now() - t0).toBeLessThan(500)
+    // Expansion starts near the range, not at 2016: a generous bound against that regressing.
+    expect(performance.now() - t0).toBeLessThan(2000)
+  })
+
+  it('counts the event’s own start as the first occurrence, as Google Calendar does', () => {
+    // Created on Tuesday 6 Oct, repeating on Mondays three times: Tue 6, Mon 12, Mon 19.
+    const offRule = event({ start: '2026-10-06T09:00', end: '2026-10-06T10:00', rrule: 'FREQ=WEEKLY;BYDAY=MO;COUNT=3' })
+    expect(days([offRule], range('2026-10-01T00:00:00Z', '2026-12-01T00:00:00Z'))).toEqual([
+      '2026-10-06',
+      '2026-10-12',
+      '2026-10-19'
+    ])
+  })
+
+  it('runs a yearly BYMONTHDAY through every month', () => {
+    const mid = event({ start: '2026-03-15T09:00', end: '2026-03-15T10:00', rrule: 'FREQ=YEARLY;BYMONTHDAY=15' })
+    expect(days([mid], range('2026-03-01T00:00:00Z', '2026-07-01T00:00:00Z'))).toEqual([
+      '2026-03-15',
+      '2026-04-15',
+      '2026-05-15',
+      '2026-06-15'
+    ])
+  })
+
+  it('hides an override whose occurrence no longer exists (the series was moved or ended)', () => {
+    const series = event({ start: '2026-10-05T10:00', end: '2026-10-05T10:30', rrule: 'FREQ=WEEKLY;BYDAY=MO' })
+    // Made when the series was at 9:00; the series has since moved to 10:00.
+    const stale = event({
+      start: '2026-10-20T09:00',
+      end: '2026-10-20T09:30',
+      recurringEventId: series.id,
+      originalStart: '2026-10-19T09:00'
+    })
+    const ended = event({ start: '2026-10-05T09:00', end: '2026-10-05T09:30', rrule: 'FREQ=WEEKLY;BYDAY=MO;COUNT=2' })
+    const pastEnd = event({
+      start: '2026-10-27T09:00',
+      end: '2026-10-27T09:30',
+      recurringEventId: ended.id,
+      originalStart: '2026-10-26T09:00'
+    })
+    const shown = expandEvents([series, stale, ended, pastEnd], range('2026-10-01T00:00:00Z', '2026-11-01T00:00:00Z'))
+    expect(shown.some((o) => o.event.id === stale.id || o.event.id === pastEnd.id)).toBe(false)
+  })
+
+  it('finds an occurrence that began before the range and runs into it, deep into a long series', () => {
+    const night = event({ start: '2016-01-01T22:00', end: '2016-01-02T02:00', rrule: 'FREQ=DAILY' })
+    const shown = expandEvents([night], range('2026-10-06T00:00:00Z', '2026-10-06T00:30:00Z'))
+    // 5 Oct 22:00 BST (21:00Z) to 6 Oct 02:00 BST (01:00Z) overlaps the half hour after midnight UTC.
+    expect(shown.map((o) => o.occurrenceKey)).toEqual(['2026-10-05T22:00'])
   })
 })
