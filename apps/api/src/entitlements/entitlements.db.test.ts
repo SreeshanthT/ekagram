@@ -227,7 +227,9 @@ describe('limits within one push', () => {
   it('counts a delete earlier in the same push as room for a new record', async () => {
     const user = await createSignedInUser(t.db)
     await asAdmin('PUT', `/admin/users/${user.id}/limits/projects.active`, { value: 1, reason: 'test' })
-    const existing = await createProject(t.db, user.id)
+    // Edited a minute ago: the delete (stamped now) must be strictly newer, even within one millisecond.
+    const minuteAgo = new Date(Date.now() - 60_000).toISOString()
+    const existing = await createProject(t.db, user.id, { createdAt: minuteAgo, updatedAt: minuteAgo })
     const results = await push(user.headers, [remove(existing.id), upsert(newProject()), upsert(newProject())])
     expect(results.map((r) => r.reason ?? r.status)).toEqual(['applied', 'applied', 'limit_reached'])
   })
