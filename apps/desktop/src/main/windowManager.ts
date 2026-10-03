@@ -7,7 +7,24 @@ let mainWindow: BrowserWindow | null = null
 let focusWindow: BrowserWindow | null = null
 let miniWindow: BrowserWindow | null = null
 
+/** Addresses a link in the app (in a note, say) may open, in the user's browser or mail app. */
+export const isExternalLink = (url: string): boolean => /^(https?:|mailto:)/i.test(url)
+
+/** Every window stays on the app's own pages: links open outside it, and only web and mail links. */
+function guardNavigation(win: BrowserWindow): void {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (isExternalLink(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url === win.webContents.getURL()) return
+    event.preventDefault()
+    if (isExternalLink(url)) void shell.openExternal(url)
+  })
+}
+
 function loadPage(win: BrowserWindow, page: string): void {
+  guardNavigation(win)
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/${page}`)
   } else {
@@ -61,11 +78,6 @@ export function createMainWindow(): BrowserWindow {
   })
   mainWindow.webContents.on('before-input-event', (_event, input) => {
     if (input.key === 'F12') mainWindow?.webContents.toggleDevTools()
-  })
-
-  mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
-    return { action: 'deny' }
   })
 
   loadPage(mainWindow, 'index.html')
