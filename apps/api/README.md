@@ -133,12 +133,13 @@ Each mutation is currently its own statement. Under concurrency the 20-connectio
 
 Each account can connect a Google Calendar (#146). The server keeps it in sync, so every app gets the result.
 
-| Endpoint                        | What it does                                                                                                |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `GET /calendar/google`          | Whether it's connected, to which Google account, and how syncing is going                                   |
-| `POST /calendar/google/connect` | Returns Google's consent page. `returnTo` (a page on a trusted origin) is where the browser goes afterwards |
-| `GET /calendar/google/callback` | Where Google sends the browser back. Public: the one-time `state` identifies the account                    |
-| `DELETE /calendar/google`       | Disconnects: deletes the tokens and revokes them at Google                                                  |
+| Endpoint                        | What it does                                                                                                                                               |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /calendar/google`          | Whether it's connected, to which Google account, and how syncing is going                                                                                  |
+| `POST /calendar/google/connect` | Returns Google's consent page. `returnTo` is where Google's answer is handed back: a page on a trusted origin, or the desktop's loopback listener          |
+| `GET /calendar/google/callback` | Where Google sends the browser. Public, and uses nothing up: it hands the answer on to `returnTo`                                                          |
+| `POST /calendar/google/finish`  | The signed-in app finishes with that answer. Only the account that started can finish, so a shared consent link can't attach a calendar to another account |
+| `DELETE /calendar/google`       | Disconnects: deletes the tokens and revokes them at Google                                                                                                 |
 
 - **Permissions:** consent asks for `calendar.events` (the person's events) and `calendar.app.created` (the calendar Ekagram makes for tasks), with offline access. It uses PKCE.
 - **Tokens:** stored AES-256-GCM encrypted, bound to their account, and removed with the account.

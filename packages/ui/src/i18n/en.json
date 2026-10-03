@@ -755,7 +755,7 @@
     "hint": "Sync your events with your Google Calendar, both ways, and see your tasks there in a calendar of their own.",
     "connect": "Connect Google Calendar",
     "reconnect": "Connect again",
-    "continueInBrowser": "Continue in your browser. Your calendar shows as connected here once you have agreed there.",
+    "continueInBrowser": "Continue on Google’s page in your browser…",
     "connected": "Connected.",
     "connectedAs": "Connected as {{email}}.",
     "lastSynced": "Last synced {{time}}.",

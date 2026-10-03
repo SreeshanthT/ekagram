@@ -54,6 +54,12 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'calendar',
     signedIn: true
   },
+  'POST /calendar/google/finish': {
+    operationId: 'finishCalendarConnection',
+    summary: 'Finish connecting Google Calendar with what Google’s consent handed back',
+    tag: 'calendar',
+    signedIn: true
+  },
   'DELETE /calendar/google': {
     operationId: 'disconnectCalendar',
     summary: 'Disconnect Google Calendar, deleting and revoking its tokens',

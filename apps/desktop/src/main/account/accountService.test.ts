@@ -114,6 +114,7 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
     usage: {},
     overLimit: []
   }
+  let calendarReturnTo = ''
   const accountApi = {
     getMe: vi.fn(async () => ({ ok: true as const, value: { deletionScheduledFor } })),
     getEntitlements: vi.fn(async () => ({ ok: true as const, value: entitlements })),
@@ -129,7 +130,11 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
       return { ok: true as const, value: null }
     }),
     getCalendar: vi.fn(async () => ({ ok: true as const, value: { connected: false } })),
-    connectCalendar: vi.fn(async () => ({ ok: true as const, value: { url: 'https://accounts.google.test/consent' } })),
+    connectCalendar: vi.fn(async (returnTo: string) => {
+      calendarReturnTo = returnTo
+      return { ok: true as const, value: { url: 'https://accounts.google.test/consent?state=s1' } }
+    }),
+    finishCalendar: vi.fn(async () => ({ ok: true as const, value: { outcome: 'connected', connection: {} } })),
     disconnectCalendar: vi.fn(async () => ({ ok: true as const, value: null }))
   }
   const deps: AccountDeps = {
@@ -169,6 +174,8 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
     service,
     deps,
     accountApi,
+    /** Where the last calendar connect asked Google's answer to come back to. */
+    calendarReturnTo: () => calendarReturnTo,
     scheduleDeletionOnServer: (date: string | null) => {
       deletionScheduledFor = date
     },
@@ -364,17 +371,29 @@ describe('AccountService', () => {
       t.service.shutdown()
     })
 
-    it('connects Google Calendar in the browser, and disconnects it', async () => {
+    it('connects Google Calendar through the browser, finishing as this account, and disconnects it', async () => {
       const t = setup()
       t.service.init()
       expect(await t.service.connectCalendar()).toEqual({ ok: false, reason: 'unavailable' })
       await t.service.signIn({ email: alice.email, password: 'pw' })
       expect(await t.service.calendar()).toEqual({ ok: true, connection: { connected: false } })
-      expect(await t.service.connectCalendar()).toEqual({ ok: true })
-      expect(t.deps.openExternal).toHaveBeenCalledWith('https://accounts.google.test/consent')
+
+      // The browser (here: a request to the loopback listener) brings Google's answer back.
+      vi.mocked(t.deps.openExternal).mockImplementationOnce(async () => {
+        void fetch(`${t.calendarReturnTo()}?calendar_state=s1&calendar_code=c1`)
+      })
+      expect(await t.service.connectCalendar()).toEqual({ ok: true, outcome: 'connected' })
+      expect(t.deps.openExternal).toHaveBeenCalledWith('https://accounts.google.test/consent?state=s1')
+      expect(t.accountApi.finishCalendar).toHaveBeenCalledWith('s1', 'c1')
+      expect(t.calendarReturnTo()).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/calendar$/)
+
+      // Given up on: cancelling stops the wait.
+      vi.mocked(t.deps.openExternal).mockImplementationOnce(async () => {
+        setTimeout(() => t.service.cancelConnectCalendar(), 0)
+      })
+      expect(await t.service.connectCalendar()).toEqual({ ok: true, outcome: 'cancelled' })
+
       expect(await t.service.disconnectCalendar()).toEqual({ ok: true })
-      t.accountApi.connectCalendar.mockResolvedValueOnce({ ok: false, reason: 'unavailable' } as never)
-      expect(await t.service.connectCalendar()).toEqual({ ok: false, reason: 'unavailable' })
       t.service.shutdown()
     })
   })

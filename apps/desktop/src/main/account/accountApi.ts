@@ -6,6 +6,7 @@ import type {
   AccountFailure,
   CalendarConnection,
   CalendarConnectStart,
+  CalendarFinishResult,
   DeviceSession,
   Entitlements
 } from '@ekagram/contract'
@@ -42,8 +43,10 @@ export function createAccountApi(apiUrl: string, token: string, fetchImpl: typeo
       call<null>(() => api.DELETE('/me/sessions/{id}', { params: { path: { id } } }), { alsoOk: [404] }),
     requestDeletion: () => call<AccountDeletion>(() => api.POST('/me/deletion')),
     getCalendar: () => call<CalendarConnection>(() => api.GET('/calendar/google')),
-    // No page to return to: the server's own page says the browser tab can be closed.
-    connectCalendar: () => call<CalendarConnectStart>(() => api.POST('/calendar/google/connect', { body: {} })),
+    connectCalendar: (returnTo: string) =>
+      call<CalendarConnectStart>(() => api.POST('/calendar/google/connect', { body: { returnTo } })),
+    finishCalendar: (state: string, code: string) =>
+      call<CalendarFinishResult>(() => api.POST('/calendar/google/finish', { body: { state, code } })),
     disconnectCalendar: () => call<null>(() => api.DELETE('/calendar/google')),
     cancelDeletion: () => call<null>(() => api.DELETE('/me/deletion'))
   }
