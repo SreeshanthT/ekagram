@@ -6,9 +6,11 @@ import '@ekagram/ui/i18n'
 import '@ekagram/ui/styles/theme.css'
 import './web.css'
 import { router } from './router'
+import { UpdatePrompt } from './components/UpdatePrompt'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <RouterProvider router={router} />
+    <UpdatePrompt />
   </StrictMode>
 )

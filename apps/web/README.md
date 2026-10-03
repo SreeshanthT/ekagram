@@ -75,6 +75,15 @@ Switching identity (signing in or out) with the app already open reloads the pag
 - **Wake lock:** the screen stays on during a focus phase while the tab is visible.
 - **Audio:** browsers keep audio locked until the first click or key press. A timer restored running after a reload starts its ambient sound on that first interaction.
 
+## Installing and offline (#128)
+
+- **Installable:** a web app manifest (`vite.config.ts`, with icons made from `branding/Ekagram.png`, including a maskable one) lets Chrome and Edge install the app.
+- **Offline:** a Workbox service worker (`vite-plugin-pwa`) precaches the whole built app: code, styles, images and sounds. After the first visit, every address opens offline. The data was already local (IndexedDB), and sync catches up when the connection returns.
+- **Signed in or out, offline:** the browser remembers who was signed in when the server last answered (`ekagram.lastSession` in `localStorage`; the session itself stays the API's cookie). Offline, the right app opens with a "can't reach the server" banner. Only a browser that has never had an answer shows the retry screen.
+- **Updates:** when a new version is deployed, a prompt offers to load it (`UpdatePrompt.tsx`). It never reloads by itself, because that would interrupt a running timer.
+
+The service worker runs only in production builds. Try it with `npm run build -w @ekagram/web`, then `npm run preview -w @ekagram/web`.
+
 ## Structure
 
 - `src/router.tsx`: routes. Each page is its own chunk. `SessionGate` checks the session once; `SignedIn` and `SignedOut` redirect.

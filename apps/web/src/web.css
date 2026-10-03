@@ -190,3 +190,37 @@ a {
   z-index: 1000;
   overflow: auto;
 }
+
+/* A new version is ready (#128). */
+.web-update {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  background: #1b2633;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  font-size: 14px;
+  max-width: calc(100% - 32px);
+}
+
+.web-update button {
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  background: var(--work);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.web-update .web-update-later {
+  background: transparent;
+  color: var(--text-muted);
+}
