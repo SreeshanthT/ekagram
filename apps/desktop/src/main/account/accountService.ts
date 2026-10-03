@@ -5,6 +5,7 @@ import type {
   AccountResult,
   AccountStatus,
   CalendarConnectionResult,
+  CalendarConnectResult,
   CompleteSignInResult,
   DevicesResult,
   FirstSyncChoice,
@@ -24,6 +25,7 @@ import {
   type SyncTransport
 } from '@ekagram/sync-client'
 import type { AccountApi, ApiOutcome } from './accountApi'
+import { connectGoogleCalendar } from './calendarConnect'
 import type { AuthApi, AuthOutcome, SignedInUser } from './authApi'
 import type { StoredSession } from './tokenStore'
 
@@ -149,6 +151,9 @@ export class AccountService {
   private everHeld = new Set<string>()
   private newlyHeld = 0
   private emitQueued = false
+
+  /** A Google Calendar connection waiting on the browser. */
+  private calendarConnecting: AbortController | null = null
 
   constructor(private readonly deps: AccountDeps) {}
 
@@ -349,13 +354,29 @@ export class AccountService {
     return result.ok ? { ok: true, connection: result.value } : result
   }
 
-  /** Opens Google's consent page in the browser; the connection shows once it's agreed to there. */
-  async connectCalendar(): Promise<AccountResult> {
+  /** Connects Google Calendar through the browser; resolves once Google has answered (or it's
+   *  cancelled). Starting again cancels an attempt still waiting. */
+  async connectCalendar(): Promise<CalendarConnectResult> {
     if (!this.session) return { ok: false, reason: 'unavailable' }
-    const result = this.checked(await this.api().connectCalendar())
-    if (!result.ok) return result
-    await this.deps.openExternal(result.value.url)
-    return { ok: true }
+    this.calendarConnecting?.abort()
+    const attempt = new AbortController()
+    this.calendarConnecting = attempt
+    const api = this.api()
+    try {
+      return await connectGoogleCalendar({
+        start: async (returnTo) => this.checked(await api.connectCalendar(returnTo)),
+        finish: async (state, code) => this.checked(await api.finishCalendar(state, code)),
+        openExternal: (url) => this.deps.openExternal(url),
+        signal: attempt.signal
+      })
+    } finally {
+      if (this.calendarConnecting === attempt) this.calendarConnecting = null
+    }
+  }
+
+  /** Stops waiting for the browser (the person gave up on Google's page). */
+  cancelConnectCalendar(): void {
+    this.calendarConnecting?.abort()
   }
 
   async disconnectCalendar(): Promise<AccountResult> {

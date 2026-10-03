@@ -1,21 +1,21 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AccountFailure, CalendarConnection } from '@ekagram/contract'
+import type { AccountFailure, CalendarConnection, CalendarConnectResult } from '@ekagram/contract'
 import { platform } from '../../platform'
 import { Button } from '../shared/Button'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { claimCalendarReturn } from './calendarReturn'
+
+type Message = { kind: 'error' | 'info'; text: string }
 
 /** Google Calendar sync (#146) in Settings → Account: connect, see how it's going, disconnect. */
 export function CalendarSyncCard() {
   const { t, i18n } = useTranslation()
   const [connection, setConnection] = useState<CalendarConnection | null>(null)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(() => {
-    const outcome = claimCalendarReturn()
-    if (!outcome) return null
-    return { kind: outcome === 'connected' ? 'info' : 'error', text: t(`calendarSync.outcome.${outcome}`) }
-  })
+  /** Waiting for Google's answer in the browser (desktop). */
+  const [waiting, setWaiting] = useState(false)
+  const [message, setMessage] = useState<Message | null>(null)
   const [confirming, setConfirming] = useState(false)
 
   const failure = useCallback(
@@ -28,13 +28,38 @@ export function CalendarSyncCard() {
     if (result.ok) setConnection(result.connection)
   }, [])
 
-  // Again whenever the app comes back to the front: connecting happens in the browser.
+  /** Says how connecting went, and shows the connection as it is now. */
+  const report = useCallback(
+    async (result: CalendarConnectResult) => {
+      if (!result.ok) failure(result.reason)
+      else if (result.outcome !== 'redirected') {
+        setMessage({
+          kind: result.outcome === 'connected' ? 'info' : 'error',
+          text: t(`calendarSync.outcome.${result.outcome}`)
+        })
+      }
+      await load()
+    },
+    [failure, load, t]
+  )
+
+  // Back from Google's page (web): finish with its answer, once.
+  const returned = useRef(claimCalendarReturn())
   useEffect(() => {
-    void load()
-    const onFocus = () => void load()
-    window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
-  }, [load])
+    const back = returned.current
+    returned.current = null
+    if (!back) {
+      void load()
+    } else if ('outcome' in back) {
+      void report({ ok: true, outcome: back.outcome })
+    } else if (platform.account.finishCalendar) {
+      setBusy(true)
+      void platform.account
+        .finishCalendar(back.finish.state, back.finish.code)
+        .then(report)
+        .finally(() => setBusy(false))
+    }
+  }, [load, report])
 
   if (!connection?.available) return null
 
@@ -53,10 +78,12 @@ export function CalendarSyncCard() {
 
   const connect = () =>
     run(async () => {
-      const result = await platform.account.connectCalendar()
-      if (!result.ok) return failure(result.reason)
-      // The desktop continues in the browser; the web app has left this page.
-      setMessage({ kind: 'info', text: t('calendarSync.continueInBrowser') })
+      setWaiting(true)
+      try {
+        await report(await platform.account.connectCalendar())
+      } finally {
+        setWaiting(false)
+      }
     })
 
   const formatTime = (iso: string) =>
@@ -65,7 +92,18 @@ export function CalendarSyncCard() {
   return (
     <div className="account-manage calendar-sync">
       <h3>{t('calendarSync.title')}</h3>
-      {!connection.connected ? (
+      {waiting ? (
+        <>
+          <p className="settings-data-hint" role="status">
+            {t('calendarSync.continueInBrowser')}
+          </p>
+          <div className="settings-data-actions">
+            <Button variant="ghost" onClick={() => void platform.account.cancelConnectCalendar()}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </>
+      ) : !connection.connected ? (
         <>
           <p className="settings-data-hint">{t('calendarSync.hint')}</p>
           <div className="settings-data-actions">

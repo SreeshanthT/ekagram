@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   AccountResult,
   CalendarConnectionResult,
+  CalendarConnectResult,
   AccountStatus,
   DevicesResult,
   CompleteSignInResult,
@@ -125,7 +126,8 @@ const api = {
     listDevices: (): Promise<DevicesResult> => ipcRenderer.invoke('account:listDevices'),
     revokeDevice: (id: string): Promise<AccountResult> => ipcRenderer.invoke('account:revokeDevice', id),
     calendar: (): Promise<CalendarConnectionResult> => ipcRenderer.invoke('account:calendar'),
-    connectCalendar: (): Promise<AccountResult> => ipcRenderer.invoke('account:connectCalendar'),
+    connectCalendar: (): Promise<CalendarConnectResult> => ipcRenderer.invoke('account:connectCalendar'),
+    cancelConnectCalendar: (): Promise<void> => ipcRenderer.invoke('account:cancelConnectCalendar'),
     disconnectCalendar: (): Promise<AccountResult> => ipcRenderer.invoke('account:disconnectCalendar'),
     requestDeletion: (): Promise<AccountResult> => ipcRenderer.invoke('account:requestDeletion'),
     cancelDeletion: (): Promise<AccountResult> => ipcRenderer.invoke('account:cancelDeletion'),

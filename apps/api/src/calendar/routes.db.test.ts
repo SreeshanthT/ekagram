@@ -15,6 +15,7 @@ let app: App
 let config: Config
 
 const WEB = 'http://localhost:5180'
+const SETTINGS = `${WEB}/settings`
 
 beforeAll(async () => {
   t = await createTestDatabase()
@@ -41,20 +42,38 @@ beforeEach(() => {
 
 type User = Awaited<ReturnType<typeof createSignedInUser>>
 
-const status = async (user: User) => (await app.inject({ method: 'GET', url: '/calendar/google', headers: user.headers })).json()
+const status = async (user: User) =>
+  (await app.inject({ method: 'GET', url: '/calendar/google', headers: user.headers })).json()
 
-/** Starts connecting, and follows the browser through Google's (fake) consent page to the callback. */
-async function connect(user: User, returnTo?: string) {
-  const start = await app.inject({
+const start = (user: User, returnTo = SETTINGS) =>
+  app.inject({ method: 'POST', url: '/calendar/google/connect', headers: user.headers, payload: { returnTo } })
+
+/** Through Google's (fake) consent page and the callback: where the browser ends up. */
+async function consent(consentUrl: string): Promise<URL> {
+  const fromGoogle = await fetch(consentUrl, { redirect: 'manual' })
+  const callback = new URL(fromGoogle.headers.get('location')!)
+  const res = await app.inject({ method: 'GET', url: `${callback.pathname}${callback.search}` })
+  expect(res.statusCode).toBe(302)
+  return new URL(res.headers.location as string)
+}
+
+const finish = (user: User, back: URL) =>
+  app.inject({
     method: 'POST',
-    url: '/calendar/google/connect',
+    url: '/calendar/google/finish',
     headers: user.headers,
-    payload: returnTo ? { returnTo } : {}
+    payload: { state: back.searchParams.get('calendar_state'), code: back.searchParams.get('calendar_code') }
   })
-  expect(start.statusCode).toBe(200)
-  const consent = await fetch(start.json().url, { redirect: 'manual' })
-  const callback = new URL(consent.headers.get('location')!)
-  return app.inject({ method: 'GET', url: `${callback.pathname}${callback.search}` })
+
+/** Connects all the way, as the app does. */
+async function connect(user: User) {
+  const back = await consent((await start(user)).json().url)
+  return finish(user, back)
+}
+
+const storedToken = async (user: User) => {
+  const [row] = await t.db.select().from(calendarConnections).where(eq(calendarConnections.userId, user.id))
+  return row ? decryptToken(config.calendarTokenKey, user.id, row.refreshToken) : null
 }
 
 describe('connecting Google Calendar', () => {
@@ -62,8 +81,7 @@ describe('connecting Google Calendar', () => {
     const user = await createSignedInUser(t.db)
     expect(await status(user)).toMatchObject({ available: true, connected: false })
 
-    const start = await app.inject({ method: 'POST', url: '/calendar/google/connect', headers: user.headers, payload: {} })
-    const url = new URL(start.json().url)
+    const url = new URL((await start(user)).json().url)
     expect(url.origin + url.pathname).toBe(`${google.url}/o/oauth2/v2/auth`)
     expect(url.searchParams.get('scope')).toContain('https://www.googleapis.com/auth/calendar.events')
     expect(url.searchParams.get('access_type')).toBe('offline')
@@ -71,80 +89,106 @@ describe('connecting Google Calendar', () => {
     expect(url.searchParams.get('redirect_uri')).toBe(`${config.publicUrl}/calendar/google/callback`)
 
     google.nextConsent = { email: 'me@gmail.test' }
-    const done = await connect(user)
-    expect(done.statusCode).toBe(200)
-    expect(done.body).toContain('Google Calendar is connected')
-    expect(await status(user)).toMatchObject({ connected: true, email: 'me@gmail.test', status: 'ok' })
+    const back = await consent(url.toString())
+    // The callback hands Google's answer to the app's page; nothing is kept until the app finishes.
+    expect(back.origin + back.pathname).toBe(SETTINGS)
+    expect(back.searchParams.get('calendar_code')).toBeTruthy()
+    expect((await status(user)).connected).toBe(false)
 
+    const done = await finish(user, back)
+    expect(done.json()).toMatchObject({ outcome: 'connected', connection: { connected: true, email: 'me@gmail.test' } })
     const [row] = await t.db.select().from(calendarConnections).where(eq(calendarConnections.userId, user.id))
     expect(google.liveRefreshTokens()).not.toContain(row.refreshToken)
-    expect(google.liveRefreshTokens()).toContain(decryptToken(config.calendarTokenKey, user.id, row.refreshToken))
+    expect(google.liveRefreshTokens()).toContain(await storedToken(user))
   })
 
-  it('goes back to the app’s page, saying how it went', async () => {
-    const user = await createSignedInUser(t.db)
-    const done = await connect(user, `${WEB}/settings`)
-    expect(done.statusCode).toBe(302)
-    expect(done.headers.location).toBe(`${WEB}/settings?calendar=connected`)
+  it('can only be finished by the account that started it', async () => {
+    const attacker = await createSignedInUser(t.db)
+    const victim = await createSignedInUser(t.db)
+    // The attacker's consent link, followed by the victim with their own Google account.
+    google.nextConsent = { email: 'victim@gmail.test' }
+    const back = await consent((await start(attacker)).json().url)
+    const res = await finish(victim, back)
+    expect(res.json().outcome).toBe('expired')
+    expect((await status(victim)).connected).toBe(false)
+    expect((await status(attacker)).connected).toBe(false)
+    // …and the attacker's own attempt is used up only by the attacker (here still live).
+    expect((await finish(attacker, back)).json().outcome).toBe('connected')
   })
 
-  it('refuses to send the browser back anywhere but the apps', async () => {
+  it('accepts a desktop loopback listener, but no other page outside the apps', async () => {
     const user = await createSignedInUser(t.db)
-    const res = await app.inject({
-      method: 'POST',
-      url: '/calendar/google/connect',
-      headers: user.headers,
-      payload: { returnTo: 'https://evil.example/steal' }
-    })
-    expect(res.statusCode).toBe(400)
+    expect((await start(user, 'http://127.0.0.1:53111/calendar')).statusCode).toBe(200)
+    expect((await start(user, 'https://evil.example/steal')).statusCode).toBe(400)
+    expect((await start(user, 'http://localhost.evil.example/')).statusCode).toBe(400)
   })
 
-  it('accepts each consent once, and not after it has expired', async () => {
+  it('finishes each consent once, and not after it has expired (telling the app so)', async () => {
     const user = await createSignedInUser(t.db)
-    const start = await app.inject({ method: 'POST', url: '/calendar/google/connect', headers: user.headers, payload: {} })
-    const consent = await fetch(start.json().url, { redirect: 'manual' })
-    const callback = new URL(consent.headers.get('location')!)
-    const path = `${callback.pathname}${callback.search}`
-    expect((await app.inject({ method: 'GET', url: path })).statusCode).toBe(200)
-    const again = await app.inject({ method: 'GET', url: path })
-    expect(again.statusCode).toBe(400)
-    expect(again.body).toContain('expired')
+    const back = await consent((await start(user)).json().url)
+    expect((await finish(user, back)).json().outcome).toBe('connected')
+    expect((await finish(user, back)).json().outcome).toBe('expired')
 
     const other = await createSignedInUser(t.db)
-    const late = await app.inject({ method: 'POST', url: '/calendar/google/connect', headers: other.headers, payload: {} })
-    const state = new URL(late.json().url).searchParams.get('state')!
-    await t.db.update(calendarOauthStates).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(calendarOauthStates.state, state))
-    expect((await app.inject({ method: 'GET', url: `/calendar/google/callback?state=${state}&code=x` })).body).toContain('expired')
+    const url = new URL((await start(other)).json().url)
+    await t.db
+      .update(calendarOauthStates)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(calendarOauthStates.state, url.searchParams.get('state')!))
+    const late = await consent(url.toString())
+    expect(late.searchParams.get('calendar')).toBe('expired')
     expect((await status(other)).connected).toBe(false)
   })
 
-  it('doesn’t connect when the calendar permission was unticked, and gives the grant back', async () => {
+  it('shows a page for an unknown state, and uses nothing up on a HEAD', async () => {
+    const res = await app.inject({ method: 'GET', url: '/calendar/google/callback?state=nope&code=x' })
+    expect(res.statusCode).toBe(400)
+    expect(res.body).toContain('expired')
+    expect((await app.inject({ method: 'HEAD', url: '/calendar/google/callback?state=nope' })).statusCode).toBe(404)
+  })
+
+  it('doesn’t connect when the calendar permission was unticked', async () => {
     const user = await createSignedInUser(t.db)
     google.nextConsent = { scope: 'openid email' }
-    const done = await connect(user)
-    expect(done.statusCode).toBe(400)
-    expect(done.body).toContain('needs permission')
+    expect((await connect(user)).json().outcome).toBe('missing_permission')
     expect((await status(user)).connected).toBe(false)
   })
 
   it('treats a refusal on Google’s page as cancelled', async () => {
     const user = await createSignedInUser(t.db)
-    const start = await app.inject({ method: 'POST', url: '/calendar/google/connect', headers: user.headers, payload: {} })
-    const state = new URL(start.json().url).searchParams.get('state')!
+    const state = new URL((await start(user)).json().url).searchParams.get('state')!
     const res = await app.inject({ method: 'GET', url: `/calendar/google/callback?state=${state}&error=access_denied` })
-    expect(res.body).toContain('wasn’t connected')
-    expect((await status(user)).connected).toBe(false)
+    expect(new URL(res.headers.location as string).searchParams.get('calendar')).toBe('cancelled')
   })
 
-  it('replaces an earlier connection, revoking its tokens', async () => {
+  it('keeps the grant when the same Google account connects again', async () => {
     const user = await createSignedInUser(t.db)
+    google.nextConsent = { email: 'same@gmail.test' }
     await connect(user)
-    const [first] = await t.db.select().from(calendarConnections).where(eq(calendarConnections.userId, user.id))
-    const firstToken = decryptToken(config.calendarTokenKey, user.id, first.refreshToken)!
+    google.nextConsent = { email: 'same@gmail.test' }
     await connect(user)
-    const [second] = await t.db.select().from(calendarConnections).where(eq(calendarConnections.userId, user.id))
-    expect(second.generation).not.toBe(first.generation)
-    await expect.poll(() => google.revoked).toContain(firstToken)
+    expect(google.liveRefreshTokens()).toContain(await storedToken(user))
+  })
+
+  it('revokes the old Google account’s grant when another replaces it', async () => {
+    const user = await createSignedInUser(t.db)
+    google.nextConsent = { email: 'first@gmail.test' }
+    await connect(user)
+    const first = (await storedToken(user))!
+    google.nextConsent = { email: 'second@gmail.test' }
+    await connect(user)
+    await expect.poll(() => google.revoked).toContain(first)
+    expect(google.liveRefreshTokens()).toContain(await storedToken(user))
+    expect(await status(user)).toMatchObject({ email: 'second@gmail.test' })
+  })
+
+  it('a declined permission on a second attempt leaves a working connection alone', async () => {
+    const user = await createSignedInUser(t.db)
+    google.nextConsent = { email: 'me@gmail.test' }
+    await connect(user)
+    google.nextConsent = { email: 'me@gmail.test', scope: 'openid email' }
+    expect((await connect(user)).json().outcome).toBe('missing_permission')
+    expect(google.liveRefreshTokens()).toContain(await storedToken(user))
   })
 })
 
@@ -152,16 +196,17 @@ describe('disconnecting Google Calendar', () => {
   it('removes the tokens and revokes them at Google', async () => {
     const user = await createSignedInUser(t.db)
     await connect(user)
-    const [row] = await t.db.select().from(calendarConnections).where(eq(calendarConnections.userId, user.id))
-    const token = decryptToken(config.calendarTokenKey, user.id, row.refreshToken)!
+    const token = (await storedToken(user))!
 
     const res = await app.inject({ method: 'DELETE', url: '/calendar/google', headers: user.headers })
     expect(res.statusCode).toBe(204)
-    expect(await t.db.select().from(calendarConnections).where(eq(calendarConnections.userId, user.id))).toEqual([])
+    expect(await storedToken(user)).toBeNull()
     expect((await status(user)).connected).toBe(false)
-    await expect.poll(() => google.revoked).toContain(token)
+    await expect.poll(() => google.liveRefreshTokens()).not.toContain(token)
     // Again is fine.
-    expect((await app.inject({ method: 'DELETE', url: '/calendar/google', headers: user.headers })).statusCode).toBe(204)
+    expect((await app.inject({ method: 'DELETE', url: '/calendar/google', headers: user.headers })).statusCode).toBe(
+      204
+    )
   })
 
   it('goes with the account', async () => {
@@ -177,11 +222,18 @@ describe('without Google configured', () => {
     const { app: plain } = await createTestApp(t)
     try {
       const user = await createSignedInUser(t.db)
-      expect((await plain.inject({ method: 'GET', url: '/calendar/google', headers: user.headers })).json()).toMatchObject({
+      expect(
+        (await plain.inject({ method: 'GET', url: '/calendar/google', headers: user.headers })).json()
+      ).toMatchObject({
         available: false,
         connected: false
       })
-      const res = await plain.inject({ method: 'POST', url: '/calendar/google/connect', headers: user.headers, payload: {} })
+      const res = await plain.inject({
+        method: 'POST',
+        url: '/calendar/google/connect',
+        headers: user.headers,
+        payload: { returnTo: SETTINGS }
+      })
       expect(res.statusCode).toBe(503)
     } finally {
       await plain.close()

@@ -1,3 +1,4 @@
+import { htmlMessagePage } from '../htmlPage'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { fromNodeHeaders } from 'better-auth/node'
 import { and, eq, gt, like } from 'drizzle-orm'
@@ -74,18 +75,8 @@ export const desktopSignInRoutes: FastifyPluginAsyncZod<{ auth: Auth; db: Db; co
     return row ? (JSON.parse(row.value) as StartRecord) : null
   }
 
-  function notFromApp(reply: FastifyReply) {
-    return reply
-      .status(400)
-      .type('text/html; charset=utf-8')
-      .header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'")
-      .send(
-        '<!doctype html><meta charset="utf-8"><title>Ekagram</title>' +
-          '<body style="font:16px system-ui;margin:4rem auto;max-width:32rem;text-align:center">' +
-          '<h1 style="font-size:1.4rem">This sign-in has expired</h1>' +
-          '<p>Start it again from the Ekagram app.</p></body>'
-      )
-  }
+  const notFromApp = (reply: FastifyReply) =>
+    htmlMessagePage(reply, 400, 'This sign-in has expired', 'Start it again from the Ekagram app.')
 
   app.get(
     '/desktop-sign-in/providers',

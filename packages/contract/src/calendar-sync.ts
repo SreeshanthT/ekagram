@@ -25,9 +25,10 @@ export const calendarConnectionSchema = z.object({
 export type CalendarConnection = z.infer<typeof calendarConnectionSchema>
 
 export const calendarConnectSchema = z.object({
-  /** Where the browser goes once Google has answered: a page of one of the apps (a trusted origin).
-   *  Without it, the server shows a "you can close this tab" page (the desktop's flow). */
-  returnTo: z.url().optional()
+  /** Where Google's answer is handed back: a page of the web app (a trusted origin), or the desktop's
+   *  loopback listener (http://127.0.0.1:<port>/...). It arrives as `calendar_state` and
+   *  `calendar_code`, for the signed-in app to finish with (or as `calendar=<outcome>`). */
+  returnTo: z.url()
 })
 export type CalendarConnect = z.infer<typeof calendarConnectSchema>
 
@@ -37,5 +38,33 @@ export const calendarConnectStartSchema = z.object({
 })
 export type CalendarConnectStart = z.infer<typeof calendarConnectStartSchema>
 
+/** Finishing a connection: what Google's answer brought back to the app. Only the account that
+ *  started connecting can finish it, so nobody can attach their calendar to someone else's account
+ *  (or someone else's calendar to theirs) by sharing a consent link. */
+export const calendarFinishSchema = z.object({
+  state: z.string().min(1).max(200),
+  code: z.string().min(1).max(2000)
+})
+export type CalendarFinish = z.infer<typeof calendarFinishSchema>
+
+export const calendarConnectOutcomeSchema = z.enum([
+  'connected',
+  'cancelled',
+  'missing_permission',
+  'expired',
+  'failed'
+])
+export type CalendarConnectOutcome = z.infer<typeof calendarConnectOutcomeSchema>
+
+export const calendarFinishResultSchema = z.object({
+  outcome: calendarConnectOutcomeSchema,
+  connection: calendarConnectionSchema
+})
+export type CalendarFinishResult = z.infer<typeof calendarFinishResultSchema>
+
 export type CalendarConnectionResult =
   { ok: true; connection: CalendarConnection } | { ok: false; reason: AccountFailure }
+
+/** Connecting from an app: how it went (`redirected`: the web app has gone to Google's page). */
+export type CalendarConnectResult =
+  { ok: true; outcome: CalendarConnectOutcome | 'redirected' } | { ok: false; reason: AccountFailure }

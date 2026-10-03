@@ -44,6 +44,12 @@ const idToken = (email: string) =>
 export async function startFakeGoogle(port = 0): Promise<FakeGoogle> {
   const codes = new Map<string, { challenge: string; redirectUri: string; consent: FakeConsent; scope: string }>()
   const refreshTokens = new Map<string, { scope: string; email: string }>()
+  const accessTokens = new Map<string, string>()
+  const newAccessToken = (email: string) => {
+    const token = `access-${random()}`
+    accessTokens.set(token, email)
+    return token
+  }
   const revoked: string[] = []
   const fake: Omit<FakeGoogle, 'url' | 'close'> = {
     nextConsent: {},
@@ -86,7 +92,7 @@ export async function startFakeGoogle(port = 0): Promise<FakeGoogle> {
         const refreshToken = grant.consent.noRefreshToken ? undefined : `refresh-${random()}`
         if (refreshToken) refreshTokens.set(refreshToken, { scope: grant.scope, email })
         return json(res, 200, {
-          access_token: `access-${random()}`,
+          access_token: newAccessToken(email),
           expires_in: 3599,
           refresh_token: refreshToken,
           scope: grant.scope,
@@ -97,15 +103,18 @@ export async function startFakeGoogle(port = 0): Promise<FakeGoogle> {
       if (form.get('grant_type') === 'refresh_token') {
         const grant = refreshTokens.get(form.get('refresh_token') ?? '')
         if (!grant) return json(res, 400, { error: 'invalid_grant' })
-        return json(res, 200, { access_token: `access-${random()}`, expires_in: 3599, scope: grant.scope })
+        return json(res, 200, { access_token: newAccessToken(grant.email), expires_in: 3599, scope: grant.scope })
       }
       return json(res, 400, { error: 'unsupported_grant_type' })
     }
 
     if (req.method === 'POST' && url.pathname === '/revoke') {
+      // As Google does: revoking any token ends the whole grant (every token of that Google account).
       const token = form.get('token') ?? ''
       revoked.push(token)
-      refreshTokens.delete(token)
+      const email = refreshTokens.get(token)?.email ?? accessTokens.get(token)
+      for (const [t, grant] of refreshTokens) if (grant.email === email) refreshTokens.delete(t)
+      for (const [t, owner] of accessTokens) if (owner === email) accessTokens.delete(t)
       return json(res, 200, {})
     }
 

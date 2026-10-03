@@ -1,27 +1,36 @@
-// Coming back from Google's consent page (#146): the web app's page is reopened with
-// ?calendar=<outcome>. The app opens Settings, where the Google Calendar card says how it went.
+import type { CalendarConnectOutcome } from '@ekagram/contract'
 
-export type CalendarReturn = 'connected' | 'cancelled' | 'missing_permission' | 'expired' | 'failed'
+// Coming back from Google's consent page (#146): the web app's page is reopened with Google's answer
+// (?calendar_state=…&calendar_code=…, to finish) or an outcome (?calendar=cancelled, …). The app opens
+// Settings, where the Google Calendar card finishes connecting and says how it went.
 
-const OUTCOMES: CalendarReturn[] = ['connected', 'cancelled', 'missing_permission', 'expired', 'failed']
+export type CalendarReturn = { finish: { state: string; code: string } } | { outcome: CalendarConnectOutcome }
+
+const OUTCOMES = new Set<string>(['connected', 'cancelled', 'missing_permission', 'expired', 'failed'])
+const PARAMS = ['calendar', 'calendar_state', 'calendar_code']
 
 let pending: CalendarReturn | null = null
 
-/** Reads (and removes from the address) the outcome the page was opened with; null if none. */
+/** Reads (and removes from the address) what the page was opened with; null if nothing. */
 export function takeCalendarReturn(): CalendarReturn | null {
   if (typeof window === 'undefined') return null
   const url = new URL(window.location.href)
-  const outcome = url.searchParams.get('calendar')
-  if (outcome === null) return null
-  url.searchParams.delete('calendar')
+  if (!PARAMS.some((p) => url.searchParams.has(p))) return null
+  const state = url.searchParams.get('calendar_state')
+  const code = url.searchParams.get('calendar_code')
+  const outcome = url.searchParams.get('calendar') ?? ''
+  for (const p of PARAMS) url.searchParams.delete(p)
   window.history.replaceState(window.history.state, '', url.toString())
-  pending = OUTCOMES.includes(outcome as CalendarReturn) ? (outcome as CalendarReturn) : 'failed'
+  pending =
+    state && code
+      ? { finish: { state, code } }
+      : { outcome: OUTCOMES.has(outcome) ? (outcome as CalendarConnectOutcome) : 'failed' }
   return pending
 }
 
-/** The outcome for the card to show, once. */
+/** What the card should finish or show, once. */
 export function claimCalendarReturn(): CalendarReturn | null {
-  const outcome = pending
+  const claimed = pending
   pending = null
-  return outcome
+  return claimed
 }
