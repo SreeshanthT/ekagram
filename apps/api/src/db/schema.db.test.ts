@@ -57,6 +57,7 @@ describe('migrations', () => {
       'admin_audit_log',
       'devices',
       'entitlements',
+      'events',
       'focus_sessions',
       'limit_overrides',
       'notes',

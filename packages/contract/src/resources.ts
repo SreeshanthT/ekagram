@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { idSchema, isoDateTimeSchema } from './common'
 import { newNoteSchema } from './note'
+import { newEventSchema } from './event'
 import { newProjectSchema, newSavedFilterSchema } from './project'
 import { newTaskSchema, taskSchema } from './task'
 
@@ -25,6 +26,8 @@ export type CreateSavedFilter = z.infer<typeof createSavedFilterSchema>
 
 export const createNoteSchema = newNoteSchema.extend(withClientId)
 export type CreateNote = z.infer<typeof createNoteSchema>
+export const createEventSchema = newEventSchema.extend(withClientId)
+export type CreateEvent = z.infer<typeof createEventSchema>
 
 export const createFocusSessionSchema = z.object({
   ...withClientId,

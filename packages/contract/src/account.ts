@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { noteSchema } from './note'
+import { eventSchema } from './event'
 import { projectSchema, savedFilterSchema } from './project'
 import { settingsSchema } from './settings'
 import { taskSchema } from './task'
@@ -49,6 +50,7 @@ export const accountExportSchema = z.object({
   focusSessions: z.array(focusSessionSchema),
   savedFilters: z.array(savedFilterSchema),
   notes: z.array(noteSchema),
+  events: z.array(eventSchema),
   /** Effective settings: stored values over the defaults. */
   settings: settingsSchema,
   /** Devices registered to the account. */

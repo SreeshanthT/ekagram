@@ -10,6 +10,9 @@ import type {
   ExportResult,
   FocusSession,
   NewProject,
+  CalendarEvent,
+  EventUpdate,
+  NewEvent,
   NewNote,
   NewSavedFilter,
   Note,
@@ -66,6 +69,19 @@ const api = {
     getAll: (): Promise<SavedFilter[]> => ipcRenderer.invoke('filters:getAll'),
     create: (input: NewSavedFilter): Promise<SavedFilter> => ipcRenderer.invoke('filters:create', input),
     delete: (id: string): Promise<void> => ipcRenderer.invoke('filters:delete', id)
+  },
+  events: {
+    getAll: (): Promise<CalendarEvent[]> => ipcRenderer.invoke('events:getAll'),
+    create: (input: NewEvent): Promise<CalendarEvent> => ipcRenderer.invoke('events:create', input),
+    update: (id: string, updates: EventUpdate): Promise<CalendarEvent | null> =>
+      ipcRenderer.invoke('events:update', id, updates),
+    delete: (id: string): Promise<void> => ipcRenderer.invoke('events:delete', id),
+    /** Events changed in another window: reload them. */
+    onChanged: (callback: () => void): (() => void) => {
+      const listener = (): void => callback()
+      ipcRenderer.on('events:changed', listener)
+      return () => ipcRenderer.removeListener('events:changed', listener)
+    }
   },
   notes: {
     getAll: (): Promise<Note[]> => ipcRenderer.invoke('notes:getAll'),

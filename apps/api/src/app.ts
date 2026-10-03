@@ -5,6 +5,7 @@ import type { Auth } from './auth/auth'
 import { authPlugin } from './auth/plugin'
 import type { Config } from './config'
 import type { Db } from './db/client'
+import { eventRoutes } from './resources/events'
 import { noteRoutes } from './resources/notes'
 import { projectRoutes, savedFilterRoutes } from './resources/projects'
 import { focusSessionRoutes } from './resources/sessions'
@@ -100,6 +101,7 @@ export async function buildApp({
       projectRoutes,
       savedFilterRoutes,
       noteRoutes,
+      eventRoutes,
       focusSessionRoutes,
       settingsRoutes
     ]) {

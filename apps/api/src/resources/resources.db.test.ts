@@ -4,6 +4,7 @@ import {
   type ApiError,
   type CompleteRecurringResult,
   type FocusSession,
+  type CalendarEvent,
   type Note,
   type Project,
   type SavedFilter,
@@ -60,6 +61,8 @@ describe('authentication', () => {
       ['GET', '/projects'],
       ['GET', '/filters'],
       ['GET', '/notes'],
+      ['GET', '/events'],
+      ['POST', '/events'],
       ['POST', '/notes'],
       ['GET', '/sessions'],
       ['GET', '/settings'],
@@ -372,6 +375,70 @@ describe('notes', () => {
     const ids = (await call(alice, 'GET', '/notes')).json<{ items: Note[] }>().items.map((n) => n.id)
     expect(ids).not.toContain('note-1')
     expect(ids).toHaveLength(1)
+  })
+})
+
+describe('events', () => {
+  const standup = {
+    title: 'Standup',
+    allDay: false,
+    start: '2026-10-05T09:00',
+    end: '2026-10-05T09:15',
+    timeZone: 'Europe/London'
+  }
+
+  it('creates an event with defaults, in its own time zone, idempotently', async () => {
+    const res = await call(alice, 'POST', '/events', { id: 'ev-1', ...standup, rrule: 'FREQ=WEEKLY;BYDAY=MO' })
+    expect(res.statusCode, res.body).toBe(201)
+    expect(res.json<CalendarEvent>()).toMatchObject({
+      ...standup,
+      notes: '',
+      rrule: 'FREQ=WEEKLY;BYDAY=MO',
+      exdates: [],
+      recurringEventId: null,
+      originalStart: null,
+      reminders: [],
+      color: null,
+      projectId: null
+    })
+    expect((await call(alice, 'POST', '/events', { id: 'ev-1', ...standup, title: 'Other' })).statusCode).toBe(200)
+  })
+
+  it('refuses events that break the rules between fields', async () => {
+    const bad = [
+      { ...standup, end: '2026-10-05T08:00' },
+      { ...standup, timeZone: 'Mars/Olympus' },
+      { ...standup, start: '2026-10-05' },
+      { ...standup, rrule: 'FREQ=HOURLY' },
+      { ...standup, recurringEventId: 'ev-1' }
+    ]
+    for (const body of bad) {
+      const res = await call(alice, 'POST', '/events', body)
+      expect(res.statusCode, JSON.stringify(body)).toBe(400)
+    }
+    // An edit is checked as the whole event it makes.
+    const res = await call(alice, 'PATCH', '/events/ev-1', { end: '2026-10-05T08:00' })
+    expect(res.statusCode).toBe(400)
+    expect(errorCode(res)).toBe('validation_failed')
+  })
+
+  it('patches, keeps events private, and deletes a series with its overrides', async () => {
+    const patched = await call(alice, 'PATCH', '/events/ev-1', { exdates: ['2026-10-12T09:00'], reminders: [10] })
+    expect(patched.json<CalendarEvent>()).toMatchObject({ exdates: ['2026-10-12T09:00'], reminders: [10] })
+    const override = await call(alice, 'POST', '/events', {
+      ...standup,
+      start: '2026-10-19T10:00',
+      end: '2026-10-19T10:15',
+      recurringEventId: 'ev-1',
+      originalStart: '2026-10-19T09:00'
+    })
+    expect(override.statusCode, override.body).toBe(201)
+    expect((await call(bob, 'GET', '/events/ev-1')).statusCode).toBe(404)
+
+    expect((await call(alice, 'DELETE', '/events/ev-1')).statusCode).toBe(204)
+    const left = (await call(alice, 'GET', '/events')).json<{ items: CalendarEvent[] }>().items
+    expect(left.map((e) => e.id)).not.toContain(override.json<CalendarEvent>().id)
+    expect(left.map((e) => e.id)).not.toContain('ev-1')
   })
 })
 

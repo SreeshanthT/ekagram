@@ -54,6 +54,11 @@ function statements(db: DatabaseSync) {
       `INSERT OR REPLACE INTO notes (id, kind, title, body, color, pinned, taskId, eventId, "order", createdAt, updatedAt,
          deletedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`
     ),
+    event: db.prepare(
+      `INSERT OR REPLACE INTO events (id, title, notes, allDay, start, "end", timeZone, rrule, exdates, recurringEventId,
+         originalStart, reminders, color, projectId, createdAt, updatedAt, deletedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`
+    ),
     setting: db.prepare('INSERT OR REPLACE INTO settings (key, value, updatedAt) VALUES (?, ?, ?)')
   }
 }
@@ -113,6 +118,28 @@ function writeRecord(s: Statements, change: SyncChange) {
         n.order,
         n.createdAt,
         n.updatedAt
+      )
+      return
+    }
+    case 'event': {
+      const e = change.data!
+      s.event.run(
+        e.id,
+        e.title,
+        e.notes,
+        e.allDay ? 1 : 0,
+        e.start,
+        e.end,
+        e.timeZone,
+        e.rrule,
+        JSON.stringify(e.exdates),
+        e.recurringEventId,
+        e.originalStart,
+        JSON.stringify(e.reminders),
+        e.color,
+        e.projectId,
+        e.createdAt,
+        e.updatedAt
       )
       return
     }

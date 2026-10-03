@@ -3,6 +3,8 @@ import {
   exportFormatSchema,
   idSchema,
   newProjectSchema,
+  eventUpdateSchema,
+  newEventSchema,
   newNoteSchema,
   newSavedFilterSchema,
   newTaskSchema,
@@ -36,6 +38,12 @@ export const noteSchemas = {
   id: idSchema,
   newNote: newNoteSchema,
   noteUpdate: noteUpdateSchema
+}
+
+export const eventSchemas = {
+  id: idSchema,
+  newEvent: newEventSchema,
+  eventUpdate: eventUpdateSchema
 }
 
 export const exportSchemas = {

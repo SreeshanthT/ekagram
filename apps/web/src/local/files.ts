@@ -1,6 +1,7 @@
 import type { BackupResult, ExportFormat, ExportResult } from '@ekagram/contract'
 import { dataToJson, sessionsToCsv, tasksToCsv, todayIso } from '@ekagram/core'
 import type { LocalDatabase, Stored, StoredFilter, StoredSetting } from './db'
+import { eventProblems } from '@ekagram/contract/event-rules'
 import { noteProblem, type LocalStore } from './store'
 
 // Files on the web (#127): backups and exports are downloads, restoring is an upload. The desktop
@@ -64,7 +65,7 @@ export async function exportData(store: LocalStore, format: ExportFormat): Promi
 }
 
 /** The record tables a backup holds, by their name in it and in the database. */
-const BACKUP_TABLES = ['tasks', 'projects', 'sessions', 'filters', 'notes'] as const
+const BACKUP_TABLES = ['tasks', 'projects', 'sessions', 'filters', 'notes', 'events'] as const
 
 /** A backup file: every record (deletions included, so a restore can't bring them back) and setting. */
 export interface BackupFile {
@@ -77,6 +78,8 @@ export interface BackupFile {
   filters: StoredFilter[]
   /** Since #136; older backups have none. */
   notes?: Stored<object>[]
+  /** Since #141; older backups have none. */
+  events?: Stored<object>[]
   settings: StoredSetting[]
 }
 
@@ -103,7 +106,7 @@ type Field = 'string' | 'number' | 'boolean' | 'array' | 'string?' | 'nullable'
 
 /** The fields each kind of record must have, and their types: enough that a restored record can't
  *  break the app, without bundling the contract's schema library into the web app. */
-const SHAPES: Record<'tasks' | 'projects' | 'sessions' | 'filters' | 'notes', Record<string, Field>> = {
+const SHAPES: Record<(typeof BACKUP_TABLES)[number], Record<string, Field>> = {
   tasks: {
     title: 'string',
     dueDate: 'string',
@@ -133,6 +136,22 @@ const SHAPES: Record<'tasks' | 'projects' | 'sessions' | 'filters' | 'notes', Re
     color: 'nullable',
     taskId: 'nullable',
     eventId: 'nullable'
+  },
+  events: {
+    title: 'string',
+    notes: 'string',
+    allDay: 'boolean',
+    start: 'string',
+    end: 'string',
+    timeZone: 'string',
+    exdates: 'array',
+    reminders: 'array',
+    createdAt: 'string',
+    rrule: 'nullable',
+    recurringEventId: 'nullable',
+    originalStart: 'nullable',
+    color: 'nullable',
+    projectId: 'nullable'
   }
 }
 
@@ -165,11 +184,13 @@ export function readBackup(text: string): BackupFile | string {
   if (file?.format !== 'ekagram-backup') return 'This file isn’t an Ekagram backup.'
   if (file.version !== 1) return 'This backup was made by a newer version of Ekagram.'
   file.notes ??= []
+  file.events ??= []
   for (const key of BACKUP_TABLES) {
     if (!Array.isArray(file[key]) || !file[key].every((r) => isRecord(r, SHAPES[key]))) return 'This backup is damaged.'
   }
   // Notes are checked by the contract's rules too: one the server would refuse could never sync.
   if (file.notes.some((n) => noteProblem(n as never) !== null)) return 'This backup is damaged.'
+  if (file.events.some((e) => eventProblems(e as never).length > 0)) return 'This backup is damaged.'
   const settingOk = (s: StoredSetting) => typeof s?.key === 'string' && typeof s?.updatedAt === 'string'
   if (!Array.isArray(file.settings) || !file.settings.every(settingOk)) return 'This backup is damaged.'
   return file as BackupFile

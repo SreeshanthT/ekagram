@@ -1,6 +1,9 @@
 import type {
   DeletableSyncEntity,
   FocusSession,
+  CalendarEvent,
+  EventUpdate,
+  NewEvent,
   NewNote,
   NewProject,
   NewSavedFilter,
@@ -20,6 +23,7 @@ import {
   NOTE_BODY_MAX_LENGTH,
   NOTE_TITLE_MAX_LENGTH
 } from '@ekagram/contract/constants'
+import { eventProblems, newEventRecord } from '@ekagram/contract/event-rules'
 import type { Table } from 'dexie'
 import { mutationRecordId } from '@ekagram/sync-client'
 import Dexie from 'dexie'
@@ -80,6 +84,31 @@ function checkNote<T extends Omit<Note, 'id' | 'createdAt' | 'updatedAt'>>(note:
 
 /** Notes in their manual order, ties by id (as on the desktop), so every device agrees. */
 export const byNoteOrder = (a: Note, b: Note) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+
+/** The fields an event edit may change. */
+const EVENT_FIELDS = [
+  'title',
+  'notes',
+  'allDay',
+  'start',
+  'end',
+  'timeZone',
+  'rrule',
+  'exdates',
+  'recurringEventId',
+  'originalStart',
+  'reminders',
+  'color',
+  'projectId'
+] as const
+
+/** The event, or an error naming what's wrong with it: the same rules as the desktop and the API, so
+ *  this browser never stores an event the server would refuse. */
+function checkEvent<T extends CalendarEvent>(event: T): T {
+  const problems = eventProblems(event)
+  if (problems.length > 0) throw new Error(`Invalid event: ${problems.map((p) => `${p.path} ${p.message}`).join('; ')}`)
+  return event
+}
 
 const live = <T extends { deletedAt: string | null }>(record: T | undefined): record is T =>
   record !== undefined && record.deletedAt === null
@@ -193,7 +222,13 @@ export function createLocalStore(
     }
   }
 
-  const ENTITY_OF = { tasks: 'task', projects: 'project', filters: 'savedFilter', notes: 'note' } as const
+  const ENTITY_OF = {
+    tasks: 'task',
+    projects: 'project',
+    filters: 'savedFilter',
+    notes: 'note',
+    events: 'event'
+  } as const
 
   /** Deletes a live record (leaving a tombstone) and queues the delete; false if it wasn't live. */
   async function tombstone(table: keyof typeof ENTITY_OF, id: string): Promise<boolean> {
@@ -473,18 +508,67 @@ export function createLocalStore(
       }
     },
 
+    events: {
+      /** Live events: series, one-off events and overrides (expanding repeats is the calendar's job). */
+      async getAll(): Promise<CalendarEvent[]> {
+        return (await db.events.toArray())
+          .filter(live)
+          .map(strip)
+          .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      },
+
+      async create(input: NewEvent): Promise<CalendarEvent> {
+        const event: Stored<CalendarEvent> = { ...checkEvent(newEventRecord(input, newId(), stamp())), deletedAt: null }
+        await write([db.events], async () => {
+          await db.events.add(event)
+          await queue(upsert('event', strip(event)))
+        })
+        return strip(event)
+      },
+
+      /** Applies an edit, which must leave a valid event; null if it isn't there. An edit that changes
+       *  nothing writes nothing (a newer stamp on an unchanged copy could undo another device's edit). */
+      async update(id: string, updates: EventUpdate): Promise<CalendarEvent | null> {
+        return write([db.events], async () => {
+          const event = await db.events.get(id)
+          if (!live(event)) return null
+          const changes: Partial<CalendarEvent> = {}
+          for (const key of EVENT_FIELDS) {
+            if (updates[key] !== undefined) (changes as Record<string, unknown>)[key] = updates[key]
+          }
+          const merged = checkEvent({ ...event, ...changes })
+          const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+          if (EVENT_FIELDS.every((key) => same(merged[key], event[key]))) return strip(event)
+          const next = { ...merged, updatedAt: stamp(event.updatedAt) }
+          await db.events.put(next)
+          await queue(upsert('event', strip(next)))
+          return strip(next)
+        })
+      },
+
+      /** Deletes an event; a series takes its overrides with it. */
+      async delete(id: string): Promise<void> {
+        await write([db.events], async () => {
+          if (!(await tombstone('events', id))) return
+          const overrides = await db.events.where('recurringEventId').equals(id).toArray()
+          for (const o of overrides.filter(live)) await tombstone('events', o.id)
+        })
+      }
+    },
+
     /**
      * Copies another database's live records and settings in (a browser's local data joining its
      * account on first sign-in), queued for upload. Ids and edit times are kept, and a record this
      * database already has is taken only if the other copy is newer, as on the desktop.
      */
     async adopt(from: LocalDatabase, { deletions = false }: { deletions?: boolean } = {}): Promise<number> {
-      const [tasks, projects, sessions, filters, notes, settings] = await Promise.all([
+      const [tasks, projects, sessions, filters, notes, events, settings] = await Promise.all([
         from.tasks.toArray(),
         from.projects.toArray(),
         from.sessions.toArray(),
         from.filters.toArray(),
         from.notes.toArray(),
+        from.events.toArray(),
         from.settings.toArray()
       ])
       // A first sign-in brings live records only. A restored backup also brings its deletions, so a
@@ -495,6 +579,7 @@ export function createLocalStore(
       const liveSessions = take(sessions)
       const liveFilters = take(filters)
       const liveNotes = take(notes)
+      const liveEvents = take(events)
       /** The incoming rows that are new here, or newer than what's here. */
       async function newer<T extends { updatedAt: string }>(table: Table, rows: T[], key: (row: T) => string) {
         const existing = (await table.bulkGet(rows.map(key))) as (T | undefined)[]
@@ -506,6 +591,7 @@ export function createLocalStore(
         const x = await newer(db.sessions, liveSessions, (r) => r.id!)
         const f = await newer(db.filters, liveFilters, (r) => r.id!)
         const n = await newer(db.notes, liveNotes, (r) => r.id!)
+        const e = await newer(db.events, liveEvents, (r) => r.id!)
         const known = new Set<string>(SETTING_KEYS)
         const s = await newer(
           db.settings,
@@ -517,6 +603,7 @@ export function createLocalStore(
         await db.sessions.bulkPut(x)
         await db.filters.bulkPut(f)
         await db.notes.bulkPut(n)
+        await db.events.bulkPut(e)
         await db.settings.bulkPut(s)
         const send = (
           entity: DeletableSyncEntity,
@@ -529,9 +616,10 @@ export function createLocalStore(
           ...x.map((r) => send('focusSession', r, () => strip(r))),
           ...f.map((r) => send('savedFilter', r, () => filterData(r))),
           ...n.map((r) => send('note', r, () => strip(r))),
+          ...e.map((r) => send('event', r, () => strip(r))),
           ...s.map((r) => upsert('setting', r))
         )
-        return t.length + p.length + x.length + f.length + n.length
+        return t.length + p.length + x.length + f.length + n.length + e.length
       })
     },
 

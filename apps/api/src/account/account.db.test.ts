@@ -8,6 +8,7 @@ import { createTestDatabase, type TestDatabase } from '../test/db'
 import {
   createFocusSession,
   createProject,
+  createEvent,
   createNote,
   createSavedFilter,
   createSession,
@@ -59,6 +60,7 @@ describe('GET /me/export', () => {
     const session = await createFocusSession(t.db, user.id, { taskId: task.id })
     const filter = await createSavedFilter(t.db, user.id, { tags: ['writing'] })
     const note = await createNote(t.db, user.id, { kind: 'sticky', color: '#ffd54f' })
+    const event = await createEvent(t.db, user.id, { rrule: 'FREQ=WEEKLY;BYDAY=MO' })
     await setSettings(t.db, user.id, { workDurationMin: 50 })
     await createTask(t.db, other.id, { title: 'Not yours' })
 
@@ -74,6 +76,7 @@ describe('GET /me/export', () => {
     expect(data.focusSessions).toEqual([session])
     expect(data.savedFilters).toEqual([filter])
     expect(data.notes).toEqual([note])
+    expect(data.events).toEqual([event])
     expect(data.settings.workDurationMin).toBe(50)
     // Every synced entity type is in the export (it's built from the sync registry), plus devices and
     // sign-ins, never with a session token.
@@ -82,7 +85,8 @@ describe('GET /me/export', () => {
       project: 'projects',
       focusSession: 'focusSessions',
       savedFilter: 'savedFilters',
-      note: 'notes'
+      note: 'notes',
+      event: 'events'
     }
     for (const entity of Object.keys(RECORD_ENTITIES)) {
       expect(Array.isArray(data[exportKeys[entity]]), entity).toBe(true)

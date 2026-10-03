@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   SYNC_PUSH_MAX_MUTATIONS,
+  type CalendarEvent,
   type Note,
   type SyncChange,
   type SyncMutation,
@@ -162,6 +163,58 @@ describe('push and pull', () => {
     const made = await createTask(t.db, user.id, { title: 'From REST' })
     const { changes } = await pull(user.headers)
     expect(changes).toEqual([expect.objectContaining({ entity: 'task', id: made.id, data: made })])
+  })
+
+  it('syncs events as they are kept: wall time and zone, series, exceptions and overrides', async () => {
+    const { headers } = await createSignedInUser(t.db)
+    const series: CalendarEvent = {
+      id: randomUUID(),
+      title: 'Standup',
+      notes: '',
+      allDay: false,
+      start: '2026-10-05T09:00',
+      end: '2026-10-05T09:15',
+      timeZone: 'America/New_York',
+      rrule: 'FREQ=WEEKLY;BYDAY=MO,WE',
+      exdates: ['2026-10-07T09:00'],
+      recurringEventId: null,
+      originalStart: null,
+      reminders: [10],
+      color: null,
+      projectId: null,
+      createdAt: at(0),
+      updatedAt: at(1)
+    }
+    const override: CalendarEvent = {
+      ...series,
+      id: randomUUID(),
+      start: '2026-10-12T11:00',
+      end: '2026-10-12T11:15',
+      rrule: null,
+      exdates: [],
+      recurringEventId: series.id,
+      originalStart: '2026-10-12T09:00'
+    }
+    const upsert = (data: CalendarEvent): SyncMutation => ({
+      mutationId: randomUUID(),
+      op: 'upsert',
+      entity: 'event',
+      data
+    })
+    const results = await push(headers, [upsert(series), upsert(override)])
+    expect(results.map((r) => r.status)).toEqual(['applied', 'applied'])
+    const { changes } = await pull(headers)
+    expect(changes.map((c) => c.data)).toEqual([series, override])
+
+    // The rules between fields hold on sync too: a push with a broken event is refused, naming the field.
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/sync/push',
+      headers,
+      payload: { mutations: [upsert({ ...series, id: randomUUID(), end: '2026-10-05T08:00' })] }
+    })
+    expect(bad.statusCode).toBe(400)
+    expect(bad.json().error.details[0].path).toBe('body.mutations.0.data.end')
   })
 
   it('syncs notes and sticky notes, edits and deletes included', async () => {

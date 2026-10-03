@@ -2,7 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { DEFAULT_SETTINGS, type Note, type SyncChange, type SyncMutation, type Task } from '@ekagram/contract'
+import {
+  DEFAULT_SETTINGS,
+  type CalendarEvent,
+  type Note,
+  type SyncChange,
+  type SyncMutation,
+  type Task
+} from '@ekagram/contract'
 import { MemoryStorage, SyncEngine, mutationRecordId } from '@ekagram/sync-client'
 import { FakeNetwork, FakeServer } from '@ekagram/sync-client/testing'
 
@@ -442,6 +449,79 @@ describe('syncing through the engine', () => {
     expect(db.getTasks().map((t) => t.title)).toEqual(['Edited on phone'])
     expect(db.getSettings().workDurationMin).toBe(45)
     expect(await outbox()).toEqual([])
+  })
+})
+
+describe('events', () => {
+  const standup = {
+    title: 'Standup',
+    allDay: false,
+    start: '2026-10-05T09:00',
+    end: '2026-10-05T09:15',
+    timeZone: 'America/New_York'
+  }
+
+  it('queues event writes, a series delete with its overrides, and applies pulled events', async () => {
+    db.enableSync('alice')
+    const series = await db.createEvent({ ...standup, rrule: 'FREQ=DAILY' })
+    const override = await db.createEvent({
+      ...standup,
+      start: '2026-10-06T10:00',
+      end: '2026-10-06T10:15',
+      recurringEventId: series.id,
+      originalStart: '2026-10-06T09:00'
+    })
+    await db.updateEvent(series.id, { exdates: ['2026-10-07T09:00'] })
+    await db.deleteEvent(series.id)
+    const queued = summary(await outbox())
+    expect(queued.slice(0, 3)).toEqual([
+      `upsert event ${series.id}`,
+      `upsert event ${override.id}`,
+      `upsert event ${series.id}`
+    ])
+    // The series and its override are deleted together (in either order).
+    expect(queued.slice(3).sort()).toEqual([`delete event ${override.id}`, `delete event ${series.id}`].sort())
+
+    const remote: CalendarEvent = {
+      ...series,
+      id: 'remote',
+      title: 'From the web',
+      exdates: [],
+      updatedAt: '2026-10-02T00:00:00.000Z'
+    }
+    await storage().applyChanges(
+      [{ entity: 'event', id: 'remote', version: '1', updatedAt: remote.updatedAt, deleted: false, data: remote }],
+      '1'
+    )
+    expect(db.getEvents()).toEqual([remote])
+  })
+
+  it('syncs events with another device, wall time and zone unchanged', async () => {
+    db.enableSync('alice')
+    const server = new FakeServer()
+    const desktop = new SyncEngine({ storage: storage(), transport: new FakeNetwork(server) })
+    const webStorage = new MemoryStorage()
+    const web = new SyncEngine({ storage: webStorage, transport: new FakeNetwork(server) })
+
+    const event = await db.createEvent({ ...standup, reminders: [5, 30] })
+    await desktop.syncNow()
+    await web.syncNow()
+    expect(webStorage.live('event').get(event.id)).toEqual(event)
+
+    webStorage.write({
+      mutationId: 'web-1',
+      op: 'upsert',
+      entity: 'event',
+      data: {
+        ...event,
+        start: '2026-10-05T09:30',
+        end: '2026-10-05T09:45',
+        updatedAt: new Date(Date.now() + 1000).toISOString()
+      }
+    })
+    await web.syncNow()
+    await desktop.syncNow()
+    expect(db.getEvents()[0]).toMatchObject({ start: '2026-10-05T09:30', timeZone: 'America/New_York' })
   })
 })
 

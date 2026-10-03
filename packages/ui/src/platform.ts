@@ -9,6 +9,9 @@ import type {
   ExportResult,
   FocusSession,
   NewProject,
+  CalendarEvent,
+  EventUpdate,
+  NewEvent,
   NewNote,
   NewSavedFilter,
   Note,
@@ -92,6 +95,15 @@ export interface PlatformApi {
     getAll(): Promise<SavedFilter[]>
     create(input: NewSavedFilter): Promise<SavedFilter>
     delete(id: string): Promise<void>
+  }
+  /** Calendar events (#141): series, one-off events and overrides, as stored (not expanded). */
+  events: {
+    getAll(): Promise<CalendarEvent[]>
+    create(input: NewEvent): Promise<CalendarEvent>
+    update(id: string, updates: EventUpdate): Promise<CalendarEvent | null>
+    delete(id: string): Promise<void>
+    /** Events changed in another window of this app (data.onChanged covers other devices and tabs). */
+    onChanged(callback: () => void): () => void
   }
   /** Notes and sticky notes (#136). */
   notes: {

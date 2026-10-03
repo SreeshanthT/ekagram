@@ -10,7 +10,8 @@
     ".": "./src/index.ts",
     "./constants": "./src/constants.ts",
     "./auth": "./src/auth-failures.ts",
-    "./limits": "./src/limits.ts"
+    "./limits": "./src/limits.ts",
+    "./event-rules": "./src/event-rules.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

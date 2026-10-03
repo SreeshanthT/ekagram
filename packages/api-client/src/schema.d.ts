@@ -302,6 +302,43 @@ export interface paths {
         patch: operations["updateNote"];
         trace?: never;
     };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List calendar events */
+        get: operations["listEvents"];
+        put?: never;
+        /** Create a calendar event (idempotent with a client id) */
+        post: operations["createEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a calendar event */
+        get: operations["getEvent"];
+        put?: never;
+        post?: never;
+        /** Delete a calendar event (a series with its overrides) */
+        delete: operations["deleteEvent"];
+        options?: never;
+        head?: never;
+        /** Change a calendar event */
+        patch: operations["updateEvent"];
+        trace?: never;
+    };
     "/sessions": {
         parameters: {
             query?: never;
@@ -811,6 +848,24 @@ export interface operations {
                             taskId: string | null;
                             eventId: string | null;
                             order: number;
+                            createdAt: string;
+                            updatedAt: string;
+                        }[];
+                        events: {
+                            id: string;
+                            title: string;
+                            notes: string;
+                            allDay: boolean;
+                            start: string;
+                            end: string;
+                            timeZone: string;
+                            rrule: string | null;
+                            exdates: string[];
+                            recurringEventId: string | null;
+                            originalStart: string | null;
+                            reminders: number[];
+                            color: string | null;
+                            projectId: string | null;
                             createdAt: string;
                             updatedAt: string;
                         }[];
@@ -2599,6 +2654,417 @@ export interface operations {
             };
         };
     };
+    listEvents: {
+        parameters: {
+            query?: {
+                limit?: number;
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            title: string;
+                            notes: string;
+                            allDay: boolean;
+                            start: string;
+                            end: string;
+                            timeZone: string;
+                            rrule: string | null;
+                            exdates: string[];
+                            recurringEventId: string | null;
+                            originalStart: string | null;
+                            reminders: number[];
+                            color: string | null;
+                            projectId: string | null;
+                            createdAt: string;
+                            updatedAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    createEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    allDay: boolean;
+                    start: string;
+                    end: string;
+                    timeZone: string;
+                    notes?: string;
+                    rrule?: string | null;
+                    exdates?: string[];
+                    recurringEventId?: string | null;
+                    originalStart?: string | null;
+                    reminders?: number[];
+                    color?: string | null;
+                    projectId?: string | null;
+                    id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        notes: string;
+                        allDay: boolean;
+                        start: string;
+                        end: string;
+                        timeZone: string;
+                        rrule: string | null;
+                        exdates: string[];
+                        recurringEventId: string | null;
+                        originalStart: string | null;
+                        reminders: number[];
+                        color: string | null;
+                        projectId: string | null;
+                        createdAt: string;
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        notes: string;
+                        allDay: boolean;
+                        start: string;
+                        end: string;
+                        timeZone: string;
+                        rrule: string | null;
+                        exdates: string[];
+                        recurringEventId: string | null;
+                        originalStart: string | null;
+                        reminders: number[];
+                        color: string | null;
+                        projectId: string | null;
+                        createdAt: string;
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        notes: string;
+                        allDay: boolean;
+                        start: string;
+                        end: string;
+                        timeZone: string;
+                        rrule: string | null;
+                        exdates: string[];
+                        recurringEventId: string | null;
+                        originalStart: string | null;
+                        reminders: number[];
+                        color: string | null;
+                        projectId: string | null;
+                        createdAt: string;
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    updateEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title?: string;
+                    notes?: string;
+                    allDay?: boolean;
+                    start?: string;
+                    end?: string;
+                    timeZone?: string;
+                    rrule?: string | null;
+                    exdates?: string[];
+                    recurringEventId?: string | null;
+                    originalStart?: string | null;
+                    reminders?: number[];
+                    color?: string | null;
+                    projectId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        notes: string;
+                        allDay: boolean;
+                        start: string;
+                        end: string;
+                        timeZone: string;
+                        rrule: string | null;
+                        exdates: string[];
+                        recurringEventId: string | null;
+                        originalStart: string | null;
+                        reminders: number[];
+                        color: string | null;
+                        projectId: string | null;
+                        createdAt: string;
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     listFocusSessions: {
         parameters: {
             query?: {
@@ -3577,6 +4043,32 @@ export interface operations {
                         /** @enum {string} */
                         op: "upsert";
                         /** @enum {string} */
+                        entity: "event";
+                        data: {
+                            id: string;
+                            title: string;
+                            notes: string;
+                            allDay: boolean;
+                            start: string;
+                            end: string;
+                            timeZone: string;
+                            rrule: string | null;
+                            exdates: string[];
+                            recurringEventId: string | null;
+                            originalStart: string | null;
+                            reminders: number[];
+                            color: string | null;
+                            projectId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    } | {
+                        mutationId: string;
+                        /** @enum {string} */
+                        op: "upsert";
+                        /** @enum {string} */
                         entity: "setting";
                         data: {
                             /** @enum {string} */
@@ -3590,7 +4082,7 @@ export interface operations {
                         /** @enum {string} */
                         op: "delete";
                         /** @enum {string} */
-                        entity: "task" | "project" | "focusSession" | "savedFilter" | "note";
+                        entity: "task" | "project" | "focusSession" | "savedFilter" | "note" | "event";
                         id: string;
                         /** Format: date-time */
                         updatedAt: string;
@@ -3707,6 +4199,31 @@ export interface operations {
                                     taskId: string | null;
                                     eventId: string | null;
                                     order: number;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                } | null;
+                            } | {
+                                /** @enum {string} */
+                                entity: "event";
+                                id: string;
+                                version: string;
+                                updatedAt: string;
+                                deleted: boolean;
+                                data: {
+                                    id: string;
+                                    title: string;
+                                    notes: string;
+                                    allDay: boolean;
+                                    start: string;
+                                    end: string;
+                                    timeZone: string;
+                                    rrule: string | null;
+                                    exdates: string[];
+                                    recurringEventId: string | null;
+                                    originalStart: string | null;
+                                    reminders: number[];
+                                    color: string | null;
+                                    projectId: string | null;
                                     createdAt: string;
                                     updatedAt: string;
                                 } | null;
@@ -3877,6 +4394,31 @@ export interface operations {
                                 taskId: string | null;
                                 eventId: string | null;
                                 order: number;
+                                createdAt: string;
+                                updatedAt: string;
+                            } | null;
+                        } | {
+                            /** @enum {string} */
+                            entity: "event";
+                            id: string;
+                            version: string;
+                            updatedAt: string;
+                            deleted: boolean;
+                            data: {
+                                id: string;
+                                title: string;
+                                notes: string;
+                                allDay: boolean;
+                                start: string;
+                                end: string;
+                                timeZone: string;
+                                rrule: string | null;
+                                exdates: string[];
+                                recurringEventId: string | null;
+                                originalStart: string | null;
+                                reminders: number[];
+                                color: string | null;
+                                projectId: string | null;
                                 createdAt: string;
                                 updatedAt: string;
                             } | null;

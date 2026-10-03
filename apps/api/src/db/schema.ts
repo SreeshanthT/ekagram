@@ -153,6 +153,36 @@ export const notes = pgTable(
   ]
 )
 
+/** Calendar events (#141). Times are kept as the event has them (local wall time and its zone, or dates
+ *  for all-day events), not as instants: see packages/contract/src/event.ts. An override points at its
+ *  series without a foreign key, since sync may bring it first. */
+export const events = pgTable(
+  'events',
+  {
+    ...syncColumns(),
+    title: text('title').notNull(),
+    notes: text('notes').notNull().default(''),
+    allDay: boolean('all_day').notNull(),
+    start: text('start_at').notNull(),
+    end: text('end_at').notNull(),
+    timeZone: text('time_zone').notNull(),
+    rrule: text('rrule'),
+    exdates: jsonb('exdates').$type<string[]>().notNull().default([]),
+    recurringEventId: text('recurring_event_id'),
+    originalStart: text('original_start'),
+    reminders: jsonb('reminders').$type<number[]>().notNull().default([]),
+    color: text('color'),
+    projectId: text('project_id'),
+    createdAt: timestamptz('created_at').notNull()
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('events_sync_idx').on(t.userId, t.serverVersion),
+    index('events_series_idx').on(t.userId, t.recurringEventId),
+    tombstones('events', t)
+  ]
+)
+
 /** One row per changed setting (absent = default), mirroring the desktop store so edits to different
  *  settings on different devices merge. Keyed by setting name, so there is no `id`/tombstone. */
 export const userSettings = pgTable(
@@ -286,4 +316,12 @@ export const adminAuditLog = pgTable(
 )
 
 /** Tables that take part in sync, i.e. carry server_version and get the bump trigger. */
-export const SYNCED_TABLES = ['tasks', 'projects', 'focus_sessions', 'saved_filters', 'notes', 'user_settings'] as const
+export const SYNCED_TABLES = [
+  'tasks',
+  'projects',
+  'focus_sessions',
+  'saved_filters',
+  'notes',
+  'events',
+  'user_settings'
+] as const

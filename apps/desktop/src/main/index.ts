@@ -12,6 +12,7 @@ import { registerWindowHandlers } from './ipc/windowHandlers'
 import { registerProjectHandlers } from './ipc/projectHandlers'
 import { registerFilterHandlers } from './ipc/filterHandlers'
 import { registerNoteHandlers } from './ipc/noteHandlers'
+import { registerEventHandlers } from './ipc/eventHandlers'
 import { registerBackupHandlers } from './ipc/backupHandlers'
 import { registerExportHandlers } from './ipc/exportHandlers'
 import { registerOnboardingHandlers } from './ipc/onboardingHandlers'
@@ -46,6 +47,7 @@ app.whenReady().then(async () => {
     registerProjectHandlers()
     registerFilterHandlers()
     registerNoteHandlers()
+    registerEventHandlers()
     registerBackupHandlers()
     registerExportHandlers()
     registerOnboardingHandlers()

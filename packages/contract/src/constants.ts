@@ -58,3 +58,12 @@ export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
  *  one note always fits (SYNC_PUSH_MAX_BYTES). */
 export const NOTE_TITLE_MAX_LENGTH = 200
 export const NOTE_BODY_MAX_LENGTH = 50_000
+
+/** Calendar events (#141). */
+export const EVENT_TITLE_MAX_LENGTH = 500
+export const EVENT_NOTES_MAX_LENGTH = 5000
+/** Reminders per event, and how far ahead one may be (four weeks, in minutes). */
+export const EVENT_REMINDERS_MAX = 5
+export const EVENT_REMINDER_MAX_MINUTES = 40_320
+/** Occurrences one series may have removed on their own. */
+export const EVENT_EXDATES_MAX = 1000

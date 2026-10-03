@@ -1,5 +1,5 @@
-import type { Note, FocusSession, Project, SavedFilter, Task } from '@ekagram/contract'
-import type { focusSessions, notes, projects, savedFilters, tasks } from './schema'
+import type { CalendarEvent, FocusSession, Note, Project, SavedFilter, Task } from '@ekagram/contract'
+import type { events, focusSessions, notes, projects, savedFilters, tasks } from './schema'
 
 // Conversions between database rows and contract entities. Timestamps are Date in the database layer
 // and ISO strings in the contract; tombstone and sync columns never leave this layer.
@@ -143,5 +143,50 @@ export function noteToRow(userId: string, note: Note): typeof notes.$inferInsert
     sortOrder: note.order,
     createdAt: new Date(note.createdAt),
     updatedAt: new Date(note.updatedAt)
+  }
+}
+
+type EventRow = typeof events.$inferSelect
+
+export function eventFromRow(row: EventRow): CalendarEvent {
+  return {
+    id: row.id,
+    title: row.title,
+    notes: row.notes,
+    allDay: row.allDay,
+    start: row.start,
+    end: row.end,
+    timeZone: row.timeZone,
+    rrule: row.rrule,
+    exdates: row.exdates,
+    recurringEventId: row.recurringEventId,
+    originalStart: row.originalStart,
+    reminders: row.reminders,
+    color: row.color,
+    projectId: row.projectId,
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt)
+  }
+}
+
+export function eventToRow(userId: string, event: CalendarEvent): typeof events.$inferInsert {
+  return {
+    userId,
+    id: event.id,
+    title: event.title,
+    notes: event.notes,
+    allDay: event.allDay,
+    start: event.start,
+    end: event.end,
+    timeZone: event.timeZone,
+    rrule: event.rrule,
+    exdates: event.exdates,
+    recurringEventId: event.recurringEventId,
+    originalStart: event.originalStart,
+    reminders: event.reminders,
+    color: event.color,
+    projectId: event.projectId,
+    createdAt: new Date(event.createdAt),
+    updatedAt: new Date(event.updatedAt)
   }
 }

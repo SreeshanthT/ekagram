@@ -38,6 +38,7 @@ async function createLocalPlatform(): Promise<PlatformApi> {
     filters: store.filters,
     // One window per tab: other tabs' changes arrive through data.onChanged.
     notes: { ...store.notes, onChanged: () => () => {} },
+    events: { ...store.events, onChanged: () => () => {} },
     onboarding: store.onboarding,
     timer,
     data: {

@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
 import type {
+  CalendarEvent,
   DeletableSyncEntity,
   FocusSession,
   Note,
@@ -55,6 +56,7 @@ export type LocalDatabase = Dexie & {
   sessions: EntityTable<Stored<FocusSession>, 'id'>
   filters: EntityTable<StoredFilter, 'id'>
   notes: EntityTable<Stored<Note>, 'id'>
+  events: EntityTable<Stored<CalendarEvent>, 'id'>
   settings: EntityTable<StoredSetting, 'key'>
   kv: EntityTable<KvEntry, 'key'>
   outbox: EntityTable<OutboxEntry, 'seq'>
@@ -65,7 +67,14 @@ export type LocalDatabase = Dexie & {
 
 /** Each synced entity's table: the one map every reader of records by entity uses. */
 export function tablesByEntity(db: LocalDatabase): Record<DeletableSyncEntity, Table> {
-  return { task: db.tasks, project: db.projects, focusSession: db.sessions, savedFilter: db.filters, note: db.notes }
+  return {
+    task: db.tasks,
+    project: db.projects,
+    focusSession: db.sessions,
+    savedFilter: db.filters,
+    note: db.notes,
+    event: db.events
+  }
 }
 
 /** Every synced record table. */
@@ -95,5 +104,7 @@ export function openLocalDatabase(name = 'ekagram'): LocalDatabase {
   })
   // Notes and sticky notes (#136).
   db.version(3).stores({ notes: 'id, deletedAt' })
+  // Calendar events (#141); a series' overrides are found by recurringEventId.
+  db.version(4).stores({ events: 'id, deletedAt, recurringEventId' })
   return db
 }
