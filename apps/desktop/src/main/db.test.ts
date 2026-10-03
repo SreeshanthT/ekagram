@@ -210,6 +210,83 @@ describe('saved filters', () => {
   })
 })
 
+describe('events', () => {
+  const standup = {
+    title: 'Standup',
+    allDay: false,
+    start: '2026-10-05T09:00',
+    end: '2026-10-05T09:15',
+    timeZone: 'Europe/London'
+  }
+
+  it('creates events with defaults, keeping wall time and zone as given', async () => {
+    const event = await db.createEvent({ ...standup, rrule: 'FREQ=WEEKLY;BYDAY=MO', reminders: [10] })
+    expect(event).toMatchObject({
+      ...standup,
+      notes: '',
+      rrule: 'FREQ=WEEKLY;BYDAY=MO',
+      exdates: [],
+      reminders: [10],
+      recurringEventId: null
+    })
+    const allDay = await db.createEvent({
+      title: 'Holiday',
+      allDay: true,
+      start: '2026-12-25',
+      end: '2026-12-26',
+      timeZone: 'UTC'
+    })
+    expect(db.getEvents()).toEqual([event, allDay])
+    expect(db.getEvent(event.id)).toEqual(event)
+  })
+
+  it('refuses events that break the rules, before storing anything', async () => {
+    await expect(db.createEvent({ ...standup, end: '2026-10-05T08:00' })).rejects.toThrow()
+    await expect(db.createEvent({ ...standup, timeZone: 'Mars/Olympus' })).rejects.toThrow()
+    const event = await db.createEvent(standup)
+    await expect(db.updateEvent(event.id, { allDay: true })).rejects.toThrow() // times no longer fit
+    expect(db.getEvents()).toEqual([event])
+  })
+
+  it('applies edits, skipping ones that change nothing', async () => {
+    const event = await db.createEvent(standup)
+    expect(await db.updateEvent(event.id, { title: 'Standup' })).toEqual(event)
+    const moved = await db.updateEvent(event.id, { start: '2026-10-05T10:00', end: '2026-10-05T10:15', exdates: [] })
+    expect(moved).toMatchObject({ start: '2026-10-05T10:00', end: '2026-10-05T10:15' })
+    expect(Date.parse(moved!.updatedAt)).toBeGreaterThan(Date.parse(event.updatedAt))
+  })
+
+  it('deletes a series with its overrides', async () => {
+    const series = await db.createEvent({ ...standup, rrule: 'FREQ=DAILY' })
+    const override = await db.createEvent({
+      ...standup,
+      start: '2026-10-06T11:00',
+      end: '2026-10-06T11:15',
+      recurringEventId: series.id,
+      originalStart: '2026-10-06T09:00'
+    })
+    const other = await db.createEvent({ ...standup, title: 'Other' })
+    expect(db.getEvents().map((e) => e.id)).toContain(override.id)
+    await db.deleteEvent(series.id)
+    expect(db.getEvents()).toEqual([other])
+  })
+
+  it('adds the events table to a database from before events, keeping its data', async () => {
+    const task = await db.createTask({ title: 'Kept', dueDate: '2026-01-01' })
+    const path = db.getActiveDbPath()
+    db.closeDb()
+    const raw = new DatabaseSync(path)
+    raw.exec('DROP TABLE events')
+    raw.close()
+
+    await db.initDb()
+    expect(db.getTasks()).toEqual([task])
+    expect(db.getEvents()).toEqual([])
+    await db.createEvent(standup)
+    expect(db.getEvents()).toHaveLength(1)
+  })
+})
+
 describe('notes', () => {
   it('creates notes and sticky notes with defaults, newest last', async () => {
     const note = await db.createNote({ kind: 'note', title: 'Ideas', body: '# Plan' })

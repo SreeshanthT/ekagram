@@ -1,6 +1,7 @@
 import {
   settingsSchema,
   type DeletableSyncEntity,
+  type CalendarEvent,
   type FocusSession,
   type Note,
   type Project,
@@ -13,6 +14,8 @@ import type { PgTable } from 'drizzle-orm/pg-core'
 import {
   focusSessionFromRow,
   focusSessionToRow,
+  eventFromRow,
+  eventToRow,
   noteFromRow,
   noteToRow,
   projectFromRow,
@@ -23,14 +26,15 @@ import {
   taskToRow
 } from '../db/mappers'
 import { excluded } from '../db/client'
-import { focusSessions, notes, projects, savedFilters, tasks, type userSettings } from '../db/schema'
+import { events, focusSessions, notes, projects, savedFilters, tasks, type userSettings } from '../db/schema'
 
 // The sync registry (ADR 0004): every entity that syncs as whole records is described once here, and
 // push, pull and retention work from these descriptions. A new entity (notes, events) is a table with
 // the sync columns and trigger, a contract schema, and an entry below. Settings sync per key and are
 // handled beside the registry, in push.ts and pull.ts.
 
-type SyncedTable = typeof tasks | typeof projects | typeof focusSessions | typeof savedFilters | typeof notes
+type SyncedTable =
+  typeof tasks | typeof projects | typeof focusSessions | typeof savedFilters | typeof notes | typeof events
 
 export interface RecordEntity {
   entity: DeletableSyncEntity
@@ -84,6 +88,12 @@ export const RECORD_ENTITIES: Record<DeletableSyncEntity, RecordEntity> = {
     table: notes,
     toRow: noteToRow,
     fromRow: noteFromRow
+  }),
+  event: record<typeof events, CalendarEvent>({
+    entity: 'event',
+    table: events,
+    toRow: eventToRow,
+    fromRow: eventFromRow
   })
 }
 

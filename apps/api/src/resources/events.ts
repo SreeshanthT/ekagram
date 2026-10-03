@@ -1,0 +1,138 @@
+import { randomUUID } from 'node:crypto'
+import {
+  createEventSchema,
+  eventFromNew,
+  eventSchema,
+  eventUpdateSchema,
+  idParamsSchema,
+  listQuerySchema,
+  pageSchema,
+  type CalendarEvent
+} from '@ekagram/contract'
+import { and, eq, isNull } from 'drizzle-orm'
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
+import { z } from 'zod'
+import { currentUser } from '../auth/plugin'
+import { eventFromRow, eventToRow } from '../db/mappers'
+import { events } from '../db/schema'
+import { AppError, notFound } from '../errors'
+import { ownedLive, pageConditions, pageOrder, toPage, type ResourceOptions } from './common'
+
+/** The rules between an event's fields (zone, times, overrides) hold for every event stored. */
+function checked(event: CalendarEvent): CalendarEvent {
+  const result = eventSchema.safeParse(event)
+  if (!result.success) {
+    const details = result.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))
+    throw new AppError(400, 'validation_failed', 'The event is not valid', details)
+  }
+  return result.data
+}
+
+/** Calendar events (#141), for clients that don't sync (sync carries them too). */
+export const eventRoutes: FastifyPluginAsyncZod<ResourceOptions> = async (app, { db, entitlements }) => {
+  // onRequest, not preHandler: reject anonymous requests before their body is parsed or validated.
+  app.addHook('onRequest', app.requireUser)
+
+  app.get(
+    '/events',
+    { schema: { tags: ['events'], querystring: listQuerySchema, response: { 200: pageSchema(eventSchema) } } },
+    async (request) => {
+      const { query } = request
+      const rows = await db
+        .select()
+        .from(events)
+        .where(pageConditions(events, currentUser(request).id, query))
+        .orderBy(pageOrder(events))
+        .limit(query.limit + 1)
+      return toPage(rows, query.limit, eventFromRow)
+    }
+  )
+
+  app.get(
+    '/events/:id',
+    { schema: { tags: ['events'], params: idParamsSchema, response: { 200: eventSchema } } },
+    async (request) => {
+      const [row] = await db
+        .select()
+        .from(events)
+        .where(ownedLive(events, currentUser(request).id, request.params.id))
+      if (!row) throw notFound('Event not found')
+      return eventFromRow(row)
+    }
+  )
+
+  /** Creates an event; retrying with the same client id returns it instead of making another. */
+  app.post(
+    '/events',
+    { schema: { tags: ['events'], body: createEventSchema, response: { 200: eventSchema, 201: eventSchema } } },
+    async (request, reply) => {
+      const userId = currentUser(request).id
+      const id = request.body.id ?? randomUUID()
+      const event = checked(eventFromNew(request.body, id, new Date().toISOString()))
+      const inserted = await db.transaction(async (tx) => {
+        const [row] = await tx.insert(events).values(eventToRow(userId, event)).onConflictDoNothing().returning()
+        if (row) await entitlements?.assertWithinLimit(tx, userId, 'event')
+        return row
+      })
+      if (inserted) return reply.status(201).send(eventFromRow(inserted))
+      const [existing] = await db
+        .select()
+        .from(events)
+        .where(ownedLive(events, userId, id))
+      if (!existing) throw new AppError(409, 'conflict', 'A deleted event already uses this id')
+      return reply.status(200).send(eventFromRow(existing))
+    }
+  )
+
+  /** Changes an event; the result must still be a valid event. */
+  app.patch(
+    '/events/:id',
+    { schema: { tags: ['events'], params: idParamsSchema, body: eventUpdateSchema, response: { 200: eventSchema } } },
+    async (request) => {
+      const userId = currentUser(request).id
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(events)
+          .where(ownedLive(events, userId, request.params.id))
+          .for('update')
+        if (!row) throw notFound('Event not found')
+        const next = checked({ ...eventFromRow(row), ...request.body, updatedAt: new Date().toISOString() })
+        const [saved] = await tx
+          .update(events)
+          .set({ ...eventToRow(userId, next), createdAt: row.createdAt })
+          .where(ownedLive(events, userId, request.params.id))
+          .returning()
+        return eventFromRow(saved)
+      })
+    }
+  )
+
+  /** Deletes an event, and for a series its overrides too, leaving tombstones so the deletion syncs. */
+  app.delete(
+    '/events/:id',
+    { schema: { tags: ['events'], params: idParamsSchema, response: { 204: z.null() } } },
+    async (request, reply) => {
+      const userId = currentUser(request).id
+      const now = new Date()
+      const [row] = await db.transaction(async (tx) => {
+        const deleted = await tx
+          .update(events)
+          .set({ deletedAt: now, updatedAt: now })
+          .where(ownedLive(events, userId, request.params.id))
+          .returning({ id: events.id })
+        if (deleted.length > 0) {
+          await tx
+            .update(events)
+            .set({ deletedAt: now, updatedAt: now })
+            .where(
+              and(eq(events.userId, userId), eq(events.recurringEventId, request.params.id), isNull(events.deletedAt))
+            )
+        }
+        return deleted
+      })
+      if (!row) throw notFound('Event not found')
+      return reply.status(204).send(null)
+    }
+  )
+}

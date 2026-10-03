@@ -3,6 +3,7 @@ import { idSchema, isoDateTimeSchema } from './common'
 import { SYNC_PULL_DEFAULT_LIMIT, SYNC_PULL_MAX_LIMIT, SYNC_PUSH_MAX_MUTATIONS } from './constants'
 import { createFocusSessionSchema } from './resources'
 import { noteSchema } from './note'
+import { checkEvent, eventFieldsSchema, eventSchema } from './event'
 import { projectSchema, savedFilterSchema } from './project'
 import { settingsSchema, type Settings } from './settings'
 import { taskSchema } from './task'
@@ -12,11 +13,11 @@ import { focusSessionSchema } from './timer'
 // change after a cursor. Conflicts are resolved per record by last write wins on `updatedAt`.
 
 /** Entity types that sync. Adding one extends this list and the server's sync registry. */
-export const syncEntitySchema = z.enum(['task', 'project', 'focusSession', 'savedFilter', 'note', 'setting'])
+export const syncEntitySchema = z.enum(['task', 'project', 'focusSession', 'savedFilter', 'note', 'event', 'setting'])
 export type SyncEntity = z.infer<typeof syncEntitySchema>
 
 /** Entities that can be deleted (tombstoned). Settings can only be changed. */
-export const deletableSyncEntitySchema = z.enum(['task', 'project', 'focusSession', 'savedFilter', 'note'])
+export const deletableSyncEntitySchema = z.enum(['task', 'project', 'focusSession', 'savedFilter', 'note', 'event'])
 export type DeletableSyncEntity = z.infer<typeof deletableSyncEntitySchema>
 
 /** Sync compares edit times, so they must be real instants (entities elsewhere accept any string). */
@@ -54,6 +55,7 @@ export const syncMutationSchema = z.union([
   ),
   upsert('savedFilter', savedFilterSchema.extend(syncTimestamp)),
   upsert('note', noteSchema.extend({ ...created, ...syncTimestamp })),
+  upsert('event', eventFieldsSchema.extend({ ...created, ...syncTimestamp }).superRefine(checkEvent)),
   upsert('setting', syncedSettingSchema),
   z.object({
     mutationId: idSchema,
@@ -125,6 +127,7 @@ export const syncChangeSchema = z.discriminatedUnion('entity', [
   change('focusSession', focusSessionSchema),
   change('savedFilter', savedFilterSchema),
   change('note', noteSchema),
+  change('event', eventSchema),
   change('setting', z.object({ key: settingsSchema.keyof(), value: z.unknown(), updatedAt: z.string() }))
 ])
 export type SyncChange = z.infer<typeof syncChangeSchema>

@@ -6,6 +6,9 @@ import { randomUUID } from 'crypto'
 import type {
   DeletableSyncEntity,
   FocusSession,
+  CalendarEvent,
+  EventUpdate,
+  NewEvent,
   NewNote,
   NewProject,
   NewSavedFilter,
@@ -19,7 +22,7 @@ import type {
   Task,
   TaskUpdate
 } from '@ekagram/contract'
-import { DEFAULT_SETTINGS } from '@ekagram/contract'
+import { DEFAULT_SETTINGS, eventFromNew, eventSchema } from '@ekagram/contract'
 import { mutationRecordId } from '@ekagram/sync-client'
 import { log } from './logger'
 
@@ -103,6 +106,28 @@ CREATE TABLE IF NOT EXISTS notes (
   updatedAt TEXT NOT NULL,
   deletedAt TEXT
 );
+-- Calendar events (#141): times as the event keeps them (local wall time in its zone, or dates for
+-- all-day events), lists as JSON. Added by CREATE TABLE IF NOT EXISTS, like notes.
+CREATE TABLE IF NOT EXISTS events (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  allDay INTEGER NOT NULL DEFAULT 0,
+  start TEXT NOT NULL,
+  "end" TEXT NOT NULL,
+  timeZone TEXT NOT NULL,
+  rrule TEXT,
+  exdates TEXT NOT NULL DEFAULT '[]',
+  recurringEventId TEXT,
+  originalStart TEXT,
+  reminders TEXT NOT NULL DEFAULT '[]',
+  color TEXT,
+  projectId TEXT,
+  createdAt TEXT NOT NULL,
+  updatedAt TEXT NOT NULL,
+  deletedAt TEXT
+);
+CREATE INDEX IF NOT EXISTS events_series ON events (recurringEventId);
 -- One row per changed setting (absent = default), so edits to different settings on different
 -- devices merge instead of overwriting each other.
 CREATE TABLE IF NOT EXISTS settings (
@@ -334,6 +359,7 @@ export function resetLocalData(): void {
       'sessions',
       'saved_filters',
       'notes',
+      'events',
       'settings',
       'outbox',
       'sync_unconfirmed',
@@ -353,7 +379,8 @@ export const RECORD_TABLES = {
   project: 'projects',
   focusSession: 'sessions',
   savedFilter: 'saved_filters',
-  note: 'notes'
+  note: 'notes',
+  event: 'events'
 } as const satisfies Record<DeletableSyncEntity, string>
 
 /**
@@ -434,6 +461,8 @@ function recordMutations(entity: DeletableSyncEntity, rows: Record<string, unkno
       }
       case 'note':
         return upsertNote(rowToNote(row as unknown as NoteRow))
+      case 'event':
+        return upsertEvent(rowToEvent(row as unknown as EventRow))
     }
   })
 }
@@ -1184,6 +1213,159 @@ export async function deleteNote(id: string): Promise<void> {
       )
       .get(now, now, id) as { updatedAt: string } | undefined
     if (deleted) queue(deleteRecord('note', id, deleted.updatedAt))
+  })
+}
+
+interface EventRow {
+  id: string
+  title: string
+  notes: string
+  allDay: number
+  start: string
+  end: string
+  timeZone: string
+  rrule: string | null
+  exdates: string
+  recurringEventId: string | null
+  originalStart: string | null
+  reminders: string
+  color: string | null
+  projectId: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+function rowToEvent(row: EventRow): CalendarEvent {
+  return {
+    id: row.id,
+    title: row.title,
+    notes: row.notes,
+    allDay: row.allDay === 1,
+    start: row.start,
+    end: row.end,
+    timeZone: row.timeZone,
+    rrule: row.rrule,
+    exdates: JSON.parse(row.exdates) as string[],
+    recurringEventId: row.recurringEventId,
+    originalStart: row.originalStart,
+    reminders: JSON.parse(row.reminders) as number[],
+    color: row.color,
+    projectId: row.projectId,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt
+  }
+}
+
+/** The event's fields as the columns after id, in table order (for INSERT and UPDATE alike). */
+function eventColumns(e: CalendarEvent): (string | number | null)[] {
+  return [
+    e.title,
+    e.notes,
+    e.allDay ? 1 : 0,
+    e.start,
+    e.end,
+    e.timeZone,
+    e.rrule,
+    JSON.stringify(e.exdates),
+    e.recurringEventId,
+    e.originalStart,
+    JSON.stringify(e.reminders),
+    e.color,
+    e.projectId
+  ]
+}
+
+const EVENT_COLUMN_NAMES =
+  'title, notes, allDay, start, "end", timeZone, rrule, exdates, recurringEventId, originalStart, reminders, color, projectId'
+
+/** The fields an edit may change. */
+const EVENT_FIELDS = [
+  'title',
+  'notes',
+  'allDay',
+  'start',
+  'end',
+  'timeZone',
+  'rrule',
+  'exdates',
+  'recurringEventId',
+  'originalStart',
+  'reminders',
+  'color',
+  'projectId'
+] as const
+
+const upsertEvent = (event: CalendarEvent): SyncMutation => ({
+  mutationId: randomUUID(),
+  op: 'upsert',
+  entity: 'event',
+  data: event
+})
+
+/** The event, or an error saying which rule it breaks (IPC input is checked again here as a whole). */
+function checkedEvent(event: CalendarEvent): CalendarEvent {
+  return eventSchema.parse(event)
+}
+
+/** Live events: series, one-off events and overrides alike (expanding repeats is the calendar's job). */
+export function getEvents(): CalendarEvent[] {
+  const rows = db
+    .prepare('SELECT * FROM events WHERE deletedAt IS NULL ORDER BY start, id')
+    .all() as unknown as EventRow[]
+  return rows.map(rowToEvent)
+}
+
+export function getEvent(id: string): CalendarEvent | null {
+  const row = db.prepare('SELECT * FROM events WHERE id = ? AND deletedAt IS NULL').get(id) as EventRow | undefined
+  return row ? rowToEvent(row) : null
+}
+
+export async function createEvent(input: NewEvent): Promise<CalendarEvent> {
+  const event = checkedEvent(eventFromNew(input, randomUUID(), nowIso()))
+  write(() => {
+    db.prepare(
+      `INSERT INTO events (id, ${EVENT_COLUMN_NAMES}, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(event.id, ...eventColumns(event), event.createdAt, event.updatedAt)
+    queue(upsertEvent(event))
+  })
+  return event
+}
+
+/** Applies an edit, which must leave a valid event; null if it isn't there. An edit that changes
+ *  nothing writes nothing (a newer stamp on an unchanged copy could undo another device's edit). */
+export async function updateEvent(id: string, updates: EventUpdate): Promise<CalendarEvent | null> {
+  const now = nowIso()
+  return write(() => {
+    const row = db.prepare('SELECT * FROM events WHERE id = ? AND deletedAt IS NULL').get(id) as EventRow | undefined
+    if (!row) return null
+    const current = rowToEvent(row)
+    const next = checkedEvent({ ...current, ...updates })
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+    if (EVENT_FIELDS.every((key) => same(next[key], current[key]))) return current
+    const set = EVENT_COLUMN_NAMES.split(', ')
+      .map((c) => `${c} = ?`)
+      .join(', ')
+    const updated = db
+      .prepare(`UPDATE events SET ${set}, updatedAt = ${STAMP} WHERE id = ? RETURNING *`)
+      .get(...eventColumns(next), now, id) as unknown as EventRow
+    const event = rowToEvent(updated)
+    queue(upsertEvent(event))
+    return event
+  })
+}
+
+/** Deletes an event; a series takes its overrides with it. */
+export async function deleteEvent(id: string): Promise<void> {
+  const now = nowIso()
+  write(() => {
+    const deleted = db
+      .prepare(
+        `UPDATE events SET deletedAt = ?, updatedAt = ${STAMP}
+         WHERE (id = ? OR recurringEventId = ?) AND deletedAt IS NULL RETURNING id, updatedAt`
+      )
+      .all(now, now, id, id) as { id: string; updatedAt: string }[]
+    queue(...deleted.map((d) => deleteRecord('event', d.id, d.updatedAt)))
   })
 }
 

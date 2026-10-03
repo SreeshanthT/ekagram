@@ -120,6 +120,26 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'admin',
     signedIn: true
   },
+  'GET /events': { operationId: 'listEvents', summary: 'List calendar events', tag: 'events', signedIn: true },
+  'GET /events/:id': { operationId: 'getEvent', summary: 'Get a calendar event', tag: 'events', signedIn: true },
+  'POST /events': {
+    operationId: 'createEvent',
+    summary: 'Create a calendar event (idempotent with a client id)',
+    tag: 'events',
+    signedIn: true
+  },
+  'PATCH /events/:id': {
+    operationId: 'updateEvent',
+    summary: 'Change a calendar event',
+    tag: 'events',
+    signedIn: true
+  },
+  'DELETE /events/:id': {
+    operationId: 'deleteEvent',
+    summary: 'Delete a calendar event (a series with its overrides)',
+    tag: 'events',
+    signedIn: true
+  },
   'GET /notes': { operationId: 'listNotes', summary: 'List notes', tag: 'notes', signedIn: true },
   'GET /notes/:id': { operationId: 'getNote', summary: 'Get a note', tag: 'notes', signedIn: true },
   'POST /notes': {
@@ -280,6 +300,7 @@ export async function registerOpenApi(app: FastifyInstance, config: Pick<Config,
         { name: 'projects', description: 'Projects that group tasks' },
         { name: 'filters', description: 'Saved tag filters' },
         { name: 'notes', description: 'Notes and sticky notes' },
+        { name: 'events', description: 'Calendar events' },
         { name: 'sessions', description: 'Completed focus (work) sessions' },
         { name: 'settings', description: 'Timer and sound preferences' },
         {

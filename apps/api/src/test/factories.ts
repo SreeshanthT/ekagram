@@ -1,11 +1,14 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import {
+  eventFromNew,
+  eventSchema,
   focusSessionSchema,
   noteSchema,
   projectSchema,
   savedFilterSchema,
   settingsSchema,
   taskSchema,
+  type CalendarEvent,
   type FocusSession,
   type Note,
   type Project,
@@ -19,6 +22,8 @@ import { SESSION_EXPIRES_IN_SECONDS } from '../auth/auth'
 import type { Db } from '../db/client'
 import {
   focusSessionFromRow,
+  eventFromRow,
+  eventToRow,
   focusSessionToRow,
   noteFromRow,
   noteToRow,
@@ -31,6 +36,7 @@ import {
 } from '../db/mappers'
 import {
   accounts,
+  events,
   focusSessions,
   notes,
   projects,
@@ -223,4 +229,28 @@ export async function setSettings(db: Db, userId: string, settings: Partial<Sett
       target: [userSettings.userId, userSettings.key],
       set: { value: sql`excluded.value`, updatedAt: sql`excluded.updated_at` }
     })
+}
+
+export async function createEvent(
+  db: Db,
+  userId: string,
+  overrides: Partial<CalendarEvent> = {}
+): Promise<CalendarEvent> {
+  const { iso } = timestamps()
+  const event = eventSchema.parse({
+    ...eventFromNew(
+      {
+        title: 'Test event',
+        allDay: false,
+        start: '2026-10-05T09:00',
+        end: '2026-10-05T10:00',
+        timeZone: 'Europe/London'
+      },
+      randomUUID(),
+      iso
+    ),
+    ...overrides
+  })
+  const [row] = await db.insert(events).values(eventToRow(userId, event)).returning()
+  return eventFromRow(row)
 }

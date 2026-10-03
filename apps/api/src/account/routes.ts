@@ -31,7 +31,8 @@ const EXPORT_KEYS = {
   project: 'projects',
   focusSession: 'focusSessions',
   savedFilter: 'savedFilters',
-  note: 'notes'
+  note: 'notes',
+  event: 'events'
 } as const satisfies Record<DeletableSyncEntity, keyof AccountExport>
 
 async function loadAccount(db: Db | Tx, userId: string): Promise<Account> {
