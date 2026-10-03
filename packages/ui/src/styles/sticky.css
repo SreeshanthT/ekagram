@@ -1,0 +1,72 @@
+/* A sticky note floating in its own window (#138, desktop). */
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+}
+
+.floating-sticky {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  color: #1d232b;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+}
+
+/* The bar moves the window. */
+.floating-sticky-bar {
+  display: flex;
+  justify-content: flex-end;
+  height: 28px;
+  padding: 4px 6px;
+  background: rgba(0, 0, 0, 0.08);
+  -webkit-app-region: drag;
+}
+
+.floating-sticky-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.floating-sticky-close:hover,
+.floating-sticky-close:focus-visible {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.floating-sticky-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+.floating-sticky-text {
+  flex: 1;
+  padding: 10px 12px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  user-select: text;
+}
+
+.floating-sticky-text::placeholder {
+  color: rgba(29, 35, 43, 0.5);
+}

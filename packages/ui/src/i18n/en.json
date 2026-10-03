@@ -191,6 +191,27 @@
       "bodyPlaceholder": "Write in Markdown: # heading, **bold**, - list, - [ ] checklist, [link](https://…)",
       "previewLabel": "Preview",
       "emptyPreview": "Nothing to preview yet."
+    },
+    "sticky": {
+      "boardLabel": "Sticky note board",
+      "new": "New sticky note",
+      "empty": "No sticky notes yet. Add one with “New sticky note”.",
+      "searchNoArrange": "Clear the search to rearrange the board.",
+      "move": "Move (drag, or use the arrow keys)",
+      "moved": "Moved to place {{position}} of {{count}}.",
+      "color": "Color",
+      "colors": {
+        "yellow": "Yellow",
+        "orange": "Orange",
+        "pink": "Pink",
+        "purple": "Purple",
+        "blue": "Blue",
+        "green": "Green"
+      },
+      "float": "Float on top of other windows",
+      "close": "Close",
+      "textLabel": "Sticky note text",
+      "placeholder": "Write something…"
     }
   },
   "settings": {

@@ -104,6 +104,8 @@ export interface PlatformApi {
     openMini(): Promise<void>
     /** Leaves the focus view (closes its window on desktop; leaves full screen on the web). */
     closeFocus(): Promise<void>
+    /** Floats a sticky note in its own always-on-top window (desktop only, #138). */
+    openSticky?(noteId: string): Promise<void>
   }
   backup: {
     export(): Promise<BackupResult>
