@@ -199,7 +199,8 @@
     "restoreConfirm": {
       "title": "Restore data?",
       "message": "This replaces all current tasks, sessions, projects, and settings with the contents of the backup file you choose. This can't be undone.",
-      "confirm": "Choose file & restore"
+      "confirm": "Choose file & restore",
+      "messageBrowser": "Signed out, this replaces everything saved in this browser with the backup. Signed in, the backup's records are added to your account, keeping whichever copy of each was edited last."
     },
     "dialBackgroundOptions": {
       "blueGalaxy": "Blue Galaxy",
@@ -208,7 +209,8 @@
       "dusk": "Dusk",
       "ocean": "Ocean",
       "midnight": "Midnight"
-    }
+    },
+    "dataHintBrowser": "Your tasks, sessions and settings live in this browser. Back them up to a file you keep, or restore from one."
   },
   "account": {
     "title": "Account & sync",

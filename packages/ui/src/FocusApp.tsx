@@ -35,17 +35,19 @@ export function FocusApp() {
       <div className="focus-titlebar">
         <span className="focus-phase-label">{t(PHASE_LABEL_KEY[state.phase])}</span>
         <div className="focus-titlebar-actions">
+          {platform.capabilities.windows && (
+            <button
+              className="focus-icon-btn"
+              onClick={handleCollapse}
+              aria-label={t('focus.collapseToMini')}
+              title={t('focus.collapseToMini')}
+            >
+              <CollapseIcon />
+            </button>
+          )}
           <button
             className="focus-icon-btn"
-            onClick={handleCollapse}
-            aria-label={t('focus.collapseToMini')}
-            title={t('focus.collapseToMini')}
-          >
-            <CollapseIcon />
-          </button>
-          <button
-            className="focus-icon-btn"
-            onClick={() => window.close()}
+            onClick={() => void platform.windows.closeFocus()}
             aria-label={t('focus.close')}
             title={t('focus.close')}
           >

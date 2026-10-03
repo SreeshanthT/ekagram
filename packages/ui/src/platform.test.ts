@@ -17,7 +17,9 @@ describe('platform registry', () => {
       fileBackup: true,
       dataExport: true,
       accounts: false,
-      signOutKeepsData: true
+      signOutKeepsData: true,
+      focusMode: true,
+      browser: false
     }
     configurePlatform({ ...first, capabilities })
     expect(platform.capabilities).toEqual(capabilities)

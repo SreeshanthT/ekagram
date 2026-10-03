@@ -182,3 +182,11 @@ a {
   background: var(--surface);
   flex-shrink: 0;
 }
+
+/* The focus view (#127), over the app and in full screen where allowed. */
+.web-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: auto;
+}

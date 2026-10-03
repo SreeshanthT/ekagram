@@ -9,6 +9,7 @@ import { createLocalStore } from '../local/store'
 import { savedTimer } from '../local/browserTimer'
 import { AuthLayout, Notice } from '../components/AuthLayout'
 import { useAppPlatform } from './useAppPlatform'
+import { FocusOverlay } from '../components/FocusOverlay'
 
 // The signed-in app (#124): the shared UI over the account's own copy in this browser, kept in sync.
 // Before it opens for the first time, a browser that was used without an account asks what to do with
@@ -155,6 +156,7 @@ function SignedInApp({ user }: { user: SessionUser }) {
   return (
     <div className="web-local">
       <App />
+      <FocusOverlay />
     </div>
   )
 }
