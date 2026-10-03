@@ -38,7 +38,21 @@ for (let i = 0; i < FADE_CURVE_STEPS; i++) {
 
 let sharedCtx: AudioContext | null = null
 function getAudioContext(): AudioContext {
-  if (!sharedCtx) sharedCtx = new AudioContext()
+  if (!sharedCtx) {
+    const ctx = new AudioContext()
+    sharedCtx = ctx
+    // Browsers start a context suspended until the page has had a click or key press. A timer restored
+    // running after a reload asks to play before any: the first interaction lets it start.
+    if (ctx.state === 'suspended' && typeof document !== 'undefined') {
+      const unlock = () => {
+        void ctx.resume().catch(() => {})
+        document.removeEventListener('pointerdown', unlock, true)
+        document.removeEventListener('keydown', unlock, true)
+      }
+      document.addEventListener('pointerdown', unlock, true)
+      document.addEventListener('keydown', unlock, true)
+    }
+  }
   return sharedCtx
 }
 

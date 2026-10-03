@@ -19,7 +19,7 @@ async function createLocalPlatform(): Promise<PlatformApi> {
   const store = createLocalStore(db, { onWrite: () => channel?.postMessage('changed') })
   await store.purgeExpiredTombstones()
 
-  const { timer, settings, settingsChanged } = await createTimer(store)
+  const { timer, settings, settingsChanged } = await createTimer(store, 'local')
   channel?.addEventListener('message', settingsChanged)
 
   const noAccount = unavailable('Signing in from Settings')

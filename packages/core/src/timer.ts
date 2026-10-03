@@ -40,6 +40,20 @@ export function phaseDurationSeconds(phase: SessionPhase, settings: TimerSetting
   }
 }
 
+/** Everything a TimerMachine holds, as plain data: saved by hosts so a timer survives a reload and
+ *  can be shared between a browser's tabs. */
+export interface TimerSnapshot {
+  status: TimerStatus
+  phase: SessionPhase
+  mode: TimerCountMode
+  durationSeconds: number
+  elapsedAtRunStart: number
+  runStartedAt: number | null
+  sessionsCompleted: number
+  linkedTaskId: string | null
+  workPhaseStartedAt: number | null
+}
+
 /**
  * The Pomodoro timer as a pure state machine: no timers, no I/O, and time is always passed in as
  * epoch milliseconds. Elapsed time is derived from timestamps rather than counted by ticks, so it
@@ -64,6 +78,33 @@ export class TimerMachine {
   constructor(settings: TimerSettings) {
     this.mode = settings.countMode
     this.durationSeconds = this.durationFor('work', settings)
+  }
+
+  snapshot(): TimerSnapshot {
+    return {
+      status: this.status,
+      phase: this.phase,
+      mode: this.mode,
+      durationSeconds: this.durationSeconds,
+      elapsedAtRunStart: this.elapsedAtRunStart,
+      runStartedAt: this.runStartedAt,
+      sessionsCompleted: this.sessionsCompleted,
+      linkedTaskId: this.linkedTaskId,
+      workPhaseStartedAt: this.workPhaseStartedAt
+    }
+  }
+
+  /** Takes over a snapshot's state (a reload, or another tab's change). */
+  restore(snapshot: TimerSnapshot): void {
+    this.status = snapshot.status
+    this.phase = snapshot.phase
+    this.mode = snapshot.mode
+    this.durationSeconds = snapshot.durationSeconds
+    this.elapsedAtRunStart = snapshot.elapsedAtRunStart
+    this.runStartedAt = snapshot.runStartedAt
+    this.sessionsCompleted = snapshot.sessionsCompleted
+    this.linkedTaskId = snapshot.linkedTaskId
+    this.workPhaseStartedAt = snapshot.workPhaseStartedAt
   }
 
   getState(now: number): TimerState {

@@ -41,7 +41,7 @@ Signed out, `/` runs the whole app on this browser's own storage (#125). `src/lo
   - each edit is stamped later than the last
   - settings are stored per key, only where they differ from the defaults
   - deleting a project unlinks its tasks
-- **`localPlatform.ts`:** the `PlatformApi` the shared UI runs on, one per page for its whole lifetime. Leaving the app for the sign-in page and coming back finds the same running timer. The timer is `TimerHost` from `@ekagram/core`, the same host the desktop uses, ticking in the page; a worker, notifications and a wake lock are #126. Settings are kept in memory for it, refreshed on save and when another tab changes them. Features the browser doesn't have yet are reported unavailable, so the UI hides them: separate windows, global shortcuts, backup and export files (#127). Changes reach the app's other tabs over a `BroadcastChannel`.
+- **`localPlatform.ts`:** the `PlatformApi` the shared UI runs on, one per page for its whole lifetime. Leaving the app for the sign-in page and coming back finds the same running timer. The timer is described below. Settings are kept in memory for it, refreshed on save and when another tab changes them. Features the browser doesn't have yet are reported unavailable, so the UI hides them: separate windows, global shortcuts, backup and export files (#127). Changes reach the app's other tabs over a `BroadcastChannel`.
 
 If the browser won't store data (some private windows), the page says so instead of failing silently.
 
@@ -64,6 +64,16 @@ Signed in, `/` runs the app on the account's own copy in this browser, kept in s
 - **A synced device:** a signed-in browser counts toward the plan's synced-devices limit, like the desktop.
 
 Switching identity (signing in or out) with the app already open reloads the page once (`useAppPlatform.ts`), so the UI's stores never hold the previous identity's data.
+
+## The timer
+
+`src/local/browserTimer.ts` (#126) runs `TimerHost` from `@ekagram/core`, the same host the desktop uses, with what a browser needs on top:
+
+- **Ticks from a worker** (`tickWorker.ts`): browsers throttle a hidden tab's own timers (to once a minute after a few minutes) but not a dedicated worker's. The machine works from timestamps, so the display is always right, and a phase ends within a second of being due even in a background tab.
+- **One timer per browser:** separate for local mode and for each account. Its state is saved in `localStorage`, so it survives a reload, and every tab follows it over a `BroadcastChannel`. Only one tab, picked by a Web Lock, completes phases and saves the finished session, so it's recorded once. The other tabs take its new state and its "phase done" event, so they chime and reload their lists too.
+- **Notifications:** permission is asked on the first start (a click; browsers allow the prompt only then). When a phase ends while the page is hidden, a notification says so.
+- **Wake lock:** the screen stays on during a focus phase while the tab is visible.
+- **Audio:** browsers keep audio locked until the first click or key press. A timer restored running after a reload starts its ambient sound on that first interaction.
 
 ## Structure
 
