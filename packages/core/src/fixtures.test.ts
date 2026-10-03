@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FocusSession, Project, RecurrenceRule, Task } from '@ekagram/contract'
+import type { CalendarEvent, FocusSession, Project, RecurrenceRule, Task } from '@ekagram/contract'
 import { addDaysToIso, addMonthsToIso, bucketForDueDate, isOverdue, sortTasks } from './date'
 import { isRecurrenceFinished, nextRecurrenceDate } from './recurrence'
 import {
@@ -12,6 +12,8 @@ import {
   type StatsGranularity
 } from './stats'
 import { TimerMachine, type TimerSettings } from './timer'
+import { expandEvents } from './event-occurrences'
+import { wallTimeToInstant } from './zoned-time'
 
 // Generates the golden fixtures in ../fixtures from the cases below and fails if the committed
 // files differ. Other platforms (the Android app) replay the same JSON against their own port.
@@ -311,5 +313,232 @@ describe('golden fixtures', () => {
         { startEpochMs, scenarios: results }
       )
     ).toMatchFileSnapshot('../fixtures/timer.json')
+  })
+
+  it('event-recurrence.json', async () => {
+    const base = {
+      notes: '',
+      allDay: false,
+      exdates: [],
+      recurringEventId: null,
+      originalStart: null,
+      reminders: [],
+      color: null,
+      projectId: null,
+      createdAt: '2026-10-01T00:00:00.000Z',
+      updatedAt: '2026-10-01T00:00:00.000Z'
+    }
+    const ev = (id: string, fields: Partial<CalendarEvent>): CalendarEvent =>
+      ({ ...base, id, title: id, rrule: null, timeZone: 'Europe/London', ...fields }) as CalendarEvent
+    const timed = (id: string, start: string, minutes: number, rrule: string | null, timeZone = 'Europe/London') =>
+      ev(id, {
+        start,
+        end: new Date(Date.parse(`${start}:00Z`) + minutes * 60_000).toISOString().slice(0, 16),
+        rrule,
+        timeZone
+      })
+    const cases: { name: string; events: CalendarEvent[]; from: string; to: string; viewZone: string }[] = [
+      {
+        name: 'daily with COUNT',
+        events: [timed('daily', '2026-10-01T09:00', 30, 'FREQ=DAILY;COUNT=5')],
+        from: '2026-10-01T00:00:00Z',
+        to: '2026-10-31T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'daily, every 3rd day, UNTIL a date',
+        events: [timed('d3', '2026-10-01T07:00', 60, 'FREQ=DAILY;INTERVAL=3;UNTIL=20261015')],
+        from: '2026-10-01T00:00:00Z',
+        to: '2026-11-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'daily UNTIL an instant (inclusive)',
+        events: [timed('du', '2026-10-05T09:00', 60, 'FREQ=DAILY;UNTIL=20261006T080000Z')],
+        from: '2026-10-01T00:00:00Z',
+        to: '2026-11-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'weekly across the end of summer time (London)',
+        events: [timed('wk', '2026-10-19T09:00', 15, 'FREQ=WEEKLY;COUNT=3')],
+        from: '2026-10-01T00:00:00Z',
+        to: '2026-12-01T00:00:00Z',
+        viewZone: 'Europe/London'
+      },
+      {
+        name: 'weekly across the start of summer time (New York)',
+        events: [timed('ny', '2026-03-01T09:00', 60, 'FREQ=WEEKLY;COUNT=3', 'America/New_York')],
+        from: '2026-02-01T00:00:00Z',
+        to: '2026-04-01T00:00:00Z',
+        viewZone: 'America/New_York'
+      },
+      {
+        name: 'weekly in a skipped hour (New York, 8 Mar)',
+        events: [timed('gap', '2026-03-01T02:30', 30, 'FREQ=WEEKLY;COUNT=2', 'America/New_York')],
+        from: '2026-02-01T00:00:00Z',
+        to: '2026-04-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'weekly in a repeated hour (New York, 1 Nov)',
+        events: [timed('overlap', '2026-10-25T01:30', 30, 'FREQ=WEEKLY;COUNT=2', 'America/New_York')],
+        from: '2026-10-01T00:00:00Z',
+        to: '2026-12-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'weekly BYDAY=MO,WE,FR',
+        events: [timed('mwf', '2026-10-05T09:00', 60, 'FREQ=WEEKLY;BYDAY=MO,WE,FR')],
+        from: '2026-10-05T00:00:00Z',
+        to: '2026-10-19T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'every other Tuesday, weeks starting Sunday',
+        events: [timed('tu2', '2026-10-06T09:00', 60, 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU;WKST=SU')],
+        from: '2026-10-01T00:00:00Z',
+        to: '2026-12-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'monthly on the 31st (skips shorter months)',
+        events: [timed('m31', '2026-01-31T09:00', 60, 'FREQ=MONTHLY;BYMONTHDAY=31')],
+        from: '2026-01-01T00:00:00Z',
+        to: '2026-09-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'monthly on the last day',
+        events: [timed('mlast', '2026-01-31T09:00', 60, 'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=4')],
+        from: '2026-01-01T00:00:00Z',
+        to: '2027-01-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'monthly on the last Friday',
+        events: [timed('mfri', '2026-01-30T09:00', 60, 'FREQ=MONTHLY;BYDAY=-1FR;COUNT=6')],
+        from: '2026-01-01T00:00:00Z',
+        to: '2027-01-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'monthly on the second Tuesday',
+        events: [timed('m2tu', '2026-01-13T09:00', 60, 'FREQ=MONTHLY;BYDAY=2TU;COUNT=6')],
+        from: '2026-01-01T00:00:00Z',
+        to: '2027-01-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'monthly on the last weekday (BYSETPOS)',
+        events: [timed('mwd', '2026-01-30T09:00', 60, 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=6')],
+        from: '2026-01-01T00:00:00Z',
+        to: '2027-01-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'yearly on its date',
+        events: [timed('y', '2026-03-15T09:00', 60, 'FREQ=YEARLY;COUNT=3')],
+        from: '2026-01-01T00:00:00Z',
+        to: '2030-01-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'yearly on 29 February',
+        events: [timed('leap', '2024-02-29T09:00', 60, 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29')],
+        from: '2024-01-01T00:00:00Z',
+        to: '2033-01-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'yearly on the last Thursday of November',
+        events: [timed('thx', '2026-11-26T12:00', 120, 'FREQ=YEARLY;BYMONTH=11;BYDAY=-1TH;COUNT=3')],
+        from: '2026-01-01T00:00:00Z',
+        to: '2030-01-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'yearly on the 20th Monday',
+        events: [timed('y20', '2026-05-18T09:00', 60, 'FREQ=YEARLY;BYDAY=20MO;COUNT=2')],
+        from: '2026-01-01T00:00:00Z',
+        to: '2028-01-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'removed occurrences and an override',
+        events: [
+          ev('series', {
+            start: '2026-10-05T09:00',
+            end: '2026-10-05T09:30',
+            rrule: 'FREQ=WEEKLY;BYDAY=MO',
+            exdates: ['2026-10-12T09:00']
+          }),
+          ev('moved', {
+            start: '2026-10-20T10:00',
+            end: '2026-10-20T10:30',
+            recurringEventId: 'series',
+            originalStart: '2026-10-19T09:00'
+          })
+        ],
+        from: '2026-10-01T00:00:00Z',
+        to: '2026-11-01T00:00:00Z',
+        viewZone: 'Europe/London'
+      },
+      {
+        name: 'all-day, two days, yearly, seen from New York',
+        events: [
+          ev('holiday', {
+            allDay: true,
+            start: '2026-12-24',
+            end: '2026-12-26',
+            timeZone: 'UTC',
+            rrule: 'FREQ=YEARLY;COUNT=2'
+          })
+        ],
+        from: '2026-01-01T00:00:00Z',
+        to: '2029-01-01T00:00:00Z',
+        viewZone: 'America/New_York'
+      },
+      {
+        name: 'a one-off event in another zone',
+        events: [timed('once', '2026-10-05T09:00', 90, null, 'Asia/Kolkata')],
+        from: '2026-10-01T00:00:00Z',
+        to: '2026-11-01T00:00:00Z',
+        viewZone: 'UTC'
+      }
+    ]
+    await expect(
+      fixture(
+        'Occurrences of calendar events in a range: RRULE expansion in the event’s own wall time and zone, exdates and overrides.',
+        {
+          wallTimeToInstant: [
+            ['2026-01-15T09:00', 'Europe/London'],
+            ['2026-07-15T09:00', 'Europe/London'],
+            ['2026-10-05T09:00', 'Asia/Kolkata'],
+            ['2026-03-08T02:30', 'America/New_York'],
+            ['2026-11-01T01:30', 'America/New_York']
+          ].map(([wall, timeZone]) => ({
+            wall,
+            timeZone,
+            expected: new Date(wallTimeToInstant(wall, timeZone)).toISOString()
+          })),
+          expandEvents: cases.map(({ name, events, from, to, viewZone }) => ({
+            name,
+            events,
+            range: { from, to, viewZone },
+            expected: expandEvents(events, { from: Date.parse(from), to: Date.parse(to), viewZone }).map((o) => ({
+              eventId: o.event.id,
+              seriesId: o.seriesId,
+              occurrenceKey: o.occurrenceKey,
+              allDay: o.allDay,
+              start: new Date(o.startMs).toISOString(),
+              end: new Date(o.endMs).toISOString(),
+              startDate: o.startDate,
+              endDate: o.endDate
+            }))
+          }))
+        }
+      )
+    ).toMatchFileSnapshot('../fixtures/event-recurrence.json')
   })
 })
