@@ -389,3 +389,145 @@
     min-height: 240px;
   }
 }
+
+/* Sticky board (#138) */
+
+.sticky-board-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 0;
+  min-height: 0;
+}
+
+.sticky-board {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-auto-rows: 210px;
+  gap: 16px;
+  align-content: start;
+  overflow-y: auto;
+  padding: 2px 4px 16px 2px;
+}
+
+.sticky-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 6px 6px 14px 6px;
+  box-shadow:
+    var(--shadow-sm),
+    0 6px 18px rgba(0, 0, 0, 0.25);
+  color: #1d232b;
+  overflow: hidden;
+  transition:
+    transform 0.12s ease,
+    opacity 0.12s ease;
+}
+
+.sticky-card.dragging {
+  opacity: 0.45;
+  transform: scale(0.97);
+}
+
+.sticky-card:focus-within {
+  box-shadow:
+    0 0 0 2px var(--work),
+    0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.sticky-card-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.sticky-card-spacer {
+  flex: 1;
+}
+
+.sticky-card-handle,
+.sticky-card-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.sticky-card-handle {
+  cursor: grab;
+}
+
+.sticky-card-handle:hover,
+.sticky-card-btn:hover,
+.sticky-card-handle:focus-visible,
+.sticky-card-btn:focus-visible {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.sticky-card-handle:focus-visible,
+.sticky-card-btn:focus-visible {
+  outline: 2px solid #1d232b;
+  outline-offset: 0;
+}
+
+.sticky-card-handle svg,
+.sticky-card-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.sticky-card-colors {
+  display: flex;
+  gap: 6px;
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.sticky-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
+
+.sticky-swatch[aria-pressed='true'] {
+  border-color: #1d232b;
+}
+
+.sticky-swatch:focus-visible {
+  outline: 2px solid #1d232b;
+  outline-offset: 1px;
+}
+
+.sticky-card-text {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  border: none;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  user-select: text;
+}
+
+.sticky-card-text::placeholder {
+  color: rgba(29, 35, 43, 0.5);
+}

@@ -75,7 +75,8 @@ const api = {
   },
   windows: {
     openFocus: (): Promise<void> => ipcRenderer.invoke('windows:openFocus'),
-    openMini: (): Promise<void> => ipcRenderer.invoke('windows:openMini')
+    openMini: (): Promise<void> => ipcRenderer.invoke('windows:openMini'),
+    openSticky: (noteId: string): Promise<void> => ipcRenderer.invoke('windows:openSticky', noteId)
   },
   backup: {
     export: (): Promise<BackupResult> => ipcRenderer.invoke('backup:export'),

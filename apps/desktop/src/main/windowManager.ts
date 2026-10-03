@@ -23,12 +23,13 @@ function guardNavigation(win: BrowserWindow): void {
   })
 }
 
-function loadPage(win: BrowserWindow, page: string): void {
+function loadPage(win: BrowserWindow, page: string, query: Record<string, string> = {}): void {
   guardNavigation(win)
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/${page}`)
+    const search = new URLSearchParams(query).toString()
+    win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/${page}${search ? `?${search}` : ''}`)
   } else {
-    win.loadFile(join(__dirname, `../renderer/${page}`))
+    win.loadFile(join(__dirname, `../renderer/${page}`), { query })
   }
 }
 
@@ -154,6 +155,47 @@ export function openMiniWindow(): void {
 }
 
 /** Sends an event to every currently open window (main, focus, mini) that's listening. */
+/** A sticky note's window shows that note only: reading, changing and hearing about notes. */
+const stickyPreferences = {
+  ...sharedPreferences,
+  preload: join(__dirname, '../preload/sticky.js')
+}
+
+/** Floating sticky notes by note id: one window each. */
+const stickyWindows = new Map<string, BrowserWindow>()
+
+/** Floats a sticky note in a small always-on-top window (#138), or brings its window forward. */
+export function openStickyWindow(noteId: string): void {
+  const open = stickyWindows.get(noteId)
+  if (open && !open.isDestroyed()) {
+    open.show()
+    open.focus()
+    return
+  }
+  const win = new BrowserWindow({
+    width: 260,
+    height: 240,
+    minWidth: 180,
+    minHeight: 120,
+    show: false,
+    frame: false,
+    alwaysOnTop: true,
+    fullscreenable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    backgroundColor: '#f6d365',
+    title: 'Sticky note',
+    icon,
+    webPreferences: stickyPreferences
+  })
+  stickyWindows.set(noteId, win)
+  win.on('ready-to-show', () => win.show())
+  win.on('closed', () => {
+    if (stickyWindows.get(noteId) === win) stickyWindows.delete(noteId)
+  })
+  loadPage(win, 'sticky.html', { id: noteId })
+}
+
 /** Sends to every window, except `except` (the window that made the change, which knows already). */
 export function broadcast(channel: string, payload: unknown, except?: WebContents): void {
   for (const win of BrowserWindow.getAllWindows()) {

@@ -5,6 +5,7 @@ import { useTaskStore } from '../../state/taskStore'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { ChecklistIcon, InboxIcon, PinIcon, PlusIcon, SearchIcon, StickyNoteIcon } from '../shared/icons'
 import { NoteEditor, type EditorMode } from './NoteEditor'
+import { StickyBoard } from './StickyBoard'
 import { linkedTask, noteHeading, noteSnippet, tasksById, viewCounts, visibleNotes, type NoteView } from './noteList'
 import '../todo/todo.css'
 import './notes.css'
@@ -138,77 +139,85 @@ export function NotesScreen() {
         </nav>
       </aside>
 
-      <div className="notes-list-pane">
-        <div className="notes-header">
-          <h1 className="screen-title">{t('notes.title')}</h1>
-          <button type="button" className="btn btn-primary notes-new" onClick={() => void create()}>
-            <PlusIcon />
-            {t('notes.new')}
-          </button>
-        </div>
-        {shown.length === 0 ? (
-          <div className="note-empty">
-            {loaded ? (
-              t(query ? 'notes.noMatches' : 'notes.empty')
-            ) : loadFailed ? (
-              <>
-                <p>{t('notes.loadFailed')}</p>
-                <button type="button" className="btn btn-secondary" onClick={() => void load()}>
-                  {t('notes.retry')}
-                </button>
-              </>
-            ) : null}
-          </div>
-        ) : (
-          <ul className="note-list" ref={listRef} onKeyDown={onListKeyDown} aria-label={t('notes.listLabel')}>
-            {shown.map((note) => {
-              const task = linkedTask(note, taskMap)
-              const heading = noteHeading(note)
-              return (
-                <li key={note.id}>
-                  <button
-                    type="button"
-                    className={`note-list-item${note.id === selectedId ? ' active' : ''}`}
-                    aria-current={note.id === selectedId ? 'true' : undefined}
-                    onClick={() => select(note.id)}
-                  >
-                    <span className="note-list-heading">
-                      {note.kind === 'sticky' && (
-                        <span className="note-list-swatch" style={{ background: note.color ?? undefined }} />
-                      )}
-                      <span className={heading ? undefined : 'note-untitled'}>{heading || t('notes.untitled')}</span>
-                      {note.pinned && (
-                        <span className="note-list-pin" title={t('notes.pinned')}>
-                          <PinIcon />
-                          <span className="sr-only">{t('notes.pinned')}</span>
+      {view === 'sticky' ? (
+        <StickyBoard notes={notes} query={query} onDelete={setDeleting} />
+      ) : (
+        <>
+          <div className="notes-list-pane">
+            <div className="notes-header">
+              <h1 className="screen-title">{t('notes.title')}</h1>
+              <button type="button" className="btn btn-primary notes-new" onClick={() => void create()}>
+                <PlusIcon />
+                {t('notes.new')}
+              </button>
+            </div>
+            {shown.length === 0 ? (
+              <div className="note-empty">
+                {loaded ? (
+                  t(query ? 'notes.noMatches' : 'notes.empty')
+                ) : loadFailed ? (
+                  <>
+                    <p>{t('notes.loadFailed')}</p>
+                    <button type="button" className="btn btn-secondary" onClick={() => void load()}>
+                      {t('notes.retry')}
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            ) : (
+              <ul className="note-list" ref={listRef} onKeyDown={onListKeyDown} aria-label={t('notes.listLabel')}>
+                {shown.map((note) => {
+                  const task = linkedTask(note, taskMap)
+                  const heading = noteHeading(note)
+                  return (
+                    <li key={note.id}>
+                      <button
+                        type="button"
+                        className={`note-list-item${note.id === selectedId ? ' active' : ''}`}
+                        aria-current={note.id === selectedId ? 'true' : undefined}
+                        onClick={() => select(note.id)}
+                      >
+                        <span className="note-list-heading">
+                          {note.kind === 'sticky' && (
+                            <span className="note-list-swatch" style={{ background: note.color ?? undefined }} />
+                          )}
+                          <span className={heading ? undefined : 'note-untitled'}>
+                            {heading || t('notes.untitled')}
+                          </span>
+                          {note.pinned && (
+                            <span className="note-list-pin" title={t('notes.pinned')}>
+                              <PinIcon />
+                              <span className="sr-only">{t('notes.pinned')}</span>
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </span>
-                    {note.title && note.body && <span className="note-list-snippet">{noteSnippet(note)}</span>}
-                    {task && <span className="note-list-task">{task.title}</span>}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
+                        {note.title && note.body && <span className="note-list-snippet">{noteSnippet(note)}</span>}
+                        {task && <span className="note-list-task">{task.title}</span>}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
 
-      <div className="notes-editor-pane">
-        {selected ? (
-          <NoteEditor
-            key={selected.id}
-            note={selected}
-            tasks={tasks}
-            mode={mode}
-            onModeChange={setMode}
-            onDelete={() => setDeleting(selected.id)}
-            autoFocus={selected.id === createdId}
-          />
-        ) : (
-          <p className="note-empty notes-editor-empty">{t('notes.pickOne')}</p>
-        )}
-      </div>
+          <div className="notes-editor-pane">
+            {selected ? (
+              <NoteEditor
+                key={selected.id}
+                note={selected}
+                tasks={tasks}
+                mode={mode}
+                onModeChange={setMode}
+                onDelete={() => setDeleting(selected.id)}
+                autoFocus={selected.id === createdId}
+              />
+            ) : (
+              <p className="note-empty notes-editor-empty">{t('notes.pickOne')}</p>
+            )}
+          </div>
+        </>
+      )}
 
       {deleting && (
         <ConfirmDialog

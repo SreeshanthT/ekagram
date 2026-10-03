@@ -1,18 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Note, NoteUpdate, Task } from '@ekagram/contract'
+import type { Note, Task } from '@ekagram/contract'
 import { NOTE_BODY_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH } from '@ekagram/contract/constants'
 import { Select } from '../shared/Select'
 import { PinIcon, TrashIcon } from '../shared/icons'
-import { useNoteStore } from '../../state/noteStore'
+import { useNoteDraft } from '../../hooks/useNoteDraft'
 import { NoteMarkdown } from './NoteMarkdown'
 import { linkedTask, tasksById } from './noteList'
 
 export type EditorMode = 'edit' | 'split' | 'preview'
 const MODES: EditorMode[] = ['edit', 'split', 'preview']
-
-/** Typing is saved this long after the last keystroke (and at once when leaving the note). */
-const SAVE_DELAY_MS = 500
 
 interface NoteEditorProps {
   note: Note
@@ -26,47 +22,7 @@ interface NoteEditorProps {
 
 export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocus }: NoteEditorProps) {
   const { t } = useTranslation()
-  const updateNote = useNoteStore((s) => s.updateNote)
-  const [title, setTitle] = useState(note.title)
-  const [body, setBody] = useState(note.body)
-  const draft = useRef({ title: note.title, body: note.body })
-  const pending = useRef<NoteUpdate>({})
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  const flush = useCallback(() => {
-    clearTimeout(timer.current)
-    const updates = pending.current
-    pending.current = {}
-    if (Object.keys(updates).length > 0) void updateNote(note.id, updates)
-  }, [note.id, updateNote])
-
-  // Leaving the note (or the screen) saves what was typed.
-  useEffect(() => flush, [flush])
-
-  // A change from elsewhere (another window or device) shows here, unless it's this editor's own
-  // typing still on its way, or the same text (the saved title is trimmed).
-  useEffect(() => {
-    if (!('title' in pending.current) && note.title !== draft.current.title.trim()) {
-      draft.current.title = note.title
-      setTitle(note.title)
-    }
-    if (!('body' in pending.current) && note.body !== draft.current.body) {
-      draft.current.body = note.body
-      setBody(note.body)
-    }
-  }, [note.title, note.body])
-
-  const edit = (updates: NoteUpdate) => {
-    Object.assign(pending.current, updates)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(flush, SAVE_DELAY_MS)
-  }
-
-  /** A change saved at once (pin, task link), after any typing waiting to be saved. */
-  const change = (updates: NoteUpdate) => {
-    flush()
-    void updateNote(note.id, updates)
-  }
+  const { title, body, setTitle, setBody, flush, change } = useNoteDraft(note)
 
   const task = linkedTask(note, tasksById(tasks))
   const taskOptions = [
@@ -127,11 +83,7 @@ export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocu
         placeholder={t('notes.editor.titlePlaceholder')}
         aria-label={t('notes.editor.titleLabel')}
         autoFocus={autoFocus}
-        onChange={(e) => {
-          draft.current.title = e.target.value
-          setTitle(e.target.value)
-          edit({ title: e.target.value })
-        }}
+        onChange={(e) => setTitle(e.target.value)}
         onBlur={flush}
       />
 
@@ -143,11 +95,7 @@ export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocu
             maxLength={NOTE_BODY_MAX_LENGTH}
             placeholder={t('notes.editor.bodyPlaceholder')}
             aria-label={t('notes.editor.bodyLabel')}
-            onChange={(e) => {
-              draft.current.body = e.target.value
-              setBody(e.target.value)
-              edit({ body: e.target.value })
-            }}
+            onChange={(e) => setBody(e.target.value)}
             onBlur={flush}
           />
         )}
