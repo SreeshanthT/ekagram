@@ -32,6 +32,7 @@ export type CreateEvent = z.infer<typeof createEventSchema>
 export const createFocusSessionSchema = z.object({
   ...withClientId,
   taskId: idSchema.nullable(),
+  eventId: idSchema.nullable().optional(),
   startedAt: isoDateTimeSchema,
   /** A single session can't be longer than a day. */
   durationSeconds: z

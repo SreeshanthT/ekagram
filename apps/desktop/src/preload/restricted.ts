@@ -12,7 +12,8 @@ const api = {
   },
   timer: {
     getState: (): Promise<TimerState> => ipcRenderer.invoke('timer:getState'),
-    start: (taskId: string | null): Promise<void> => ipcRenderer.invoke('timer:start', taskId),
+    start: (taskId: string | null, eventId: string | null = null): Promise<void> =>
+      ipcRenderer.invoke('timer:start', taskId, eventId),
     pause: (): Promise<void> => ipcRenderer.invoke('timer:pause'),
     resume: (): Promise<void> => ipcRenderer.invoke('timer:resume'),
     onTick: (callback: (state: TimerState) => void): (() => void) => {

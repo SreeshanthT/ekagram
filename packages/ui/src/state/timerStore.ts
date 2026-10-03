@@ -14,6 +14,8 @@ interface TimerStore {
   subscribe: () => void
   selectTask: (taskId: string | null) => void
   start: () => Promise<void>
+  /** Starts focusing for a calendar event (time-blocking, #145): the session is recorded against it. */
+  startForEvent: (eventId: string) => Promise<void>
   pause: () => Promise<void>
   resume: () => Promise<void>
   skip: () => Promise<void>
@@ -73,6 +75,9 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
 
   start: async () => {
     await runTimerAction(() => platform.timer.start(get().selectedTaskId), 'errors.startTimer')
+  },
+  startForEvent: async (eventId) => {
+    await runTimerAction(() => platform.timer.start(null, eventId), 'errors.startTimer')
   },
   pause: async () => {
     await runTimerAction(() => platform.timer.pause(), 'errors.pauseTimer')

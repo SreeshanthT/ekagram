@@ -18,7 +18,7 @@ export function FocusApp() {
   const handlePlayPause = () => {
     if (state.status === 'running') platform.timer.pause()
     else if (state.status === 'paused') platform.timer.resume()
-    else platform.timer.start(state.linkedTaskId)
+    else platform.timer.start(state.linkedTaskId, state.linkedEventId ?? null)
   }
 
   // Opening the mini widget closes this focus window from the main process side —

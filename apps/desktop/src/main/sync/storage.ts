@@ -51,7 +51,7 @@ function statements(db: DatabaseSync) {
       'INSERT OR REPLACE INTO projects (id, name, color, createdAt, updatedAt, deletedAt) VALUES (?, ?, ?, ?, ?, NULL)'
     ),
     session: db.prepare(
-      'INSERT OR REPLACE INTO sessions (id, taskId, startedAt, durationSeconds, updatedAt, deletedAt) VALUES (?, ?, ?, ?, ?, NULL)'
+      'INSERT OR REPLACE INTO sessions (id, taskId, eventId, startedAt, durationSeconds, updatedAt, deletedAt) VALUES (?, ?, ?, ?, ?, ?, NULL)'
     ),
     // Filters have no creation time in the contract: keep the local one when there is one.
     filter: db.prepare(
@@ -105,7 +105,7 @@ function writeRecord(s: Statements, change: SyncChange) {
     }
     case 'focusSession': {
       const f = change.data!
-      s.session.run(f.id, f.taskId, f.startedAt, f.durationSeconds, f.updatedAt)
+      s.session.run(f.id, f.taskId, f.eventId ?? null, f.startedAt, f.durationSeconds, f.updatedAt)
       return
     }
     case 'savedFilter': {

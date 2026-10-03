@@ -16,6 +16,8 @@ export type TimerSettings = Pick<
 /** A completed work phase, ready to be logged as a focus session. */
 export interface CompletedFocus {
   taskId: string | null
+  /** The calendar event the focus was for (#145), or null. */
+  eventId: string | null
   /** ISO timestamp (UTC) of when the work phase started. */
   startedAt: string
   durationSeconds: number
@@ -51,6 +53,8 @@ export interface TimerSnapshot {
   runStartedAt: number | null
   sessionsCompleted: number
   linkedTaskId: string | null
+  /** Absent from snapshots saved by older versions. */
+  linkedEventId?: string | null
   workPhaseStartedAt: number | null
   /** Counts phases begun (started, completed into the next, reset): a snapshot with a lower count
    *  describes a phase that's already over, so hosts sharing a timer ignore it. */
@@ -76,6 +80,7 @@ export class TimerMachine {
   private runStartedAt: number | null = null
   private sessionsCompleted = 0
   private linkedTaskId: string | null = null
+  private linkedEventId: string | null = null
   private workPhaseStartedAt: number | null = null
   private phaseSeq = 0
 
@@ -94,6 +99,7 @@ export class TimerMachine {
       runStartedAt: this.runStartedAt,
       sessionsCompleted: this.sessionsCompleted,
       linkedTaskId: this.linkedTaskId,
+      linkedEventId: this.linkedEventId,
       workPhaseStartedAt: this.workPhaseStartedAt,
       phaseSeq: this.phaseSeq
     }
@@ -109,6 +115,7 @@ export class TimerMachine {
     this.runStartedAt = snapshot.runStartedAt
     this.sessionsCompleted = snapshot.sessionsCompleted
     this.linkedTaskId = snapshot.linkedTaskId
+    this.linkedEventId = snapshot.linkedEventId ?? null
     this.workPhaseStartedAt = snapshot.workPhaseStartedAt
     this.phaseSeq = snapshot.phaseSeq ?? 0
   }
@@ -124,13 +131,15 @@ export class TimerMachine {
       displaySeconds,
       durationSeconds: this.durationSeconds,
       sessionsCompleted: this.sessionsCompleted,
-      linkedTaskId: this.linkedTaskId
+      linkedTaskId: this.linkedTaskId,
+      linkedEventId: this.linkedEventId
     }
   }
 
-  /** Starts a fresh work phase (from any state), optionally linked to a task. */
-  start(taskId: string | null, settings: TimerSettings, now: number): void {
+  /** Starts a fresh work phase (from any state), optionally linked to a task and/or a calendar event. */
+  start(taskId: string | null, settings: TimerSettings, now: number, eventId: string | null = null): void {
     this.linkedTaskId = taskId
+    this.linkedEventId = eventId
     this.mode = settings.countMode
     this.phase = 'work'
     this.durationSeconds = this.durationFor('work', settings)
@@ -192,6 +201,7 @@ export class TimerMachine {
       this.sessionsCompleted += 1
       focus = {
         taskId: this.linkedTaskId,
+        eventId: this.linkedEventId,
         startedAt: new Date(this.workPhaseStartedAt ?? now - durationSeconds * 1000).toISOString(),
         durationSeconds
       }

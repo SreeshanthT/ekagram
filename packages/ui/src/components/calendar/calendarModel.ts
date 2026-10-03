@@ -93,6 +93,33 @@ export interface Placed {
 
 /** Timed occurrences laid out in one day's column: overlapping ones side by side, each group as
  *  narrow as it needs. Short events get a minimum height so they can be read and grabbed. */
+export interface FocusBlock {
+  id: string
+  startMs: number
+  endMs: number
+  label: string
+  color: string | null
+}
+
+/** Where completed focus sessions (#145) sit in a day's column, by clock time like the events, cut at
+ *  the day's edges; a short session is still drawn tall enough to see. */
+export function layoutFocus(
+  blocks: FocusBlock[],
+  date: string,
+  zone: string,
+  minHeight = 4
+): { block: FocusBlock; top: number; height: number }[] {
+  const dayStart = dateStartInstant(date, zone)
+  const dayEnd = dateStartInstant(addDays(date, 1), zone)
+  return blocks
+    .filter((b) => b.startMs < dayEnd && b.endMs > dayStart)
+    .map((block) => {
+      const top = block.startMs <= dayStart ? 0 : minutesIn(block.startMs, zone)
+      const bottom = block.endMs >= dayEnd ? 24 * 60 : minutesIn(block.endMs, zone)
+      return { block, top, height: Math.max(minHeight, bottom - top) }
+    })
+}
+
 export function layoutDay(occurrences: Occurrence[], date: string, zone: string, minHeight = 20): Placed[] {
   const dayStart = dateStartInstant(date, zone)
   const dayEnd = dateStartInstant(addDays(date, 1), zone)

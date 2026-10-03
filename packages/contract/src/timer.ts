@@ -21,7 +21,9 @@ export const timerStateSchema = z.object({
   durationSeconds: z.number(),
   /** how many work sessions completed since the last long break */
   sessionsCompleted: z.number().int(),
-  linkedTaskId: z.string().nullable()
+  linkedTaskId: z.string().nullable(),
+  /** The calendar event this focus is for (time-blocking, #145); absent from older apps. */
+  linkedEventId: z.string().nullable().optional()
 })
 export type TimerState = z.infer<typeof timerStateSchema>
 
@@ -37,6 +39,9 @@ export type SessionCompleteEvent = z.infer<typeof sessionCompleteEventSchema>
 export const focusSessionSchema = z.object({
   id: z.string(),
   taskId: z.string().nullable(),
+  /** The calendar event this session was time-blocked for (#145): the series or override's id. Absent
+   *  from sessions recorded by older apps. */
+  eventId: z.string().nullable().optional(),
   startedAt: z.string(),
   durationSeconds: z.number().int().min(0),
   updatedAt: updatedAtSchema

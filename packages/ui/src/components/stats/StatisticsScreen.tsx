@@ -3,11 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { useTasks } from '../../hooks/useTasks'
 import { useSessionStore } from '../../state/sessionStore'
 import { useProjectStore } from '../../state/projectStore'
+import { useEventStore } from '../../state/eventStore'
 import { StarIcon } from '../shared/icons'
 import {
   bestStreak,
   bucketTotals,
   currentStreak,
+  focusTotalsByEvent,
   formatFocusDuration,
   pomodoroTotalsByProject,
   pomodoroTotalsByTask,
@@ -48,10 +50,15 @@ export function StatisticsScreen() {
   const projectsLoaded = useProjectStore((s) => s.loaded)
   const loadProjects = useProjectStore((s) => s.load)
 
+  const events = useEventStore((s) => s.events)
+  const eventsLoaded = useEventStore((s) => s.loaded)
+  const loadEvents = useEventStore((s) => s.load)
+
   useEffect(() => {
     if (!sessionsLoaded) loadSessions()
     if (!projectsLoaded) loadProjects()
-  }, [sessionsLoaded, loadSessions, projectsLoaded, loadProjects])
+    if (!eventsLoaded) void loadEvents()
+  }, [sessionsLoaded, loadSessions, projectsLoaded, loadProjects, eventsLoaded, loadEvents])
 
   const [granularity, setGranularity] = useState<StatsGranularity>('day')
 
@@ -62,6 +69,9 @@ export function StatisticsScreen() {
   const streakCurrent = useMemo(() => currentStreak(sessions), [sessions])
   const streakBest = useMemo(() => bestStreak(sessions), [sessions])
   const badges = useMemo(() => streakBadges(sessions), [sessions])
+  const eventTotals = useMemo(() => focusTotalsByEvent(sessions, events), [sessions, events])
+  const timeBlockedSeconds = eventTotals.reduce((sum, e) => sum + e.totalSeconds, 0)
+  const maxEventSeconds = Math.max(1, ...eventTotals.map((e) => e.totalSeconds))
 
   const hasSessions = sessions.length > 0
   const maxFocusSeconds = Math.max(1, ...focusBuckets.map((b) => b.totalSeconds))
@@ -83,6 +93,10 @@ export function StatisticsScreen() {
         <div className="stats-tile">
           <span className="stats-value">{tasks.filter((task) => task.completed).length}</span>
           <span className="stats-label">{t('stats.tasksCompleted')}</span>
+        </div>
+        <div className="stats-tile">
+          <span className="stats-value">{formatFocusDuration(timeBlockedSeconds)}</span>
+          <span className="stats-label">{t('stats.timeBlocked')}</span>
         </div>
       </div>
 
@@ -185,6 +199,27 @@ export function StatisticsScreen() {
           </div>
         ) : (
           <p className="stats-empty">{t('stats.noTasksYet')}</p>
+        )}
+      </section>
+
+      <section className="stats-section">
+        <h2>{t('stats.focusByEvent')}</h2>
+        {eventTotals.length > 0 ? (
+          <div className="stats-rows">
+            {eventTotals.map((e) => (
+              <div className="stats-row" key={e.id}>
+                <span className="stats-row-label" title={e.title ?? t('stats.deletedEvent')}>
+                  {e.title ?? t('stats.deletedEvent')}
+                </span>
+                <div className="stats-row-bar-track">
+                  <div className="stats-row-bar" style={{ width: `${(e.totalSeconds / maxEventSeconds) * 100}%` }} />
+                </div>
+                <span className="stats-row-value">{formatFocusDuration(e.totalSeconds)}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="stats-empty">{t('stats.noTimeBlocked')}</p>
         )}
       </section>
 

@@ -49,3 +49,8 @@ export const eventSchemas = {
 export const exportSchemas = {
   format: exportFormatSchema
 }
+
+export const timerSchemas = {
+  /** A task or calendar event to focus on, or none. */
+  link: idSchema.nullable()
+}

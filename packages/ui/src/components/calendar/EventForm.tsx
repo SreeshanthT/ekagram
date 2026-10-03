@@ -126,6 +126,10 @@ interface EventFormProps {
   projects: Project[]
   onSave: (fields: ReturnType<typeof fieldsFromDraft>, scope: EditScope) => void
   onDelete?: (scope: EditScope) => void
+  /** Starts a focus session for this event (#145); absent for a new event. `focusBlocked` says why it
+   *  can't start now (a session is already running). */
+  onStartFocus?: () => void
+  focusBlocked?: string | null
   onClose: () => void
 }
 
@@ -140,6 +144,8 @@ export function EventForm({
   projects,
   onSave,
   onDelete,
+  onStartFocus,
+  focusBlocked = null,
   onClose
 }: EventFormProps) {
   const { t } = useTranslation()
@@ -499,6 +505,17 @@ export function EventForm({
                   onClick={() => (recurring ? setAsking('delete') : onDelete('this'))}
                 >
                   {t('calendar.form.delete')}
+                </button>
+              )}
+              {editing && onStartFocus && (
+                <button
+                  type="button"
+                  className="btn btn-secondary event-form-focus"
+                  disabled={focusBlocked !== null}
+                  title={focusBlocked ?? undefined}
+                  onClick={onStartFocus}
+                >
+                  {t('calendar.form.startFocus')}
                 </button>
               )}
               <button type="button" className="btn btn-secondary" onClick={onClose}>

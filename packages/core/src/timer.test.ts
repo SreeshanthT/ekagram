@@ -28,7 +28,8 @@ describe('TimerMachine', () => {
       displaySeconds: 1500,
       durationSeconds: 1500,
       sessionsCompleted: 0,
-      linkedTaskId: null
+      linkedTaskId: null,
+      linkedEventId: null
     })
   })
 
@@ -72,7 +73,7 @@ describe('TimerMachine', () => {
     const first = m.completePhase(SETTINGS, sec(1500))
     expect(first).toEqual({
       event: { completedPhase: 'work', nextPhase: 'shortBreak', linkedTaskId: 'task-1' },
-      focus: { taskId: 'task-1', startedAt: new Date(T0).toISOString(), durationSeconds: 1500 }
+      focus: { taskId: 'task-1', eventId: null, startedAt: new Date(T0).toISOString(), durationSeconds: 1500 }
     })
 
     const afterBreak = m.completePhase(SETTINGS, sec(1800))
@@ -119,5 +120,20 @@ describe('TimerMachine', () => {
     m.completePhase(SETTINGS, sec(1500))
     m.reset(SETTINGS)
     expect(m.getState(sec(2000))).toMatchObject({ status: 'idle', phase: 'work', sessionsCompleted: 1 })
+  })
+
+  it('carries a calendar event through to the focus it records (time-blocking)', () => {
+    const m = new TimerMachine(SETTINGS)
+    m.start(null, SETTINGS, T0, 'event-1')
+    expect(m.getState(T0).linkedEventId).toBe('event-1')
+    expect(m.snapshot().linkedEventId).toBe('event-1')
+    const done = m.completePhase(SETTINGS, sec(1500))
+    expect(done?.focus).toMatchObject({ taskId: null, eventId: 'event-1', durationSeconds: 1500 })
+    // A snapshot from an older version has no event: none.
+    const older = { ...m.snapshot() }
+    delete older.linkedEventId
+    const restored = new TimerMachine(SETTINGS)
+    restored.restore(older)
+    expect(restored.getState(T0).linkedEventId).toBeNull()
   })
 })

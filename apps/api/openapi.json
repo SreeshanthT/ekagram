@@ -849,6 +849,12 @@
                               "null"
                             ]
                           },
+                          "eventId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "startedAt": {
                             "type": "string"
                           },
@@ -8927,6 +8933,12 @@
                               "null"
                             ]
                           },
+                          "eventId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "startedAt": {
                             "type": "string"
                           },
@@ -9101,6 +9113,18 @@
                       }
                     ]
                   },
+                  "eventId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "startedAt": {
                     "type": "string",
                     "format": "date-time",
@@ -9146,6 +9170,12 @@
                         "null"
                       ]
                     },
+                    "eventId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "startedAt": {
                       "type": "string"
                     },
@@ -9181,6 +9211,12 @@
                       "type": "string"
                     },
                     "taskId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "eventId": {
                       "type": [
                         "string",
                         "null"
@@ -12000,6 +12036,12 @@
                                     }
                                   ]
                                 },
+                                "eventId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "startedAt": {
                                   "type": "string",
                                   "format": "date-time",
@@ -12855,6 +12897,12 @@
                                                 "type": "string"
                                               },
                                               "taskId": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              },
+                                              "eventId": {
                                                 "type": [
                                                   "string",
                                                   "null"
@@ -13840,6 +13888,12 @@
                                         "type": "string"
                                       },
                                       "taskId": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "eventId": {
                                         "type": [
                                           "string",
                                           "null"

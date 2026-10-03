@@ -172,7 +172,8 @@ export interface PlatformApi {
   }
   timer: {
     getState(): Promise<TimerState>
-    start(taskId: string | null): Promise<void>
+    /** Starts focusing, optionally on a task and/or for a calendar event (time-blocking). */
+    start(taskId: string | null, eventId?: string | null): Promise<void>
     pause(): Promise<void>
     resume(): Promise<void>
     skip(): Promise<void>

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CalendarEvent, EventUpdate, NewEvent } from '@ekagram/contract'
-import { expandEvents, instantToWallTime, type Occurrence } from '@ekagram/core'
+import { expandEvents, formatFocusDuration, instantToWallTime, type Occurrence } from '@ekagram/core'
 import { platform } from '../../platform'
 import { useEventStore } from '../../state/eventStore'
 import { useProjectStore } from '../../state/projectStore'
+import { useSessionStore } from '../../state/sessionStore'
+import { useTimerStore } from '../../state/timerStore'
 import { useTaskStore } from '../../state/taskStore'
 import { PlusIcon } from '../shared/icons'
 import { AgendaView } from './AgendaView'
@@ -19,6 +21,7 @@ import {
   planChange,
   planDelete,
   stepAnchor,
+  type FocusBlock,
   viewDays,
   viewRange,
   viewerZone,
@@ -46,8 +49,14 @@ type Dialog =
   | { kind: 'form'; draft: EventDraft; occurrence: Occurrence | null }
   | { kind: 'scope'; occurrence: Occurrence; changes: { start: string; end: string } }
 
-/** The calendar (#143): events and tasks together, by month, week, day or as an agenda. */
-export function CalendarScreen() {
+interface CalendarScreenProps {
+  /** A focus session was started for an event (#145): show the timer. */
+  onFocusStarted?: () => void
+}
+
+/** The calendar (#143): events and tasks together, by month, week, day or as an agenda; completed
+ *  focus sessions are shown in the week and day views (#145). */
+export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
   const { t, i18n } = useTranslation()
   const zone = useMemo(() => viewerZone(), [])
   // Today moves on at midnight, with the screen open.
@@ -68,6 +77,11 @@ export function CalendarScreen() {
   const projects = useProjectStore((s) => s.projects)
   const projectsLoaded = useProjectStore((s) => s.loaded)
   const loadProjects = useProjectStore((s) => s.load)
+  const sessions = useSessionStore((s) => s.sessions)
+  const sessionsLoaded = useSessionStore((s) => s.loaded)
+  const loadSessions = useSessionStore((s) => s.load)
+  const timerStatus = useTimerStore((s) => s.state.status)
+  const subscribeTimer = useTimerStore((s) => s.subscribe)
 
   const [view, setViewState] = useState<CalendarView>(initialView)
   const [anchor, setAnchor] = useState(today)
@@ -82,6 +96,11 @@ export function CalendarScreen() {
   useEffect(() => {
     if (!projectsLoaded) void loadProjects()
   }, [projectsLoaded, loadProjects])
+  useEffect(() => {
+    if (!sessionsLoaded) void loadSessions()
+  }, [sessionsLoaded, loadSessions])
+  // "Start focus" needs to know whether a session is already running.
+  useEffect(() => subscribeTimer(), [subscribeTimer])
 
   const setView = (v: CalendarView) => {
     setViewState(v)
@@ -110,6 +129,35 @@ export function CalendarScreen() {
   const changeSteps = (occurrence: Occurrence, changes: EventUpdate, scope: EditScope) => {
     const series = seriesOf(occurrence)
     return planChange(occurrence, series, overridesOf(series), changes, scope)
+  }
+
+  /** Completed focus sessions in view, named for the event (or task) they were for. */
+  const focus = useMemo((): FocusBlock[] => {
+    const taskTitle = new Map(tasks.map((task) => [task.id, task.title]))
+    return sessions.flatMap((s) => {
+      const startMs = Date.parse(s.startedAt)
+      const endMs = startMs + s.durationSeconds * 1000
+      if (!(endMs > range.from && startMs < range.to)) return []
+      const event = s.eventId ? byId.get(s.eventId) : undefined
+      const series = event?.recurringEventId ? byId.get(event.recurringEventId) : undefined
+      const name = event?.title ?? (s.taskId ? taskTitle.get(s.taskId) : undefined)
+      const duration = formatFocusDuration(s.durationSeconds)
+      return [
+        {
+          id: s.id,
+          startMs,
+          endMs,
+          label: name ? t('calendar.focusOn', { name, duration }) : t('calendar.focus', { duration }),
+          color: event?.color ?? series?.color ?? null
+        }
+      ]
+    })
+  }, [sessions, tasks, byId, range, t])
+
+  const startFocus = async (occurrence: Occurrence) => {
+    setDialog(null)
+    await useTimerStore.getState().startForEvent(occurrence.event.id)
+    onFocusStarted?.()
   }
 
   const timeFormat = useMemo(
@@ -166,6 +214,9 @@ export function CalendarScreen() {
     setDialog(null)
     await run(planDelete(occurrence, seriesOf(occurrence), scope))
   }
+
+  /** The event open in the form, if any. */
+  const formOccurrence = dialog?.kind === 'form' ? dialog.occurrence : null
 
   const title = useMemo(() => {
     const at = (date: string, options: Intl.DateTimeFormatOptions) =>
@@ -276,6 +327,7 @@ export function CalendarScreen() {
         <TimeGrid
           days={days}
           occurrences={occurrences}
+          focus={focus}
           tasks={shownTasks}
           zone={zone}
           today={today}
@@ -307,6 +359,8 @@ export function CalendarScreen() {
           projects={projects}
           onSave={(fields, scope) => void save(fields, scope)}
           onDelete={dialog.occurrence ? (scope) => void remove(scope) : undefined}
+          onStartFocus={formOccurrence ? () => void startFocus(formOccurrence) : undefined}
+          focusBlocked={timerStatus === 'idle' ? null : t('calendar.form.focusRunning')}
           onClose={() => setDialog(null)}
         />
       )}

@@ -33,8 +33,8 @@ export async function createTimer(store: LocalStore, scope: string) {
     timer: {
       ...timer,
       // "Open the focus view when a session starts": a start is a click, so full screen is allowed.
-      start: async (taskId: string | null) => {
-        await timer.start(taskId)
+      start: async (taskId: string | null, eventId: string | null = null) => {
+        await timer.start(taskId, eventId)
         if (settings.autoOpenFocusWindow) void focusView.open()
       }
     },

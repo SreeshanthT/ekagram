@@ -386,6 +386,7 @@ describe('sessions', () => {
       durationSeconds: 1500
     })
     expect(db.getSessions()).toEqual([session])
+    expect(session.eventId).toBeNull()
   })
 })
 
@@ -722,6 +723,7 @@ describe('sync-ready schema (#100)', () => {
       {
         id: 'sess1',
         taskId: 'kept',
+        eventId: null,
         startedAt: '2026-01-02T08:30:00.000Z',
         durationSeconds: 1500,
         updatedAt: '2026-01-02T08:30:00.000Z'
@@ -744,9 +746,30 @@ describe('sync-ready schema (#100)', () => {
     raw.close()
     expect(settingKeys).toEqual(['dialBackground', 'workDurationMin'])
     expect(kvKeys).toEqual(['onboardingCompleted'])
-    expect(version).toBe(4)
+    expect(version).toBe(5)
 
     expect(schemaOf(dbPath)).toEqual(schemaOf(freshPath))
+  })
+
+  it('adds the time-blocked event to a v4 database’s sessions (#145), keeping them', async () => {
+    const dbPath = currentDbPath()
+    await db.addFocusSession({ taskId: null, startedAt: '2026-01-01T09:00:00.000Z', durationSeconds: 1500 })
+    db.closeDb()
+    const raw = new DatabaseSync(dbPath)
+    raw.exec('ALTER TABLE sessions DROP COLUMN eventId; PRAGMA user_version = 4;')
+    raw.close()
+
+    await db.initDb()
+
+    expect(db.getSessions()).toEqual([expect.objectContaining({ durationSeconds: 1500, eventId: null })])
+    const session = await db.addFocusSession({
+      taskId: null,
+      eventId: 'event-1',
+      startedAt: '2026-01-02T09:00:00.000Z',
+      durationSeconds: 600
+    })
+    expect(db.getSessions()).toContainEqual(session)
+    expect(session.eventId).toBe('event-1')
   })
 
   it('stamps updatedAt on writes that change a task, and leaves it alone otherwise', async () => {

@@ -59,7 +59,8 @@
     "mini": {
       "expand": "Expand timer"
     },
-    "sessionDots": "{{position}} of {{total}} sessions until long break"
+    "sessionDots": "{{position}} of {{total}} sessions until long break",
+    "forEvent": "For {{title}}"
   },
   "todo": {
     "groupLabel": {
@@ -212,7 +213,9 @@
       "delete": "Delete",
       "needTitle": "Give the event a title.",
       "endBeforeStart": "The event must end after it starts.",
-      "invalid": "Something in the event isn’t valid"
+      "invalid": "Something in the event isn’t valid",
+      "startFocus": "Start focus",
+      "focusRunning": "A focus session is already running"
     },
     "repeat": {
       "none": "Does not repeat",
@@ -271,7 +274,9 @@
       "hours_other": "In {{count}} hours",
       "days_one": "In {{count}} day",
       "days_other": "In {{count}} days"
-    }
+    },
+    "focus": "Focus · {{duration}}",
+    "focusOn": "Focus on {{name}} · {{duration}}"
   },
   "notes": {
     "title": "Notes",
@@ -579,7 +584,11 @@
     "noTasksDue": "No tasks due",
     "pomodorosCompletedVsEstimated": "Pomodoros: completed vs. estimated",
     "noTasksYet": "No tasks yet.",
-    "pomodorosByProject": "Pomodoros by project"
+    "pomodorosByProject": "Pomodoros by project",
+    "timeBlocked": "Time-blocked",
+    "focusByEvent": "Focus by calendar event",
+    "noTimeBlocked": "No focus started from the calendar yet.",
+    "deletedEvent": "Deleted event"
   },
   "onboarding": {
     "skip": "Skip",
