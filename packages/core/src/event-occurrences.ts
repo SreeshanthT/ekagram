@@ -1,5 +1,11 @@
 import type { CalendarEvent } from '@ekagram/contract'
-import { dateStartInstant, utcFieldsToWallTime, wallTimeToInstant, wallTimeToUtcFields } from './zoned-time'
+import {
+  dateStartInstant,
+  instantToWallTime,
+  utcFieldsToWallTime,
+  wallTimeToInstant,
+  wallTimeToUtcFields
+} from './zoned-time'
 
 // The occurrences of calendar events in a range (#142): one shared engine, so every client (and the
 // Android port, through the golden fixtures) shows the same calendar.
@@ -134,8 +140,9 @@ function setPositions(days: Day[], bySetPos: number[]): Day[] {
   return unique(bySetPos.map((n) => (n > 0 ? days[n - 1] : days[days.length + n])).filter((d) => d !== undefined))
 }
 
-/** The candidate days of one period (the i-th day/week/month/year after the first). */
-function periodDays(rule: Rule, first: Day, i: number): Day[] {
+/** One period of a rule (the i-th day/week/month/year from the first): where it begins, and its
+ *  candidate days in order. */
+function period(rule: Rule, first: Day, i: number): { begins: Day; days: Day[] } {
   const start = new Date(first)
   const y0 = start.getUTCFullYear()
   const m0 = start.getUTCMonth() + 1
@@ -162,19 +169,19 @@ function periodDays(rule: Rule, first: Day, i: number): Day[] {
         (rule.byMonthDay.length === 0 ||
           monthCandidates(new Date(day).getUTCFullYear(), new Date(day).getUTCMonth() + 1).includes(day)) &&
         (rule.byDay.length === 0 || rule.byDay.some((b) => b.weekday === weekdayOf(day)))
-      return ok ? inMonths([day]) : []
+      return { begins: day, days: ok ? inMonths([day]) : [] }
     }
     case 'WEEKLY': {
       const weekStart = addDays(first, -((weekdayOf(first) - rule.wkst + 7) % 7) + i * 7 * rule.interval)
       const weekdays = rule.byDay.length > 0 ? rule.byDay.map((b) => b.weekday) : [weekdayOf(first)]
       const days = weekdays.map((w) => addDays(weekStart, (w - rule.wkst + 7) % 7))
-      return setPositions(unique(inMonths(days)), rule.bySetPos)
+      return { begins: weekStart, days: setPositions(unique(inMonths(days)), rule.bySetPos) }
     }
     case 'MONTHLY': {
       const index = m0 - 1 + i * rule.interval
       const y = y0 + Math.floor(index / 12)
       const m = (index % 12) + 1
-      return setPositions(unique(inMonths(monthCandidates(y, m))), rule.bySetPos)
+      return { begins: dayFrom(y, m, 1), days: setPositions(unique(inMonths(monthCandidates(y, m))), rule.bySetPos) }
     }
     case 'YEARLY': {
       const y = y0 + i * rule.interval
@@ -183,69 +190,95 @@ function periodDays(rule: Rule, first: Day, i: number): Day[] {
         // BYDAY alone in a yearly rule counts through the whole year (e.g. the 20th Monday).
         days = spanWeekdays(dayFrom(y, 1, 1), dayFrom(y, 12, 31), rule.byDay)
       } else {
-        const months = rule.byMonth.length > 0 ? rule.byMonth : [m0]
+        // BYMONTHDAY without BYMONTH runs through every month of the year (RFC 5545); with neither,
+        // it's the first occurrence's month.
+        const months =
+          rule.byMonth.length > 0
+            ? rule.byMonth
+            : rule.byMonthDay.length > 0
+              ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+              : [m0]
         days = months.flatMap((m) => monthCandidates(y, m))
       }
-      return setPositions(unique(days), rule.bySetPos)
+      return { begins: dayFrom(y, 1, 1), days: setPositions(unique(days), rule.bySetPos) }
     }
   }
 }
 
-/** The occurrences of a series before overrides and exdates, as [key, start wall time or date] in
- *  order, stopping once `stopAfter` (a wall time or date in the series' form) is passed. */
-function seriesStarts(series: CalendarEvent, stopAfter: string): string[] {
+/** The index of a period beginning a little before `day` (a rule without COUNT can start there:
+ *  nothing before it is needed). */
+function periodNear(rule: Rule, first: Day, day: Day): number {
+  if (day <= first) return 0
+  const a = new Date(first)
+  const b = new Date(day)
+  const elapsed =
+    rule.freq === 'DAILY'
+      ? (day - first) / DAY
+      : rule.freq === 'WEEKLY'
+        ? (day - first) / (7 * DAY)
+        : rule.freq === 'MONTHLY'
+          ? (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth()
+          : b.getUTCFullYear() - a.getUTCFullYear()
+  return Math.max(0, Math.floor(elapsed / rule.interval) - 1)
+}
+
+/**
+ * A series' occurrence starts (wall times, or dates for all-day events) from `after` up to `until`,
+ * in order, before exdates and overrides. As in Google Calendar, the event's own start is always the
+ * first occurrence (and counts toward COUNT), even if the rule wouldn't produce it.
+ */
+function seriesStarts(series: CalendarEvent, after: string, until: string): string[] {
   const rule = parseRule(series.rrule!)
   const firstDay = dayOf(series.start.slice(0, 10))
   const time = series.allDay ? '' : series.start.slice(10)
   const keyOf = (day: Day) => dateOf(day) + time
+  // UNTIL as a key in the series' own form, worked out once (an instant: its wall time in the zone).
+  const u = rule.until
+  const untilKey =
+    u === null
+      ? null
+      : u.kind === 'date'
+        ? series.allDay
+          ? dateOf(u.day)
+          : `${dateOf(u.day)}T23:59`
+        : u.kind === 'wall'
+          ? series.allDay
+            ? u.wall.slice(0, 10)
+            : u.wall
+          : series.allDay
+            ? utcFieldsToWallTime(u.ms).slice(0, 10)
+            : instantToWallTime(u.ms, series.timeZone)
+  const pastUntil = (key: string) =>
+    untilKey !== null &&
+    (key > untilKey ||
+      // The same minute as an UNTIL instant: exactly, by the instant.
+      (key === untilKey && u?.kind === 'instant' && !series.allDay && wallTimeToInstant(key, series.timeZone) > u.ms))
+
   const starts: string[] = []
-  let count = 0
-  for (let i = 0; i < MAX_PERIODS; i++) {
-    const days = periodDays(rule, firstDay, i)
+  const emit = (key: string) => {
+    if (key >= after) starts.push(key)
+  }
+  let count = 1
+  if (pastUntil(series.start)) return starts
+  if (series.start > until) return starts
+  emit(series.start)
+  if (rule.count !== null && count >= rule.count) return starts
+
+  const from = rule.count === null ? periodNear(rule, firstDay, dayOf(after.slice(0, 10))) : 0
+  const lastDay = dayOf(until.slice(0, 10))
+  for (let i = from; i < from + MAX_PERIODS; i++) {
+    const { begins, days } = period(rule, firstDay, i)
+    if (begins > lastDay) return starts
     for (const day of days) {
       const key = keyOf(day)
-      if (key < series.start) continue
-      if (rule.until) {
-        const u = rule.until
-        const past =
-          u.kind === 'date'
-            ? day > u.day
-            : u.kind === 'wall'
-              ? key > u.wall
-              : series.allDay
-                ? day > dayOf(utcFieldsToWallTime(u.ms).slice(0, 10))
-                : wallTimeToInstant(key, series.timeZone) > u.ms
-        if (past) return starts
-      }
-      if (key > stopAfter) return starts
-      starts.push(key)
+      if (key <= series.start) continue
+      if (pastUntil(key) || key > until) return starts
+      emit(key)
       count++
       if (rule.count !== null && count >= rule.count) return starts
     }
-    // A period with nothing past the stop point ends the series; empty periods (no 31st) don't.
-    const periodFirst = days[0]
-    if (periodFirst !== undefined && keyOf(periodFirst) > stopAfter) return starts
-    if (days.length === 0 && i > 0 && passedStop(rule, firstDay, i, stopAfter)) return starts
   }
   return starts
-}
-
-/** Whether a period that produced nothing lies wholly after the stop point (so later ones do too). */
-function passedStop(rule: Rule, first: Day, i: number, stopAfter: string): boolean {
-  const start = new Date(first)
-  const stopDay = dayOf(stopAfter.slice(0, 10))
-  switch (rule.freq) {
-    case 'DAILY':
-      return addDays(first, i * rule.interval) > stopDay
-    case 'WEEKLY':
-      return addDays(first, (i - 1) * 7 * rule.interval) > stopDay
-    case 'MONTHLY': {
-      const index = start.getUTCMonth() + i * rule.interval
-      return dayFrom(start.getUTCFullYear() + Math.floor(index / 12), (index % 12) + 1, 1) > stopDay
-    }
-    case 'YEARLY':
-      return dayFrom(start.getUTCFullYear() + i * rule.interval, 1, 1) > stopDay
-  }
 }
 
 /** Minutes between two wall times, as wall-clock arithmetic (a 9:00–10:00 meeting lasts an hour of
@@ -291,11 +324,20 @@ function place(
 const overlaps = (o: Occurrence, range: OccurrenceRange) =>
   o.startMs < range.to && (o.endMs > range.from || (o.endMs === o.startMs && o.startMs >= range.from))
 
-/** The latest wall time (or date) in an event's zone that could start an occurrence in the range. */
-function stopPoint(event: CalendarEvent, range: OccurrenceRange): string {
-  // A day past the range's end in any zone: candidates after it are dropped by the overlap check.
-  const wall = utcFieldsToWallTime(range.to + 2 * DAY)
-  return event.allDay ? wall.slice(0, 10) : wall
+/** The wall times (or dates) in an event's own zone that could start an occurrence overlapping the
+ *  range: a couple of days' margin either side covers every zone's offset, and the event's length
+ *  reaches back from the range's start. The overlap check then keeps exactly the right ones. */
+function startBounds(event: CalendarEvent, range: OccurrenceRange): { after: string; until: string } {
+  const length = event.allDay ? daysBetween(event.start, event.end) * DAY : wallMinutes(event.start, event.end) * MINUTE
+  const after = utcFieldsToWallTime(range.from - length - 2 * DAY)
+  const until = utcFieldsToWallTime(range.to + 2 * DAY)
+  return event.allDay ? { after: after.slice(0, 10), until: until.slice(0, 10) } : { after, until }
+}
+
+/** Whether a key is one of a series' occurrences (and not removed): an override for anything else
+ *  (the series was moved, shortened or ended since) isn't shown. */
+function isOccurrence(series: CalendarEvent, key: string): boolean {
+  return !series.exdates.includes(key) && seriesStarts(series, key, key).includes(key)
 }
 
 /**
@@ -318,7 +360,8 @@ export function expandEvents(events: CalendarEvent[], range: OccurrenceRange): O
     if (event.recurringEventId !== null) {
       // An override is shown in its series' place, by its own times.
       const series = byId.get(event.recurringEventId)
-      if (!series || series.rrule === null) continue
+      if (!series || series.rrule === null || event.originalStart === null) continue
+      if (!isOccurrence(series, event.originalStart)) continue
       const o = place(event, event.start, series.id, event.originalStart, range.viewZone)
       if (overlaps(o, range)) out.push(o)
       continue
@@ -330,7 +373,8 @@ export function expandEvents(events: CalendarEvent[], range: OccurrenceRange): O
     }
     const replaced = new Set((overridesBySeries.get(event.id) ?? []).map((o) => o.originalStart))
     const removed = new Set(event.exdates)
-    for (const start of seriesStarts(event, stopPoint(event, range))) {
+    const { after, until } = startBounds(event, range)
+    for (const start of seriesStarts(event, after, until)) {
       if (removed.has(start) || replaced.has(start)) continue
       const o = place(event, start, event.id, start, range.viewZone)
       if (overlaps(o, range)) out.push(o)

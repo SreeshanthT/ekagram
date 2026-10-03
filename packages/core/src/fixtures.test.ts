@@ -465,6 +465,39 @@ describe('golden fixtures', () => {
         viewZone: 'UTC'
       },
       {
+        name: 'yearly BYMONTHDAY runs through every month',
+        events: [timed('ymd', '2026-03-15T09:00', 60, 'FREQ=YEARLY;BYMONTHDAY=15;COUNT=4')],
+        from: '2026-01-01T00:00:00Z',
+        to: '2027-01-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'the event’s own start counts first even off the rule',
+        events: [timed('off', '2026-10-06T09:00', 60, 'FREQ=WEEKLY;BYDAY=MO;COUNT=3')],
+        from: '2026-10-01T00:00:00Z',
+        to: '2026-12-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
+        name: 'an override whose occurrence no longer exists is hidden',
+        events: [
+          ev('moved-series', {
+            start: '2026-10-05T10:00',
+            end: '2026-10-05T10:30',
+            rrule: 'FREQ=WEEKLY;BYDAY=MO;COUNT=4'
+          }),
+          ev('stale', {
+            start: '2026-10-20T09:00',
+            end: '2026-10-20T09:30',
+            recurringEventId: 'moved-series',
+            originalStart: '2026-10-19T09:00'
+          })
+        ],
+        from: '2026-10-01T00:00:00Z',
+        to: '2026-11-01T00:00:00Z',
+        viewZone: 'UTC'
+      },
+      {
         name: 'removed occurrences and an override',
         events: [
           ev('series', {

@@ -66,6 +66,10 @@ describe('events', () => {
       expect(rruleProblem(rule), rule).toBeNull()
     }
     expect(rruleProblem('BYDAY=MO')).toBe('FREQ is required')
+    expect(rruleProblem('FREQ=YEARLY;BYDAY=20MO')).toBeNull() // the 20th Monday of the year
+    expect(rruleProblem('FREQ=YEARLY;BYDAY=-53SU')).toBeNull()
+    expect(rruleProblem('FREQ=MONTHLY;BYDAY=+MO')).toMatch(/bad BYDAY/) // a sign needs a number
+    expect(rruleProblem('FREQ=YEARLY;BYDAY=54MO')).toMatch(/bad BYDAY/)
     expect(rruleProblem('FREQ=HOURLY')).toMatch(/bad FREQ/)
     expect(rruleProblem('FREQ=DAILY;COUNT=3;UNTIL=20261231')).toBe('COUNT and UNTIL together')
     expect(rruleProblem('FREQ=DAILY;BYHOUR=9')).toMatch(/unsupported/)
