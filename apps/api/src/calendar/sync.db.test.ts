@@ -601,3 +601,104 @@ describe('review fixes', () => {
     await expect.poll(() => google.calendars(first).some((c) => c.summary === TASKS_CALENDAR_NAME)).toBe(false)
   })
 })
+
+describe('more cases', () => {
+  it('does nothing without Google configured', async () => {
+    expect(await runCalendarSync(t.db, testConfig(t.url))).toBe(0)
+  })
+
+  it('a stored permission that can’t be read asks to connect again', async () => {
+    const user = await connectedUser()
+    await t.db
+      .update(calendarConnections)
+      .set({ refreshToken: 'v1.garbage' })
+      .where(eq(calendarConnections.userId, user.id))
+    await sync(user)
+    expect((await connection(user)).status).toBe('reauth')
+  })
+
+  it('says when Google refused something, apart from being busy', async () => {
+    const user = await connectedUser()
+    google.failNext = 400
+    await sync(user)
+    expect((await connection(user)).lastError).toBe('Google Calendar refused a change (400)')
+  })
+
+  it('keeps push notifications while they last, and renews them before they run out', async () => {
+    const user = await connectedUser()
+    const https = testConfig(t.url, {
+      GOOGLE_CLIENT_ID: 'client-id',
+      GOOGLE_CLIENT_SECRET: 'client-secret',
+      GOOGLE_ENDPOINTS_URL: google.url,
+      PUBLIC_URL: 'https://api.ekagram.test'
+    })
+    await sync(user, https)
+    const first = (await connection(user)).watchChannelId!
+    await sync(user, https)
+    expect((await connection(user)).watchChannelId).toBe(first)
+    await t.db
+      .update(calendarConnections)
+      .set({ watchExpiresAt: new Date(Date.now() + 3600_000) })
+      .where(eq(calendarConnections.userId, user.id))
+    await sync(user, https)
+    const renewed = (await connection(user)).watchChannelId!
+    expect(renewed).not.toBe(first)
+    expect(google.channels.has(first)).toBe(false)
+    expect(google.channels.has(renewed)).toBe(true)
+    // Google refusing notifications: syncing goes on without them.
+    await t.db
+      .update(calendarConnections)
+      .set({ watchExpiresAt: new Date() })
+      .where(eq(calendarConnections.userId, user.id))
+    google.refuse = (call) => (call.endsWith('/events/watch') ? 403 : null)
+    await sync(user, https)
+    expect(await connection(user)).toMatchObject({ status: 'ok', watchChannelId: null })
+  })
+
+  it('task edits each way: a renamed task goes out, a note added in Google changes nothing', async () => {
+    const user = await connectedUser()
+    const plan = await createTask(t.db, user.id, { title: 'Plan', dueDate: '2026-10-10' })
+    await sync(user)
+    const calendar = tasksCalendar(user)
+    await edit(user, 'task', { ...plan, title: 'Plan the week' })
+    await sync(user)
+    expect(live(google.events(user.email, calendar)).map((e) => e.summary)).toEqual(['Plan the week'])
+    const before = await localTask(user, plan.id)
+    google.edit(user.email, googleIdFor('task', plan.id), { description: 'a note' }, calendar)
+    await sync(user)
+    expect((await localTask(user, plan.id)).updatedAt).toBe(before.updatedAt)
+  })
+})
+
+describe('Google losing track', () => {
+  it('an event Google can no longer find is sent again as new', async () => {
+    const user = await connectedUser()
+    const review = await createEvent(t.db, user.id, { title: 'Review' })
+    await sync(user)
+    await edit(user, 'event', { ...review, title: 'Review (again)' })
+    let once = true
+    google.refuse = (call) => {
+      if (once && call.startsWith('PUT')) {
+        once = false
+        return 404
+      }
+      return null
+    }
+    await sync(user)
+    expect(
+      live(google.events(user.email))
+        .map((e) => e.summary)
+        .sort()
+    ).toEqual(['Review', 'Review (again)'])
+  })
+
+  it('a task Google refuses is left out, and the others still go', async () => {
+    const user = await connectedUser()
+    await createTask(t.db, user.id, { title: 'Refused task', dueDate: '2026-10-10' })
+    await createTask(t.db, user.id, { title: 'Fine task', dueDate: '2026-10-11' })
+    google.refuse = (call, body) => (call.startsWith('POST') && body.summary === 'Refused task' ? 400 : null)
+    await sync(user)
+    expect(live(google.events(user.email, tasksCalendar(user))).map((e) => e.summary)).toEqual(['Fine task'])
+    expect((await connection(user)).status).toBe('ok')
+  })
+})
