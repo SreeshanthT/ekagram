@@ -1,5 +1,6 @@
 import { app, BrowserWindow, crashReporter, dialog } from 'electron'
-import { is, optimizer } from '@electron-toolkit/utils'
+import { electronApp, optimizer } from '@electron-toolkit/utils'
+import { APP_ID } from './appId'
 import { createMainWindow } from './windowManager'
 import { initDb } from './db'
 import { timerEngine } from './timerEngine'
@@ -30,10 +31,7 @@ initLogger()
 crashReporter.start({ uploadToServer: false })
 
 app.whenReady().then(async () => {
-  // Windows groups the windows on the taskbar by this id, and draws the button with the icon of what
-  // the id belongs to. In dev, electronApp.setAppUserModelId uses electron.exe's path, so the button
-  // showed Electron's logo; an id of Ekagram's own lets the windows' Ekagram icon show instead.
-  if (process.platform === 'win32') app.setAppUserModelId(is.dev ? 'com.ekagram.app.dev' : 'com.ekagram.app')
+  electronApp.setAppUserModelId(APP_ID)
 
   app.on('browser-window-created', (_event, window) => {
     optimizer.watchWindowShortcuts(window)
