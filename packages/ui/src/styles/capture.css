@@ -1,10 +1,9 @@
 /* The desktop capture window (#139): transparent around the box's rounded edge. More specific than
-   global.css (which this window loads too, for its buttons), so its page background doesn't show. */
-
+   global.css (which this window loads too, for its buttons), so its page background doesn't show; and
+   only for that window (data-window on its <html>), as this file also reaches pages that import
+   @ekagram/ui without tree-shaking. Sizes come from theme.css. */
 html[data-window='capture'],
 html[data-window='capture'] body,
 html[data-window='capture'] #root {
-  height: 100%;
-  margin: 0;
   background: transparent;
 }

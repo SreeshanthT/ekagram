@@ -1,7 +1,8 @@
-/* A sticky note floating in its own window (#138, desktop). */
-
-/* Page-wide rules for the floating sticky window only (data-window on its <html>): this file is also loaded
-   wherever StickyApp is imported, including the main window, whose background they mustn't change. */
+/* A sticky note floating in its own window (#138, desktop): transparent around the note.
+   Page-wide rules for that window only (data-window on its <html>). This file comes with StickyApp, so
+   it also reaches pages that import @ekagram/ui without tree-shaking (the desktop in dev, the web app),
+   whose background these rules mustn't change. (This window loads no base stylesheet, so its sizes
+   are set here too.) */
 html[data-window='sticky'],
 html[data-window='sticky'] body,
 html[data-window='sticky'] #root {
