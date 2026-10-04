@@ -141,6 +141,13 @@ Each account can connect a Google Calendar (#146). The server keeps it in sync, 
 | `POST /calendar/google/finish`  | The signed-in app finishes with that answer. Only the account that started can finish, so a shared consent link can't attach a calendar to another account |
 | `DELETE /calendar/google`       | Disconnects: deletes the tokens and revokes them at Google                                                                                                 |
 
+- **Sync:** `src/calendar/sync.ts` runs every 30 s for accounts that are due: every 2 minutes, or 15 with push notifications as a safety net. `POST /calendar/google/sync` makes an account due now, and `POST /calendar/google/webhook` receives Google's push notifications, which need an https `PUBLIC_URL`.
+  - **Google → Ekagram:** each change is applied as a sync mutation dated with Google's `updated`, so the later edit wins.
+  - **Ekagram → Google:** changes are found by server version from a cursor.
+  - **Tasks:** tasks that aren't done go to an "Ekagram tasks" calendar. Title and date edits made there come back.
+  - **Repeating events:** overrides become Google exceptions; exdates become EXDATEs.
+  - **Skipped events:** repeats Ekagram can't express (RDATE, HOURLY, and similar) are left out and counted.
+  - **Disconnecting:** deletes the links and the tasks calendar.
 - **Permissions:** consent asks for `calendar.events` (the person's events) and `calendar.app.created` (the calendar Ekagram makes for tasks), with offline access. It uses PKCE.
 - **Tokens:** stored AES-256-GCM encrypted, bound to their account, and removed with the account.
 - **Google Cloud console setup:**

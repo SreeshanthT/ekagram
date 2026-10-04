@@ -135,7 +135,8 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
       return { ok: true as const, value: { url: 'https://accounts.google.test/consent?state=s1' } }
     }),
     finishCalendar: vi.fn(async () => ({ ok: true as const, value: { outcome: 'connected', connection: {} } })),
-    disconnectCalendar: vi.fn(async () => ({ ok: true as const, value: null }))
+    disconnectCalendar: vi.fn(async () => ({ ok: true as const, value: null })),
+    syncCalendar: vi.fn(async () => ({ ok: true as const, value: null }))
   }
   const deps: AccountDeps = {
     auth: auth as unknown as AuthApi,
@@ -393,6 +394,8 @@ describe('AccountService', () => {
       })
       expect(await t.service.connectCalendar()).toEqual({ ok: true, outcome: 'cancelled' })
 
+      expect(await t.service.syncCalendar()).toEqual({ ok: true })
+      expect(t.accountApi.syncCalendar).toHaveBeenCalled()
       expect(await t.service.disconnectCalendar()).toEqual({ ok: true })
       t.service.shutdown()
     })

@@ -78,6 +78,13 @@
       "when": 1791050591749,
       "tag": "0010_calendar_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1791052371913,
+      "tag": "0011_calendar_sync",
+      "breakpoints": true
     }
   ]
 }

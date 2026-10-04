@@ -379,6 +379,13 @@ export class AccountService {
     this.calendarConnecting?.abort()
   }
 
+  /** Asks the server to sync with Google Calendar now (within a minute). */
+  async syncCalendar(): Promise<AccountResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = this.checked(await this.api().syncCalendar())
+    return result.ok ? { ok: true } : result
+  }
+
   async disconnectCalendar(): Promise<AccountResult> {
     if (!this.session) return { ok: false, reason: 'unavailable' }
     const result = this.checked(await this.api().disconnectCalendar())

@@ -759,7 +759,7 @@
     "connected": "Connected.",
     "connectedAs": "Connected as {{email}}.",
     "lastSynced": "Last synced {{time}}.",
-    "notSyncedYet": "Not synced yet: the first sync starts within a few minutes.",
+    "notSyncedYet": "Not synced yet: the first sync starts within a minute.",
     "failing": "The last sync failed ({{error}}). It will be tried again.",
     "reauth": "Google no longer accepts Ekagram’s permission to your calendar. Connect again to keep syncing.",
     "skipped_one": "{{count}} Google event couldn’t be brought in (it repeats in a way Ekagram can’t show yet).",
@@ -775,6 +775,8 @@
       "missing_permission": "Ekagram needs permission for your calendar: connect again and leave the calendar boxes ticked on Google’s page.",
       "expired": "That connection attempt expired. Try connecting again.",
       "failed": "Google Calendar couldn’t be connected. Try again."
-    }
+    },
+    "syncNow": "Sync now",
+    "syncSoon": "Syncing within a minute."
   }
 }

@@ -129,6 +129,7 @@ const api = {
     connectCalendar: (): Promise<CalendarConnectResult> => ipcRenderer.invoke('account:connectCalendar'),
     cancelConnectCalendar: (): Promise<void> => ipcRenderer.invoke('account:cancelConnectCalendar'),
     disconnectCalendar: (): Promise<AccountResult> => ipcRenderer.invoke('account:disconnectCalendar'),
+    syncCalendar: (): Promise<AccountResult> => ipcRenderer.invoke('account:syncCalendar'),
     requestDeletion: (): Promise<AccountResult> => ipcRenderer.invoke('account:requestDeletion'),
     cancelDeletion: (): Promise<AccountResult> => ipcRenderer.invoke('account:cancelDeletion'),
     refresh: (): Promise<void> => ipcRenderer.invoke('account:refresh'),

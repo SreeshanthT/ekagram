@@ -63,6 +63,7 @@ export function registerAccountHandlers(): void {
   ipcMain.handle('account:connectCalendar', () => accountService().connectCalendar())
   ipcMain.handle('account:cancelConnectCalendar', () => accountService().cancelConnectCalendar())
   ipcMain.handle('account:disconnectCalendar', () => accountService().disconnectCalendar())
+  ipcMain.handle('account:syncCalendar', () => accountService().syncCalendar())
   ipcMain.handle('account:requestDeletion', () => accountService().requestDeletion())
   ipcMain.handle('account:cancelDeletion', () => accountService().cancelDeletion())
 }

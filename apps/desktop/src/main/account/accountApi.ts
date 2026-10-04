@@ -48,6 +48,7 @@ export function createAccountApi(apiUrl: string, token: string, fetchImpl: typeo
     finishCalendar: (state: string, code: string) =>
       call<CalendarFinishResult>(() => api.POST('/calendar/google/finish', { body: { state, code } })),
     disconnectCalendar: () => call<null>(() => api.DELETE('/calendar/google')),
+    syncCalendar: () => call<null>(() => api.POST('/calendar/google/sync')),
     cancelDeletion: () => call<null>(() => api.DELETE('/me/deletion'))
   }
 }

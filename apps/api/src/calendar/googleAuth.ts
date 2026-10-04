@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import type { GoogleEndpoints } from '../config'
+import type { Config, GoogleEndpoints } from '../config'
 
 // Google's OAuth for calendar access (#146), separate from Google sign-in: it asks for calendar
 // permission only when someone connects their calendar, with offline access (a refresh token, so the
@@ -23,6 +23,18 @@ export interface GoogleClient {
   /** Where Google sends the browser back to. */
   redirectUri: string
   fetch?: typeof fetch
+}
+
+export const CALLBACK_PATH = '/calendar/google/callback'
+
+/** The server's Google client for calendar access, or null without Google credentials. */
+export function googleClient(config: Config): GoogleClient | null {
+  if (!config.google) return null
+  return {
+    ...config.google,
+    endpoints: config.googleEndpoints,
+    redirectUri: `${config.publicUrl}${CALLBACK_PATH}`
+  }
 }
 
 export interface GoogleTokens {

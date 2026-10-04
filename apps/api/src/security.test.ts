@@ -255,6 +255,8 @@ describe('authorization', () => {
     /^POST \/desktop-sign-in\/exchange$/,
     // Google returns the browser here after calendar consent (#146); the state it carries says whose.
     /^(GET|HEAD) \/calendar\/google\/callback$/,
+    // Google's push notifications (#146); each carries a channel token only the server can make.
+    /^POST \/calendar\/google\/webhook$/,
     // The API reference and its assets (off in production unless DOCS_ENABLED=true).
     /^(GET|HEAD) \/docs(\/.*)?$/,
     // CORS preflights, answered by @fastify/cors without running any handler.
