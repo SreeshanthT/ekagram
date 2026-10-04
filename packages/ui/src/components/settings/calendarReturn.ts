@@ -21,6 +21,7 @@ export function takeCalendarReturn(): CalendarReturn | null {
   const outcome = url.searchParams.get('calendar') ?? ''
   for (const p of PARAMS) url.searchParams.delete(p)
   window.history.replaceState(window.history.state, '', url.toString())
+  focusAccount = true
   pending =
     state && code
       ? { finish: { state, code } }
@@ -28,8 +29,14 @@ export function takeCalendarReturn(): CalendarReturn | null {
   return pending
 }
 
-/** Whether there's something for the card to finish or show (without taking it). */
-export const hasCalendarReturn = (): boolean => pending !== null
+let focusAccount = false
+
+/** Whether Settings should open on Account, to show the outcome: once per return. */
+export function claimAccountFocus(): boolean {
+  const focus = focusAccount
+  focusAccount = false
+  return focus
+}
 
 /** What the card should finish or show, once. */
 export function claimCalendarReturn(): CalendarReturn | null {
