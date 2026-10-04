@@ -1,5 +1,7 @@
-html,
-body {
+/* Page-wide rules for the focus window only (data-window on its <html>): this file is also loaded
+   wherever FocusApp is imported, including the main window, whose background they mustn't change. */
+html[data-window='focus'],
+html[data-window='focus'] body {
   background: #000;
 }
 

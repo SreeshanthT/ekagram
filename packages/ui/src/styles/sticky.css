@@ -1,8 +1,10 @@
 /* A sticky note floating in its own window (#138, desktop). */
 
-html,
-body,
-#root {
+/* Page-wide rules for the floating sticky window only (data-window on its <html>): this file is also loaded
+   wherever StickyApp is imported, including the main window, whose background they mustn't change. */
+html[data-window='sticky'],
+html[data-window='sticky'] body,
+html[data-window='sticky'] #root {
   height: 100%;
   margin: 0;
   background: transparent;
