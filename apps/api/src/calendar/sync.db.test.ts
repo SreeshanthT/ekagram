@@ -529,3 +529,75 @@ describe('scheduling', () => {
     expect((await connection(user)).nextSyncAt!.getTime()).toBeLessThanOrEqual(Date.now())
   })
 })
+
+describe('review fixes', () => {
+  it('brings in a changed occurrence whose series comes on a later page', async () => {
+    const user = await connectedUser()
+    const series = google.add(
+      user.email,
+      timed('Standup', '2026-10-05T09:00:00+01:00', '2026-10-05T09:15:00+01:00', { recurrence: ['RRULE:FREQ=DAILY'] })
+    )
+    google.edit(
+      user.email,
+      `${series.id}_20261007T080000Z`,
+      timed('Standup (late)', '2026-10-07T10:00:00+01:00', '2026-10-07T10:15:00+01:00')
+    )
+    google.remove(user.email, `${series.id}_20261006T080000Z`)
+    for (let i = 0; i < 250; i++)
+      google.add(user.email, timed(`Filler ${i}`, '2026-10-20T09:00:00+01:00', '2026-10-20T10:00:00+01:00'))
+    // The series changes last: it's listed on the second page, after its occurrences.
+    google.edit(user.email, series.id, { summary: 'Standup!' })
+    await sync(user)
+    const mine = await localEvents(user)
+    const local = mine.find((e) => e.title === 'Standup!')!
+    expect(local.exdates).toEqual(['2026-10-06T09:00'])
+    expect(mine.find((e) => e.recurringEventId === local.id)?.title).toBe('Standup (late)')
+    expect((await connection(user)).skipped).toBe(0)
+  }, 60_000)
+
+  it('keeps a "sync soon" asked for while a run was going', async () => {
+    const user = await connectedUser()
+    await t.db
+      .update(calendarConnections)
+      .set({ nextSyncAt: new Date() })
+      .where(eq(calendarConnections.userId, user.id))
+    // The run began a minute ago, before the request.
+    const began = new Date(Date.now() - 60_000)
+    await syncConnection(t.db, config, googleClient(config)!, await connection(user), { now: () => began })
+    expect((await connection(user)).nextSyncAt!.getTime()).toBeLessThanOrEqual(Date.now())
+  })
+
+  it('an event changed in Google into one Ekagram can’t hold leaves Ekagram, and stays as it is in Google', async () => {
+    const user = await connectedUser()
+    const gym = google.add(
+      user.email,
+      timed('Gym', '2026-10-06T07:00:00+01:00', '2026-10-06T08:00:00+01:00', { recurrence: ['RRULE:FREQ=WEEKLY'] })
+    )
+    await sync(user)
+    google.edit(user.email, gym.id, { recurrence: ['RRULE:FREQ=WEEKLY', 'RDATE;VALUE=DATE:20261009'] })
+    await sync(user)
+    expect(await localEvents(user)).toEqual([])
+    expect(google.events(user.email).find((e) => e.id === gym.id)!.recurrence).toContain('RDATE;VALUE=DATE:20261009')
+    expect((await connection(user)).skipped).toBe(1)
+  })
+
+  it('reconnecting resets push notifications, and another Google account’s tasks calendar is removed', async () => {
+    const user = await connectedUser()
+    const https = testConfig(t.url, {
+      GOOGLE_CLIENT_ID: 'client-id',
+      GOOGLE_CLIENT_SECRET: 'client-secret',
+      GOOGLE_ENDPOINTS_URL: google.url,
+      PUBLIC_URL: 'https://api.ekagram.test'
+    })
+    await createTask(t.db, user.id, { title: 'Plan', dueDate: '2026-10-10' })
+    await sync(user, https)
+    const channel = (await connection(user)).watchChannelId!
+    await connect(user)
+    expect(await connection(user)).toMatchObject({ watchChannelId: null, watchExpiresAt: null })
+    await expect.poll(() => google.channels.has(channel)).toBe(false)
+
+    const first = user.email
+    await connect({ ...user, email: `${randomUUID().slice(0, 8)}@gmail.test` })
+    await expect.poll(() => google.calendars(first).some((c) => c.summary === TASKS_CALENDAR_NAME)).toBe(false)
+  })
+})

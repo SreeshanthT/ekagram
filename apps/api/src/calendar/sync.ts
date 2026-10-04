@@ -85,27 +85,30 @@ export const channelToken = (key: Buffer, userId: string, generation: string, ch
 export async function runCalendarSync(db: Db, config: Config, options: CalendarSyncOptions = {}): Promise<number> {
   const client = googleClient(config)
   if (!client) return 0
-  const now = (options.now ?? (() => new Date()))()
-  const due = and(
-    sql`${calendarConnections.status} <> 'reauth'`,
-    or(isNull(calendarConnections.nextSyncAt), lte(calendarConnections.nextSyncAt, now)),
-    or(
-      isNull(calendarConnections.syncStartedAt),
-      lt(calendarConnections.syncStartedAt, new Date(now.getTime() - CLAIM_MS))
+  const clock = options.now ?? (() => new Date())
+  // Taken afresh for each account: a claim is dated when it's made, not when the round began.
+  const due = (now: Date) =>
+    and(
+      sql`${calendarConnections.status} <> 'reauth'`,
+      or(isNull(calendarConnections.nextSyncAt), lte(calendarConnections.nextSyncAt, now)),
+      or(
+        isNull(calendarConnections.syncStartedAt),
+        lt(calendarConnections.syncStartedAt, new Date(now.getTime() - CLAIM_MS))
+      )
     )
-  )
   const candidates = await db
     .select({ userId: calendarConnections.userId })
     .from(calendarConnections)
-    .where(due)
+    .where(due(clock()))
     .orderBy(sql`${calendarConnections.nextSyncAt} NULLS FIRST`)
     .limit(options.limit ?? 20)
   let ran = 0
   for (const { userId } of candidates) {
+    const now = clock()
     const [claimed] = await db
       .update(calendarConnections)
       .set({ syncStartedAt: now })
-      .where(and(eq(calendarConnections.userId, userId), due))
+      .where(and(eq(calendarConnections.userId, userId), due(now)))
       .returning()
     if (!claimed) continue
     ran++
@@ -173,10 +176,11 @@ export async function syncConnection(
         skipped: count,
         ...(outcome.status === 'ok' ? { lastSyncedAt: startedAt } : {}),
         syncStartedAt: null,
-        nextSyncAt: new Date(
+        // Asked for again during the run (a notification from Google, "Sync now"): that stands.
+        nextSyncAt: sql`CASE WHEN ${calendarConnections.nextSyncAt} > ${startedAt} THEN ${calendarConnections.nextSyncAt} ELSE ${new Date(
           finishedAt.getTime() +
             (outcome.status === 'ok' ? (watched ? SYNC_EVERY_WATCHED_MS : SYNC_EVERY_MS) : RETRY_AFTER_MS)
-        ),
+        )} END`,
         updatedAt: finishedAt
       })
       .where(and(eq(calendarConnections.userId, userId), eq(calendarConnections.generation, generation)))
@@ -197,9 +201,22 @@ export async function syncConnection(
   }
   const api = googleCalendarApi(client, accessToken)
 
+  /** Keeps the claim fresh while a long run goes on, so no other instance takes it over. */
+  let heartbeat = startedAt.getTime()
+  const keepClaim = async () => {
+    const now = clock()
+    if (now.getTime() - heartbeat < 60_000) return
+    heartbeat = now.getTime()
+    await db
+      .update(calendarConnections)
+      .set({ syncStartedAt: now })
+      .where(and(eq(calendarConnections.userId, userId), eq(calendarConnections.generation, generation)))
+  }
+
   /** A write, only while this run's connection is still the account's. */
-  const guarded = <T>(write: (tx: Tx) => Promise<T>) =>
-    db.transaction(async (tx) => {
+  const guarded = async <T>(write: (tx: Tx) => Promise<T>) => {
+    await keepClaim()
+    return db.transaction(async (tx) => {
       const [live] = await tx
         .select({ userId: calendarConnections.userId })
         .from(calendarConnections)
@@ -208,6 +225,7 @@ export async function syncConnection(
       if (!live) throw new Disconnected()
       return write(tx)
     })
+  }
 
   const run = new SyncRun(db, userId, api, state, guarded, clock)
   try {
@@ -326,6 +344,8 @@ class SyncRun {
   async pullEvents(): Promise<void> {
     let full = !this.state.eventsSyncToken
     let pageToken: string | undefined
+    /** Occurrences whose series hadn't come yet (it may be on a later page): tried again at the end. */
+    let waiting: GoogleEvent[] = []
     for (;;) {
       let page
       try {
@@ -336,6 +356,7 @@ class SyncRun {
         this.state.eventsSyncToken = null
         full = true
         pageToken = undefined
+        waiting = []
         continue
       }
       if (page.timeZone) this.state.calendarTimeZone = page.timeZone
@@ -344,37 +365,65 @@ class SyncRun {
       }
       // Whole events first, so a changed occurrence finds its series.
       const items = [...page.items].sort((a, b) => Number(!!a.recurringEventId) - Number(!!b.recurringEventId))
-      for (const item of items) await this.pullEvent(item, full)
+      const links = await this.pageLinks(items)
+      for (const item of items) {
+        if ((await this.pullEvent(item, full, links, false)) === 'waiting') waiting.push(item)
+      }
       pageToken = page.nextPageToken
       if (!pageToken) {
+        if (waiting.length) {
+          const later = await this.pageLinks(waiting)
+          for (const item of waiting) await this.pullEvent(item, full, later, true)
+        }
         this.state.eventsSyncToken = page.nextSyncToken ?? null
         return
       }
     }
   }
 
-  private async pullEvent(item: GoogleEvent, full: boolean): Promise<void> {
-    const link = (await this.links('event', 'googleId', [item.id])).get(item.id)
+  /** The links for a page's events and their series, in one query. */
+  private pageLinks(items: GoogleEvent[]) {
+    const ids = items.flatMap((i) => (i.recurringEventId ? [i.id, i.recurringEventId] : [i.id]))
+    return this.links('event', 'googleId', [...new Set(ids)])
+  }
+
+  /** A link by Google id: from the page's, or looked up (a series from an earlier page). */
+  private async linkOf(links: Map<string, Link>, googleId: string): Promise<Link | undefined> {
+    if (links.has(googleId)) return links.get(googleId)
+    const found = (await this.links('event', 'googleId', [googleId])).get(googleId)
+    if (found) links.set(googleId, found)
+    return found
+  }
+
+  private async pullEvent(
+    item: GoogleEvent,
+    full: boolean,
+    links: Map<string, Link>,
+    lastTry: boolean
+  ): Promise<'done' | 'waiting'> {
+    const link = links.get(item.id)
     // Already as Google has it (our own write coming back, or nothing new).
-    if (link && item.etag && link.etag === item.etag) return
+    if (link && item.etag && link.etag === item.etag) return 'done'
     const now = this.clock().toISOString()
+    const forget = async (tx: Tx, local: Link) => {
+      await this.apply(tx, {
+        mutationId: mutationIdFor(['gcal-delete', this.userId, item.id, item.etag ?? item.updated ?? '']),
+        op: 'delete',
+        entity: 'event',
+        id: local.localId,
+        updatedAt: item.updated ?? now
+      })
+      await this.dropLink(tx, 'event', local.localId)
+      links.delete(item.id)
+    }
 
     if (item.status === 'cancelled') {
-      if (item.recurringEventId) return this.pullCancelledOccurrence(item, link)
+      if (item.recurringEventId) return this.pullCancelledOccurrence(item, link, links, lastTry)
       await this.guarded(async (tx) => {
-        if (link) {
-          await this.apply(tx, {
-            mutationId: mutationIdFor(['gcal-delete', this.userId, item.id, item.etag ?? item.updated ?? '']),
-            op: 'delete',
-            entity: 'event',
-            id: link.localId,
-            updatedAt: item.updated ?? now
-          })
-          await this.dropLink(tx, 'event', link.localId)
-        }
+        if (link) await forget(tx, link)
         await this.skip(tx, item.id, null)
       })
-      return
+      return 'done'
     }
 
     const localId = link?.localId ?? (await this.ownEvent(item)) ?? localIdFor(item.id)
@@ -382,12 +431,13 @@ class SyncRun {
     // A first sync leaves out what's long over (it stays in Google; a later change brings it in).
     if (full && !link && !existing && !item.recurrence && !item.recurringEventId) {
       const end = item.end?.dateTime ?? (item.end?.date ? `${item.end.date}T00:00:00Z` : undefined)
-      if (end && Date.parse(end) < this.clock().getTime() - FIRST_SYNC_HISTORY_MS) return
+      if (end && Date.parse(end) < this.clock().getTime() - FIRST_SYNC_HISTORY_MS) return 'done'
     }
     let series: CalendarEvent | null = null
     if (item.recurringEventId) {
-      const seriesLink = (await this.links('event', 'googleId', [item.recurringEventId])).get(item.recurringEventId)
+      const seriesLink = await this.linkOf(links, item.recurringEventId)
       series = seriesLink ? await this.event(seriesLink.localId) : null
+      if (!series && !lastTry) return 'waiting'
     }
     const mapped = eventFromGoogle(localId, item, {
       calendarZone: this.zone,
@@ -399,6 +449,9 @@ class SyncRun {
     await this.guarded(async (tx) => {
       if (!mapped.ok) {
         await this.skip(tx, item.id, mapped.reason)
+        // Changed in Google into something Ekagram can't hold: Ekagram's copy goes (Google's stays, and
+        // is counted as left out), so an edit here can't overwrite what was done there.
+        if (link) await forget(tx, link)
         return
       }
       await this.skip(tx, item.id, null)
@@ -409,14 +462,17 @@ class SyncRun {
         data: mapped.event
       })
       // Not applied: Ekagram's copy is newer, and keeps its version, so it's sent to Google next.
-      await this.saveLink(tx, {
-        kind: 'event',
+      const saved = {
+        kind: 'event' as const,
         localId,
         googleId: item.id,
         etag: item.etag ?? null,
         syncedVersion: version ?? link?.syncedVersion ?? null
-      })
+      }
+      await this.saveLink(tx, saved)
+      links.set(item.id, { userId: this.userId, ...saved })
     })
+    return 'done'
   }
 
   /** The Ekagram event a Google event is, when Ekagram put it there (and its link was forgotten, as on
@@ -434,9 +490,15 @@ class SyncRun {
   }
 
   /** One occurrence of a repeating event removed in Google: removed from the series in Ekagram. */
-  private async pullCancelledOccurrence(item: GoogleEvent, link: Link | undefined): Promise<void> {
-    const seriesLink = (await this.links('event', 'googleId', [item.recurringEventId!])).get(item.recurringEventId!)
+  private async pullCancelledOccurrence(
+    item: GoogleEvent,
+    link: Link | undefined,
+    links: Map<string, Link>,
+    lastTry: boolean
+  ): Promise<'done' | 'waiting'> {
+    const seriesLink = await this.linkOf(links, item.recurringEventId!)
     const series = seriesLink ? await this.event(seriesLink.localId) : null
+    if (!series && !lastTry) return 'waiting'
     const now = this.clock().toISOString()
     await this.guarded(async (tx) => {
       if (link) {
@@ -448,6 +510,7 @@ class SyncRun {
           updatedAt: item.updated ?? now
         })
         await this.dropLink(tx, 'event', link.localId)
+        links.delete(item.id)
       }
       if (!series || !seriesLink) return
       const originalStart = originalStartIn(series, item.originalStartTime)
@@ -456,11 +519,21 @@ class SyncRun {
         mutationId: mutationIdFor(['gcal-exdate', this.userId, item.id, item.etag ?? '']),
         op: 'upsert',
         entity: 'event',
-        data: { ...series, exdates: [...series.exdates, originalStart], updatedAt: item.updated ?? now }
+        // Adds to the series as Ekagram has it now, so it's dated after it (a removed occurrence doesn't
+        // compete with the series' own, perhaps later, changes).
+        data: {
+          ...series,
+          exdates: [...series.exdates, originalStart],
+          updatedAt: new Date(Math.max(Date.parse(item.updated ?? now), Date.parse(series.updatedAt) + 1)).toISOString()
+        }
       })
       // Google already has it this way: no need to send the series back.
-      if (version !== null) await this.saveLink(tx, { ...seriesLink, syncedVersion: version })
+      if (version !== null) {
+        await this.saveLink(tx, { ...seriesLink, syncedVersion: version })
+        links.set(seriesLink.googleId, { ...seriesLink, syncedVersion: version })
+      }
     })
+    return 'done'
   }
 
   // ---- tasks
@@ -468,8 +541,22 @@ class SyncRun {
   async ensureTasksCalendar(): Promise<void> {
     if (this.state.tasksCalendarId) return
     const created = await this.api.createCalendar(TASKS_CALENDAR_NAME, this.zone)
+    // Kept at once (not at the end of the run), so a run that doesn't finish can't leave it unknown
+    // and the next make another; made for a connection that's gone, it's removed again.
+    try {
+      await this.guarded((tx) =>
+        tx
+          .update(calendarConnections)
+          .set({ tasksCalendarId: created.id, tasksSyncToken: null, tasksCursor: 0n })
+          .where(eq(calendarConnections.userId, this.userId))
+      )
+    } catch (err) {
+      await this.api.deleteCalendar(created.id).catch(() => {})
+      throw err
+    }
     this.state.tasksCalendarId = created.id
     this.state.tasksSyncToken = null
+    this.state.tasksCursor = 0n
   }
 
   /** Edits made in Google to tasks' events: a new title, or another day. Removing one there only
@@ -567,6 +654,8 @@ class SyncRun {
   }
 
   async pushEvents(): Promise<void> {
+    /** Changed occurrences whose series wasn't in Google yet (it's in a later batch): sent at the end. */
+    const waiting: string[] = []
     for (;;) {
       const rows = await this.db
         .select()
@@ -574,7 +663,7 @@ class SyncRun {
         .where(and(eq(events.userId, this.userId), gt(events.serverVersion, this.state.eventsCursor)))
         .orderBy(asc(events.serverVersion))
         .limit(PUSH_BATCH)
-      if (rows.length === 0) return
+      if (rows.length === 0) break
       const links = await this.links(
         'event',
         'localId',
@@ -589,26 +678,31 @@ class SyncRun {
         if (link?.syncedVersion === row.serverVersion) continue
         try {
           const saved = await this.pushEvent(row, link)
-          if (saved) links.set(row.id, saved)
+          if (saved === 'waiting') waiting.push(row.id)
+          else if (saved) links.set(row.id, saved)
         } catch (err) {
+          // Refused on its own: left out (the cursor moves past it) until it changes again.
           if (!this.refusedAlone(err)) throw err
-          // Not tried again until it changes.
-          await this.guarded((tx) =>
-            this.saveLink(tx, {
-              kind: 'event',
-              localId: row.id,
-              googleId: link?.googleId ?? googleIdFor('event', row.id),
-              etag: link?.etag ?? null,
-              syncedVersion: row.serverVersion
-            })
-          )
         }
       }
       this.state.eventsCursor = rows[rows.length - 1].serverVersion
     }
+    if (waiting.length === 0) return
+    const rows = await this.db
+      .select()
+      .from(events)
+      .where(and(eq(events.userId, this.userId), inArray(events.id, waiting)))
+    const links = await this.links('event', 'localId', waiting)
+    for (const row of rows) {
+      try {
+        await this.pushEvent(row, links.get(row.id))
+      } catch (err) {
+        if (!this.refusedAlone(err)) throw err
+      }
+    }
   }
 
-  private async pushEvent(row: typeof events.$inferSelect, link: Link | undefined): Promise<Link | null> {
+  private async pushEvent(row: typeof events.$inferSelect, link: Link | undefined): Promise<Link | null | 'waiting'> {
     if (row.deletedAt) {
       if (!link) return null
       // A changed occurrence's removal is its series' business (an EXDATE, sent with the series).
@@ -621,7 +715,7 @@ class SyncRun {
     if (event.recurringEventId && event.originalStart) {
       const seriesLink = (await this.links('event', 'localId', [event.recurringEventId])).get(event.recurringEventId)
       const series = seriesLink ? await this.event(event.recurringEventId) : null
-      if (!seriesLink || !series) return null
+      if (!seriesLink || !series) return 'waiting'
       const body = eventToGoogle(event, { googleId: seriesLink.googleId, event: series })
       saved = await this.api.updateEvent(
         'primary',
