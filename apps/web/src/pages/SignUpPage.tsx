@@ -39,7 +39,7 @@ export function SignUpPage() {
 
   return (
     <AuthLayout title={t('web.auth.signUpTitle')} footer={<Link to="/sign-in">{t('web.auth.haveAccount')}</Link>}>
-      <GoogleSignIn />
+      <GoogleSignIn from="/sign-up" />
       <form className="auth-form" onSubmit={submit}>
         <Field
           label={t('account.name')}

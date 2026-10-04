@@ -195,6 +195,23 @@ describe('finishing and exchanging', () => {
     expect(new URL(e.headers.location as string).searchParams.get('error')).toBe('failed')
   })
 
+  it('sends a web sign-in that erred inside Better Auth back to the web app’s sign-in page', async () => {
+    const { app: web } = await createTestApp(t, {
+      env: {
+        GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com',
+        GOOGLE_CLIENT_SECRET: 'GOCSPX-test',
+        APP_URL: 'http://web.test'
+      }
+    })
+    try {
+      const res = await web.inject({ method: 'GET', url: '/desktop-sign-in/error?error=state_not_found' })
+      expect(res.statusCode).toBe(302)
+      expect(res.headers.location).toBe('http://web.test/sign-in?error=failed')
+    } finally {
+      await web.close()
+    }
+  })
+
   it('takes the port from the recorded request, never from the URL', async () => {
     const started = await start(appSecrets(), 50000)
     const browser = await signInBrowser()

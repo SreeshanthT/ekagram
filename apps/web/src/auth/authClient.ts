@@ -19,10 +19,11 @@ export type AuthResult<T = null> = { ok: true; value: T } | { ok: false; reason:
 const REQUEST_TIMEOUT_MS = 10_000
 
 export function createAuthClient(apiUrl: string, origin: string, fetchImpl: typeof fetch = fetch) {
-  async function call<T>(path: string, init: RequestInit = {}): Promise<AuthResult<T>> {
+  /** A request to the API: the account endpoints (Better Auth, under /auth) unless `base` says otherwise. */
+  async function call<T>(path: string, init: RequestInit = {}, base = '/auth'): Promise<AuthResult<T>> {
     let res: Response
     try {
-      res = await fetchImpl(`${apiUrl}/auth${path}`, {
+      res = await fetchImpl(`${apiUrl}${base}${path}`, {
         ...init,
         credentials: 'include',
         headers: init.body ? { 'content-type': 'application/json' } : undefined,
@@ -64,24 +65,18 @@ export function createAuthClient(apiUrl: string, origin: string, fetchImpl: type
 
     /** Which sign-in methods besides email the server offers (Google needs it configured). */
     async providers(): Promise<{ google: boolean }> {
-      try {
-        const res = await fetchImpl(`${apiUrl}/desktop-sign-in/providers`, {
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-        })
-        const body = (await res.json()) as { google?: unknown }
-        return { google: res.ok && body.google === true }
-      } catch {
-        return { google: false }
-      }
+      // Shared with the desktop app's browser sign-in, hence its path.
+      const result = await call<{ google?: unknown } | null>('/providers', {}, '/desktop-sign-in')
+      return { google: result.ok && result.value?.google === true }
     },
 
     /** Google's sign-in page, to go to: Google returns to the API, which signs this browser in and comes
      *  back to the app (or to the sign-in page with ?error= if it didn't work out). */
-    async signInWithGoogle(): Promise<AuthResult<{ url: string }>> {
+    async signInWithGoogle(from: '/sign-in' | '/sign-up' = '/sign-in'): Promise<AuthResult<{ url: string }>> {
       const result = await post<{ url?: unknown }>('/sign-in/social', {
         provider: 'google',
         callbackURL: `${origin}/`,
-        errorCallbackURL: `${origin}/sign-in`
+        errorCallbackURL: `${origin}${from}`
       })
       if (!result.ok) return result
       const url = result.value?.url

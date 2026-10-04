@@ -56,12 +56,19 @@ describe('auth client', () => {
       reason: 'unavailable'
     })
     expect((await client(new Error('offline')).auth.signInWithGoogle()).ok).toBe(false)
+    // Started from sign-up, a failure goes back there.
+    const fromSignUp = client(json(200, { url: 'https://accounts.google.com/x' }))
+    await fromSignUp.auth.signInWithGoogle('/sign-up')
+    expect(sent(fromSignUp.fetchImpl).body.errorCallbackURL).toBe('http://web.test/sign-up')
   })
 
   it('offers Google only when the server says so', async () => {
     expect(await client(json(200, { google: true })).auth.providers()).toEqual({ google: true })
     expect(await client(json(200, { google: false })).auth.providers()).toEqual({ google: false })
     expect(await client(json(500, { google: true })).auth.providers()).toEqual({ google: false })
+    const { auth, fetchImpl } = client(json(200, { google: true }))
+    await auth.providers()
+    expect(sent(fetchImpl).url).toBe('http://api.test/desktop-sign-in/providers')
     expect(await client(new Error('offline')).auth.providers()).toEqual({ google: false })
   })
 

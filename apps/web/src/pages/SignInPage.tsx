@@ -55,7 +55,7 @@ export function SignInPage() {
         </>
       }
     >
-      <GoogleSignIn />
+      <GoogleSignIn from="/sign-in" />
       <form className="auth-form" onSubmit={submit}>
         <Field
           label={t('account.email')}
