@@ -28,6 +28,9 @@ export function takeCalendarReturn(): CalendarReturn | null {
   return pending
 }
 
+/** Whether there's something for the card to finish or show (without taking it). */
+export const hasCalendarReturn = (): boolean => pending !== null
+
 /** What the card should finish or show, once. */
 export function claimCalendarReturn(): CalendarReturn | null {
   const claimed = pending

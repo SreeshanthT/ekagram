@@ -159,180 +159,187 @@ export function AccountSection() {
   }
 
   return (
-    <section className="settings-section">
-      <h2>{t('account.title')}</h2>
+    <>
+      <section className="settings-section">
+        <h2>{t('account.title')}</h2>
 
-      {user && (
-        <>
-          <p className="settings-data-hint">{t('account.signedInAs', { email: user.email })}</p>
-          {sync && (
-            <p className={`account-sync-status account-sync-${sync.state}`} role="status">
-              {syncSummary(sync, deviceLimitOf(status), t)}
+        {user && (
+          <>
+            <p className="settings-data-hint">{t('account.signedInAs', { email: user.email })}</p>
+            {sync && (
+              <p className={`account-sync-status account-sync-${sync.state}`} role="status">
+                {syncSummary(sync, deviceLimitOf(status), t)}
+              </p>
+            )}
+            {sync?.upload && (
+              <progress
+                className="account-upload-progress"
+                max={sync.upload.total}
+                value={sync.upload.total - sync.upload.remaining}
+                aria-label={t('account.status.uploadLabel')}
+              />
+            )}
+            {!needsSignIn && (
+              <div className="settings-data-actions">
+                <Button variant="secondary" onClick={() => void syncNow()} disabled={sync?.state === 'syncing'}>
+                  {t('account.syncNow')}
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirmingSignOut(true)}>
+                  {t('account.signOut')}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+
+        {choice && (
+          <div className="account-choice" role="group" aria-labelledby="account-choice-title">
+            <h3 id="account-choice-title">{t(`account.choice.${choice.kind}.title`)}</h3>
+            <p className="settings-data-hint">
+              {t(`account.choice.${choice.kind}.message`, { count: choice.localRecords })}
             </p>
-          )}
-          {sync?.upload && (
-            <progress
-              className="account-upload-progress"
-              max={sync.upload.total}
-              value={sync.upload.total - sync.upload.remaining}
-              aria-label={t('account.status.uploadLabel')}
-            />
-          )}
-          {!needsSignIn && (
             <div className="settings-data-actions">
-              <Button variant="secondary" onClick={() => void syncNow()} disabled={sync?.state === 'syncing'}>
-                {t('account.syncNow')}
-              </Button>
-              <Button variant="ghost" onClick={() => setConfirmingSignOut(true)}>
-                {t('account.signOut')}
+              {choice.kind === 'existing_data' ? (
+                <>
+                  <Button variant="primary" onClick={() => void choose('merge')} disabled={busy}>
+                    {t('account.choice.merge')}
+                  </Button>
+                  <Button variant="secondary" onClick={() => void choose('replace')} disabled={busy}>
+                    {t('account.choice.replace')}
+                  </Button>
+                </>
+              ) : (
+                <Button variant="primary" onClick={() => void choose('replace')} disabled={busy}>
+                  {t('account.choice.startFresh')}
+                </Button>
+              )}
+              <Button variant="ghost" onClick={cancelChoice} disabled={busy}>
+                {t('common.cancel')}
               </Button>
             </div>
-          )}
-          {!needsSignIn && <PlanCard />}
-          {!needsSignIn && <CalendarSyncCard />}
-          {!needsSignIn && <AccountManagement />}
-        </>
-      )}
+            <p className="account-form-note">{t('account.choice.backupNote')}</p>
+          </div>
+        )}
 
-      {choice && (
-        <div className="account-choice" role="group" aria-labelledby="account-choice-title">
-          <h3 id="account-choice-title">{t(`account.choice.${choice.kind}.title`)}</h3>
-          <p className="settings-data-hint">
-            {t(`account.choice.${choice.kind}.message`, { count: choice.localRecords })}
-          </p>
-          <div className="settings-data-actions">
-            {choice.kind === 'existing_data' ? (
+        {needsSignIn && !choice && inBrowser && (
+          <div className="account-form">
+            <p className="settings-data-hint" role="status">
+              {t('account.google.waiting')}
+            </p>
+            <div className="settings-data-actions">
+              <Button variant="ghost" onClick={() => void cancelGoogleSignIn()}>
+                {t('common.cancel')}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {needsSignIn && !choice && !inBrowser && (
+          <form className="account-form" onSubmit={submit}>
+            {!user && <p className="settings-data-hint">{t('account.hint')}</p>}
+            {googleAvailable && mode === 'signIn' && (
               <>
-                <Button variant="primary" onClick={() => void choose('merge')} disabled={busy}>
-                  {t('account.choice.merge')}
+                <Button variant="secondary" type="button" onClick={() => void google()} disabled={busy}>
+                  {t('account.google.continue')}
                 </Button>
-                <Button variant="secondary" onClick={() => void choose('replace')} disabled={busy}>
-                  {t('account.choice.replace')}
-                </Button>
+                <p className="account-form-note">{t('account.google.or')}</p>
               </>
-            ) : (
-              <Button variant="primary" onClick={() => void choose('replace')} disabled={busy}>
-                {t('account.choice.startFresh')}
-              </Button>
             )}
-            <Button variant="ghost" onClick={cancelChoice} disabled={busy}>
-              {t('common.cancel')}
-            </Button>
-          </div>
-          <p className="account-form-note">{t('account.choice.backupNote')}</p>
-        </div>
-      )}
-
-      {needsSignIn && !choice && inBrowser && (
-        <div className="account-form">
-          <p className="settings-data-hint" role="status">
-            {t('account.google.waiting')}
-          </p>
-          <div className="settings-data-actions">
-            <Button variant="ghost" onClick={() => void cancelGoogleSignIn()}>
-              {t('common.cancel')}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {needsSignIn && !choice && !inBrowser && (
-        <form className="account-form" onSubmit={submit}>
-          {!user && <p className="settings-data-hint">{t('account.hint')}</p>}
-          {googleAvailable && mode === 'signIn' && (
-            <>
-              <Button variant="secondary" type="button" onClick={() => void google()} disabled={busy}>
-                {t('account.google.continue')}
-              </Button>
-              <p className="account-form-note">{t('account.google.or')}</p>
-            </>
-          )}
-          {mode === 'signUp' && (
+            {mode === 'signUp' && (
+              <label>
+                {t('account.name')}
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  autoComplete="name"
+                  required
+                  maxLength={100}
+                />
+              </label>
+            )}
             <label>
-              {t('account.name')}
+              {t('account.email')}
               <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoComplete="name"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
                 required
-                maxLength={100}
               />
             </label>
-          )}
-          <label>
-            {t('account.email')}
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-              required
-            />
-          </label>
-          <label>
-            {t('account.password')}
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
-              minLength={mode === 'signUp' ? PASSWORD_MIN_LENGTH : 1}
-              required
-            />
-          </label>
-          {mode === 'signUp' && (
-            <p className="account-form-note">{t('account.passwordRule', { count: PASSWORD_MIN_LENGTH })}</p>
-          )}
-          <div className="settings-data-actions">
-            <Button variant="primary" type="submit" disabled={busy}>
-              {busy ? t('account.working') : mode === 'signUp' ? t('account.createAccount') : t('account.signIn')}
-            </Button>
-            {!user && (
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => {
-                  setMode(mode === 'signIn' ? 'signUp' : 'signIn')
-                  setMessage(null)
-                }}
-              >
-                {mode === 'signIn' ? t('account.needAccount') : t('account.haveAccount')}
-              </Button>
+            <label>
+              {t('account.password')}
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
+                minLength={mode === 'signUp' ? PASSWORD_MIN_LENGTH : 1}
+                required
+              />
+            </label>
+            {mode === 'signUp' && (
+              <p className="account-form-note">{t('account.passwordRule', { count: PASSWORD_MIN_LENGTH })}</p>
             )}
-            {user && (
-              <Button variant="ghost" type="button" onClick={() => setConfirmingSignOut(true)}>
-                {t('account.signOut')}
+            <div className="settings-data-actions">
+              <Button variant="primary" type="submit" disabled={busy}>
+                {busy ? t('account.working') : mode === 'signUp' ? t('account.createAccount') : t('account.signIn')}
               </Button>
+              {!user && (
+                <Button
+                  variant="ghost"
+                  type="button"
+                  onClick={() => {
+                    setMode(mode === 'signIn' ? 'signUp' : 'signIn')
+                    setMessage(null)
+                  }}
+                >
+                  {mode === 'signIn' ? t('account.needAccount') : t('account.haveAccount')}
+                </Button>
+              )}
+              {user && (
+                <Button variant="ghost" type="button" onClick={() => setConfirmingSignOut(true)}>
+                  {t('account.signOut')}
+                </Button>
+              )}
+            </div>
+          </form>
+        )}
+
+        {message && (
+          <p className={message.kind === 'error' ? 'account-form-error' : 'settings-data-status'} role="alert">
+            {message.text}
+          </p>
+        )}
+
+        {confirmingSignOut && (
+          <ConfirmDialog
+            title={t('account.signOutConfirm.title')}
+            message={t(
+              platform.capabilities.signOutKeepsData
+                ? 'account.signOutConfirm.message'
+                : 'account.signOutConfirm.messageRemoves'
             )}
-          </div>
-        </form>
+            confirmLabel={t('account.signOut')}
+            onConfirm={() => {
+              setConfirmingSignOut(false)
+              // A platform that signs out on the server first reports a failure (offline, say).
+              signOut().catch((err: unknown) =>
+                failure(err instanceof Error && err.message === 'offline' ? 'offline' : 'unavailable')
+              )
+            }}
+            onCancel={() => setConfirmingSignOut(false)}
+          />
+        )}
+      </section>
+      {/* Signed in: the plan, Google Calendar and the account's data, each a card of its own. */}
+      {user && !needsSignIn && (
+        <>
+          <PlanCard />
+          <CalendarSyncCard />
+          <AccountManagement />
+        </>
       )}
-
-      {message && (
-        <p className={message.kind === 'error' ? 'account-form-error' : 'settings-data-status'} role="alert">
-          {message.text}
-        </p>
-      )}
-
-      {confirmingSignOut && (
-        <ConfirmDialog
-          title={t('account.signOutConfirm.title')}
-          message={t(
-            platform.capabilities.signOutKeepsData
-              ? 'account.signOutConfirm.message'
-              : 'account.signOutConfirm.messageRemoves'
-          )}
-          confirmLabel={t('account.signOut')}
-          onConfirm={() => {
-            setConfirmingSignOut(false)
-            // A platform that signs out on the server first reports a failure (offline, say).
-            signOut().catch((err: unknown) =>
-              failure(err instanceof Error && err.message === 'offline' ? 'offline' : 'unavailable')
-            )
-          }}
-          onCancel={() => setConfirmingSignOut(false)}
-        />
-      )}
-    </section>
+    </>
   )
 }
