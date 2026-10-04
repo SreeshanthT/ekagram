@@ -206,7 +206,8 @@ export const calendarRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> =
           // account picks up where it left off.
           const fresh = old && old.googleEmail !== tokens.email
           if (fresh) await forgetSync(tx, userId)
-          const set = { ...fields, nextSyncAt: null, syncStartedAt: null, ...(fresh ? FRESH_SYNC : {}) }
+          // Push notifications start over too: a channel's token belongs to the connection that made it.
+          const set = { ...fields, nextSyncAt: null, syncStartedAt: null, ...NO_WATCH, ...(fresh ? FRESH_SYNC : {}) }
           await tx
             .insert(calendarConnections)
             .values({ userId, createdAt: now, ...set })
@@ -222,8 +223,15 @@ export const calendarRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> =
       // A different Google account replaced: its grant is no longer used. The same account's is the
       // grant just stored, so it stays.
       if (previous && previous.googleEmail !== tokens.email) {
+        // Another Google account replaced: tidy what Ekagram made there, then end its grant.
         const old = decryptToken(key, userId, previous.refreshToken)
-        if (old) revokeInBackground(old)
+        if (old) void cleanUpGoogle(previous, old)
+      } else if (previous?.watchChannelId && previous.watchResourceId && client) {
+        // The same account: only its old notification channel goes (a new one is made on the next sync).
+        const { watchChannelId, watchResourceId } = previous
+        googleCalendarApi(client, async () => tokens.accessToken)
+          .stopChannel(watchChannelId, watchResourceId)
+          .catch(() => {})
       }
       return result('connected')
     }
@@ -303,6 +311,8 @@ export const calendarRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> =
     return reply.status(204).send(null)
   })
 }
+
+const NO_WATCH = { watchChannelId: null, watchResourceId: null, watchExpiresAt: null }
 
 /** A connection's sync state from the start (another Google account's calendars). */
 const FRESH_SYNC = {
