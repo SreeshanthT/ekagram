@@ -1,5 +1,6 @@
-/* Page-wide rules for the mini widget window only (data-window on its <html>): this file is also loaded
-   wherever MiniApp is imported, including the main window, whose background they mustn't change. */
+/* Page-wide rules for the mini widget window only (data-window on its <html>). This file comes with
+   MiniApp, so it also reaches pages that import @ekagram/ui without tree-shaking (the desktop in
+   dev, the web app), whose background these rules mustn't change. */
 html[data-window='mini'],
 html[data-window='mini'] body {
   background: transparent;
