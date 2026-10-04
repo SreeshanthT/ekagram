@@ -1,5 +1,7 @@
-html,
-body {
+/* Page-wide rules for the mini widget window only (data-window on its <html>): this file is also loaded
+   wherever MiniApp is imported, including the main window, whose background they mustn't change. */
+html[data-window='mini'],
+html[data-window='mini'] body {
   background: transparent;
 }
 
