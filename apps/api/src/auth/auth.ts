@@ -123,7 +123,8 @@ export function createAuth({ config, db, mailer, onMailError }: AuthOptions) {
     },
 
     // OAuth failures Better Auth hits before reaching a flow's own error URL (an expired state, a lost
-    // cookie) land here; a desktop sign-in waiting on them is told (src/auth/desktopSignIn.ts).
+    // cookie) land here: a desktop sign-in waiting on them is told, and otherwise (a web sign-in) the
+    // browser goes back to the web app's sign-in page (src/auth/desktopSignIn.ts).
     onAPIError: { errorURL: `${config.publicUrl}/desktop-sign-in/error` },
 
     plugins: [admin({ defaultRole: 'user', adminRoles: ['admin'] }), bearer()]

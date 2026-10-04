@@ -14521,7 +14521,7 @@
     "/desktop-sign-in/providers": {
       "get": {
         "operationId": "getDesktopSignInProviders",
-        "summary": "Which browser sign-in providers the desktop app can offer",
+        "summary": "Which browser sign-in providers (Google) the server offers, to the desktop and web apps",
         "tags": [
           "account"
         ],

@@ -32,7 +32,7 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
   'GET /me': { operationId: 'getMe', summary: 'The signed-in account', tag: 'account', signedIn: true },
   'GET /desktop-sign-in/providers': {
     operationId: 'getDesktopSignInProviders',
-    summary: 'Which browser sign-in providers the desktop app can offer',
+    summary: 'Which browser sign-in providers (Google) the server offers, to the desktop and web apps',
     tag: 'account',
     signedIn: false
   },

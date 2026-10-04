@@ -520,7 +520,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Which browser sign-in providers the desktop app can offer */
+        /** Which browser sign-in providers (Google) the server offers, to the desktop and web apps */
         get: operations["getDesktopSignInProviders"];
         put?: never;
         post?: never;

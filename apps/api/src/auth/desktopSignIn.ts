@@ -181,7 +181,11 @@ export const desktopSignInRoutes: FastifyPluginAsyncZod<{ auth: Auth; db: Db; co
     { config: { rateLimitBudget: 'auth' }, schema: { hide: true } },
     async (request, reply) => {
       const start = await claimStart(request)
-      if (!start) return notFromApp(reply)
+      if (!start) {
+        // No desktop sign-in waiting: a web sign-in with Google went wrong. Back to its sign-in page.
+        if (config.appUrl) return reply.redirect(`${config.appUrl}/sign-in?error=failed`)
+        return notFromApp(reply)
+      }
       reply.header('set-cookie', handoffCookie('', 0))
       return reply.redirect(loopback(start.port, { state: start.state, error: 'failed' }))
     }
