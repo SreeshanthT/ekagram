@@ -243,3 +243,109 @@ describe('tasks', () => {
     })
   })
 })
+
+describe('Google → Ekagram, the unusual cases', () => {
+  it('reads times without an offset in their own zone, and any zone it can’t use as the calendar’s', () => {
+    const result = eventFromGoogle(
+      'l1',
+      {
+        id: 'g',
+        start: { dateTime: '2026-10-05T09:00:00', timeZone: 'America/New_York' },
+        end: { dateTime: '2026-10-05T10:00:00', timeZone: 'America/New_York' }
+      },
+      ctx()
+    )
+    expect(result).toMatchObject({ ok: true, event: { timeZone: 'America/New_York', start: '2026-10-05T09:00' } })
+    const nowhere = eventFromGoogle(
+      'l1',
+      {
+        id: 'g',
+        start: { dateTime: '2026-10-05T09:00:00Z', timeZone: 'Mars/Base' },
+        end: { dateTime: '2026-10-05T10:00:00Z' }
+      },
+      ctx({ calendarZone: 'Not/AZone' })
+    )
+    expect(nowhere).toMatchObject({ ok: true, event: { timeZone: 'UTC', start: '2026-10-05T09:00' } })
+    // A floating end in another zone is converted into the event's.
+    const mixed = eventFromGoogle(
+      'l1',
+      {
+        id: 'g',
+        start: { dateTime: '2026-10-05T09:00:00+01:00', timeZone: 'Europe/London' },
+        end: { dateTime: '2026-10-05T10:00:00', timeZone: 'Europe/Paris' }
+      },
+      ctx()
+    )
+    expect(mixed).toMatchObject({ ok: true, event: { end: '2026-10-05T09:00' } })
+  })
+
+  it('fills in a missing end, keeps an end that’s before the start at the start, and needs a start', () => {
+    expect(eventFromGoogle('l1', { id: 'g', start: { date: '2026-10-05' } }, ctx())).toMatchObject({
+      ok: true,
+      event: { allDay: true, end: '2026-10-06' }
+    })
+    expect(
+      eventFromGoogle(
+        'l1',
+        { id: 'g', start: { dateTime: '2026-10-05T10:00:00Z' }, end: { dateTime: '2026-10-05T09:00:00Z' } },
+        ctx()
+      )
+    ).toMatchObject({ ok: true, event: { end: '2026-10-05T11:00' } })
+    expect(eventFromGoogle('l1', { id: 'g', end: { date: '2026-10-05' } }, ctx())).toEqual({
+      ok: false,
+      reason: 'no start'
+    })
+  })
+
+  it('reads every EXDATE form, and leaves out one it can’t read', () => {
+    const timed = {
+      id: 'g',
+      start: { dateTime: '2026-10-05T09:00:00+01:00' },
+      end: { dateTime: '2026-10-05T10:00:00+01:00' }
+    }
+    expect(
+      eventFromGoogle(
+        'l1',
+        { ...timed, recurrence: ['RRULE:FREQ=DAILY', 'EXDATE;VALUE=DATE:20261006', 'EXDATE:20261007T090000'] },
+        ctx()
+      )
+    ).toMatchObject({ ok: true, event: { exdates: ['2026-10-06T00:00', '2026-10-07T09:00'] } })
+    expect(eventFromGoogle('l1', { ...timed, recurrence: ['RRULE:FREQ=DAILY', 'EXDATE:tomorrow'] }, ctx())).toEqual({
+      ok: false,
+      reason: 'unreadable EXDATE'
+    })
+    const allDay = { id: 'g', start: { date: '2026-10-05' }, end: { date: '2026-10-06' } }
+    expect(
+      eventFromGoogle('l1', { ...allDay, recurrence: ['RRULE:FREQ=DAILY', 'EXDATE:20261006T000000Z'] }, ctx())
+    ).toMatchObject({ ok: true, event: { exdates: ['2026-10-06'] } })
+  })
+
+  it('needs an occurrence’s original start, and a valid event', () => {
+    const series = event({ id: 's1', rrule: 'FREQ=DAILY' })
+    expect(
+      eventFromGoogle(
+        'o1',
+        { id: 'x', recurringEventId: 'g1', start: { dateTime: '2026-10-06T10:00:00Z' } },
+        ctx({ series })
+      )
+    ).toEqual({ ok: false, reason: 'no original start' })
+    // An all-day series with a timed exception: the original start is its date.
+    const allDaySeries = event({ id: 's2', allDay: true, start: '2026-10-05', end: '2026-10-06', rrule: 'FREQ=DAILY' })
+    expect(
+      eventFromGoogle(
+        'o2',
+        {
+          id: 'x',
+          recurringEventId: 'g2',
+          originalStartTime: { dateTime: '2026-10-06T00:00:00Z' },
+          start: { date: '2026-10-06' }
+        },
+        ctx({ series: allDaySeries })
+      )
+    ).toMatchObject({ ok: true, event: { originalStart: '2026-10-06' } })
+    // Fails the event rules: a colour from Ekagram that isn't one.
+    expect(
+      eventFromGoogle('l1', { id: 'g', start: { date: '2026-10-05' } }, ctx({ existing: event({ color: 'red' }) }))
+    ).toMatchObject({ ok: false })
+  })
+})
