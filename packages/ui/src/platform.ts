@@ -168,6 +168,8 @@ export interface PlatformApi {
     finishCalendar?(state: string, code: string): Promise<CalendarConnectResult>
     /** Stops syncing with Google Calendar and removes Ekagram's access. */
     disconnectCalendar(): Promise<AccountResult>
+    /** Syncs with Google Calendar soon (within a minute) rather than at the next turn. */
+    syncCalendar(): Promise<AccountResult>
     /** Schedules the account's deletion (after a grace period); the date shows in the status. */
     requestDeletion(): Promise<AccountResult>
     cancelDeletion(): Promise<AccountResult>

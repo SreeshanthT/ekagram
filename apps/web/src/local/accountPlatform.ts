@@ -456,6 +456,10 @@ export async function createAccountPlatform(user: {
         return result.ok ? { ok: true, outcome: result.value.outcome } : result
       },
 
+      async syncCalendar() {
+        return accountResult(await call<null>(() => api.POST('/calendar/google/sync')))
+      },
+
       async disconnectCalendar() {
         return accountResult(await call<null>(() => api.DELETE('/calendar/google')))
       },

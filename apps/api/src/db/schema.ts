@@ -14,6 +14,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
   type AnyPgColumn
 } from 'drizzle-orm/pg-core'
 import { sessions, users } from './auth-schema'
@@ -215,9 +216,59 @@ export const calendarConnections = pgTable('calendar_connections', {
   lastError: text('last_error'),
   lastSyncedAt: timestamptz('last_synced_at'),
   skipped: integer('skipped').notNull().default(0),
+  // Sync state (src/calendar/sync.ts): when it's next due, and a claim so one instance runs it at once.
+  nextSyncAt: timestamptz('next_sync_at'),
+  syncStartedAt: timestamptz('sync_started_at'),
+  /** The primary calendar's zone, for Google times that carry none. */
+  calendarTimeZone: text('calendar_time_zone'),
+  eventsSyncToken: text('events_sync_token'),
+  /** The calendar Ekagram makes for tasks, and its sync token. */
+  tasksCalendarId: text('tasks_calendar_id'),
+  tasksSyncToken: text('tasks_sync_token'),
+  /** How far local changes have been sent to Google: server versions of events and tasks. */
+  eventsCursor: bigint('events_cursor', { mode: 'bigint' })
+    .notNull()
+    .default(sql`0`),
+  tasksCursor: bigint('tasks_cursor', { mode: 'bigint' })
+    .notNull()
+    .default(sql`0`),
+  /** Google's push notifications for the primary calendar, when the API has a public https URL. */
+  watchChannelId: text('watch_channel_id'),
+  watchResourceId: text('watch_resource_id'),
+  watchExpiresAt: timestamptz('watch_expires_at'),
   createdAt: timestamptz('created_at').notNull(),
   updatedAt: timestamptz('updated_at').notNull()
 })
+
+/** Which Google event each synced record is (#146). `etag` is Google's version of it as last seen or
+ *  written, and `syncedVersion` the record's server version as last sent or received, so neither side
+ *  echoes the other's change back. Removed on disconnect. */
+export const calendarLinks = pgTable(
+  'calendar_links',
+  {
+    userId: userIdColumn(),
+    kind: text('kind', { enum: ['event', 'task'] }).notNull(),
+    localId: text('local_id').notNull(),
+    googleId: text('google_id').notNull(),
+    etag: text('etag'),
+    syncedVersion: bigint('synced_version', { mode: 'bigint' })
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.kind, t.localId] }),
+    uniqueIndex('calendar_links_google_idx').on(t.userId, t.kind, t.googleId)
+  ]
+)
+
+/** Google events that couldn't be brought in (a repeat Ekagram can't express), counted in Settings. */
+export const calendarSkips = pgTable(
+  'calendar_skips',
+  {
+    userId: userIdColumn(),
+    googleId: text('google_id').notNull(),
+    reason: text('reason').notNull()
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.googleId] })]
+)
 
 /** A Google consent in progress: the state Google hands back, and the PKCE verifier to finish with. */
 export const calendarOauthStates = pgTable(

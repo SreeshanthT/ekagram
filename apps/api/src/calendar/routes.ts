@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import {
   calendarConnectionSchema,
   calendarConnectSchema,
@@ -13,20 +13,24 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
 import type { Config } from '../config'
-import type { Db } from '../db/client'
-import { calendarConnections, calendarOauthStates } from '../db/schema'
+import type { Db, Tx } from '../db/client'
+import { calendarConnections, calendarLinks, calendarOauthStates, calendarSkips } from '../db/schema'
 import { AppError } from '../errors'
 import { htmlMessagePage } from '../htmlPage'
 import { decryptToken, encryptToken } from './crypto'
 import {
   consentUrl,
+  CALLBACK_PATH,
   exchangeCode,
+  googleClient,
   hasCalendarScopes,
   pkcePair,
+  refreshAccessToken,
   revokeToken,
-  type GoogleClient,
   type GoogleTokens
 } from './googleAuth'
+import { googleCalendarApi } from './googleCalendar'
+import { channelToken } from './sync'
 
 // Connecting a Google Calendar (#146), in two steps so that only the account that started can finish:
 // 1. A signed-in app asks for Google's consent page, saying where the answer should come back to (a
@@ -39,17 +43,6 @@ import {
 
 /** How long a consent page may stay open. */
 const STATE_TTL_MS = 15 * 60 * 1000
-
-export const CALLBACK_PATH = '/calendar/google/callback'
-
-export function googleClient(config: Config): GoogleClient | null {
-  if (!config.google) return null
-  return {
-    ...config.google,
-    endpoints: config.googleEndpoints,
-    redirectUri: `${config.publicUrl}${CALLBACK_PATH}`
-  }
-}
 
 /** The connection as the apps see it. */
 export async function calendarConnection(db: Db, config: Config, userId: string): Promise<CalendarConnection> {
@@ -209,10 +202,15 @@ export const calendarRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> =
         previous = await db.transaction(async (tx) => {
           await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${'ekagram.calendar:' + userId}, 0))`)
           const [old] = await tx.select().from(calendarConnections).where(eq(calendarConnections.userId, userId))
+          // Another Google account: its calendars are others, so syncing starts afresh. The same
+          // account picks up where it left off.
+          const fresh = old && old.googleEmail !== tokens.email
+          if (fresh) await forgetSync(tx, userId)
+          const set = { ...fields, nextSyncAt: null, syncStartedAt: null, ...(fresh ? FRESH_SYNC : {}) }
           await tx
             .insert(calendarConnections)
-            .values({ userId, createdAt: now, ...fields })
-            .onConflictDoUpdate({ target: calendarConnections.userId, set: fields })
+            .values({ userId, createdAt: now, ...set })
+            .onConflictDoUpdate({ target: calendarConnections.userId, set })
           return old
         })
       } catch (err) {
@@ -236,11 +234,91 @@ export const calendarRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> =
     { onRequest: app.requireUser, schema: { tags: ['calendar'], response: { 204: z.null() } } },
     async (request, reply) => {
       const userId = currentUser(request).id
-      const [removed] = await db.delete(calendarConnections).where(eq(calendarConnections.userId, userId)).returning()
-      await db.delete(calendarOauthStates).where(eq(calendarOauthStates.userId, userId))
+      // Waits for a sync's write in progress (it holds the connection row), and stops the rest of it.
+      const removed = await db.transaction(async (tx) => {
+        const [row] = await tx.delete(calendarConnections).where(eq(calendarConnections.userId, userId)).returning()
+        await tx.delete(calendarOauthStates).where(eq(calendarOauthStates.userId, userId))
+        await forgetSync(tx, userId)
+        return row
+      })
       const token = removed ? decryptToken(key, userId, removed.refreshToken) : null
-      if (token) revokeInBackground(token)
+      if (removed && token) void cleanUpGoogle(removed, token)
       return reply.status(204).send(null)
     }
   )
+
+  /** After disconnecting: stop Google's notifications, remove the tasks calendar Ekagram made (events
+   *  in the person's own calendar stay), then end the grant. Best effort, in the background. */
+  async function cleanUpGoogle(removed: typeof calendarConnections.$inferSelect, refreshToken: string) {
+    if (!client) return
+    try {
+      const { accessToken } = await refreshAccessToken(client, refreshToken)
+      const api = googleCalendarApi(client, async () => accessToken)
+      if (removed.watchChannelId && removed.watchResourceId) {
+        await api.stopChannel(removed.watchChannelId, removed.watchResourceId).catch(() => {})
+      }
+      if (removed.tasksCalendarId) await api.deleteCalendar(removed.tasksCalendarId).catch(() => {})
+    } catch (err) {
+      app.log.warn({ err }, 'Failed to tidy Google Calendar after disconnecting')
+    }
+    revokeInBackground(refreshToken)
+  }
+
+  app.post(
+    '/calendar/google/sync',
+    {
+      onRequest: app.requireUser,
+      config: { rateLimitBudget: 'auth' },
+      schema: { tags: ['calendar'], response: { 202: z.null() } }
+    },
+    async (request, reply) => {
+      await db
+        .update(calendarConnections)
+        .set({ nextSyncAt: new Date() })
+        .where(eq(calendarConnections.userId, currentUser(request).id))
+      return reply.status(202).send(null)
+    }
+  )
+
+  // Public: Google's push notifications that a calendar changed. The channel's token (a secret only
+  // the server can make) says the notification is real; then that account syncs soon.
+  app.post('/calendar/google/webhook', { exposeHeadRoute: false, schema: { hide: true } }, async (request, reply) => {
+    const channelId = request.headers['x-goog-channel-id']
+    const token = request.headers['x-goog-channel-token']
+    if (typeof channelId === 'string' && typeof token === 'string' && channelId.length <= 100) {
+      const [row] = await db.select().from(calendarConnections).where(eq(calendarConnections.watchChannelId, channelId))
+      const expected = row ? channelToken(key, row.userId, row.generation, channelId) : null
+      if (
+        row &&
+        expected &&
+        expected.length === token.length &&
+        timingSafeEqual(Buffer.from(expected), Buffer.from(token))
+      ) {
+        await db
+          .update(calendarConnections)
+          .set({ nextSyncAt: new Date() })
+          .where(and(eq(calendarConnections.userId, row.userId), eq(calendarConnections.generation, row.generation)))
+      }
+    }
+    return reply.status(204).send(null)
+  })
+}
+
+/** A connection's sync state from the start (another Google account's calendars). */
+const FRESH_SYNC = {
+  calendarTimeZone: null,
+  eventsSyncToken: null,
+  tasksCalendarId: null,
+  tasksSyncToken: null,
+  eventsCursor: 0n,
+  tasksCursor: 0n,
+  watchChannelId: null,
+  watchResourceId: null,
+  watchExpiresAt: null
+}
+
+/** Forgets which Google events the account's records are (they belong to a connection that's gone). */
+async function forgetSync(tx: Tx, userId: string) {
+  await tx.delete(calendarLinks).where(eq(calendarLinks.userId, userId))
+  await tx.delete(calendarSkips).where(eq(calendarSkips.userId, userId))
 }

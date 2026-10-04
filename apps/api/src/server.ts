@@ -8,6 +8,7 @@ import { purgeExpiredSyncData } from './sync/retention'
 import { purgeDeletedAccounts } from './account/deletion'
 import { sendReminderEmails } from './reminders/emails'
 import { REMINDER_CHECK_MS } from '@ekagram/core'
+import { runCalendarSync } from './calendar/sync'
 
 /** How often expired sync data and accounts past their deletion grace period are purged. */
 const RETENTION_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -62,6 +63,23 @@ async function main() {
     }
   }
   const reminderTimer = setInterval(remind, REMINDER_CHECK_MS).unref()
+  // Google Calendar sync (#146): every account that's due (src/calendar/sync.ts). Every instance may
+  // run it: an account is claimed before it's synced. One round at a time per instance.
+  let syncing = false
+  const syncCalendars = async () => {
+    if (syncing) return
+    syncing = true
+    try {
+      await runCalendarSync(database.db, config, {
+        onError: (err, userId) => app.log.error({ err, userId }, 'Google Calendar sync failed')
+      })
+    } catch (err) {
+      app.log.error({ err }, 'Google Calendar sync failed')
+    } finally {
+      syncing = false
+    }
+  }
+  const calendarTimer = setInterval(syncCalendars, 30_000).unref()
   const firstPurge = setTimeout(purge, 60_000).unref()
   const purgeTimer = setInterval(purge, RETENTION_INTERVAL_MS).unref()
 
@@ -73,6 +91,7 @@ async function main() {
     clearTimeout(firstPurge)
     clearInterval(purgeTimer)
     clearInterval(reminderTimer)
+    clearInterval(calendarTimer)
     await app.close()
     await database.close()
   })

@@ -55,7 +55,8 @@ const key = (entity: SyncEntity, id: string) => `${entity}\u0000${id}`
  * mutation id seen before returns its original result without being applied again.
  */
 export async function pushMutations(
-  db: Db,
+  // Within another transaction (a Tx), this one is a savepoint in it.
+  db: Db | Tx,
   userId: string,
   mutations: SyncMutation[],
   { entitlements, now = () => new Date() }: PushOptions = {}

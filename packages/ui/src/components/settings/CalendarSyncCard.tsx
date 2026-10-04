@@ -138,9 +138,23 @@ export function CalendarSyncCard() {
             <p className="settings-data-hint">{t('calendarSync.skipped', { count: connection.skipped })}</p>
           )}
           <div className="settings-data-actions">
-            {connection.status === 'reauth' && (
+            {connection.status === 'reauth' ? (
               <Button variant="primary" disabled={busy} onClick={connect}>
                 {t('calendarSync.reconnect')}
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const result = await platform.account.syncCalendar()
+                    if (!result.ok) return failure(result.reason)
+                    setMessage({ kind: 'info', text: t('calendarSync.syncSoon') })
+                  })
+                }
+              >
+                {t('calendarSync.syncNow')}
               </Button>
             )}
             <Button variant="ghost" disabled={busy} onClick={() => setConfirming(true)}>
