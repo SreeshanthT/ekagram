@@ -700,7 +700,8 @@
       "setPassword": "Set password",
       "resetDone": "Your password is changed, and every device was signed out. Sign in with the new password.",
       "resetLinkInvalid": "This reset link has expired or was already used.",
-      "newResetLink": "Get a new link"
+      "newResetLink": "Get a new link",
+      "googleFailed": "Signing in with Google didn’t work out. Try again, or use your email and password."
     },
     "error": {
       "title": "Something went wrong",

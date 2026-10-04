@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import type { AccountFailure } from '@ekagram/contract'
 import { auth, useSession } from '../auth/session'
 import { AuthLayout, Field, Notice } from '../components/AuthLayout'
+import { GoogleSignIn } from '../components/GoogleSignIn'
 
 export function SignInPage() {
   const { t } = useTranslation()
@@ -54,6 +55,7 @@ export function SignInPage() {
         </>
       }
     >
+      <GoogleSignIn />
       <form className="auth-form" onSubmit={submit}>
         <Field
           label={t('account.email')}
