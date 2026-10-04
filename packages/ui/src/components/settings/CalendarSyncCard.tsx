@@ -90,7 +90,7 @@ export function CalendarSyncCard() {
     new Date(iso).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
 
   return (
-    <div className="account-manage calendar-sync">
+    <section className="settings-section account-manage calendar-sync">
       <h3>{t('calendarSync.title')}</h3>
       {waiting ? (
         <>
@@ -186,6 +186,6 @@ export function CalendarSyncCard() {
           onCancel={() => setConfirming(false)}
         />
       )}
-    </div>
+    </section>
   )
 }

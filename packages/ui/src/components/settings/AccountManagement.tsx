@@ -84,7 +84,7 @@ export function AccountManagement() {
     })
 
   return (
-    <div className="account-manage">
+    <section className="settings-section account-manage">
       <h3>{t('account.manage.yourData')}</h3>
       <p className="settings-data-hint">{t('account.manage.exportHint')}</p>
       <div className="settings-data-actions">
@@ -207,6 +207,6 @@ export function AccountManagement() {
           onCancel={() => setConfirmingDeletion(false)}
         />
       )}
-    </div>
+    </section>
   )
 }

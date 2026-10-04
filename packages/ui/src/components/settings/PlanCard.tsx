@@ -21,7 +21,7 @@ export function PlanCard() {
   const entitlements = plan.entitlements
 
   return (
-    <div className="account-plan">
+    <section className="settings-section account-plan">
       {/* Unknown until the first answer (or offline after a restart): no plan name, no upgrade offer. */}
       <h3>{entitlements ? t(`account.plan.name.${entitlements.plan}`) : t('account.plan.title')}</h3>
       {entitlements?.plan === 'pro' && entitlements.periodEnd && (
@@ -64,6 +64,6 @@ export function PlanCard() {
           </Button>
         </div>
       )}
-    </div>
+    </section>
   )
 }

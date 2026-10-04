@@ -434,7 +434,15 @@
     "reminderEmails": "Email me reminders too",
     "reminderEmailsNeedAccount": "Sign in to get reminders by email as well.",
     "remindersHintWeb": "Reminders show while Ekagram is open in a tab. With every tab closed, turn on email to still get them.",
-    "remindersHintDesktop": "Reminders show as notifications while Ekagram is running, even minimized. Turn on email to get them with the app closed."
+    "remindersHintDesktop": "Reminders show as notifications while Ekagram is running, even minimized. Turn on email to get them with the app closed.",
+    "nav": {
+      "label": "Settings categories",
+      "general": "General",
+      "timer": "Timer",
+      "sounds": "Sounds",
+      "account": "Account",
+      "data": "Data"
+    }
   },
   "account": {
     "title": "Account & sync",

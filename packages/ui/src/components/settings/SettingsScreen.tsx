@@ -9,6 +9,7 @@ import { Select } from '../shared/Select'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { Button } from '../shared/Button'
 import { AccountSection } from './AccountSection'
+import { hasCalendarReturn } from './calendarReturn'
 import { useAccountStore } from '../../state/accountStore'
 import './settings.css'
 
@@ -45,6 +46,18 @@ const DURATION_PRESET_KEYS: {
   { labelKey: 'settings.presets.fiftyTwoSeventeen', workDurationMin: 52, shortBreakDurationMin: 17 }
 ]
 
+type Category = 'general' | 'timer' | 'sounds' | 'account' | 'data'
+const CATEGORY_KEY = 'ekagram.settingsCategory'
+
+function savedCategory(): Category | null {
+  try {
+    return localStorage.getItem(CATEGORY_KEY) as Category | null
+  } catch {
+    return null
+  }
+}
+
+/** Settings, by category: one at a time beside a list of them (a row of tabs on a narrow window). */
 export function SettingsScreen() {
   const { t } = useTranslation()
   const AMBIENT_OPTIONS = AMBIENT_OPTION_KEYS.map((o) => ({ value: o.value, label: t(o.labelKey) }))
@@ -73,6 +86,28 @@ export function SettingsScreen() {
   const [exporting, setExporting] = useState(false)
   const signedIn = useAccountStore((st) => st.status.user !== null)
   const [notificationPermission, setNotificationPermission] = useState(currentPermission)
+
+  const categories: Category[] = [
+    'general',
+    'timer',
+    'sounds',
+    ...(platform.capabilities.accounts ? (['account'] as const) : []),
+    ...(platform.capabilities.fileBackup || platform.capabilities.dataExport ? (['data'] as const) : [])
+  ]
+  // Back from Google's calendar page, the Account category says how connecting went.
+  const [category, setCategory] = useState<Category>(() => {
+    if (hasCalendarReturn() && categories.includes('account')) return 'account'
+    const saved = savedCategory()
+    return saved && categories.includes(saved) ? saved : 'timer'
+  })
+  const chooseCategory = (next: Category) => {
+    setCategory(next)
+    try {
+      localStorage.setItem(CATEGORY_KEY, next)
+    } catch {
+      // Not remembered; nothing depends on it.
+    }
+  }
 
   useEffect(() => {
     if (!loaded) load()
@@ -129,284 +164,328 @@ export function SettingsScreen() {
     <div className="screen settings-screen">
       <h1 className="screen-title">{t('settings.title')}</h1>
 
-      <section className="settings-section">
-        <h2>{t('settings.timerBackground')}</h2>
-
-        <div className="settings-bg-row">
-          <span className="settings-bg-label">{t('settings.dialBackground')}</span>
-          <div className="settings-bg-swatches">
-            {DIAL_BACKGROUND_OPTIONS.map((bg) => (
-              <button
-                key={bg}
-                className={`settings-bg-swatch${draft.dialBackground === bg ? ' active' : ''}`}
-                style={{ backgroundImage: `url("${DIAL_BACKGROUND_URLS[bg]}")` }}
-                onClick={() => patch({ dialBackground: bg })}
-                aria-label={DIAL_BACKGROUND_LABELS[bg]}
-                title={DIAL_BACKGROUND_LABELS[bg]}
-              />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="settings-section">
-        <h2>{t('settings.durations')}</h2>
-
-        <div className="settings-preset-row">
-          {DURATION_PRESET_KEYS.map((preset) => (
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label={t('settings.nav.label')}>
+          {categories.map((c) => (
             <button
-              key={preset.labelKey}
+              key={c}
               type="button"
-              className={
-                activePreset?.workDurationMin === preset.workDurationMin &&
-                activePreset?.shortBreakDurationMin === preset.shortBreakDurationMin
-                  ? 'active'
-                  : ''
-              }
-              onClick={() =>
-                patch({ workDurationMin: preset.workDurationMin, shortBreakDurationMin: preset.shortBreakDurationMin })
-              }
+              className={category === c ? 'active' : undefined}
+              aria-current={category === c ? 'page' : undefined}
+              onClick={() => chooseCategory(c)}
             >
-              {t(preset.labelKey)}
+              {t(`settings.nav.${c}`)}
             </button>
           ))}
-          <button type="button" className={`settings-preset-custom${activePreset ? '' : ' active'}`} tabIndex={-1}>
-            {t('settings.presets.custom')}
-          </button>
-        </div>
+        </nav>
 
-        <div className="settings-duration-row">
-          <label>
-            {t('settings.focusLabel')}
-            <input
-              type="number"
-              min={SETTINGS_LIMITS.workDurationMin.min}
-              max={SETTINGS_LIMITS.workDurationMin.max}
-              value={draft.workDurationMin}
-              onChange={(e) =>
-                patch({
-                  workDurationMin: Math.max(
-                    SETTINGS_LIMITS.workDurationMin.min,
-                    Number(e.target.value) || SETTINGS_LIMITS.workDurationMin.min
+        <div className="settings-content">
+          {category === 'general' && (
+            <>
+              <section className="settings-section">
+                <h2>{t('settings.reminders')}</h2>
+                {platform.askNotificationPermission && (
+                  <div className="settings-inline-row">
+                    <span>{t('settings.reminderNotifications')}</span>
+                    {notificationPermission === 'granted' ? (
+                      <span className="settings-data-hint">{t('settings.notificationsOn')}</span>
+                    ) : notificationPermission === 'denied' ? (
+                      <span className="settings-data-hint">{t('settings.notificationsBlocked')}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="settings-toggle-btn"
+                        onClick={() => {
+                          // Updated when the browser's prompt is answered, however long that takes.
+                          void platform.askNotificationPermission?.().then(setNotificationPermission)
+                        }}
+                      >
+                        {t('settings.allowNotifications')}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {signedIn ? (
+                  <div className="settings-inline-row">
+                    <span>{t('settings.reminderEmails')}</span>
+                    <button
+                      type="button"
+                      className={`settings-toggle-btn${draft.reminderEmails ? ' active' : ''}`}
+                      onClick={() => patch({ reminderEmails: !draft.reminderEmails })}
+                      aria-pressed={draft.reminderEmails}
+                    >
+                      {draft.reminderEmails ? t('settings.on') : t('settings.off')}
+                    </button>
+                  </div>
+                ) : (
+                  platform.capabilities.accounts && (
+                    <p className="settings-data-hint">{t('settings.reminderEmailsNeedAccount')}</p>
                   )
-                })
-              }
-            />
-          </label>
-          <label>
-            {t('settings.shortBreak')}
-            <input
-              type="number"
-              min={SETTINGS_LIMITS.shortBreakDurationMin.min}
-              max={SETTINGS_LIMITS.shortBreakDurationMin.max}
-              value={draft.shortBreakDurationMin}
-              onChange={(e) =>
-                patch({
-                  shortBreakDurationMin: Math.max(
-                    SETTINGS_LIMITS.shortBreakDurationMin.min,
-                    Number(e.target.value) || SETTINGS_LIMITS.shortBreakDurationMin.min
-                  )
-                })
-              }
-            />
-          </label>
-          <label>
-            {t('settings.longBreak')}
-            <input
-              type="number"
-              min={SETTINGS_LIMITS.longBreakDurationMin.min}
-              max={SETTINGS_LIMITS.longBreakDurationMin.max}
-              value={draft.longBreakDurationMin}
-              onChange={(e) =>
-                patch({
-                  longBreakDurationMin: Math.max(
-                    SETTINGS_LIMITS.longBreakDurationMin.min,
-                    Number(e.target.value) || SETTINGS_LIMITS.longBreakDurationMin.min
-                  )
-                })
-              }
-            />
-          </label>
-        </div>
-
-        <label className="settings-inline-row">
-          {t('settings.sessionsBeforeLongBreak')}
-          <input
-            type="number"
-            min={SETTINGS_LIMITS.sessionsBeforeLongBreak.min}
-            max={SETTINGS_LIMITS.sessionsBeforeLongBreak.max}
-            value={draft.sessionsBeforeLongBreak}
-            onChange={(e) =>
-              patch({
-                sessionsBeforeLongBreak: Math.max(
-                  SETTINGS_LIMITS.sessionsBeforeLongBreak.min,
-                  Number(e.target.value) || SETTINGS_LIMITS.sessionsBeforeLongBreak.min
-                )
-              })
-            }
-          />
-        </label>
-      </section>
-
-      {platform.capabilities.focusMode && (
-        <section className="settings-section">
-          <h2>{t('settings.focusMode')}</h2>
-          <div className="settings-inline-row">
-            <span>{t('settings.autoOpenFocusWindow')}</span>
-            <button
-              type="button"
-              className={`settings-toggle-btn${draft.autoOpenFocusWindow ? ' active' : ''}`}
-              onClick={() => patch({ autoOpenFocusWindow: !draft.autoOpenFocusWindow })}
-              aria-pressed={draft.autoOpenFocusWindow}
-            >
-              {draft.autoOpenFocusWindow ? t('settings.on') : t('settings.off')}
-            </button>
-          </div>
-        </section>
-      )}
-
-      <section className="settings-section">
-        <h2>{t('settings.reminders')}</h2>
-        {platform.askNotificationPermission && (
-          <div className="settings-inline-row">
-            <span>{t('settings.reminderNotifications')}</span>
-            {notificationPermission === 'granted' ? (
-              <span className="settings-data-hint">{t('settings.notificationsOn')}</span>
-            ) : notificationPermission === 'denied' ? (
-              <span className="settings-data-hint">{t('settings.notificationsBlocked')}</span>
-            ) : (
-              <button
-                type="button"
-                className="settings-toggle-btn"
-                onClick={() => {
-                  // Updated when the browser's prompt is answered, however long that takes.
-                  void platform.askNotificationPermission?.().then(setNotificationPermission)
-                }}
-              >
-                {t('settings.allowNotifications')}
-              </button>
-            )}
-          </div>
-        )}
-        {signedIn ? (
-          <div className="settings-inline-row">
-            <span>{t('settings.reminderEmails')}</span>
-            <button
-              type="button"
-              className={`settings-toggle-btn${draft.reminderEmails ? ' active' : ''}`}
-              onClick={() => patch({ reminderEmails: !draft.reminderEmails })}
-              aria-pressed={draft.reminderEmails}
-            >
-              {draft.reminderEmails ? t('settings.on') : t('settings.off')}
-            </button>
-          </div>
-        ) : (
-          platform.capabilities.accounts && (
-            <p className="settings-data-hint">{t('settings.reminderEmailsNeedAccount')}</p>
-          )
-        )}
-        <p className="settings-data-hint">
-          {t(platform.capabilities.browser ? 'settings.remindersHintWeb' : 'settings.remindersHintDesktop')}
-        </p>
-      </section>
-
-      <section className="settings-section">
-        <h2>{t('settings.quickCapture')}</h2>
-        <div className="settings-inline-row">
-          <span>{t('settings.quickCaptureKind')}</span>
-          <Select
-            value={draft.quickCaptureKind}
-            options={[
-              { value: 'note', label: t('capture.kind.note') },
-              { value: 'task', label: t('capture.kind.task') }
-            ]}
-            onChange={(v) => patch({ quickCaptureKind: v })}
-          />
-        </div>
-        <p className="settings-data-hint">
-          {t(
-            platform.capabilities.globalShortcuts ? 'settings.quickCaptureHintDesktop' : 'settings.quickCaptureHintWeb'
+                )}
+                <p className="settings-data-hint">
+                  {t(platform.capabilities.browser ? 'settings.remindersHintWeb' : 'settings.remindersHintDesktop')}
+                </p>
+              </section>
+              <section className="settings-section">
+                <h2>{t('settings.quickCapture')}</h2>
+                <div className="settings-inline-row">
+                  <span>{t('settings.quickCaptureKind')}</span>
+                  <Select
+                    value={draft.quickCaptureKind}
+                    options={[
+                      { value: 'note', label: t('capture.kind.note') },
+                      { value: 'task', label: t('capture.kind.task') }
+                    ]}
+                    onChange={(v) => patch({ quickCaptureKind: v })}
+                  />
+                </div>
+                <p className="settings-data-hint">
+                  {t(
+                    platform.capabilities.globalShortcuts
+                      ? 'settings.quickCaptureHintDesktop'
+                      : 'settings.quickCaptureHintWeb'
+                  )}
+                </p>
+              </section>
+            </>
           )}
-        </p>
-      </section>
 
-      <section className="settings-section">
-        <h2>{t('settings.sound')}</h2>
+          {category === 'timer' && (
+            <>
+              <section className="settings-section">
+                <h2>{t('settings.timerBackground')}</h2>
 
-        <div className="settings-inline-row">
-          <span>{t('settings.ambientSoundDuringFocus')}</span>
-          <Select value={draft.ambientSound} options={AMBIENT_OPTIONS} onChange={(v) => patch({ ambientSound: v })} />
+                <div className="settings-bg-row">
+                  <span className="settings-bg-label">{t('settings.dialBackground')}</span>
+                  <div className="settings-bg-swatches">
+                    {DIAL_BACKGROUND_OPTIONS.map((bg) => (
+                      <button
+                        key={bg}
+                        className={`settings-bg-swatch${draft.dialBackground === bg ? ' active' : ''}`}
+                        style={{ backgroundImage: `url("${DIAL_BACKGROUND_URLS[bg]}")` }}
+                        onClick={() => patch({ dialBackground: bg })}
+                        aria-label={DIAL_BACKGROUND_LABELS[bg]}
+                        title={DIAL_BACKGROUND_LABELS[bg]}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </section>
+              <section className="settings-section">
+                <h2>{t('settings.durations')}</h2>
+
+                <div className="settings-preset-row">
+                  {DURATION_PRESET_KEYS.map((preset) => (
+                    <button
+                      key={preset.labelKey}
+                      type="button"
+                      className={
+                        activePreset?.workDurationMin === preset.workDurationMin &&
+                        activePreset?.shortBreakDurationMin === preset.shortBreakDurationMin
+                          ? 'active'
+                          : ''
+                      }
+                      onClick={() =>
+                        patch({
+                          workDurationMin: preset.workDurationMin,
+                          shortBreakDurationMin: preset.shortBreakDurationMin
+                        })
+                      }
+                    >
+                      {t(preset.labelKey)}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className={`settings-preset-custom${activePreset ? '' : ' active'}`}
+                    tabIndex={-1}
+                  >
+                    {t('settings.presets.custom')}
+                  </button>
+                </div>
+
+                <div className="settings-duration-row">
+                  <label>
+                    {t('settings.focusLabel')}
+                    <input
+                      type="number"
+                      min={SETTINGS_LIMITS.workDurationMin.min}
+                      max={SETTINGS_LIMITS.workDurationMin.max}
+                      value={draft.workDurationMin}
+                      onChange={(e) =>
+                        patch({
+                          workDurationMin: Math.max(
+                            SETTINGS_LIMITS.workDurationMin.min,
+                            Number(e.target.value) || SETTINGS_LIMITS.workDurationMin.min
+                          )
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    {t('settings.shortBreak')}
+                    <input
+                      type="number"
+                      min={SETTINGS_LIMITS.shortBreakDurationMin.min}
+                      max={SETTINGS_LIMITS.shortBreakDurationMin.max}
+                      value={draft.shortBreakDurationMin}
+                      onChange={(e) =>
+                        patch({
+                          shortBreakDurationMin: Math.max(
+                            SETTINGS_LIMITS.shortBreakDurationMin.min,
+                            Number(e.target.value) || SETTINGS_LIMITS.shortBreakDurationMin.min
+                          )
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    {t('settings.longBreak')}
+                    <input
+                      type="number"
+                      min={SETTINGS_LIMITS.longBreakDurationMin.min}
+                      max={SETTINGS_LIMITS.longBreakDurationMin.max}
+                      value={draft.longBreakDurationMin}
+                      onChange={(e) =>
+                        patch({
+                          longBreakDurationMin: Math.max(
+                            SETTINGS_LIMITS.longBreakDurationMin.min,
+                            Number(e.target.value) || SETTINGS_LIMITS.longBreakDurationMin.min
+                          )
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+
+                <label className="settings-inline-row">
+                  {t('settings.sessionsBeforeLongBreak')}
+                  <input
+                    type="number"
+                    min={SETTINGS_LIMITS.sessionsBeforeLongBreak.min}
+                    max={SETTINGS_LIMITS.sessionsBeforeLongBreak.max}
+                    value={draft.sessionsBeforeLongBreak}
+                    onChange={(e) =>
+                      patch({
+                        sessionsBeforeLongBreak: Math.max(
+                          SETTINGS_LIMITS.sessionsBeforeLongBreak.min,
+                          Number(e.target.value) || SETTINGS_LIMITS.sessionsBeforeLongBreak.min
+                        )
+                      })
+                    }
+                  />
+                </label>
+              </section>
+              {platform.capabilities.focusMode && (
+                <section className="settings-section">
+                  <h2>{t('settings.focusMode')}</h2>
+                  <div className="settings-inline-row">
+                    <span>{t('settings.autoOpenFocusWindow')}</span>
+                    <button
+                      type="button"
+                      className={`settings-toggle-btn${draft.autoOpenFocusWindow ? ' active' : ''}`}
+                      onClick={() => patch({ autoOpenFocusWindow: !draft.autoOpenFocusWindow })}
+                      aria-pressed={draft.autoOpenFocusWindow}
+                    >
+                      {draft.autoOpenFocusWindow ? t('settings.on') : t('settings.off')}
+                    </button>
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+
+          {category === 'sounds' && (
+            <>
+              <section className="settings-section">
+                <h2>{t('settings.sound')}</h2>
+
+                <div className="settings-inline-row">
+                  <span>{t('settings.ambientSoundDuringFocus')}</span>
+                  <Select
+                    value={draft.ambientSound}
+                    options={AMBIENT_OPTIONS}
+                    onChange={(v) => patch({ ambientSound: v })}
+                  />
+                </div>
+
+                <label className="settings-slider-row">
+                  {t('settings.ambientVolume')}
+                  <input
+                    type="range"
+                    min={SETTINGS_LIMITS.volume.min}
+                    max={SETTINGS_LIMITS.volume.max}
+                    step={0.05}
+                    value={draft.ambientVolume}
+                    style={{ ['--range-progress' as string]: `${draft.ambientVolume * 100}%` }}
+                    onChange={(e) => patch({ ambientVolume: Number(e.target.value) })}
+                  />
+                </label>
+
+                <div className="settings-inline-row">
+                  <span>{t('settings.sessionEndChime')}</span>
+                  <Select value={draft.chimeSound} options={CHIME_OPTIONS} onChange={(v) => patch({ chimeSound: v })} />
+                </div>
+
+                <label className="settings-slider-row">
+                  {t('settings.chimeVolume')}
+                  <input
+                    type="range"
+                    min={SETTINGS_LIMITS.volume.min}
+                    max={SETTINGS_LIMITS.volume.max}
+                    step={0.05}
+                    value={draft.chimeVolume}
+                    style={{ ['--range-progress' as string]: `${draft.chimeVolume * 100}%` }}
+                    onChange={(e) => patch({ chimeVolume: Number(e.target.value) })}
+                  />
+                </label>
+              </section>
+            </>
+          )}
+
+          {category === 'account' && <AccountSection />}
+
+          {category === 'data' && (
+            <>
+              {platform.capabilities.fileBackup && (
+                <section className="settings-section">
+                  <h2>{t('settings.data')}</h2>
+                  <p className="settings-data-hint">
+                    {t(platform.capabilities.browser ? 'settings.dataHintBrowser' : 'settings.dataHint')}
+                  </p>
+
+                  <div className="settings-data-actions">
+                    <Button variant="secondary" onClick={handleBackup}>
+                      {t('settings.backupData')}
+                    </Button>
+                    <Button variant="secondary" onClick={() => setConfirmingRestore(true)} disabled={restoring}>
+                      {restoring ? t('settings.restoring') : t('settings.restoreData')}
+                    </Button>
+                  </div>
+
+                  {backupStatus && <p className="settings-data-status">{backupStatus}</p>}
+                </section>
+              )}
+
+              {platform.capabilities.dataExport && (
+                <section className="settings-section">
+                  <h2>{t('settings.export')}</h2>
+                  <p className="settings-data-hint">{t('settings.exportHint')}</p>
+
+                  <div className="settings-data-actions">
+                    <Select value={exportFormat} options={EXPORT_FORMAT_OPTIONS} onChange={setExportFormat} />
+                    <Button variant="secondary" onClick={handleExport} disabled={exporting}>
+                      {exporting ? t('settings.exporting') : t('settings.exportData')}
+                    </Button>
+                  </div>
+
+                  {exportStatus && <p className="settings-data-status">{exportStatus}</p>}
+                </section>
+              )}
+            </>
+          )}
         </div>
-
-        <label className="settings-slider-row">
-          {t('settings.ambientVolume')}
-          <input
-            type="range"
-            min={SETTINGS_LIMITS.volume.min}
-            max={SETTINGS_LIMITS.volume.max}
-            step={0.05}
-            value={draft.ambientVolume}
-            style={{ ['--range-progress' as string]: `${draft.ambientVolume * 100}%` }}
-            onChange={(e) => patch({ ambientVolume: Number(e.target.value) })}
-          />
-        </label>
-
-        <div className="settings-inline-row">
-          <span>{t('settings.sessionEndChime')}</span>
-          <Select value={draft.chimeSound} options={CHIME_OPTIONS} onChange={(v) => patch({ chimeSound: v })} />
-        </div>
-
-        <label className="settings-slider-row">
-          {t('settings.chimeVolume')}
-          <input
-            type="range"
-            min={SETTINGS_LIMITS.volume.min}
-            max={SETTINGS_LIMITS.volume.max}
-            step={0.05}
-            value={draft.chimeVolume}
-            style={{ ['--range-progress' as string]: `${draft.chimeVolume * 100}%` }}
-            onChange={(e) => patch({ chimeVolume: Number(e.target.value) })}
-          />
-        </label>
-      </section>
-
-      {platform.capabilities.accounts && <AccountSection />}
-
-      {platform.capabilities.fileBackup && (
-        <section className="settings-section">
-          <h2>{t('settings.data')}</h2>
-          <p className="settings-data-hint">
-            {t(platform.capabilities.browser ? 'settings.dataHintBrowser' : 'settings.dataHint')}
-          </p>
-
-          <div className="settings-data-actions">
-            <Button variant="secondary" onClick={handleBackup}>
-              {t('settings.backupData')}
-            </Button>
-            <Button variant="secondary" onClick={() => setConfirmingRestore(true)} disabled={restoring}>
-              {restoring ? t('settings.restoring') : t('settings.restoreData')}
-            </Button>
-          </div>
-
-          {backupStatus && <p className="settings-data-status">{backupStatus}</p>}
-        </section>
-      )}
-
-      {platform.capabilities.dataExport && (
-        <section className="settings-section">
-          <h2>{t('settings.export')}</h2>
-          <p className="settings-data-hint">{t('settings.exportHint')}</p>
-
-          <div className="settings-data-actions">
-            <Select value={exportFormat} options={EXPORT_FORMAT_OPTIONS} onChange={setExportFormat} />
-            <Button variant="secondary" onClick={handleExport} disabled={exporting}>
-              {exporting ? t('settings.exporting') : t('settings.exportData')}
-            </Button>
-          </div>
-
-          {exportStatus && <p className="settings-data-status">{exportStatus}</p>}
-        </section>
-      )}
+      </div>
 
       {confirmingRestore && (
         <ConfirmDialog
