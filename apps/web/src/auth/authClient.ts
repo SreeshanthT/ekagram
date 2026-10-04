@@ -62,6 +62,34 @@ export function createAuthClient(apiUrl: string, origin: string, fetchImpl: type
       }
     },
 
+    /** Which sign-in methods besides email the server offers (Google needs it configured). */
+    async providers(): Promise<{ google: boolean }> {
+      try {
+        const res = await fetchImpl(`${apiUrl}/desktop-sign-in/providers`, {
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+        })
+        const body = (await res.json()) as { google?: unknown }
+        return { google: res.ok && body.google === true }
+      } catch {
+        return { google: false }
+      }
+    },
+
+    /** Google's sign-in page, to go to: Google returns to the API, which signs this browser in and comes
+     *  back to the app (or to the sign-in page with ?error= if it didn't work out). */
+    async signInWithGoogle(): Promise<AuthResult<{ url: string }>> {
+      const result = await post<{ url?: unknown }>('/sign-in/social', {
+        provider: 'google',
+        callbackURL: `${origin}/`,
+        errorCallbackURL: `${origin}/sign-in`
+      })
+      if (!result.ok) return result
+      const url = result.value?.url
+      return typeof url === 'string' && /^https?:\/\//.test(url)
+        ? { ok: true, value: { url } }
+        : { ok: false, reason: 'unavailable' }
+    },
+
     async signIn(email: string, password: string): Promise<AuthResult> {
       const result = await post('/sign-in/email', { email, password })
       return result.ok ? { ok: true, value: null } : result

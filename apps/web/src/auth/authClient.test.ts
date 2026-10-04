@@ -36,6 +36,35 @@ describe('auth client', () => {
     expect(await auth.getSession()).toEqual({ ok: true, value: null })
   })
 
+  it('signs in with Google through the API, coming back to this app', async () => {
+    const { auth, fetchImpl } = client(
+      json(200, { url: 'https://accounts.google.com/o/oauth2/v2/auth?x=1', redirect: true })
+    )
+    expect(await auth.signInWithGoogle()).toEqual({
+      ok: true,
+      value: { url: 'https://accounts.google.com/o/oauth2/v2/auth?x=1' }
+    })
+    expect(sent(fetchImpl).url).toBe('http://api.test/auth/sign-in/social')
+    expect(sent(fetchImpl).body).toEqual({
+      provider: 'google',
+      callbackURL: 'http://web.test/',
+      errorCallbackURL: 'http://web.test/sign-in'
+    })
+    // Only a web page is followed.
+    expect(await client(json(200, { url: 'javascript:alert(1)' })).auth.signInWithGoogle()).toEqual({
+      ok: false,
+      reason: 'unavailable'
+    })
+    expect((await client(new Error('offline')).auth.signInWithGoogle()).ok).toBe(false)
+  })
+
+  it('offers Google only when the server says so', async () => {
+    expect(await client(json(200, { google: true })).auth.providers()).toEqual({ google: true })
+    expect(await client(json(200, { google: false })).auth.providers()).toEqual({ google: false })
+    expect(await client(json(500, { google: true })).auth.providers()).toEqual({ google: false })
+    expect(await client(new Error('offline')).auth.providers()).toEqual({ google: false })
+  })
+
   it("sends email links back to this app's pages", async () => {
     const { auth, fetchImpl } = client()
     await auth.signUp('A', 'a@example.com', 'long-enough-pw')
