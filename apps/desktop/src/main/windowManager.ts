@@ -3,6 +3,7 @@ import { app, BrowserWindow, shell, type WebContents } from 'electron'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { getNote } from './db'
+import { DEV_WINDOW_APP_ID } from './appId'
 
 let mainWindow: BrowserWindow | null = null
 let focusWindow: BrowserWindow | null = null
@@ -24,8 +25,19 @@ function guardNavigation(win: BrowserWindow): void {
   })
 }
 
+/**
+ * In dev on Windows, each window gets a taskbar identity of its own. Windows draws a taskbar button
+ * with the icon of what its id belongs to, and dev's app-wide id is electron.exe's (electron-toolkit
+ * uses it so notifications work unpackaged), which put Electron's logo on the button. Only the
+ * taskbar changes: notifications keep the app-wide id.
+ */
+function presentOnTaskbar(win: BrowserWindow): void {
+  if (is.dev && process.platform === 'win32') win.setAppDetails({ appId: DEV_WINDOW_APP_ID })
+}
+
 function loadPage(win: BrowserWindow, page: string, query: Record<string, string> = {}): void {
   guardNavigation(win)
+  presentOnTaskbar(win)
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     const search = new URLSearchParams(query).toString()
     win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/${page}${search ? `?${search}` : ''}`)
