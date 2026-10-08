@@ -3657,6 +3657,7 @@ export interface operations {
                 "application/json": {
                     /** @enum {number} */
                     version: 1;
+                    providers: string[];
                 };
             };
         };

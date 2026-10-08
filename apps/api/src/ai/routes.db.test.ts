@@ -269,15 +269,15 @@ describe('consent', () => {
     expect(ai.requests).toHaveLength(0)
     expect(await usageOf(user)).toEqual([])
 
-    const old = await app.inject({ method: 'POST', url: '/ai/consent', headers: user.headers, payload: { version: 0 } })
-    expect(old.statusCode).toBe(400)
-    const given = await app.inject({
-      method: 'POST',
-      url: '/ai/consent',
-      headers: user.headers,
-      payload: { version: AI_CONSENT_VERSION }
-    })
-    expect(given.statusCode).toBe(204)
+    const consent = (payload: object) =>
+      app.inject({ method: 'POST', url: '/ai/consent', headers: user.headers, payload })
+    expect((await consent({ version: 0, providers: ['groq'] })).statusCode).toBe(400)
+    // Only for the services the person was shown: a list that isn't the current one is refused.
+    const stale = await consent({ version: AI_CONSENT_VERSION, providers: ['ollama'] })
+    expect(stale.statusCode).toBe(409)
+    expect(stale.json().error.code).toBe('conflict')
+    expect((await status()).consented).toBe(false)
+    expect((await consent({ version: AI_CONSENT_VERSION, providers: ['groq'] })).statusCode).toBe(204)
     expect((await status()).consented).toBe(true)
     expect((await check(user)).statusCode).toBe(200)
 

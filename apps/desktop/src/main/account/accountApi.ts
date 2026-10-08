@@ -45,8 +45,8 @@ export function createAccountApi(apiUrl: string, token: string, fetchImpl: typeo
     requestDeletion: () => call<AccountDeletion>(() => api.POST('/me/deletion')),
     getCalendar: () => call<CalendarConnection>(() => api.GET('/calendar/google')),
     getAiStatus: () => call<AiStatus>(() => api.GET('/ai/status')),
-    giveAiConsent: (version: number) =>
-      call<null>(() => api.POST('/ai/consent', { body: { version: version as never } })),
+    giveAiConsent: (version: number, providers: string[]) =>
+      call<null>(() => api.POST('/ai/consent', { body: { version: version as never, providers } })),
     withdrawAiConsent: () => call<null>(() => api.DELETE('/ai/consent')),
     connectCalendar: (returnTo: string) =>
       call<CalendarConnectStart>(() => api.POST('/calendar/google/connect', { body: { returnTo } })),

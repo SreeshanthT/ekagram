@@ -10393,10 +10393,19 @@
                     "enum": [
                       1
                     ]
+                  },
+                  "providers": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 40
+                    }
                   }
                 },
                 "required": [
-                  "version"
+                  "version",
+                  "providers"
                 ]
               }
             }

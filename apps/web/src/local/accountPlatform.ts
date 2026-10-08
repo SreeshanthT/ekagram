@@ -343,9 +343,9 @@ export async function createAccountPlatform(user: {
         const result = await call<AiStatus>(() => api.GET('/ai/status'))
         return result.ok ? { ok: true, status: result.value } : result
       },
-      async giveConsent() {
+      async giveConsent(providers) {
         return accountResult(
-          await call<null>(() => api.POST('/ai/consent', { body: { version: AI_CONSENT_VERSION as never } }))
+          await call<null>(() => api.POST('/ai/consent', { body: { version: AI_CONSENT_VERSION as never, providers } }))
         )
       },
       async withdrawConsent() {

@@ -19,7 +19,7 @@ beforeEach(() => {
     consented: false
   }
   giveConsent.mockClear()
-  useAiStore.setState({ status: null, failure: null, asking: null })
+  useAiStore.setState({ status: null, failure: null, asking: null, saving: false })
   configurePlatform({
     ai: {
       status: async () => ({ ok: true, status }),
@@ -57,6 +57,34 @@ describe('AI consent in the app', () => {
     status = { ...status, available: false }
     useAiStore.setState({ status: null })
     expect(await useAiStore.getState().ensureConsent()).toBe(false)
+  })
+
+  it('keeps asking when the answer can’t be saved, and can’t be dismissed while saving', async () => {
+    let finish: (ok: boolean) => void = () => {}
+    giveConsent.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = (ok) => resolve(ok ? { ok: true as const } : ({ ok: false, reason: 'unavailable' } as never))
+        })
+    )
+    const asked = useAiStore.getState().ensureConsent()
+    await vi.waitFor(() => expect(useAiStore.getState().asking).not.toBeNull())
+    const saving = useAiStore.getState().answer(true)
+    expect(useAiStore.getState().saving).toBe(true)
+    // Declining meanwhile changes nothing.
+    await useAiStore.getState().answer(false)
+    // Someone else asks while it saves: they get the same answer.
+    const later = useAiStore.getState().ensureConsent()
+    finish(false)
+    await saving
+    expect(useAiStore.getState().saving).toBe(false)
+    expect(useAiStore.getState().asking).not.toBeNull()
+    expect(giveConsent).toHaveBeenCalledWith(['groq'])
+
+    await useAiStore.getState().answer(true)
+    expect(await asked).toBe(true)
+    expect(await later).toBe(true)
+    expect(useAiStore.getState().asking).toBeNull()
   })
 
   it('turns off again', async () => {

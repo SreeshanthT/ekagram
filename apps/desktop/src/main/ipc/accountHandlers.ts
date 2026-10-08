@@ -1,6 +1,7 @@
 import { dialog, ipcMain } from 'electron'
 import { writeFile } from 'fs/promises'
 import {
+  aiConsentProvidersSchema,
   firstSyncChoiceSchema,
   idSchema,
   signInInputSchema,
@@ -61,7 +62,11 @@ export function registerAccountHandlers(): void {
   })
   ipcMain.handle('account:calendar', () => accountService().calendar())
   ipcMain.handle('ai:status', () => accountService().aiStatus())
-  ipcMain.handle('ai:giveConsent', () => accountService().giveAiConsent())
+  ipcMain.handle('ai:giveConsent', (_event, providers: unknown) => {
+    const parsed = aiConsentProvidersSchema.safeParse(providers)
+    if (!parsed.success) return { ok: false, reason: 'invalid_input' }
+    return accountService().giveAiConsent(parsed.data)
+  })
   ipcMain.handle('ai:withdrawConsent', () => accountService().withdrawAiConsent())
   ipcMain.handle('account:connectCalendar', () => accountService().connectCalendar())
   ipcMain.handle('account:cancelConnectCalendar', () => accountService().cancelConnectCalendar())
