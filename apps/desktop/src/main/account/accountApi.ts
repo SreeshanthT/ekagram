@@ -4,6 +4,8 @@ import type {
   AccountDeletion,
   AccountExport,
   AccountFailure,
+  AiChat,
+  AiChatSubject,
   AiStatus,
   CalendarConnection,
   CalendarConnectStart,
@@ -49,6 +51,10 @@ export function createAccountApi(apiUrl: string, token: string, fetchImpl: typeo
     giveAiConsent: (version: number, providers: string[]) =>
       call<null>(() => api.POST('/ai/consent', { body: { version: version as never, providers } })),
     withdrawAiConsent: () => call<null>(() => api.DELETE('/ai/consent')),
+    getAiChat: (subject: AiChatSubject) =>
+      call<AiChat>(() => api.GET('/ai/chats/{kind}/{id}', { params: { path: subject } })),
+    clearAiChat: (subject: AiChatSubject) =>
+      call<null>(() => api.DELETE('/ai/chats/{kind}/{id}', { params: { path: subject } })),
     runAi: (feature: string, input: unknown, onDelta: (text: string) => void, signal: AbortSignal) =>
       runAiFeature({ apiUrl, token, fetch: fetchImpl, feature, input, onDelta, signal }),
     connectCalendar: (returnTo: string) =>

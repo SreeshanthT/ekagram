@@ -150,6 +150,11 @@ export function PrivacyPage() {
         We keep a record of each AI request (which feature, which service, how much it used) to run monthly limits and
         watch costs, but not the content. You can turn the assistant off at any time in Settings &rarr; Account.
       </p>
+      <p>
+        The one exception is &ldquo;Ask about this&rdquo;: the questions you ask about a task or note, and the answers,
+        are kept with your account so the conversation is there on all your devices. Clearing a conversation deletes it
+        from our servers, and it&rsquo;s included in your data export and deleted with your account.
+      </p>
 
       <h2>Google Calendar (optional)</h2>
       <p>

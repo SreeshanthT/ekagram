@@ -93,6 +93,7 @@ describe('GET /me/export', () => {
     }
     expect(data.signIns).toHaveLength(1)
     expect(data.devices).toEqual([])
+    expect(data.aiConversations).toEqual([])
     expect(JSON.stringify(data)).not.toContain(user.token)
   })
 })

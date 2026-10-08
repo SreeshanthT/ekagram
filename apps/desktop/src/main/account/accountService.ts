@@ -3,6 +3,8 @@ import { createRefusalRecheck } from '@ekagram/core'
 import type { AiRunResult } from '@ekagram/contract/ai-stream'
 import type {
   AccountExport,
+  AiChatResult,
+  AiChatSubject,
   AccountResult,
   AccountStatus,
   AiStatusResult,
@@ -366,6 +368,19 @@ export class AccountService {
   async withdrawAiConsent(): Promise<AccountResult> {
     if (!this.session) return { ok: false, reason: 'unavailable' }
     const result = this.checked(await this.api().withdrawAiConsent())
+    return result.ok ? { ok: true } : result
+  }
+
+  /** The "Ask doubts" conversation about a task or note (#150). */
+  async aiChat(subject: AiChatSubject): Promise<AiChatResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = this.checked(await this.api().getAiChat(subject))
+    return result.ok ? { ok: true, chat: result.value } : result
+  }
+
+  async clearAiChat(subject: AiChatSubject): Promise<AccountResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = this.checked(await this.api().clearAiChat(subject))
     return result.ok ? { ok: true } : result
   }
 

@@ -1,4 +1,10 @@
-import { AI_CONSENT_VERSION, aiConsentProvidersSchema, aiStatusSchema } from '@ekagram/contract'
+import {
+  AI_CONSENT_VERSION,
+  aiChatSchema,
+  aiChatSubjectSchema,
+  aiConsentProvidersSchema,
+  aiStatusSchema
+} from '@ekagram/contract'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
@@ -11,6 +17,7 @@ import { AiProviderError } from './provider'
 import { AI_BURST, createBurstLimiter, type BurstLimit } from './abuse'
 import { giveAiConsent, hasAiConsent, withdrawAiConsent } from './consent'
 import { finishAiRequest, reserveAiRequest } from './usage'
+import { clearChat, readChat, recentHistory, saveExchange } from './chat'
 
 // AI for signed-in apps (#147, ADR 0008). An answer streams back as Server-Sent Events: `delta` events
 // with text (or, for a structured feature, one validated `result`), then `done` (who answered, tokens
@@ -71,6 +78,23 @@ export const aiRoutes: FastifyPluginAsyncZod<{
     }
   )
 
+  // "Ask doubts" conversations (#150): read on any device, cleared for good.
+  const chatParams = z.object({ kind: aiChatSubjectSchema.shape.kind, id: aiChatSubjectSchema.shape.id })
+  app.get(
+    '/ai/chats/:kind/:id',
+    { onRequest: app.requireUser, schema: { tags: ['ai'], params: chatParams, response: { 200: aiChatSchema } } },
+    async (request) => ({ messages: await readChat(db, currentUser(request).id, request.params) })
+  )
+
+  app.delete(
+    '/ai/chats/:kind/:id',
+    { onRequest: app.requireUser, schema: { tags: ['ai'], params: chatParams, response: { 204: z.null() } } },
+    async (request, reply) => {
+      await clearChat(db, currentUser(request).id, request.params)
+      return reply.status(204).send(null)
+    }
+  )
+
   app.post(
     '/ai/:feature',
     {
@@ -107,6 +131,9 @@ export const aiRoutes: FastifyPluginAsyncZod<{
         if (!reply.raw.writableFinished) abort.abort()
       })
       const userId = currentUser(request).id
+      // A conversation: what was said so far (its recent part) goes with the question.
+      const chat = feature.chat?.(input.data)
+      const history = chat ? recentHistory(await readChat(db, userId, chat.subject)) : undefined
       const startedAt = new Date()
       const usageId = await reserveAiRequest(db, entitlements, userId, feature.id, startedAt)
       if (abort.signal.aborted) {
@@ -127,7 +154,8 @@ export const aiRoutes: FastifyPluginAsyncZod<{
       let result: AiResult | undefined
       let status: 'ok' | 'partial' | 'error' | 'cancelled' = 'ok'
       try {
-        const built = feature.build(input.data)
+        const built = feature.build(input.data, history)
+        let answered = ''
         if (feature.output) {
           // Structured: validated whole, then sent in one piece.
           const answer = await gateway.completeJson(built, feature.output, abort.signal)
@@ -141,8 +169,15 @@ export const aiRoutes: FastifyPluginAsyncZod<{
               result = next.value
               break
             }
+            answered += next.value
             send('delta', { text: next.value })
           }
+        }
+        // Kept before the end is sent, so the conversation read next (on any device) has it.
+        if (chat && answered.trim()) {
+          await saveExchange(db, userId, chat.subject, chat.question, answered, startedAt).catch((err) =>
+            request.log.error({ err }, 'Failed to save an AI conversation')
+          )
         }
         send('done', {
           provider: result.provider,

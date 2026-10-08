@@ -1,6 +1,8 @@
 import type { AiRunResult } from '@ekagram/contract/ai-stream'
 import type {
   AccountResult,
+  AiChatResult,
+  AiChatSubject,
   AiStatusResult,
   CalendarConnectionResult,
   CalendarConnectResult,
@@ -193,6 +195,10 @@ export interface PlatformApi {
     /** Runs an AI feature (`breakdown`, ...): text streams to `onDelta`; a structured feature's
      *  answer is the result's `value`. Aborting `signal` stops it (and the provider). */
     run(feature: string, input: unknown, options?: AiRunOptions): Promise<AiRunResult>
+    /** The "Ask doubts" conversation about a task or note (#150), as the server keeps it. */
+    chat(subject: AiChatSubject): Promise<AiChatResult>
+    /** Deletes that conversation from the server. */
+    clearChat(subject: AiChatSubject): Promise<AccountResult>
   }
   data: {
     /** Records changed outside this window (e.g. pulled from the server): reload what's shown. */

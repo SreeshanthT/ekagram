@@ -6,6 +6,9 @@ import { formatFocusDuration, todayIso, tomorrowIso } from '@ekagram/core'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { useProjectStore } from '../../state/projectStore'
 import { AiBreakdown } from '../ai/AiBreakdown'
+import { AskPanel } from '../ai/AskPanel'
+import { taskContext } from '../ai/askContext'
+import { useAiAvailable } from '../../hooks/useAiRun'
 import { useSessionStore } from '../../state/sessionStore'
 import { Button } from '../shared/Button'
 import { Select } from '../shared/Select'
@@ -46,6 +49,8 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
   const [tags, setTags] = useState<string[]>(task.tags)
   const [subtasks, setSubtasks] = useState<Subtask[]>(task.subtasks)
   const [subtaskInput, setSubtaskInput] = useState('')
+  const aiAvailable = useAiAvailable()
+  const [asking, setAsking] = useState(false)
 
   const panelRef = useModalDialog<HTMLFormElement>(onClose)
 
@@ -256,6 +261,22 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
             />
           </div>
         </div>
+
+        {aiAvailable &&
+          (asking ? (
+            <AskPanel
+              subject={{ kind: 'task', id: task.id }}
+              title={title}
+              body={taskContext(notes, subtasks)}
+              onClose={() => setAsking(false)}
+            />
+          ) : (
+            <div className="ai-breakdown-bar">
+              <Button type="button" variant="ghost" className="ai-breakdown-ask" onClick={() => setAsking(true)}>
+                {t('ai.ask.openTask')}
+              </Button>
+            </div>
+          ))}
 
         {taskSessions.length > 0 && (
           <div className="task-form-sessions">

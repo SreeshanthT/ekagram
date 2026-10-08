@@ -14,7 +14,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
 import type { Db, Tx } from '../db/client'
-import { devices, sessions, users } from '../db/schema'
+import { aiChatMessages, devices, sessions, users } from '../db/schema'
 import { AppError, notFound } from '../errors'
 import { effectiveSettings } from '../resources/settings'
 import { RECORD_ENTITIES } from '../sync/registry'
@@ -82,6 +82,11 @@ export const accountRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
           const account = await loadAccount(tx, userId)
           const settings = await effectiveSettings(tx, userId)
           const deviceRows = await tx.select().from(devices).where(eq(devices.userId, userId))
+          const chatRows = await tx
+            .select()
+            .from(aiChatMessages)
+            .where(eq(aiChatMessages.userId, userId))
+            .orderBy(asc(aiChatMessages.createdAt), asc(aiChatMessages.id))
           const sessionRows = await tx
             .select()
             .from(sessions)
@@ -91,6 +96,12 @@ export const accountRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
             account,
             ...records,
             settings,
+            aiConversations: chatRows.map((m) => ({
+              subject: { kind: m.subjectKind, id: m.subjectId },
+              role: m.role,
+              content: m.content,
+              createdAt: m.createdAt.toISOString()
+            })),
             devices: deviceRows.map((d) => ({
               id: d.id,
               name: d.name,

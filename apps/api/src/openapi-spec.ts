@@ -60,6 +60,18 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'ai',
     signedIn: true
   },
+  'GET /ai/chats/:kind/:id': {
+    operationId: 'getAiChat',
+    summary: 'The "Ask doubts" conversation about a task or note, oldest first',
+    tag: 'ai',
+    signedIn: true
+  },
+  'DELETE /ai/chats/:kind/:id': {
+    operationId: 'clearAiChat',
+    summary: 'Delete the conversation about a task or note',
+    tag: 'ai',
+    signedIn: true
+  },
   'POST /ai/:feature': {
     operationId: 'runAiFeature',
     summary: 'Run an AI feature; the answer streams as Server-Sent Events (delta or result, then done or error)',

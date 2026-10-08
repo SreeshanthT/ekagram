@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { idSchema } from './common'
 import {
+  AI_ASK_QUESTION_MAX_LENGTH,
   AI_BREAKDOWN_CONTEXT_MAX_LENGTH,
   AI_BREAKDOWN_MAX_SUBTASKS,
   AI_NOTE_PROMPT_MAX_LENGTH,
@@ -132,3 +134,32 @@ export const aiNoteTasksSchema = z.object({
     .max(AI_NOTE_TASKS_MAX)
 })
 export type AiNoteTasks = z.infer<typeof aiNoteTasksSchema>
+
+/** "Ask doubts" (#150): questions about one task or note, in a conversation the server keeps. */
+export const aiChatSubjectSchema = z.object({ kind: z.enum(['task', 'note']), id: idSchema })
+export type AiChatSubject = z.infer<typeof aiChatSubjectSchema>
+
+export const aiAskInputSchema = z
+  .object({
+    subject: aiChatSubjectSchema,
+    question: z.string().trim().min(1).max(AI_ASK_QUESTION_MAX_LENGTH),
+    /** The task or note as it reads now on this device (only the start of a long note is used). */
+    context: z.object({
+      title: z.string().max(TASK_TITLE_MAX_LENGTH),
+      body: z.string().max(NOTE_BODY_MAX_LENGTH).optional()
+    })
+  })
+  .strict()
+export type AiAskInput = z.infer<typeof aiAskInputSchema>
+
+export const aiChatMessageSchema = z.object({
+  id: z.string(),
+  role: z.enum(['user', 'assistant']),
+  content: z.string(),
+  createdAt: z.string()
+})
+export type AiChatMessage = z.infer<typeof aiChatMessageSchema>
+
+export const aiChatSchema = z.object({ messages: z.array(aiChatMessageSchema) })
+export type AiChat = z.infer<typeof aiChatSchema>
+export type AiChatResult = { ok: true; chat: AiChat } | { ok: false; reason: AccountFailure }

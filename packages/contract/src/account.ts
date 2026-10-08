@@ -53,6 +53,15 @@ export const accountExportSchema = z.object({
   events: z.array(eventSchema),
   /** Effective settings: stored values over the defaults. */
   settings: settingsSchema,
+  /** "Ask doubts" conversations (#150): every message, oldest first, with the task or note it's about. */
+  aiConversations: z.array(
+    z.object({
+      subject: z.object({ kind: z.enum(['task', 'note']), id: z.string() }),
+      role: z.enum(['user', 'assistant']),
+      content: z.string(),
+      createdAt: z.string()
+    })
+  ),
   /** Devices registered to the account. */
   devices: z.array(
     z.object({ id: z.string(), name: z.string(), platform: z.string(), createdAt: z.string(), lastSeenAt: z.string() })

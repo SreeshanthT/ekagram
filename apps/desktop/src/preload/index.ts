@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { AiRunResult } from '@ekagram/contract/ai-stream'
 import type {
   AccountResult,
+  AiChatResult,
+  AiChatSubject,
   AiStatusResult,
   CalendarConnectionResult,
   CalendarConnectResult,
@@ -148,6 +150,8 @@ const api = {
     status: (): Promise<AiStatusResult> => ipcRenderer.invoke('ai:status'),
     giveConsent: (providers: string[]): Promise<AccountResult> => ipcRenderer.invoke('ai:giveConsent', providers),
     withdrawConsent: (): Promise<AccountResult> => ipcRenderer.invoke('ai:withdrawConsent'),
+    chat: (subject: AiChatSubject): Promise<AiChatResult> => ipcRenderer.invoke('ai:chat', subject),
+    clearChat: (subject: AiChatSubject): Promise<AccountResult> => ipcRenderer.invoke('ai:clearChat', subject),
     /** The request runs in the main process; its text comes back as `ai:delta` events for this run. */
     run: (
       feature: string,

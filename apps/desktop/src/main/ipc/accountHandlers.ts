@@ -1,6 +1,7 @@
 import { dialog, ipcMain } from 'electron'
 import { writeFile } from 'fs/promises'
 import {
+  aiChatSubjectSchema,
   aiConsentProvidersSchema,
   firstSyncChoiceSchema,
   idSchema,
@@ -76,6 +77,16 @@ export function registerAccountHandlers(): void {
     return accountService().giveAiConsent(parsed.data)
   })
   ipcMain.handle('ai:withdrawConsent', () => accountService().withdrawAiConsent())
+  ipcMain.handle('ai:chat', (_event, subject: unknown) => {
+    const parsed = aiChatSubjectSchema.safeParse(subject)
+    if (!parsed.success) return { ok: false, reason: 'invalid_input' }
+    return accountService().aiChat(parsed.data)
+  })
+  ipcMain.handle('ai:clearChat', (_event, subject: unknown) => {
+    const parsed = aiChatSubjectSchema.safeParse(subject)
+    if (!parsed.success) return { ok: false, reason: 'invalid_input' }
+    return accountService().clearAiChat(parsed.data)
+  })
   // An AI request from a window: its text goes back to that window as it arrives; the window
   // stopping it (or closing) stops the request.
   const aiRuns = new Map<string, AbortController>()
