@@ -171,17 +171,15 @@ describe('the monthly quota', () => {
   it('gives back the places of requests lost when the server stopped', async () => {
     const user = await createSignedInUser(t.db)
     const lost = new Date(Date.now() - 20 * 60_000)
-    await t.db
-      .insert(aiUsage)
-      .values(
-        Array.from({ length: 20 }, (_, i) => ({
-          id: `l-${user.id}-${i}`,
-          userId: user.id,
-          feature: 'check',
-          status: 'pending' as const,
-          createdAt: lost
-        }))
-      )
+    await t.db.insert(aiUsage).values(
+      Array.from({ length: 20 }, (_, i) => ({
+        id: `l-${user.id}-${i}`,
+        userId: user.id,
+        feature: 'check',
+        status: 'pending' as const,
+        createdAt: lost
+      }))
+    )
     expect((await check(user)).statusCode).toBe(200)
     expect((await usageOf(user)).filter((r) => r.status === 'error')).toHaveLength(20)
   })
