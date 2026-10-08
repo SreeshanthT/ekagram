@@ -149,7 +149,11 @@ services:
     build:
       context: ../..
       dockerfile: apps/api/Dockerfile
-    environment: *api-env
+    environment:
+      <<: *api-env
+      # The production image needs a provider named; AI_PROVIDER=ollama with OLLAMA_URL (as in the dev
+      # services) to try AI here.
+      AI_PROVIDER: 'off'
     ports:
       - '3000:3000'
     depends_on:

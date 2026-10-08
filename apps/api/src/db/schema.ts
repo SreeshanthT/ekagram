@@ -297,7 +297,8 @@ export const aiUsage = pgTable(
     inputTokens: integer('input_tokens').notNull().default(0),
     outputTokens: integer('output_tokens').notNull().default(0),
     costMicros: integer('cost_micros').notNull().default(0),
-    status: text('status', { enum: ['pending', 'ok', 'error', 'cancelled'] }).notNull(),
+    // partial: the answer broke off part-way (it used tokens, so it counts).
+    status: text('status', { enum: ['pending', 'ok', 'partial', 'error', 'cancelled'] }).notNull(),
     latencyMs: integer('latency_ms'),
     createdAt: timestamptz('created_at').notNull()
   },

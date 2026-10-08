@@ -6,7 +6,7 @@ import type { Db } from '../db/client'
 import type { EntitlementService } from '../entitlements/service'
 import { AppError, notFound } from '../errors'
 import type { AiFeature } from './features'
-import { AiUnavailableError, type AiGateway, type AiResult } from './gateway'
+import { AiStreamBrokeError, AiUnavailableError, type AiGateway, type AiResult } from './gateway'
 import { AiProviderError } from './provider'
 import { finishAiRequest, reserveAiRequest } from './usage'
 
@@ -45,13 +45,19 @@ export const aiRoutes: FastifyPluginAsyncZod<{
         throw new AppError(400, 'bad_request', 'This request doesn’t fit the AI feature', input.error.issues)
       if (!gateway.status().available) throw new AppError(503, 'unavailable', 'AI is turned off on this server')
 
+      // The client going away stops the provider too (no tokens spent on an answer nobody reads) -
+      // watched from the start, so leaving while the quota is checked counts too.
+      const abort = new AbortController()
+      reply.raw.on('close', () => {
+        if (!reply.raw.writableFinished) abort.abort()
+      })
       const userId = currentUser(request).id
       const startedAt = new Date()
       const usageId = await reserveAiRequest(db, entitlements, userId, feature.id, startedAt)
-
-      // The client going away stops the provider too (no tokens spent on an answer nobody reads).
-      const abort = new AbortController()
-      request.raw.on('close', () => abort.abort())
+      if (abort.signal.aborted) {
+        await finishAiRequest(db, usageId, { status: 'cancelled', latencyMs: Date.now() - startedAt.getTime() })
+        return reply
+      }
       reply.hijack()
       reply.raw.writeHead(200, {
         ...(reply.getHeaders() as Record<string, string>),
@@ -64,7 +70,7 @@ export const aiRoutes: FastifyPluginAsyncZod<{
       }
 
       let result: AiResult | undefined
-      let status: 'ok' | 'error' | 'cancelled' = 'ok'
+      let status: 'ok' | 'partial' | 'error' | 'cancelled' = 'ok'
       try {
         const answer = gateway.stream(feature.build(input.data), abort.signal)
         for (;;) {
@@ -76,11 +82,16 @@ export const aiRoutes: FastifyPluginAsyncZod<{
           send('delta', { text: next.value })
         }
         send('done', { provider: result.provider, model: result.model, usage: result.usage })
-      } catch (err) {
+      } catch (caught) {
+        let err = caught
+        if (err instanceof AiStreamBrokeError) {
+          result = err.result
+          err = err.cause
+        }
         if (abort.signal.aborted) {
           status = 'cancelled'
         } else {
-          status = 'error'
+          status = result ? 'partial' : 'error'
           const busy = err instanceof AiUnavailableError && err.rateLimited
           if (!(err instanceof AiUnavailableError || err instanceof AiProviderError)) {
             request.log.error({ err }, 'An AI request failed')
@@ -93,10 +104,11 @@ export const aiRoutes: FastifyPluginAsyncZod<{
           })
         }
       } finally {
-        reply.raw.end()
+        // Recorded before the stream ends, so the app reading its usage next sees the outcome.
         await finishAiRequest(db, usageId, { status, result, latencyMs: Date.now() - startedAt.getTime() }).catch(
           (err) => request.log.error({ err }, 'Failed to record AI usage')
         )
+        reply.raw.end()
       }
     }
   )

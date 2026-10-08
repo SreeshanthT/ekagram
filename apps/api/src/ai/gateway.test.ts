@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { startFakeAi, type FakeAi } from '../test/fakeAi'
-import { AiUnavailableError, createAiGateway, extractJson } from './gateway'
+import { AiStreamBrokeError, AiUnavailableError, createAiGateway, extractJson } from './gateway'
 import { openAiCompatible, sseData } from './openaiCompatible'
 import { AiProviderError, type AiProvider, type AiRequest } from './provider'
 
@@ -54,6 +54,12 @@ describe('the OpenAI-compatible adapter', () => {
       lines.push(data)
     }
     expect(lines).toEqual(['{"a":1}', 'x'])
+  })
+
+  it('keeps the last line when the stream ends without a newline', async () => {
+    const lines: string[] = []
+    for await (const data of sseData(streamOf('data: {"a":1}\ndata: {"usage":2}'))) lines.push(data)
+    expect(lines).toEqual(['{"a":1}', '{"usage":2}'])
   })
 
   it('streams the answer and its token counts, sending the system prompt, limits and key', async () => {
@@ -154,6 +160,30 @@ describe('the gateway', () => {
     await expect(collect(createAiGateway([]).stream(request, signal()))).rejects.toBeInstanceOf(AiUnavailableError)
   })
 
+  it('moves on from a provider that takes too long', async () => {
+    first.replies.push({ hang: true }, { hang: true })
+    const answer = await collect(
+      createAiGateway([provider(first), provider(second, 'gemini')], { attemptTimeoutMs: 200 }).stream(
+        request,
+        signal()
+      )
+    )
+    expect(answer.result).toMatchObject({ provider: 'gemini' })
+  })
+
+  it('meters an answer that broke off part-way, without moving elsewhere', async () => {
+    first.replies.push({ chunks: ['Half an ans'], cutOff: true })
+    const gen = createAiGateway([provider(first), provider(second, 'gemini')]).stream(request, signal())
+    const err = await collect(gen).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(AiStreamBrokeError)
+    expect((err as AiStreamBrokeError).result).toEqual({
+      provider: 'ollama',
+      model: 'm',
+      usage: { inputTokens: 0, outputTokens: 3 }
+    })
+    expect(second.requests).toHaveLength(0)
+  })
+
   it('reports itself without keys', () => {
     expect(createAiGateway([provider(first, 'groq', 'secret'), provider(second, 'gemini', 'secret')]).status()).toEqual(
       {
@@ -173,6 +203,10 @@ describe('JSON answers', () => {
   it('finds the JSON in prose or a code fence', () => {
     expect(extractJson('Sure! {"a": [1]} Hope that helps')).toEqual({ a: [1] })
     expect(extractJson('```json\n[1, 2]\n```')).toEqual([1, 2])
+    // Up to the bracket that closes it, whatever follows; brackets inside strings don't count.
+    expect(extractJson('{"a": "x}]"} (ask for more {details}!)')).toEqual({ a: 'x}]' })
+    expect(extractJson('{"a": "say \\"hi\\" }"}')).toEqual({ a: 'say "hi" }' })
+    expect(() => extractJson('{"a": [1, 2')).toThrow(/unfinished/)
     expect(() => extractJson('no json here')).toThrow()
   })
 

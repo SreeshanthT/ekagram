@@ -18,17 +18,36 @@ export interface OpenAiCompatibleOptions {
 export async function* sseData(body: ReadableStream<Uint8Array>): AsyncIterable<string> {
   const decoder = new TextDecoder()
   let buffer = ''
-  for await (const chunk of body as unknown as AsyncIterable<Uint8Array>) {
-    buffer += decoder.decode(chunk, { stream: true })
+  const lines = function* (final: boolean) {
     let end: number
     while ((end = buffer.indexOf('\n')) >= 0) {
-      const line = buffer.slice(0, end).replace(/\r$/, '')
+      yield buffer.slice(0, end).replace(/\r$/, '')
       buffer = buffer.slice(end + 1)
+    }
+    // The stream ended without a final newline: its last line still counts.
+    if (final && buffer) {
+      yield buffer
+      buffer = ''
+    }
+  }
+  const chunks = (async function* () {
+    for await (const chunk of body as unknown as AsyncIterable<Uint8Array>)
+      yield decoder.decode(chunk, { stream: true })
+    yield decoder.decode()
+  })()
+  for await (const text of chunks) {
+    buffer += text
+    for (const line of lines(false)) {
       if (!line.startsWith('data:')) continue
       const data = line.slice(5).trim()
       if (data === '[DONE]') return
       if (data) yield data
     }
+  }
+  for (const line of lines(true)) {
+    if (!line.startsWith('data:')) continue
+    const data = line.slice(5).trim()
+    if (data && data !== '[DONE]') yield data
   }
 }
 
@@ -77,7 +96,16 @@ export function openAiCompatible(options: OpenAiCompatibleOptions): AiProvider {
         throw new AiProviderError(`${options.id} answered ${res.status}`, errorKind(res.status), res.status)
       }
       let usage: { inputTokens: number; outputTokens: number } | null = null
-      for await (const data of sseData(res.body)) {
+      const data$ = (async function* () {
+        try {
+          yield* sseData(res.body!)
+        } catch (err) {
+          if (signal.aborted) throw err
+          // The connection dropped part-way.
+          throw new AiProviderError(`${options.id} stopped answering`, 'unavailable')
+        }
+      })()
+      for await (const data of data$) {
         let chunk: ChunkJson
         try {
           chunk = JSON.parse(data) as ChunkJson

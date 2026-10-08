@@ -202,8 +202,9 @@ Free and Pro (#119, [ADR 0007](../../docs/adr/0007-monetization.md)), in `src/en
 - **Enforced now:**
   - `projects.active`, `tasks.active`, `savedFilters.active` and `notes.active` (sticky notes count as notes), both on sync push (result `limit_reached`) and on REST creates and restores (`403 limit_reached`)
   - `devices.synced` on every sync request. The sessions that synced first hold the slots, and a later one gets `403 device_limit` until one of them signs out or expires. This limits devices that keep an offline copy; online use through the REST routes (the web app) isn't counted.
+  - `ai.requestsPerMonth` on every AI request (`403 limit_reached`), counting this UTC month's requests that didn't fail (see [AI](#ai))
 
-  The other limits (history range, events, AI, ads, Pro catalog) are defined, editable and returned to clients, and get enforced when their features ship.
+  The other limits (history range, events, ads, Pro catalog) are defined, editable and returned to clients, and get enforced when their features ship.
 
 - **Over a limit** (a downgrade, or a lowered limit): nothing is deleted or hidden. Existing records can still be edited and deleted, but no new ones are added until the account is under the limit.
 - **`GET /me/entitlements`:** the plan, every limit, current use and `overLimit`.
