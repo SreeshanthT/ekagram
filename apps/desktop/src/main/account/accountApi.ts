@@ -11,6 +11,7 @@ import type {
   DeviceSession,
   Entitlements
 } from '@ekagram/contract'
+import { runAiFeature } from '@ekagram/contract/ai-stream'
 import { statusFailure } from './failures'
 
 // The signed-in account's own endpoints (#122), called from the main process with the session's
@@ -48,6 +49,8 @@ export function createAccountApi(apiUrl: string, token: string, fetchImpl: typeo
     giveAiConsent: (version: number, providers: string[]) =>
       call<null>(() => api.POST('/ai/consent', { body: { version: version as never, providers } })),
     withdrawAiConsent: () => call<null>(() => api.DELETE('/ai/consent')),
+    runAi: (feature: string, input: unknown, onDelta: (text: string) => void, signal: AbortSignal) =>
+      runAiFeature({ apiUrl, token, fetch: fetchImpl, feature, input, onDelta, signal }),
     connectCalendar: (returnTo: string) =>
       call<CalendarConnectStart>(() => api.POST('/calendar/google/connect', { body: { returnTo } })),
     finishCalendar: (state: string, code: string) =>

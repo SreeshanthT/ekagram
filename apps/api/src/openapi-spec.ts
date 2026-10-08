@@ -62,7 +62,7 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
   },
   'POST /ai/:feature': {
     operationId: 'runAiFeature',
-    summary: 'Run an AI feature; the answer streams as Server-Sent Events (delta, then done or error)',
+    summary: 'Run an AI feature; the answer streams as Server-Sent Events (delta or result, then done or error)',
     tag: 'ai',
     signedIn: true
   },

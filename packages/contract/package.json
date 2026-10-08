@@ -10,6 +10,7 @@
     ".": "./src/index.ts",
     "./constants": "./src/constants.ts",
     "./auth": "./src/auth-failures.ts",
+    "./ai-stream": "./src/ai-stream.ts",
     "./limits": "./src/limits.ts",
     "./event-rules": "./src/event-rules.ts"
   },

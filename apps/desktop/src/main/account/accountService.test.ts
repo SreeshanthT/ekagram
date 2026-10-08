@@ -139,7 +139,16 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
     syncCalendar: vi.fn(async () => ({ ok: true as const, value: null })),
     getAiStatus: vi.fn(async () => ({ ok: true as const, value: { available: true, consented: false } })),
     giveAiConsent: vi.fn(async () => ({ ok: true as const, value: null })),
-    withdrawAiConsent: vi.fn(async () => ({ ok: true as const, value: null }))
+    withdrawAiConsent: vi.fn(async () => ({ ok: true as const, value: null })),
+    runAi: vi.fn(async (_feature: string, _input: unknown, onDelta: (text: string) => void) => {
+      onDelta('Hi')
+      return {
+        ok: true as const,
+        text: 'Hi',
+        value: null,
+        done: { provider: 'groq', model: 'm', usage: { inputTokens: 1, outputTokens: 1 } }
+      }
+    })
   }
   const deps: AccountDeps = {
     auth: auth as unknown as AuthApi,
@@ -379,11 +388,20 @@ describe('AccountService', () => {
       const t = setup()
       t.service.init()
       expect(await t.service.aiStatus()).toEqual({ ok: false, reason: 'unavailable' })
+      expect(await t.service.runAi('check', {}, () => {}, new AbortController().signal)).toEqual({
+        ok: false,
+        reason: 'session_expired',
+        partial: ''
+      })
       await t.service.signIn({ email: alice.email, password: 'pw' })
       expect(await t.service.aiStatus()).toEqual({ ok: true, status: { available: true, consented: false } })
       expect(await t.service.giveAiConsent(['groq'])).toEqual({ ok: true })
       expect(t.accountApi.giveAiConsent).toHaveBeenCalledWith(1, ['groq'])
       expect(await t.service.withdrawAiConsent()).toEqual({ ok: true })
+      const deltas: string[] = []
+      const run = await t.service.runAi('check', {}, (text) => deltas.push(text), new AbortController().signal)
+      expect(run).toMatchObject({ ok: true, text: 'Hi' })
+      expect(deltas).toEqual(['Hi'])
       t.service.shutdown()
     })
 

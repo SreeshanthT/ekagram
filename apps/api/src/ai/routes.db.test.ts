@@ -158,6 +158,71 @@ describe('an AI request', () => {
   })
 })
 
+describe('task breakdown', () => {
+  const breakdown = (user: User, payload: object) =>
+    app.inject({ method: 'POST', url: '/ai/breakdown', headers: user.headers, payload })
+
+  it('answers with subtasks, validated, in one result', async () => {
+    const user = await consentingUser()
+    ai.replies.push({
+      chunks: [
+        'Here you go:\n{"subtasks": [{"title": "Outline the talk", "pomodoros": 1}, ',
+        '{"title": "Draft the slides", "pomodoros": 2}]}'
+      ],
+      usage: { prompt_tokens: 120, completion_tokens: 30 }
+    })
+    const res = await breakdown(user, {
+      title: 'Prepare the conference talk',
+      notes: 'Twenty minutes',
+      existing: ['Book travel']
+    })
+    expect(events(res.body)).toEqual([
+      [
+        'result',
+        {
+          value: {
+            subtasks: [
+              { title: 'Outline the talk', pomodoros: 1 },
+              { title: 'Draft the slides', pomodoros: 2 }
+            ]
+          }
+        }
+      ],
+      ['done', { provider: 'groq', model: 'llama-test', usage: { inputTokens: 120, outputTokens: 30 } }]
+    ])
+    // The task goes as user content, the format as the provider's JSON mode.
+    const sent = ai.requests[0].body as { messages: { role: string; content: string }[]; response_format: unknown }
+    expect(sent.messages[0]).toMatchObject({ role: 'system' })
+    expect(sent.messages[0].content).not.toContain('Prepare the conference talk')
+    expect(sent.messages[1].content).toMatch(/^<user_content kind="task">\nTask: Prepare the conference talk/)
+    expect(sent.messages[1].content).toContain('- Book travel')
+    expect(sent.response_format).toMatchObject({ type: 'json_schema' })
+    expect((await usageOf(user))[0]).toMatchObject({ feature: 'breakdown', status: 'ok', inputTokens: 120 })
+  })
+
+  it('asks again once when the answer doesn’t fit, then gives up without counting it', async () => {
+    const user = await consentingUser()
+    ai.replies.push(
+      { chunks: ['{"subtasks": []}'], usage: { prompt_tokens: 50, completion_tokens: 5 } },
+      { chunks: ['Sorry, I can’t.'], usage: { prompt_tokens: 60, completion_tokens: 4 } }
+    )
+    const res = await breakdown(user, { title: 'Something vague' })
+    expect(events(res.body)).toEqual([['error', { code: 'ai_invalid_output', message: expect.any(String) }]])
+    expect(ai.requests).toHaveLength(2)
+    // What it used is recorded, but it isn't one of the month's requests.
+    expect((await usageOf(user))[0]).toMatchObject({ status: 'error', inputTokens: 110, outputTokens: 9 })
+    const entitlementsRes = await app.inject({ method: 'GET', url: '/me/entitlements', headers: user.headers })
+    expect(entitlementsRes.json().usage['ai.requestsPerMonth']).toBe(0)
+  })
+
+  it('needs a task title', async () => {
+    const user = await consentingUser()
+    expect((await breakdown(user, { title: '  ' })).statusCode).toBe(400)
+    expect((await breakdown(user, { title: 'x', extra: true })).statusCode).toBe(400)
+    expect(ai.requests).toHaveLength(0)
+  })
+})
+
 describe('the monthly quota', () => {
   it('allows the plan’s requests a month, then refuses with how many', async () => {
     const user = await consentingUser()

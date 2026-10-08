@@ -46,6 +46,17 @@ export class AiStreamBrokeError extends Error {
   }
 }
 
+/** A structured answer didn't fit its format, even when asked again: what it used, so it's metered. */
+export class AiInvalidOutputError extends Error {
+  constructor(
+    readonly result: AiResult,
+    readonly problem: string
+  ) {
+    super(`The AI's answer didn't fit its format: ${problem}`)
+    this.name = 'AiInvalidOutputError'
+  }
+}
+
 /** Every provider failed (or AI is off): the request can't be answered now. */
 export class AiUnavailableError extends Error {
   constructor(
@@ -179,13 +190,16 @@ export function createAiGateway(
         text += next.value
       }
     }
-    let attempt = await run(request)
-    let problem: string
-    try {
-      return { value: schema.parse(extractJson(attempt.text)), result: attempt.result }
-    } catch (err) {
-      problem = err instanceof z.ZodError ? z.prettifyError(err) : (err as Error).message
+    const parsed = (text: string): { ok: true; value: T } | { ok: false; problem: string } => {
+      try {
+        return { ok: true, value: schema.parse(extractJson(text)) }
+      } catch (err) {
+        return { ok: false, problem: err instanceof z.ZodError ? z.prettifyError(err) : (err as Error).message }
+      }
     }
+    let attempt = await run(request)
+    const firstTry = parsed(attempt.text)
+    if (firstTry.ok) return { value: firstTry.value, result: attempt.result }
     // Once more, told what was wrong; the user still previews whatever comes back.
     const first = attempt.result
     attempt = await run({
@@ -195,7 +209,7 @@ export function createAiGateway(
         { role: 'assistant', content: attempt.text },
         {
           role: 'user',
-          content: `That answer wasn't usable (${problem}). Reply with the JSON only, matching the format.`
+          content: `That answer wasn't usable (${firstTry.problem}). Reply with the JSON only, matching the format.`
         }
       ]
     })
@@ -203,7 +217,10 @@ export function createAiGateway(
       inputTokens: first.usage.inputTokens + attempt.result.usage.inputTokens,
       outputTokens: first.usage.outputTokens + attempt.result.usage.outputTokens
     }
-    return { value: schema.parse(extractJson(attempt.text)), result: { ...attempt.result, usage } }
+    const result = { ...attempt.result, usage }
+    const secondTry = parsed(attempt.text)
+    if (!secondTry.ok) throw new AiInvalidOutputError(result, secondTry.problem)
+    return { value: secondTry.value, result }
   }
 
   return { status, stream, completeJson }

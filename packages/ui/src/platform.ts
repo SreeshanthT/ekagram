@@ -1,3 +1,4 @@
+import type { AiRunResult } from '@ekagram/contract/ai-stream'
 import type {
   AccountResult,
   AiStatusResult,
@@ -64,6 +65,11 @@ export interface PlatformCapabilities {
  * an implementation once at startup via `configurePlatform` - Electron IPC on desktop, REST +
  * IndexedDB on web.
  */
+export interface AiRunOptions {
+  onDelta?: (text: string) => void
+  signal?: AbortSignal
+}
+
 export interface PlatformApi {
   capabilities: PlatformCapabilities
   tasks: {
@@ -184,6 +190,9 @@ export interface PlatformApi {
     /** Agrees for exactly these services (the ids the consent showed). */
     giveConsent(providers: string[]): Promise<AccountResult>
     withdrawConsent(): Promise<AccountResult>
+    /** Runs an AI feature (`breakdown`, ...): text streams to `onDelta`; a structured feature's
+     *  answer is the result's `value`. Aborting `signal` stops it (and the provider). */
+    run(feature: string, input: unknown, options?: AiRunOptions): Promise<AiRunResult>
   }
   data: {
     /** Records changed outside this window (e.g. pulled from the server): reload what's shown. */

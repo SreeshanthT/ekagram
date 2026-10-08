@@ -187,7 +187,8 @@ Check it with `POST /ai/check`, signed in: it streams a one-line greeting.
 **Requests:**
 
 - `GET /ai/status` says what's answering.
-- `POST /ai/:feature` streams Server-Sent Events: `delta` (`{ text }`), then `done` (provider, model, tokens) or `error` (`ai_busy`, `ai_unavailable`, `ai_failed`).
+- `POST /ai/:feature` streams Server-Sent Events: `delta` (`{ text }`), or for a structured feature one validated `result` (`{ value }`). Then comes `done` (provider, model, tokens) or `error` (`ai_busy`, `ai_unavailable`, `ai_invalid_output`, `ai_failed`).
+- Features: `check`, and `breakdown` (a task into subtasks with pomodoro estimates; JSON, asked again once if it doesn't fit).
 
 **Metering and quota:**
 

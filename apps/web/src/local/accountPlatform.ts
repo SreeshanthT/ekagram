@@ -12,6 +12,7 @@ import type {
 } from '@ekagram/contract'
 import { ENTITY_LIMITS } from '@ekagram/contract/limits'
 import { statusFailure } from '@ekagram/contract/auth'
+import { runAiFeature } from '@ekagram/contract/ai-stream'
 import { createApiClient } from '@ekagram/api-client'
 import { SyncEngine, createHttpTransport, type OnlineMonitor, type SyncStatus } from '@ekagram/sync-client'
 import { createRefusalRecheck, todayIso } from '@ekagram/core'
@@ -347,6 +348,9 @@ export async function createAccountPlatform(user: {
         return accountResult(
           await call<null>(() => api.POST('/ai/consent', { body: { version: AI_CONSENT_VERSION as never, providers } }))
         )
+      },
+      run(feature, input, options = {}) {
+        return runAiFeature({ apiUrl: API_URL, credentials: 'include', feature, input, ...options })
       },
       async withdrawConsent() {
         return accountResult(await call<null>(() => api.DELETE('/ai/consent')))

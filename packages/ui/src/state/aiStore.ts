@@ -31,7 +31,8 @@ export const useAiStore = create<AiStore>((set, get) => ({
   saving: false,
 
   load: async () => {
-    const result = await platform.ai.status()
+    // Signed out in the browser, the platform has no AI at all.
+    const result = await platform.ai.status().catch(() => ({ ok: false as const, reason: 'unavailable' as const }))
     if (!result.ok) {
       set({ status: null, failure: result.reason })
       return null

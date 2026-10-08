@@ -1,5 +1,6 @@
 import { AI_CONSENT_VERSION, ENTITY_LIMITS, type DeletableSyncEntity, type Entitlements } from '@ekagram/contract'
 import { createRefusalRecheck } from '@ekagram/core'
+import type { AiRunResult } from '@ekagram/contract/ai-stream'
 import type {
   AccountExport,
   AccountResult,
@@ -366,6 +367,19 @@ export class AccountService {
     if (!this.session) return { ok: false, reason: 'unavailable' }
     const result = this.checked(await this.api().withdrawAiConsent())
     return result.ok ? { ok: true } : result
+  }
+
+  /** Runs an AI feature as this account (#148): text streams to `onDelta`. */
+  async runAi(
+    feature: string,
+    input: unknown,
+    onDelta: (text: string) => void,
+    signal: AbortSignal
+  ): Promise<AiRunResult> {
+    if (!this.session) return { ok: false, reason: 'session_expired', partial: '' }
+    const result = await this.api().runAi(feature, input, onDelta, signal)
+    if (!result.ok && result.reason === 'session_expired') void this.engine?.syncNow()
+    return result
   }
 
   /** The account's Google Calendar connection (#146). */
