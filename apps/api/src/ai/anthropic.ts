@@ -30,6 +30,7 @@ export function anthropicProvider(options: { apiKey: string; model: string; base
         }
         const message = await stream.finalMessage()
         if (message.stop_reason === 'refusal') throw new AiProviderError('Claude declined this request', 'invalid')
+        if (message.stop_reason === 'max_tokens') yield { cutShort: true }
         yield { usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens } }
       } catch (err) {
         if (err instanceof AiProviderError || signal.aborted) throw err

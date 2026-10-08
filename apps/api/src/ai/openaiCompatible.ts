@@ -52,7 +52,7 @@ export async function* sseData(body: ReadableStream<Uint8Array>): AsyncIterable<
 }
 
 interface ChunkJson {
-  choices?: { delta?: { content?: string | null } }[]
+  choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[]
   usage?: { prompt_tokens?: number; completion_tokens?: number } | null
   error?: { message?: string }
 }
@@ -115,6 +115,7 @@ export function openAiCompatible(options: OpenAiCompatibleOptions): AiProvider {
         if (chunk.error) throw new AiProviderError(chunk.error.message ?? `${options.id} failed`, 'unavailable')
         const text = chunk.choices?.[0]?.delta?.content
         if (text) yield { text }
+        if (chunk.choices?.[0]?.finish_reason === 'length') yield { cutShort: true }
         if (chunk.usage) {
           usage = { inputTokens: chunk.usage.prompt_tokens ?? 0, outputTokens: chunk.usage.completion_tokens ?? 0 }
         }

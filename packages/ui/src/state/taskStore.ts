@@ -10,7 +10,8 @@ interface TaskStore {
   loaded: boolean
   load: () => Promise<void>
   addTask: (input: NewTask) => Promise<void>
-  /** Adds these in order; resolves with the ones created (some may fail, toasting). */
+  /** Adds these in order, each as it's created; resolves with the ones created (any that fail are
+   *  skipped, with one toast). */
   addTasks: (inputs: NewTask[]) => Promise<Task[]>
   updateTask: (id: string, updates: TaskUpdate) => Promise<void>
   toggleComplete: (id: string) => Promise<void>
@@ -47,16 +48,19 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
 
   addTasks: async (inputs) => {
     const created: Task[] = []
+    let failed = false
+    // One at a time, so they keep their order.
     for (const input of inputs) {
       try {
-        created.push(await platform.tasks.create(input))
+        const task = await platform.tasks.create(input)
+        created.push(task)
+        set((state) => ({ tasks: [...state.tasks, task] }))
       } catch (err) {
         console.error('Failed to create task', err)
-        useToastStore.getState().pushError(i18n.t('errors.createTask'))
-        break
+        failed = true
       }
     }
-    set((state) => ({ tasks: [...state.tasks, ...created] }))
+    if (failed) useToastStore.getState().pushError(i18n.t('errors.createTask'))
     return created
   },
 

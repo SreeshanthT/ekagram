@@ -20,6 +20,8 @@ export interface AiResult {
   provider: string
   model: string
   usage: AiUsage
+  /** The answer stopped at the token limit, unfinished. */
+  cutShort?: boolean
 }
 
 export interface AiGateway {
@@ -138,17 +140,20 @@ export function createAiGateway(
         const timeout = AbortSignal.timeout(attemptTimeoutMs)
         let written = ''
         let usage: AiUsage | null = null
+        let cutShort = false
         try {
           for await (const delta of provider.stream(request, AbortSignal.any([signal, timeout]))) {
             if ('text' in delta) {
               written += delta.text
               yield delta.text
-            } else usage = delta.usage
+            } else if ('usage' in delta) usage = delta.usage
+            else cutShort = true
           }
           return {
             provider: provider.id,
             model: provider.model,
-            usage: usage ?? { inputTokens: 0, outputTokens: estimateTokens(written) }
+            usage: usage ?? { inputTokens: 0, outputTokens: estimateTokens(written) },
+            ...(cutShort ? { cutShort } : {})
           }
         } catch (raw) {
           if (signal.aborted) throw raw

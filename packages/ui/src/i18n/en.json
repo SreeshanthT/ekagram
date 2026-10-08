@@ -870,7 +870,13 @@
       "tasksAdded_one": "Added {{count}} task.",
       "tasksAdded_other": "Added {{count}} tasks.",
       "undo": "Undo",
-      "summaryHeading": "Summary"
+      "summaryHeading": "Summary",
+      "cutShort": "The answer was cut short.",
+      "cutShortTidy": "The answer was cut short, so it can’t replace the note. Try a shorter note.",
+      "changedSince": "The note changed while this was written. Try again to tidy the note as it is now.",
+      "tooLong": "Adding this would make the note too long.",
+      "adding": "Adding…",
+      "done": "Done"
     }
   }
 }

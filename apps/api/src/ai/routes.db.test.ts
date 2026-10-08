@@ -255,6 +255,16 @@ describe('notes', () => {
     expect((await run(user, 'note_rewrite', { action: 'summarize', body: 'x'.repeat(12_001) })).statusCode).toBe(200)
   })
 
+  it('says when an answer stopped at its length limit', async () => {
+    const user = await consentingUser()
+    ai.replies.push({ chunks: ['# Tidied'], cutShort: true, usage: { prompt_tokens: 10, completion_tokens: 4000 } })
+    const res = await run(user, 'note_rewrite', { action: 'tidy', body: 'A long note' })
+    expect(events(res.body).at(-1)).toEqual([
+      'done',
+      { provider: 'groq', model: 'llama-test', usage: { inputTokens: 10, outputTokens: 4000 }, cutShort: true }
+    ])
+  })
+
   it('finds the tasks in a note, validated', async () => {
     const user = await consentingUser()
     ai.replies.push({ chunks: ['{"tasks": [{"title": "Email Sam", "pomodoros": 1}]}'] })

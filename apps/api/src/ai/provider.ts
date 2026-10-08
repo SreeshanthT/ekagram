@@ -20,7 +20,8 @@ export interface AiUsage {
   outputTokens: number
 }
 
-export type AiDelta = { text: string } | { usage: AiUsage }
+/** `cutShort`: the answer stopped at the request's token limit, unfinished. */
+export type AiDelta = { text: string } | { usage: AiUsage } | { cutShort: true }
 
 export interface AiProvider {
   /** The preset (`ollama`, `groq`, ...) or `anthropic`. */

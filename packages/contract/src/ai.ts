@@ -42,13 +42,15 @@ export type AiStatus = z.infer<typeof aiStatusSchema>
 /** What an AI response streams, as Server-Sent Events (`event: <type>`, `data: <json>`):
  *  - `delta`: `{ text }`, more of the answer (text features)
  *  - `result`: `{ value }`, the whole answer, validated (structured features such as `breakdown`)
- *  - `done`: `{ provider, model, usage: { inputTokens, outputTokens } }`, the end
+ *  - `done`: `{ provider, model, usage: { inputTokens, outputTokens }, cutShort? }`, the end
  *  - `error`: `{ code, message }`, the end, without an answer */
 export const aiDeltaEventSchema = z.object({ text: z.string() })
 export const aiDoneEventSchema = z.object({
   provider: z.string(),
   model: z.string(),
-  usage: z.object({ inputTokens: z.number().int().min(0), outputTokens: z.number().int().min(0) })
+  usage: z.object({ inputTokens: z.number().int().min(0), outputTokens: z.number().int().min(0) }),
+  /** The answer stopped at its length limit, unfinished (a rewrite then isn't the whole note). */
+  cutShort: z.boolean().optional()
 })
 export const aiErrorEventSchema = z.object({ code: z.string(), message: z.string() })
 /** A structured feature's answer, validated on the server: one event, before `done`. */
