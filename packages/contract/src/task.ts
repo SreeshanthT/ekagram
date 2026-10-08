@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { idSchema, isoDateSchema, isoDateTimeSchema, tagSchema, updatedAtSchema } from './common'
-import { TASK_NOTES_MAX_LENGTH, TASK_TITLE_MAX_LENGTH } from './constants'
+import { TASK_NOTES_MAX_LENGTH, TASK_SUBTASKS_MAX, TASK_TITLE_MAX_LENGTH } from './constants'
 
 export const subtaskSchema = z.object({
   id: z.string().min(1).max(200),
@@ -38,7 +38,7 @@ export const taskSchema = z.object({
   estimatedPomodoros: z.number().int().min(1).max(99),
   completedPomodoros: z.number().int().min(0).max(100_000),
   priority: z.boolean(),
-  subtasks: z.array(subtaskSchema).max(200),
+  subtasks: z.array(subtaskSchema).max(TASK_SUBTASKS_MAX),
   /** null = one-off. On completion, the next occurrence is auto-created and this instance stays completed. */
   recurrence: recurrenceRuleSchema.nullable(),
   projectId: idSchema.nullable(),

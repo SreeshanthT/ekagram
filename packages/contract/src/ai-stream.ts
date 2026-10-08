@@ -56,7 +56,10 @@ export async function* readServerSentEvents(
     for (;;) {
       const { done, value } = await reader.read()
       buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
-      buffer = buffer.replace(/\r\n?/g, '\n')
+      // A CR at the end may be half of a CRLF still to come: it waits for the next read.
+      const held = !done && buffer.endsWith('\r')
+      if (held) buffer = buffer.slice(0, -1)
+      buffer = buffer.replace(/\r\n?/g, '\n') + (held ? '\r' : '')
       let end: number
       while ((end = buffer.indexOf('\n\n')) >= 0) {
         const block = buffer.slice(0, end)

@@ -202,22 +202,32 @@ export function createAiGateway(
     if (firstTry.ok) return { value: firstTry.value, result: attempt.result }
     // Once more, told what was wrong; the user still previews whatever comes back.
     const first = attempt.result
-    attempt = await run({
-      ...request,
-      messages: [
-        ...request.messages,
-        { role: 'assistant', content: attempt.text },
-        {
-          role: 'user',
-          content: `That answer wasn't usable (${firstTry.problem}). Reply with the JSON only, matching the format.`
-        }
-      ]
+    const withFirst = (later: AiResult): AiResult => ({
+      ...later,
+      usage: {
+        inputTokens: first.usage.inputTokens + later.usage.inputTokens,
+        outputTokens: first.usage.outputTokens + later.usage.outputTokens
+      }
     })
-    const usage = {
-      inputTokens: first.usage.inputTokens + attempt.result.usage.inputTokens,
-      outputTokens: first.usage.outputTokens + attempt.result.usage.outputTokens
+    try {
+      attempt = await run({
+        ...request,
+        messages: [
+          ...request.messages,
+          { role: 'assistant', content: attempt.text },
+          {
+            role: 'user',
+            content: `That answer wasn't usable (${firstTry.problem}). Reply with the JSON only, matching the format.`
+          }
+        ]
+      })
+    } catch (err) {
+      // The second try failing doesn't undo the first: what that used is still metered.
+      if (signal.aborted) throw err
+      if (err instanceof AiStreamBrokeError) throw new AiStreamBrokeError(withFirst(err.result), err.cause)
+      throw new AiStreamBrokeError(first, err)
     }
-    const result = { ...attempt.result, usage }
+    const result = withFirst(attempt.result)
     const secondTry = parsed(attempt.text)
     if (!secondTry.ok) throw new AiInvalidOutputError(result, secondTry.problem)
     return { value: secondTry.value, result }

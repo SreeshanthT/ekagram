@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RecurrenceType, Subtask, Task, TaskUpdate } from '@ekagram/contract'
+import { TASK_SUBTASKS_MAX } from '@ekagram/contract/constants'
 import { formatFocusDuration, todayIso, tomorrowIso } from '@ekagram/core'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { useProjectStore } from '../../state/projectStore'
@@ -18,9 +19,6 @@ interface TaskFormProps {
 }
 
 type RecurrenceChoice = 'none' | RecurrenceType
-
-/** As many subtasks as a task holds (the contract's limit). */
-const MAX_SUBTASKS = 200
 
 const RECURRENCE_OPTION_KEYS: { value: RecurrenceChoice; labelKey: string }[] = [
   { value: 'none', labelKey: 'todo.form.repeatOptions.none' },
@@ -234,12 +232,12 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
             title={title}
             notes={notes}
             existing={subtasks.map((s) => s.title)}
-            room={MAX_SUBTASKS - subtasks.length}
+            room={TASK_SUBTASKS_MAX - subtasks.length}
             onAccept={({ titles, estimate }) => {
               setSubtasks((prev) =>
                 [...prev, ...titles.map((title) => ({ id: crypto.randomUUID(), title, completed: false }))].slice(
                   0,
-                  MAX_SUBTASKS
+                  TASK_SUBTASKS_MAX
                 )
               )
               if (estimate !== null) setEstimatedPomodoros(estimate)

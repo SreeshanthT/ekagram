@@ -151,13 +151,14 @@ export const aiRoutes: FastifyPluginAsyncZod<{
           result = err.result
           err = err.cause
         }
-        // It answered, unusably: the tokens count, but it's no answer.
+        // It answered, unusably: like an answer cut short, it counts (tokens were spent, and a request
+        // made to fail on purpose mustn't be free).
         if (err instanceof AiInvalidOutputError) result = err.result
         const invalid = err instanceof AiInvalidOutputError
         if (abort.signal.aborted) {
           status = 'cancelled'
         } else {
-          status = result && !invalid ? 'partial' : 'error'
+          status = result ? 'partial' : 'error'
           const busy = err instanceof AiUnavailableError && err.rateLimited
           if (!(err instanceof AiUnavailableError || err instanceof AiProviderError || invalid)) {
             request.log.error({ err }, 'An AI request failed')

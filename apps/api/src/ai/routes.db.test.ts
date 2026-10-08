@@ -196,11 +196,12 @@ describe('task breakdown', () => {
     expect(sent.messages[0].content).not.toContain('Prepare the conference talk')
     expect(sent.messages[1].content).toMatch(/^<user_content kind="task">\nTask: Prepare the conference talk/)
     expect(sent.messages[1].content).toContain('- Book travel')
-    expect(sent.response_format).toMatchObject({ type: 'json_schema' })
+    // Groq's JSON mode (it takes no schema; the answer is checked here).
+    expect(sent.response_format).toEqual({ type: 'json_object' })
     expect((await usageOf(user))[0]).toMatchObject({ feature: 'breakdown', status: 'ok', inputTokens: 120 })
   })
 
-  it('asks again once when the answer doesn’t fit, then gives up without counting it', async () => {
+  it('asks again once when the answer doesn’t fit, then gives up, counting it', async () => {
     const user = await consentingUser()
     ai.replies.push(
       { chunks: ['{"subtasks": []}'], usage: { prompt_tokens: 50, completion_tokens: 5 } },
@@ -209,10 +210,11 @@ describe('task breakdown', () => {
     const res = await breakdown(user, { title: 'Something vague' })
     expect(events(res.body)).toEqual([['error', { code: 'ai_invalid_output', message: expect.any(String) }]])
     expect(ai.requests).toHaveLength(2)
-    // What it used is recorded, but it isn't one of the month's requests.
-    expect((await usageOf(user))[0]).toMatchObject({ status: 'error', inputTokens: 110, outputTokens: 9 })
+    // It answered (unusably): what it used is recorded, and it counts, like an answer cut short - a
+    // request made to fail on purpose isn't free.
+    expect((await usageOf(user))[0]).toMatchObject({ status: 'partial', inputTokens: 110, outputTokens: 9 })
     const entitlementsRes = await app.inject({ method: 'GET', url: '/me/entitlements', headers: user.headers })
-    expect(entitlementsRes.json().usage['ai.requestsPerMonth']).toBe(0)
+    expect(entitlementsRes.json().usage['ai.requestsPerMonth']).toBe(1)
   })
 
   it('needs a task title', async () => {
