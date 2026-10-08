@@ -78,7 +78,7 @@ export const LIMIT_CATALOG = {
   },
   'ai.requestsPerMonth': {
     kind: 'count',
-    enforced: false,
+    enforced: true,
     description: 'AI assistant requests per calendar month.',
     defaults: { free: 20, pro: 500 }
   },

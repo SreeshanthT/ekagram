@@ -37,5 +37,8 @@ configMapGenerator:
       - TRUSTED_ORIGINS=https://app.example.com
       - MAIL_FROM=Ekagram <no-reply@example.com>
       - DOCS_ENABLED=false
+      # AI (#147): off until it launches; then a provider (e.g. groq, with GROQ_API_KEY in the secret)
+      # and fallbacks (AI_FALLBACK=gemini,openrouter). See apps/api/README.md#ai.
+      - AI_PROVIDER=off
 
 # The containers use the placeholder image `ekagram-api`; each overlay maps it to a registry and tag.

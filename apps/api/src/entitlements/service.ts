@@ -11,6 +11,7 @@ import {
   type Plan,
   type SyncEntity
 } from '@ekagram/contract'
+import { aiRequestsThisMonth } from '../ai/usage'
 import { and, count, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import type { Db, Tx } from '../db/client'
 import { entitlements, limitOverrides, planLimits, sessions, syncDevices } from '../db/schema'
@@ -225,6 +226,7 @@ export function createEntitlementService({ now = () => new Date() }: { now?: () 
       const resolved = await resolve(db, userId)
       const usage: Partial<Record<LimitKey, number>> = { 'devices.synced': await deviceCount(db, userId) }
       for (const [entity, key] of LIMIT_FOR_ENTITY) usage[key] = await liveCount(db, userId, entity)
+      usage['ai.requestsPerMonth'] = await aiRequestsThisMonth(db, userId, now())
       const overLimit = (Object.keys(usage) as LimitKey[]).filter((key) => {
         const limit = resolved.limits[key]
         return typeof limit === 'number' && usage[key]! > limit

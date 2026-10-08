@@ -42,6 +42,18 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'account',
     signedIn: false
   },
+  'GET /ai/status': {
+    operationId: 'getAiStatus',
+    summary: 'Whether AI is available, and which provider and model answer',
+    tag: 'ai',
+    signedIn: true
+  },
+  'POST /ai/:feature': {
+    operationId: 'runAiFeature',
+    summary: 'Run an AI feature; the answer streams as Server-Sent Events (delta, then done or error)',
+    tag: 'ai',
+    signedIn: true
+  },
   'GET /calendar/google': {
     operationId: 'getCalendarConnection',
     summary: 'The account’s Google Calendar connection and how its sync is going',
@@ -332,6 +344,7 @@ export async function registerOpenApi(app: FastifyInstance, config: Pick<Config,
         { name: 'notes', description: 'Notes and sticky notes' },
         { name: 'events', description: 'Calendar events' },
         { name: 'calendar', description: 'Google Calendar sync' },
+        { name: 'ai', description: 'AI features, streamed (Server-Sent Events)' },
         { name: 'sessions', description: 'Completed focus (work) sessions' },
         { name: 'settings', description: 'Timer and sound preferences' },
         {

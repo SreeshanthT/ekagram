@@ -114,7 +114,8 @@ describe('/docs', () => {
     const prod = await fullApp({
       NODE_ENV: 'production',
       SMTP_URL: 'smtp://localhost:1025',
-      PUBLIC_URL: 'https://api.example.test'
+      PUBLIC_URL: 'https://api.example.test',
+      AI_PROVIDER: 'off'
     })
     try {
       expect((await get(prod.app, '/docs')).statusCode).toBe(404)

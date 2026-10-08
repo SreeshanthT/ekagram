@@ -20,6 +20,9 @@ import { createEntitlementService, type EntitlementService } from './entitlement
 import { errorHandler, notFoundHandler } from './errors'
 import { healthRoutes, type ReadinessCheck } from './health'
 import { calendarRoutes } from './calendar/routes'
+import { aiRoutes } from './ai/routes'
+import { createAiGateway, providersFrom, type AiGateway } from './ai/gateway'
+import { AI_FEATURES, type AiFeature } from './ai/features'
 import { registerOpenApi } from './openapi-spec'
 import { BODY_LIMIT_BYTES, registerSecurity, type RateLimits } from './security'
 import { validatorCompiler } from './validation'
@@ -40,6 +43,10 @@ export interface AppOptions {
   syncEntitlements?: SyncEntitlements
   /** Called for every route as it's registered (tests use it to sweep all routes). */
   onRoute?: (route: RouteOptions) => void
+  /** The AI gateway (#147); by default the providers in the config. */
+  ai?: AiGateway
+  /** The AI features answered; AI_FEATURES by default (tests add their own). */
+  aiFeatures?: AiFeature[]
 }
 
 /** Incoming request ids are reused only if they're short and plain, so they can't inject into logs. */
@@ -63,7 +70,9 @@ export async function buildApp({
   rateLimits,
   onRoute,
   entitlements,
-  syncEntitlements
+  syncEntitlements,
+  ai,
+  aiFeatures
 }: AppOptions) {
   const app = Fastify({
     logger: loggerOptions(config),
@@ -109,6 +118,12 @@ export async function buildApp({
       await app.register(routes, { db, entitlements: service })
     }
     await app.register(meEntitlementRoutes, { db, entitlements: service })
+    await app.register(aiRoutes, {
+      db,
+      entitlements: service,
+      gateway: ai ?? createAiGateway(config.ai ? providersFrom(config.ai) : []),
+      features: aiFeatures ?? AI_FEATURES
+    })
     await app.register(adminEntitlementRoutes, { db, entitlements: service })
     await app.register(syncRoutes, { db, entitlements: syncEntitlements ?? service, devices: service })
     await app.register(desktopSignInRoutes, { auth, db, config })

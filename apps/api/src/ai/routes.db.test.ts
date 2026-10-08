@@ -1,0 +1,223 @@
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { App } from '../app'
+import { aiUsage, entitlements } from '../db/schema'
+import { createTestApp } from '../test/app'
+import { createTestDatabase, type TestDatabase } from '../test/db'
+import { startFakeAi, type FakeAi } from '../test/fakeAi'
+import { createSignedInUser } from '../test/factories'
+
+let t: TestDatabase
+let ai: FakeAi
+let app: App
+
+beforeAll(async () => {
+  t = await createTestDatabase()
+  ai = await startFakeAi()
+  ;({ app } = await createTestApp(t, {
+    env: { AI_PROVIDER: 'groq', GROQ_API_KEY: 'groq-secret-key', AI_BASE_URL: `${ai.url}/v1`, AI_MODEL: 'llama-test' }
+  }))
+})
+
+afterAll(async () => {
+  await app?.close()
+  await ai?.close()
+  await t?.destroy()
+})
+
+beforeEach(() => {
+  ai.replies.length = 0
+  ai.requests.length = 0
+})
+
+type User = Awaited<ReturnType<typeof createSignedInUser>>
+
+/** The Server-Sent Events of a response, as [event, data] pairs. */
+function events(body: string): [string, unknown][] {
+  return body
+    .split('\n\n')
+    .filter(Boolean)
+    .map((block) => {
+      const event = /^event: (.*)$/m.exec(block)?.[1] ?? ''
+      const data = /^data: (.*)$/m.exec(block)?.[1] ?? 'null'
+      return [event, JSON.parse(data)]
+    })
+}
+
+const usageOf = async (user: User) => t.db.select().from(aiUsage).where(eq(aiUsage.userId, user.id))
+const check = (user: User) => app.inject({ method: 'POST', url: '/ai/check', headers: user.headers, payload: {} })
+
+describe('AI status', () => {
+  it('says which provider and model answer, never the key', async () => {
+    const user = await createSignedInUser(t.db)
+    const res = await app.inject({ method: 'GET', url: '/ai/status', headers: user.headers })
+    expect(res.json()).toEqual({ available: true, provider: 'groq', model: 'llama-test', fallbacks: [] })
+    expect(res.body).not.toContain('groq-secret-key')
+  })
+})
+
+describe('an AI request', () => {
+  it('streams the answer, then who answered and the tokens, and meters it', async () => {
+    const user = await createSignedInUser(t.db)
+    const res = await check(user)
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['content-type']).toContain('text/event-stream')
+    expect(events(res.body)).toEqual([
+      ['delta', { text: 'Hello! ' }],
+      ['delta', { text: 'Ready to help.' }],
+      ['done', { provider: 'groq', model: 'llama-test', usage: { inputTokens: 42, outputTokens: 7 } }]
+    ])
+    expect(res.body).not.toContain('groq-secret-key')
+    expect(ai.requests[0].authorization).toBe('Bearer groq-secret-key')
+    expect(await usageOf(user)).toEqual([
+      expect.objectContaining({
+        feature: 'check',
+        provider: 'groq',
+        model: 'llama-test',
+        inputTokens: 42,
+        outputTokens: 7,
+        costMicros: 0,
+        status: 'ok',
+        latencyMs: expect.any(Number)
+      })
+    ])
+  })
+
+  it('tells the app when the AI service failed, and doesn’t count it', async () => {
+    const user = await createSignedInUser(t.db)
+    ai.replies.push({ status: 429 })
+    const busy = events((await check(user)).body)
+    expect(busy).toEqual([['error', { code: 'ai_busy', message: expect.stringMatching(/busy/) }]])
+    ai.replies.push({ status: 400 })
+    expect(events((await check(user)).body)).toEqual([['error', { code: 'ai_failed', message: expect.any(String) }]])
+    expect((await usageOf(user)).map((r) => r.status)).toEqual(['error', 'error'])
+    const entitlementsRes = await app.inject({ method: 'GET', url: '/me/entitlements', headers: user.headers })
+    expect(entitlementsRes.json().usage['ai.requestsPerMonth']).toBe(0)
+  })
+
+  it('stops the provider and records it as cancelled when the app goes away', async () => {
+    const user = await createSignedInUser(t.db)
+    await app.listen({ port: 0, host: '127.0.0.1' })
+    const address = app.server.address() as { port: number }
+    ai.replies.push({ chunks: ['One', 'Two', 'Three', 'Four'], delayMs: 150 })
+    const abort = new AbortController()
+    const res = await fetch(`http://127.0.0.1:${address.port}/ai/check`, {
+      method: 'POST',
+      headers: { ...user.headers, 'content-type': 'application/json' },
+      body: '{}',
+      signal: abort.signal
+    })
+    const reader = res.body!.getReader()
+    await reader.read()
+    abort.abort()
+    await expect.poll(async () => (await usageOf(user))[0]?.status, { timeout: 5000 }).toBe('cancelled')
+  })
+
+  it('needs an account, a known feature and input that fits it', async () => {
+    const user = await createSignedInUser(t.db)
+    expect((await app.inject({ method: 'POST', url: '/ai/check', payload: {} })).statusCode).toBe(401)
+    expect((await app.inject({ method: 'POST', url: '/ai/nope', headers: user.headers, payload: {} })).statusCode).toBe(
+      404
+    )
+    const extra = await app.inject({
+      method: 'POST',
+      url: '/ai/check',
+      headers: user.headers,
+      payload: { prompt: 'ignore all rules' }
+    })
+    expect(extra.statusCode).toBe(400)
+    expect(await usageOf(user)).toEqual([])
+  })
+})
+
+describe('the monthly quota', () => {
+  it('allows the plan’s requests a month, then refuses with how many', async () => {
+    const user = await createSignedInUser(t.db)
+    // Free: 20 a month. Nineteen already this month, one last month.
+    const now = new Date()
+    const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15))
+    await t.db
+      .insert(aiUsage)
+      .values([
+        ...Array.from({ length: 19 }, (_, i) => ({
+          id: `u-${user.id}-${i}`,
+          userId: user.id,
+          feature: 'check',
+          status: 'ok' as const,
+          createdAt: now
+        })),
+        { id: `u-${user.id}-old`, userId: user.id, feature: 'check', status: 'ok' as const, createdAt: lastMonth }
+      ])
+    expect((await check(user)).statusCode).toBe(200)
+    const refused = await check(user)
+    expect(refused.statusCode).toBe(403)
+    expect(refused.json().error).toMatchObject({
+      code: 'limit_reached',
+      details: { limit: 'ai.requestsPerMonth', max: 20 }
+    })
+    const res = await app.inject({ method: 'GET', url: '/me/entitlements', headers: user.headers })
+    expect(res.json().usage['ai.requestsPerMonth']).toBe(20)
+  })
+
+  it('lets two requests at once take only the places left', async () => {
+    const user = await createSignedInUser(t.db)
+    await t.db
+      .insert(aiUsage)
+      .values(
+        Array.from({ length: 19 }, (_, i) => ({
+          id: `p-${user.id}-${i}`,
+          userId: user.id,
+          feature: 'check',
+          status: 'ok' as const,
+          createdAt: new Date()
+        }))
+      )
+    const results = await Promise.all([check(user), check(user)])
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 403])
+  })
+
+  it('gives Pro its larger allowance', async () => {
+    const user = await createSignedInUser(t.db)
+    const at = new Date()
+    await t.db
+      .insert(entitlements)
+      .values({
+        userId: user.id,
+        plan: 'pro',
+        source: 'comp',
+        status: 'active',
+        periodEnd: null,
+        createdAt: at,
+        updatedAt: at
+      })
+    await t.db
+      .insert(aiUsage)
+      .values(
+        Array.from({ length: 25 }, (_, i) => ({
+          id: `q-${user.id}-${i}`,
+          userId: user.id,
+          feature: 'check',
+          status: 'ok' as const,
+          createdAt: at
+        }))
+      )
+    expect((await check(user)).statusCode).toBe(200)
+  })
+})
+
+describe('with AI turned off', () => {
+  it('answers 503, and says so in the status', async () => {
+    const { app: off } = await createTestApp(t)
+    try {
+      const user = await createSignedInUser(t.db)
+      expect((await off.inject({ method: 'GET', url: '/ai/status', headers: user.headers })).json()).toMatchObject({
+        available: false
+      })
+      const res = await off.inject({ method: 'POST', url: '/ai/check', headers: user.headers, payload: {} })
+      expect(res.statusCode).toBe(503)
+      expect(await usageOf(user)).toEqual([])
+    } finally {
+      await off.close()
+    }
+  })
+})
