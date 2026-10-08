@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { AiRunResult } from '@ekagram/contract/ai-stream'
 import type {
   AccountResult,
   AiStatusResult,
@@ -34,6 +35,9 @@ import type {
   TaskUpdate,
   TimerState
 } from '@ekagram/contract'
+
+/** Numbers this window's AI requests, so each one's text reaches only its own caller. */
+let aiRuns = 0
 
 const api = {
   tasks: {
@@ -143,7 +147,26 @@ const api = {
   ai: {
     status: (): Promise<AiStatusResult> => ipcRenderer.invoke('ai:status'),
     giveConsent: (providers: string[]): Promise<AccountResult> => ipcRenderer.invoke('ai:giveConsent', providers),
-    withdrawConsent: (): Promise<AccountResult> => ipcRenderer.invoke('ai:withdrawConsent')
+    withdrawConsent: (): Promise<AccountResult> => ipcRenderer.invoke('ai:withdrawConsent'),
+    /** The request runs in the main process; its text comes back as `ai:delta` events for this run. */
+    run: (
+      feature: string,
+      input: unknown,
+      options: { onDelta?: (text: string) => void; signal?: AbortSignal } = {}
+    ): Promise<AiRunResult> => {
+      if (options.signal?.aborted) return Promise.resolve({ ok: false, reason: 'cancelled', partial: '' })
+      const id = `${Date.now().toString(36)}-${++aiRuns}`
+      const listener = (_event: Electron.IpcRendererEvent, runId: string, text: string): void => {
+        if (runId === id) options.onDelta?.(text)
+      }
+      const stop = (): void => ipcRenderer.send('ai:cancel', id)
+      ipcRenderer.on('ai:delta', listener)
+      options.signal?.addEventListener('abort', stop, { once: true })
+      return (ipcRenderer.invoke('ai:run', { id, feature, input }) as Promise<AiRunResult>).finally(() => {
+        ipcRenderer.removeListener('ai:delta', listener)
+        options.signal?.removeEventListener('abort', stop)
+      })
+    }
   },
   data: {
     /** Records changed outside this window (pulled from the server): reload what's shown. */

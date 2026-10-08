@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { startFakeAi, type FakeAi } from '../test/fakeAi'
-import { AiStreamBrokeError, AiUnavailableError, createAiGateway, extractJson } from './gateway'
+import { AiInvalidOutputError, AiStreamBrokeError, AiUnavailableError, createAiGateway, extractJson } from './gateway'
 import { openAiCompatible, sseData } from './openaiCompatible'
 import { AiProviderError, type AiProvider, type AiRequest } from './provider'
 
@@ -238,6 +238,11 @@ describe('JSON answers', () => {
 
   it('fails if the second answer doesn’t fit either', async () => {
     first.replies.push({ chunks: ['nope'] }, { chunks: ['still nope'] })
-    await expect(createAiGateway([provider(first)]).completeJson(request, schema, signal())).rejects.toThrow()
+    first.replies[0].usage = { prompt_tokens: 3, completion_tokens: 1 }
+    first.replies[1].usage = { prompt_tokens: 4, completion_tokens: 2 }
+    const failed = createAiGateway([provider(first)]).completeJson(request, schema, signal())
+    await expect(failed).rejects.toBeInstanceOf(AiInvalidOutputError)
+    // What both tries used is still known, to be metered.
+    await expect(failed).rejects.toMatchObject({ result: { usage: { inputTokens: 7, outputTokens: 3 } } })
   })
 })

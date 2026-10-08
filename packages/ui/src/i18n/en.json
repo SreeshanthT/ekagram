@@ -809,6 +809,37 @@
       "turnOn": "Turn on…",
       "turnOff": "Turn off",
       "retry": "Try again"
+    },
+    "stop": "Stop",
+    "retry": "Try again",
+    "breakdown": {
+      "ask": "Suggest subtasks with AI",
+      "asking": "Thinking…",
+      "title": "Suggested subtasks",
+      "hint": "Edit or untick anything before adding it. Nothing is added until you choose.",
+      "include": "Include this subtask",
+      "subtaskTitle": "Subtask",
+      "pomodoros": "Pomodoros",
+      "setEstimate_one": "Set the task’s estimate to {{count}} pomodoro",
+      "setEstimate_other": "Set the task’s estimate to {{count}} pomodoros",
+      "add_one": "Add {{count}} subtask",
+      "add_other": "Add {{count}} subtasks",
+      "again": "Suggest again",
+      "discard": "Discard"
+    },
+    "errors": {
+      "cancelled": "Stopped.",
+      "offline": "You’re offline. Connect and try again.",
+      "session_expired": "Sign in again to use the AI assistant.",
+      "consent_required": "Agree to how the AI assistant uses your content first.",
+      "limit_reached": "You’ve used this month’s AI requests on your plan.",
+      "rate_limited": "Too many requests at once. Wait a moment and try again.",
+      "ai_busy": "The AI service is busy. Try again in a minute.",
+      "ai_unavailable": "The AI assistant can’t be reached right now.",
+      "ai_invalid_output": "The AI’s answer couldn’t be used. Try again.",
+      "ai_failed": "The AI couldn’t answer this time. Try again.",
+      "invalid_input": "This can’t be sent to the AI assistant as it is.",
+      "unavailable": "The AI assistant isn’t available right now."
     }
   }
 }

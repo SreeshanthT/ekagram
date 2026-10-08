@@ -8,10 +8,18 @@ import {
   signUpInputSchema,
   type ExportResult
 } from '@ekagram/contract'
+import { z } from 'zod'
 import { accountService } from '../account'
 
 // Account and sync controls for Settings → Account. Credentials are validated here like any other
 // IPC payload and go straight to the API from the main process; the renderer never sees the token.
+
+/** An AI request from a window: the input is checked by the API, for the feature it names. */
+const aiRunRequestSchema = z.object({
+  id: z.string().min(1).max(100),
+  feature: z.string().min(1).max(60),
+  input: z.unknown()
+})
 
 export function registerAccountHandlers(): void {
   ipcMain.handle('account:getStatus', () => accountService().getStatus())
@@ -68,6 +76,35 @@ export function registerAccountHandlers(): void {
     return accountService().giveAiConsent(parsed.data)
   })
   ipcMain.handle('ai:withdrawConsent', () => accountService().withdrawAiConsent())
+  // An AI request from a window: its text goes back to that window as it arrives; the window
+  // stopping it (or closing) stops the request.
+  const aiRuns = new Map<string, AbortController>()
+  ipcMain.handle('ai:run', async (event, request: unknown) => {
+    const parsed = aiRunRequestSchema.safeParse(request)
+    if (!parsed.success) return { ok: false, reason: 'invalid_input', partial: '' }
+    const { id, feature, input } = parsed.data
+    const key = `${event.sender.id}:${id}`
+    const abort = new AbortController()
+    aiRuns.set(key, abort)
+    const closed = (): void => abort.abort()
+    event.sender.once('destroyed', closed)
+    try {
+      return await accountService().runAi(
+        feature,
+        input,
+        (text) => {
+          if (!event.sender.isDestroyed()) event.sender.send('ai:delta', id, text)
+        },
+        abort.signal
+      )
+    } finally {
+      aiRuns.delete(key)
+      if (!event.sender.isDestroyed()) event.sender.off('destroyed', closed)
+    }
+  })
+  ipcMain.on('ai:cancel', (event, id: unknown) => {
+    if (typeof id === 'string') aiRuns.get(`${event.sender.id}:${id}`)?.abort()
+  })
   ipcMain.handle('account:connectCalendar', () => accountService().connectCalendar())
   ipcMain.handle('account:cancelConnectCalendar', () => accountService().cancelConnectCalendar())
   ipcMain.handle('account:disconnectCalendar', () => accountService().disconnectCalendar())

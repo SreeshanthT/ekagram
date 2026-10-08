@@ -22,3 +22,88 @@
   background: rgba(249, 140, 94, 0.12);
   border: 1px solid rgba(249, 140, 94, 0.35);
 }
+
+/* Task breakdown (#148), in the task form's subtasks. */
+.ai-breakdown-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-breakdown-ask {
+  padding-left: 0;
+  font-size: 13px;
+  color: var(--work);
+}
+
+.ai-breakdown-error {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.ai-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--work-soft);
+}
+
+.ai-breakdown-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ai-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-breakdown-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-breakdown-title {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.ai-breakdown-pomodoros {
+  width: 52px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.ai-breakdown-estimate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.ai-breakdown-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}

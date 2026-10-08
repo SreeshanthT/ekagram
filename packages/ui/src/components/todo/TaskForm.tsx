@@ -4,6 +4,7 @@ import type { RecurrenceType, Subtask, Task, TaskUpdate } from '@ekagram/contrac
 import { formatFocusDuration, todayIso, tomorrowIso } from '@ekagram/core'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { useProjectStore } from '../../state/projectStore'
+import { AiBreakdown } from '../ai/AiBreakdown'
 import { useSessionStore } from '../../state/sessionStore'
 import { Button } from '../shared/Button'
 import { Select } from '../shared/Select'
@@ -17,6 +18,9 @@ interface TaskFormProps {
 }
 
 type RecurrenceChoice = 'none' | RecurrenceType
+
+/** As many subtasks as a task holds (the contract's limit). */
+const MAX_SUBTASKS = 200
 
 const RECURRENCE_OPTION_KEYS: { value: RecurrenceChoice; labelKey: string }[] = [
   { value: 'none', labelKey: 'todo.form.repeatOptions.none' },
@@ -226,6 +230,21 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
               </button>
             </div>
           ))}
+          <AiBreakdown
+            title={title}
+            notes={notes}
+            existing={subtasks.map((s) => s.title)}
+            room={MAX_SUBTASKS - subtasks.length}
+            onAccept={({ titles, estimate }) => {
+              setSubtasks((prev) =>
+                [...prev, ...titles.map((title) => ({ id: crypto.randomUUID(), title, completed: false }))].slice(
+                  0,
+                  MAX_SUBTASKS
+                )
+              )
+              if (estimate !== null) setEstimatedPomodoros(estimate)
+            }}
+          />
           <div className="task-form-subtask-add">
             <PlusIcon />
             <input

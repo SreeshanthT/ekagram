@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type IpcHandler = (event: unknown, ...args: unknown[]) => unknown
 const handlers = new Map<string, IpcHandler>()
+const listeners = new Map<string, IpcHandler>()
 
 const dialog = vi.hoisted(() => ({ showSaveDialog: vi.fn() }))
 vi.mock('electron', () => ({
   ipcMain: {
-    handle: (channel: string, fn: IpcHandler) => handlers.set(channel, fn)
+    handle: (channel: string, fn: IpcHandler) => handlers.set(channel, fn),
+    on: (channel: string, fn: IpcHandler) => listeners.set(channel, fn)
   },
   dialog
 }))
@@ -23,7 +25,8 @@ const service = {
   listDevices: vi.fn(),
   revokeDevice: vi.fn(),
   requestDeletion: vi.fn(),
-  cancelDeletion: vi.fn()
+  cancelDeletion: vi.fn(),
+  runAi: vi.fn()
 }
 vi.mock('../account', () => ({ accountService: () => service }))
 
@@ -32,6 +35,75 @@ beforeEach(async () => {
   handlers.clear()
   const { registerAccountHandlers } = await import('./accountHandlers')
   registerAccountHandlers()
+})
+
+/** The window a request came from, as IPC events carry it. */
+function sender(id = 1) {
+  const sent: unknown[][] = []
+  const once = new Map<string, () => void>()
+  return {
+    sent,
+    once,
+    event: {
+      sender: {
+        id,
+        send: (...args: unknown[]) => sent.push(args),
+        isDestroyed: () => false,
+        once: (name: string, fn: () => void) => once.set(name, fn),
+        off: (name: string) => once.delete(name)
+      }
+    }
+  }
+}
+
+describe('AI requests over IPC', () => {
+  it('sends the text back to the window that asked, as it arrives', async () => {
+    service.runAi.mockImplementation(async (_f: string, _i: unknown, onDelta: (t: string) => void) => {
+      onDelta('Hel')
+      onDelta('lo')
+      return { ok: true, text: 'Hello' }
+    })
+    const w = sender()
+    const result = await handlers.get('ai:run')!(w.event, { id: 'r1', feature: 'check', input: {} })
+    expect(result).toEqual({ ok: true, text: 'Hello' })
+    expect(w.sent).toEqual([
+      ['ai:delta', 'r1', 'Hel'],
+      ['ai:delta', 'r1', 'lo']
+    ])
+    // Done: no longer watching the window.
+    expect(w.once.size).toBe(0)
+  })
+
+  it('stops a request when its window says so, or closes', async () => {
+    let signal: AbortSignal | undefined
+    service.runAi.mockImplementation(
+      (_f: string, _i: unknown, _d: unknown, s: AbortSignal) =>
+        new Promise((resolve) => {
+          signal = s
+          s.addEventListener('abort', () => resolve({ ok: false, reason: 'cancelled', partial: '' }))
+        })
+    )
+    const w = sender(7)
+    const running = handlers.get('ai:run')!(w.event, { id: 'r2', feature: 'check', input: {} })
+    // Another window can't stop it.
+    listeners.get('ai:cancel')!(sender(8).event, 'r2')
+    expect(signal?.aborted).toBe(false)
+    listeners.get('ai:cancel')!(w.event, 'r2')
+    expect(await running).toMatchObject({ reason: 'cancelled' })
+
+    const again = handlers.get('ai:run')!(w.event, { id: 'r3', feature: 'check', input: {} })
+    w.once.get('destroyed')!()
+    expect(await again).toMatchObject({ reason: 'cancelled' })
+  })
+
+  it('refuses a malformed request', async () => {
+    expect(await handlers.get('ai:run')!(sender().event, { feature: 'check' })).toEqual({
+      ok: false,
+      reason: 'invalid_input',
+      partial: ''
+    })
+    expect(service.runAi).not.toHaveBeenCalled()
+  })
 })
 
 describe('account IPC', () => {

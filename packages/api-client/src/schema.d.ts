@@ -436,7 +436,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run an AI feature; the answer streams as Server-Sent Events (delta, then done or error) */
+        /** Run an AI feature; the answer streams as Server-Sent Events (delta or result, then done or error) */
         post: operations["runAiFeature"];
         delete?: never;
         options?: never;

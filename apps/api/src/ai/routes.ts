@@ -6,14 +6,15 @@ import type { Db } from '../db/client'
 import type { EntitlementService } from '../entitlements/service'
 import { AppError, notFound } from '../errors'
 import type { AiFeature } from './features'
-import { AiStreamBrokeError, AiUnavailableError, type AiGateway, type AiResult } from './gateway'
+import { AiInvalidOutputError, AiStreamBrokeError, AiUnavailableError, type AiGateway, type AiResult } from './gateway'
 import { AiProviderError } from './provider'
 import { AI_BURST, createBurstLimiter, type BurstLimit } from './abuse'
 import { giveAiConsent, hasAiConsent, withdrawAiConsent } from './consent'
 import { finishAiRequest, reserveAiRequest } from './usage'
 
 // AI for signed-in apps (#147, ADR 0008). An answer streams back as Server-Sent Events: `delta` events
-// with text, then `done` (who answered, tokens used) or `error`. Keys and prompts never leave the API.
+// with text (or, for a structured feature, one validated `result`), then `done` (who answered, tokens
+// used) or `error`. Keys and prompts never leave the API.
 
 export const aiRoutes: FastifyPluginAsyncZod<{
   db: Db
@@ -126,14 +127,22 @@ export const aiRoutes: FastifyPluginAsyncZod<{
       let result: AiResult | undefined
       let status: 'ok' | 'partial' | 'error' | 'cancelled' = 'ok'
       try {
-        const answer = gateway.stream(feature.build(input.data), abort.signal)
-        for (;;) {
-          const next = await answer.next()
-          if (next.done) {
-            result = next.value
-            break
+        const built = feature.build(input.data)
+        if (feature.output) {
+          // Structured: validated whole, then sent in one piece.
+          const answer = await gateway.completeJson(built, feature.output, abort.signal)
+          result = answer.result
+          send('result', { value: answer.value })
+        } else {
+          const answer = gateway.stream(built, abort.signal)
+          for (;;) {
+            const next = await answer.next()
+            if (next.done) {
+              result = next.value
+              break
+            }
+            send('delta', { text: next.value })
           }
-          send('delta', { text: next.value })
         }
         send('done', { provider: result.provider, model: result.model, usage: result.usage })
       } catch (caught) {
@@ -142,19 +151,33 @@ export const aiRoutes: FastifyPluginAsyncZod<{
           result = err.result
           err = err.cause
         }
+        // It answered, unusably: the tokens count, but it's no answer.
+        if (err instanceof AiInvalidOutputError) result = err.result
+        const invalid = err instanceof AiInvalidOutputError
         if (abort.signal.aborted) {
           status = 'cancelled'
         } else {
-          status = result ? 'partial' : 'error'
+          status = result && !invalid ? 'partial' : 'error'
           const busy = err instanceof AiUnavailableError && err.rateLimited
-          if (!(err instanceof AiUnavailableError || err instanceof AiProviderError)) {
+          if (!(err instanceof AiUnavailableError || err instanceof AiProviderError || invalid)) {
             request.log.error({ err }, 'An AI request failed')
           } else {
-            request.log.warn({ err: { message: err.message } }, 'An AI request failed')
+            request.log.warn({ err: { message: (err as Error).message } }, 'An AI request failed')
           }
           send('error', {
-            code: busy ? 'ai_busy' : err instanceof AiUnavailableError ? 'ai_unavailable' : 'ai_failed',
-            message: err instanceof AiUnavailableError ? err.message : 'The AI couldn’t answer this time. Try again.'
+            code: busy
+              ? 'ai_busy'
+              : err instanceof AiUnavailableError
+                ? 'ai_unavailable'
+                : invalid
+                  ? 'ai_invalid_output'
+                  : 'ai_failed',
+            message:
+              err instanceof AiUnavailableError
+                ? err.message
+                : invalid
+                  ? 'The AI’s answer couldn’t be used. Try again.'
+                  : 'The AI couldn’t answer this time. Try again.'
           })
         }
       } finally {
