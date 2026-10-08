@@ -19,8 +19,11 @@ describe('applying an answer to a note', () => {
     expect(applyToBody('tidy', body, '# Meeting\n\n- Ship on Friday', 'Summary')).toBe('# Meeting\n\n- Ship on Friday')
   })
 
-  it('never makes a note longer than a note can be', () => {
-    expect(applyToBody('draft', 'x'.repeat(NOTE_BODY_MAX_LENGTH), 'more', 'Summary')).toHaveLength(NOTE_BODY_MAX_LENGTH)
+  it('won’t make a note longer than a note can be (nothing of it is cut instead)', () => {
+    const full = 'x'.repeat(NOTE_BODY_MAX_LENGTH - 10)
+    expect(applyToBody('draft', full, 'more than ten characters', 'Summary')).toBeNull()
+    expect(applyToBody('summarize', full, 'a summary', 'Summary')).toBeNull()
+    expect(applyToBody('draft', full, 'short', 'Summary')).toBe(`${full}\n\nshort`)
   })
 })
 

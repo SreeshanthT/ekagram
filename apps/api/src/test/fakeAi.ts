@@ -13,6 +13,8 @@ export interface FakeAiReply {
   usage?: { prompt_tokens: number; completion_tokens: number }
   /** Wait this long between pieces (to test a client going away mid-answer). */
   delayMs?: number
+  /** Say the answer stopped at the token limit. */
+  cutShort?: boolean
   /** Drop the connection after the pieces, without finishing the answer. */
   cutOff?: boolean
   /** Never answer (to test timeouts). */
@@ -66,6 +68,7 @@ export async function startFakeAi(): Promise<FakeAi> {
       res.socket?.destroy()
       return
     }
+    if (reply.cutShort) res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'length' }] })}\n\n`)
     if (reply.usage) res.write(`data: ${JSON.stringify({ choices: [], usage: reply.usage })}\n\n`)
     res.end('data: [DONE]\n\n')
   })

@@ -50,16 +50,15 @@ export function AiBreakdown({
   if (!available) return null
 
   const ask = async () => {
-    setState({ phase: 'asking' })
-    const result = await run('breakdown', {
-      title: title.trim(),
-      notes: notes.trim() || undefined,
-      existing: existing.length ? existing : undefined
-    })
-    if (!result || !result.ok) {
-      setState(
-        !result || result.reason === 'cancelled' ? { phase: 'idle' } : { phase: 'failed', reason: result.reason }
-      )
+    const result = await run(
+      'breakdown',
+      { title: title.trim(), notes: notes.trim() || undefined, existing: existing.length ? existing : undefined },
+      { onStart: () => setState({ phase: 'asking' }) }
+    )
+    // Nothing sent: as it was.
+    if (!result) return
+    if (!result.ok) {
+      setState(result.reason === 'cancelled' ? { phase: 'idle' } : { phase: 'failed', reason: result.reason })
       return
     }
     const suggestions = suggestionsOf(result.value)

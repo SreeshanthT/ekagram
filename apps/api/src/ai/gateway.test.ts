@@ -246,6 +246,14 @@ describe('JSON answers', () => {
     await expect(failed).rejects.toMatchObject({ result: { usage: { inputTokens: 7, outputTokens: 3 } } })
   })
 
+  it('passes on that an answer stopped at its length limit', async () => {
+    first.replies.push({ chunks: ['Part'], cutShort: true })
+    const it = createAiGateway([provider(first)]).stream(request, signal())
+    let next = await it.next()
+    while (!next.done) next = await it.next()
+    expect(next.value.cutShort).toBe(true)
+  })
+
   it('still meters the first answer when asking again fails', async () => {
     first.replies.push({ chunks: ['nope'], usage: { prompt_tokens: 3, completion_tokens: 1 } }, { status: 400 })
     const failed = createAiGateway([provider(first)]).completeJson(request, schema, signal())

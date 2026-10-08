@@ -86,6 +86,11 @@ describe('the Claude adapter', () => {
     })
   })
 
+  it('says when the answer stopped at its token limit', async () => {
+    next = { text: ['Part'], stopReason: 'max_tokens' }
+    expect(await run()).toContainEqual({ cutShort: true })
+  })
+
   it('asks for JSON in the instructions', async () => {
     next = { text: ['{}'] }
     await run({ type: 'object' })

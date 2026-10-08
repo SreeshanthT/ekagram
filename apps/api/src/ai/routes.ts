@@ -144,7 +144,12 @@ export const aiRoutes: FastifyPluginAsyncZod<{
             send('delta', { text: next.value })
           }
         }
-        send('done', { provider: result.provider, model: result.model, usage: result.usage })
+        send('done', {
+          provider: result.provider,
+          model: result.model,
+          usage: result.usage,
+          ...(result.cutShort ? { cutShort: true } : {})
+        })
       } catch (caught) {
         let err = caught
         if (err instanceof AiStreamBrokeError) {
