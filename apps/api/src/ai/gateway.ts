@@ -11,8 +11,10 @@ import { AiProviderError, type AiProvider, type AiRequest, type AiUsage } from '
 // on to the next provider straight away; an outage gets one more try first. Once an answer has started
 // streaming it can't move to another provider, so a failure then ends the request.
 
-/** Longest any one answer may take. */
-const REQUEST_TIMEOUT_MS = 90_000
+/** How long one provider gets to answer before the next is tried (a cold local model can be slow). */
+const ATTEMPT_TIMEOUT_MS = 60_000
+/** A pause before trying a provider that was down once more. */
+const RETRY_PAUSE_MS = 500
 
 export interface AiResult {
   provider: string
@@ -30,6 +32,17 @@ export interface AiGateway {
     schema: z.ZodType<T>,
     signal: AbortSignal
   ): Promise<{ value: T; result: AiResult }>
+}
+
+/** A provider failed part-way through an answer: what it had used by then, so it's still metered. */
+export class AiStreamBrokeError extends Error {
+  constructor(
+    readonly result: AiResult,
+    readonly cause: unknown
+  ) {
+    super('The answer stopped part-way')
+    this.name = 'AiStreamBrokeError'
+  }
 }
 
 /** Every provider failed (or AI is off): the request can't be answered now. */
@@ -58,19 +71,43 @@ export function providersFrom(config: AiConfig, fetchImpl?: typeof fetch): AiPro
   )
 }
 
-/** The first JSON object or array in a model's answer (which may wrap it in prose or a code fence). */
+/** The first JSON object or array in a model's answer (which may wrap it in prose or a code fence):
+ *  up to the bracket that closes it, so text after it (braces included) doesn't matter. */
 export function extractJson(text: string): unknown {
   const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text)
-  const candidate = (fenced ? fenced[1] : text).trim()
+  const candidate = fenced ? fenced[1] : text
   const start = candidate.search(/[[{]/)
   if (start < 0) throw new Error('no JSON in the answer')
-  const open = candidate[start]
-  const end = candidate.lastIndexOf(open === '{' ? '}' : ']')
-  if (end < start) throw new Error('unfinished JSON in the answer')
-  return JSON.parse(candidate.slice(start, end + 1))
+  let depth = 0
+  let inString = false
+  for (let i = start; i < candidate.length; i++) {
+    const c = candidate[i]
+    if (inString) {
+      if (c === '\\') i++
+      else if (c === '"') inString = false
+    } else if (c === '"') inString = true
+    else if (c === '{' || c === '[') depth++
+    else if (c === '}' || c === ']') {
+      depth--
+      if (depth === 0) return JSON.parse(candidate.slice(start, i + 1))
+    }
+  }
+  throw new Error('unfinished JSON in the answer')
 }
 
-export function createAiGateway(providers: AiProvider[]): AiGateway {
+/** Roughly how many tokens some text is (for an answer cut off before the provider said). */
+const estimateTokens = (text: string) => Math.ceil(text.length / 4)
+
+const pause = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms)
+    signal.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true })
+  })
+
+export function createAiGateway(
+  providers: AiProvider[],
+  { attemptTimeoutMs = ATTEMPT_TIMEOUT_MS }: { attemptTimeoutMs?: number } = {}
+): AiGateway {
   const status = (): AiStatus => ({
     available: providers.length > 0,
     provider: providers[0]?.id ?? null,
@@ -80,29 +117,47 @@ export function createAiGateway(providers: AiProvider[]): AiGateway {
 
   async function* stream(request: AiRequest, signal: AbortSignal): AsyncGenerator<string, AiResult> {
     if (providers.length === 0) throw new AiUnavailableError('AI is turned off on this server')
-    const limited = AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
     let rateLimited = false
     for (const provider of providers) {
       for (let attempt = 0; attempt < 2; attempt++) {
-        let started = false
-        let usage: AiUsage = { inputTokens: 0, outputTokens: 0 }
+        if (attempt > 0) await pause(RETRY_PAUSE_MS, signal)
+        if (signal.aborted) throw signal.reason
+        const timeout = AbortSignal.timeout(attemptTimeoutMs)
+        let written = ''
+        let usage: AiUsage | null = null
         try {
-          for await (const delta of provider.stream(request, limited)) {
+          for await (const delta of provider.stream(request, AbortSignal.any([signal, timeout]))) {
             if ('text' in delta) {
-              started = true
+              written += delta.text
               yield delta.text
             } else usage = delta.usage
           }
-          return { provider: provider.id, model: provider.model, usage }
-        } catch (err) {
-          if (signal.aborted) throw err
-          // Started answering, or not something another try could fix: this request is over.
-          if (started || !(err instanceof AiProviderError) || !err.transient) throw err
+          return {
+            provider: provider.id,
+            model: provider.model,
+            usage: usage ?? { inputTokens: 0, outputTokens: estimateTokens(written) }
+          }
+        } catch (raw) {
+          if (signal.aborted) throw raw
+          // Taking too long counts as down: on to another try.
+          const err = timeout.aborted ? new AiProviderError(`${provider.id} took too long`, 'unavailable') : raw
+          if (written) {
+            // Part of an answer: it can't move elsewhere now, and what it used still counts.
+            throw new AiStreamBrokeError(
+              {
+                provider: provider.id,
+                model: provider.model,
+                usage: usage ?? { inputTokens: 0, outputTokens: estimateTokens(written) }
+              },
+              err
+            )
+          }
+          if (!(err instanceof AiProviderError) || !err.transient) throw err
           if (err.kind === 'rate_limited') {
             rateLimited = true
             break // straight to the next provider
           }
-          // Unavailable: once more on this provider, then the next.
+          // Down or too slow: once more on this provider, then the next.
         }
       }
     }

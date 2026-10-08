@@ -13,6 +13,10 @@ export interface FakeAiReply {
   usage?: { prompt_tokens: number; completion_tokens: number }
   /** Wait this long between pieces (to test a client going away mid-answer). */
   delayMs?: number
+  /** Drop the connection after the pieces, without finishing the answer. */
+  cutOff?: boolean
+  /** Never answer (to test timeouts). */
+  hang?: boolean
 }
 
 export interface FakeAi {
@@ -44,6 +48,7 @@ export async function startFakeAi(): Promise<FakeAi> {
     }
     fake.requests.push({ body: await readJson(req), authorization: req.headers.authorization })
     const reply = fake.replies.shift() ?? DEFAULT_REPLY
+    if (reply.hang) return
     if (reply.status) {
       res.writeHead(reply.status, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ error: { message: `status ${reply.status}` } }))
@@ -54,6 +59,12 @@ export async function startFakeAi(): Promise<FakeAi> {
       if (res.destroyed) return
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`)
       if (reply.delayMs) await new Promise((resolve) => setTimeout(resolve, reply.delayMs))
+    }
+    if (reply.cutOff) {
+      // Once what was written has gone out.
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      res.socket?.destroy()
+      return
     }
     if (reply.usage) res.write(`data: ${JSON.stringify({ choices: [], usage: reply.usage })}\n\n`)
     res.end('data: [DONE]\n\n')

@@ -113,6 +113,17 @@ describe('an AI request', () => {
     await expect.poll(async () => (await usageOf(user))[0]?.status, { timeout: 5000 }).toBe('cancelled')
   })
 
+  it('counts an answer that broke off part-way, with what it used', async () => {
+    const user = await createSignedInUser(t.db)
+    ai.replies.push({ chunks: ['Hello, I am'], cutOff: true })
+    const res = events((await check(user)).body)
+    expect(res[0]).toEqual(['delta', { text: 'Hello, I am' }])
+    expect(res.at(-1)?.[0]).toBe('error')
+    expect(await usageOf(user)).toEqual([
+      expect.objectContaining({ status: 'partial', provider: 'groq', outputTokens: 3 })
+    ])
+  })
+
   it('needs an account, a known feature and input that fits it', async () => {
     const user = await createSignedInUser(t.db)
     expect((await app.inject({ method: 'POST', url: '/ai/check', payload: {} })).statusCode).toBe(401)
@@ -136,18 +147,16 @@ describe('the monthly quota', () => {
     // Free: 20 a month. Nineteen already this month, one last month.
     const now = new Date()
     const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15))
-    await t.db
-      .insert(aiUsage)
-      .values([
-        ...Array.from({ length: 19 }, (_, i) => ({
-          id: `u-${user.id}-${i}`,
-          userId: user.id,
-          feature: 'check',
-          status: 'ok' as const,
-          createdAt: now
-        })),
-        { id: `u-${user.id}-old`, userId: user.id, feature: 'check', status: 'ok' as const, createdAt: lastMonth }
-      ])
+    await t.db.insert(aiUsage).values([
+      ...Array.from({ length: 19 }, (_, i) => ({
+        id: `u-${user.id}-${i}`,
+        userId: user.id,
+        feature: 'check',
+        status: 'ok' as const,
+        createdAt: now
+      })),
+      { id: `u-${user.id}-old`, userId: user.id, feature: 'check', status: 'ok' as const, createdAt: lastMonth }
+    ])
     expect((await check(user)).statusCode).toBe(200)
     const refused = await check(user)
     expect(refused.statusCode).toBe(403)
@@ -159,19 +168,35 @@ describe('the monthly quota', () => {
     expect(res.json().usage['ai.requestsPerMonth']).toBe(20)
   })
 
-  it('lets two requests at once take only the places left', async () => {
+  it('gives back the places of requests lost when the server stopped', async () => {
     const user = await createSignedInUser(t.db)
+    const lost = new Date(Date.now() - 20 * 60_000)
     await t.db
       .insert(aiUsage)
       .values(
-        Array.from({ length: 19 }, (_, i) => ({
-          id: `p-${user.id}-${i}`,
+        Array.from({ length: 20 }, (_, i) => ({
+          id: `l-${user.id}-${i}`,
           userId: user.id,
           feature: 'check',
-          status: 'ok' as const,
-          createdAt: new Date()
+          status: 'pending' as const,
+          createdAt: lost
         }))
       )
+    expect((await check(user)).statusCode).toBe(200)
+    expect((await usageOf(user)).filter((r) => r.status === 'error')).toHaveLength(20)
+  })
+
+  it('lets two requests at once take only the places left', async () => {
+    const user = await createSignedInUser(t.db)
+    await t.db.insert(aiUsage).values(
+      Array.from({ length: 19 }, (_, i) => ({
+        id: `p-${user.id}-${i}`,
+        userId: user.id,
+        feature: 'check',
+        status: 'ok' as const,
+        createdAt: new Date()
+      }))
+    )
     const results = await Promise.all([check(user), check(user)])
     expect(results.map((r) => r.statusCode).sort()).toEqual([200, 403])
   })
@@ -179,28 +204,24 @@ describe('the monthly quota', () => {
   it('gives Pro its larger allowance', async () => {
     const user = await createSignedInUser(t.db)
     const at = new Date()
-    await t.db
-      .insert(entitlements)
-      .values({
+    await t.db.insert(entitlements).values({
+      userId: user.id,
+      plan: 'pro',
+      source: 'comp',
+      status: 'active',
+      periodEnd: null,
+      createdAt: at,
+      updatedAt: at
+    })
+    await t.db.insert(aiUsage).values(
+      Array.from({ length: 25 }, (_, i) => ({
+        id: `q-${user.id}-${i}`,
         userId: user.id,
-        plan: 'pro',
-        source: 'comp',
-        status: 'active',
-        periodEnd: null,
-        createdAt: at,
-        updatedAt: at
-      })
-    await t.db
-      .insert(aiUsage)
-      .values(
-        Array.from({ length: 25 }, (_, i) => ({
-          id: `q-${user.id}-${i}`,
-          userId: user.id,
-          feature: 'check',
-          status: 'ok' as const,
-          createdAt: at
-        }))
-      )
+        feature: 'check',
+        status: 'ok' as const,
+        createdAt: at
+      }))
+    )
     expect((await check(user)).statusCode).toBe(200)
   })
 })

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, count, eq, gte, ne, sql } from 'drizzle-orm'
+import { and, count, eq, gte, lt, ne, sql } from 'drizzle-orm'
 import type { Db, Tx } from '../db/client'
 import { aiUsage } from '../db/schema'
 import { AppError } from '../errors'
@@ -11,6 +11,9 @@ import { costMicros } from './pricing'
 // ai.requestsPerMonth limit counts this calendar month's (UTC) requests that didn't fail.
 
 const monthStart = (at: Date) => new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1))
+
+/** A request still `pending` after this long was lost (the server stopped mid-answer). */
+const LOST_AFTER_MS = 15 * 60_000
 
 /** Requests this month that count towards the quota (failed ones don't). */
 export async function aiRequestsThisMonth(db: Db | Tx, userId: string, at: Date): Promise<number> {
@@ -34,6 +37,17 @@ export async function reserveAiRequest(
 ): Promise<string> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${'ekagram.ai:' + userId}, 0))`)
+    // Requests lost when the server stopped give their places back.
+    await tx
+      .update(aiUsage)
+      .set({ status: 'error' })
+      .where(
+        and(
+          eq(aiUsage.userId, userId),
+          eq(aiUsage.status, 'pending'),
+          lt(aiUsage.createdAt, new Date(at.getTime() - LOST_AFTER_MS))
+        )
+      )
     const limit = (await entitlements.resolve(tx, userId)).limits['ai.requestsPerMonth']
     if (typeof limit === 'number' && (await aiRequestsThisMonth(tx, userId, at)) >= limit) {
       throw new AppError(
@@ -53,7 +67,7 @@ export async function reserveAiRequest(
 export async function finishAiRequest(
   db: Db,
   id: string,
-  outcome: { status: 'ok' | 'error' | 'cancelled'; result?: AiResult; latencyMs: number }
+  outcome: { status: 'ok' | 'partial' | 'error' | 'cancelled'; result?: AiResult; latencyMs: number }
 ) {
   const { result } = outcome
   await db

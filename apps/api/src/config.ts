@@ -280,7 +280,7 @@ function aiConfig(e: z.infer<typeof envSchema>): AiConfig | null {
   }
   return [
     provider(primary as ProviderId, true),
-    ...e.AI_FALLBACK.filter((id) => id !== primary).map((id) => provider(id as ProviderId, false))
+    ...[...new Set(e.AI_FALLBACK)].filter((id) => id !== primary).map((id) => provider(id as ProviderId, false))
   ]
 }
 
