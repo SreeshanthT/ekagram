@@ -9,6 +9,9 @@ import type { AccountFailure } from './device-account'
 export const aiProcessorSchema = z.object({ id: z.string(), name: z.string(), hosted: z.boolean() })
 export type AiProcessor = z.infer<typeof aiProcessorSchema>
 
+/** What a consent agrees to: the ids of the services the person was shown, in order. */
+export const aiConsentProvidersSchema = z.array(z.string().max(40)).max(10)
+
 /** Whether AI can be used, and with what (never any key). */
 export const aiStatusSchema = z.object({
   available: z.boolean(),

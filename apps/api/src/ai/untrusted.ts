@@ -18,7 +18,7 @@ export const SAFETY_PREAMBLE = [
 export function untrusted(text: string, maxChars: number, label?: string): string {
   const trimmed = text.length > maxChars ? `${text.slice(0, maxChars)}\n[…cut short]` : text
   // A lookalike angle bracket keeps the text readable while no longer forming the tag.
-  const defused = trimmed.replace(new RegExp(`<(/?)\\s*${UNTRUSTED_TAG}`, 'gi'), '‹$1' + UNTRUSTED_TAG)
+  const defused = trimmed.replace(new RegExp(`<\\s*(/?)\\s*${UNTRUSTED_TAG}`, 'gi'), '‹$1' + UNTRUSTED_TAG)
   const attribute = label ? ` kind="${label.replace(/[^a-z ]/gi, '')}"` : ''
   return `<${UNTRUSTED_TAG}${attribute}>\n${defused}\n</${UNTRUSTED_TAG}>`
 }

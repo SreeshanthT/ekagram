@@ -807,7 +807,8 @@
       "off": "Off. Turn it on to break tasks down, tidy notes and ask questions about them.",
       "on": "On. What you ask about is sent to: {{where}}.",
       "turnOn": "Turn on…",
-      "turnOff": "Turn off"
+      "turnOff": "Turn off",
+      "retry": "Try again"
     }
   }
 }

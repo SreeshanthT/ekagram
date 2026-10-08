@@ -142,7 +142,7 @@ const api = {
   },
   ai: {
     status: (): Promise<AiStatusResult> => ipcRenderer.invoke('ai:status'),
-    giveConsent: (): Promise<AccountResult> => ipcRenderer.invoke('ai:giveConsent'),
+    giveConsent: (providers: string[]): Promise<AccountResult> => ipcRenderer.invoke('ai:giveConsent', providers),
     withdrawConsent: (): Promise<AccountResult> => ipcRenderer.invoke('ai:withdrawConsent')
   },
   data: {

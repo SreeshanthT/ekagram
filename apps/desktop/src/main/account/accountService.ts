@@ -356,9 +356,9 @@ export class AccountService {
   }
 
   /** Agrees to the current AI consent (for the services the status names). */
-  async giveAiConsent(): Promise<AccountResult> {
+  async giveAiConsent(providers: string[]): Promise<AccountResult> {
     if (!this.session) return { ok: false, reason: 'unavailable' }
-    const result = this.checked(await this.api().giveAiConsent(AI_CONSENT_VERSION))
+    const result = this.checked(await this.api().giveAiConsent(AI_CONSENT_VERSION, providers))
     return result.ok ? { ok: true } : result
   }
 

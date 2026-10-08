@@ -181,7 +181,8 @@ export interface PlatformApi {
   /** The AI assistant (#147, #151): signed-in accounts only, and only after consent. */
   ai: {
     status(): Promise<AiStatusResult>
-    giveConsent(): Promise<AccountResult>
+    /** Agrees for exactly these services (the ids the consent showed). */
+    giveConsent(providers: string[]): Promise<AccountResult>
     withdrawConsent(): Promise<AccountResult>
   }
   data: {

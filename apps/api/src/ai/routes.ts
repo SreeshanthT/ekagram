@@ -1,4 +1,4 @@
-import { AI_CONSENT_VERSION, aiStatusSchema } from '@ekagram/contract'
+import { AI_CONSENT_VERSION, aiConsentProvidersSchema, aiStatusSchema } from '@ekagram/contract'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
@@ -42,13 +42,20 @@ export const aiRoutes: FastifyPluginAsyncZod<{
       onRequest: app.requireUser,
       schema: {
         tags: ['ai'],
-        body: z.object({ version: z.literal(AI_CONSENT_VERSION) }),
+        body: z.object({
+          version: z.literal(AI_CONSENT_VERSION),
+          providers: aiConsentProvidersSchema
+        }),
         response: { 204: z.null() }
       }
     },
     async (request, reply) => {
       const status = gateway.status()
       if (!status.available) throw new AppError(503, 'unavailable', 'AI is turned off on this server')
+      // Only for what was shown: if the services changed since, the person must see the new ones first.
+      if (request.body.providers.join(',') !== status.processors.map((p) => p.id).join(',')) {
+        throw new AppError(409, 'conflict', 'Where AI content goes has changed. Look at the new list and agree again.')
+      }
       await giveAiConsent(db, currentUser(request).id, status.processors, new Date())
       return reply.status(204).send(null)
     }
@@ -82,14 +89,14 @@ export const aiRoutes: FastifyPluginAsyncZod<{
       const serving = gateway.status()
       if (!serving.available) throw new AppError(503, 'unavailable', 'AI is turned off on this server')
       const caller = currentUser(request).id
-      if (!(await hasAiConsent(db, caller, serving.processors))) {
-        throw new AppError(403, 'consent_required', 'Agree to how AI uses your content first')
-      }
       const allowed = allowBurst(caller)
       if (!allowed.ok) {
         const seconds = Math.ceil(allowed.retryAfterMs / 1000)
         reply.header('retry-after', String(seconds))
         throw new AppError(429, 'rate_limited', `Too many AI requests at once. Try again in ${seconds}s.`)
+      }
+      if (!(await hasAiConsent(db, caller, serving.processors))) {
+        throw new AppError(403, 'consent_required', 'Agree to how AI uses your content first')
       }
 
       // The client going away stops the provider too (no tokens spent on an answer nobody reads) -

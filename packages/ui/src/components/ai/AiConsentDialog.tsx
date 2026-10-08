@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AiProcessor } from '@ekagram/contract'
 import { useModalDialog } from '../../hooks/useModalDialog'
@@ -8,28 +7,37 @@ import './ai.css'
 
 /** Asks before AI is first used (#151): what's sent, where to, and what not to send. Rendered by the
  *  App whenever a feature is waiting on the answer (useAiStore().ensureConsent). */
+/** A stable empty list (a fresh [] from a selector would re-render without end). */
+const NONE: AiProcessor[] = []
+
 export function AiConsentHost() {
   const asking = useAiStore((s) => s.asking)
-  const processors = useAiStore((s) => s.status?.processors ?? [])
+  const processors = useAiStore((s) => s.status?.processors ?? NONE)
+  const saving = useAiStore((s) => s.saving)
   const answer = useAiStore((s) => s.answer)
   if (!asking) return null
-  return <AiConsentDialog processors={processors} onAnswer={(agreed) => void answer(agreed)} />
+  return <AiConsentDialog processors={processors} saving={saving} onAnswer={(agreed) => void answer(agreed)} />
 }
 
 export function AiConsentDialog({
   processors,
+  saving,
   onAnswer
 }: {
   processors: AiProcessor[]
+  /** The answer is being saved: nothing (Escape, the backdrop, Not now) can change it meanwhile. */
+  saving: boolean
   onAnswer: (agreed: boolean) => void
 }) {
   const { t } = useTranslation()
-  const [busy, setBusy] = useState(false)
-  const panelRef = useModalDialog<HTMLDivElement>(() => onAnswer(false))
+  const decline = () => {
+    if (!saving) onAnswer(false)
+  }
+  const panelRef = useModalDialog<HTMLDivElement>(decline)
   const hosted = processors.filter((p) => p.hosted)
 
   return (
-    <div className="confirm-dialog-overlay" onClick={() => onAnswer(false)}>
+    <div className="confirm-dialog-overlay" onClick={decline}>
       <div
         ref={panelRef}
         className="confirm-dialog ai-consent"
@@ -52,17 +60,10 @@ export function AiConsentDialog({
         <p className="ai-consent-pii">{t('ai.consent.pii')}</p>
         <p>{t('ai.consent.control')}</p>
         <div className="confirm-dialog-actions">
-          <button className="confirm-dialog-cancel" onClick={() => onAnswer(false)}>
+          <button className="confirm-dialog-cancel" disabled={saving} onClick={decline}>
             {t('ai.consent.notNow')}
           </button>
-          <button
-            className="confirm-dialog-confirm"
-            disabled={busy}
-            onClick={() => {
-              setBusy(true)
-              onAnswer(true)
-            }}
-          >
+          <button className="confirm-dialog-confirm" disabled={saving} onClick={() => onAnswer(true)}>
             {t('ai.consent.agree')}
           </button>
         </div>

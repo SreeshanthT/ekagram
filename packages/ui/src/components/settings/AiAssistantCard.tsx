@@ -11,13 +11,29 @@ export function AiAssistantCard() {
   const load = useAiStore((s) => s.load)
   const ensureConsent = useAiStore((s) => s.ensureConsent)
   const withdraw = useAiStore((s) => s.withdraw)
+  const failure = useAiStore((s) => s.failure)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     void load()
   }, [load])
 
-  if (!status) return null
+  if (!status) {
+    if (!failure) return null
+    return (
+      <section className="settings-section ai-assistant">
+        <h2>{t('ai.settings.title')}</h2>
+        <p className="account-form-error" role="alert">
+          {t(`account.errors.${failure}`)}
+        </p>
+        <div className="settings-data-actions">
+          <Button variant="secondary" onClick={() => void load()}>
+            {t('ai.settings.retry')}
+          </Button>
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section className="settings-section ai-assistant">
