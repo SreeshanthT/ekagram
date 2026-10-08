@@ -283,6 +283,17 @@ export const calendarOauthStates = pgTable(
   (t) => [index('calendar_oauth_states_expires_idx').on(t.expiresAt)]
 )
 
+/** An account's agreement to AI (#151): which version of the consent, covering which providers (in
+ *  order, comma-separated). A different version or provider list needs agreeing to again. */
+export const aiConsents = pgTable('ai_consents', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  providers: text('providers').notNull(),
+  consentedAt: timestamptz('consented_at').notNull()
+})
+
 /** One row per AI request (#147): who asked for what, which provider and model answered, the tokens and
  *  cost, and how it ended. A `pending` row is the request's place in the month's quota while it runs;
  *  `error` rows don't count towards the quota. */

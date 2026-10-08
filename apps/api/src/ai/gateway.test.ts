@@ -184,16 +184,29 @@ describe('the gateway', () => {
     expect(second.requests).toHaveLength(0)
   })
 
-  it('reports itself without keys', () => {
+  it('reports itself, and where content may go, without keys', () => {
     expect(createAiGateway([provider(first, 'groq', 'secret'), provider(second, 'gemini', 'secret')]).status()).toEqual(
       {
         available: true,
         provider: 'groq',
         model: 'm',
-        fallbacks: ['gemini']
+        fallbacks: ['gemini'],
+        processors: [
+          { id: 'groq', name: 'Groq', hosted: true },
+          { id: 'gemini', name: 'Google Gemini', hosted: true }
+        ]
       }
     )
-    expect(createAiGateway([]).status()).toEqual({ available: false, provider: null, model: null, fallbacks: [] })
+    expect(createAiGateway([provider(first)]).status().processors).toEqual([
+      { id: 'ollama', name: 'Ekagram’s own AI model (Ollama)', hosted: false }
+    ])
+    expect(createAiGateway([]).status()).toEqual({
+      available: false,
+      provider: null,
+      model: null,
+      fallbacks: [],
+      processors: []
+    })
   })
 })
 

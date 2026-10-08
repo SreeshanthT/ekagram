@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { App } from '../app'
-import { aiUsage, entitlements } from '../db/schema'
+import { AI_CONSENT_VERSION } from '@ekagram/contract'
+import { aiConsents, aiUsage, entitlements } from '../db/schema'
 import { createTestApp } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
 import { startFakeAi, type FakeAi } from '../test/fakeAi'
@@ -45,20 +46,36 @@ function events(body: string): [string, unknown][] {
 }
 
 const usageOf = async (user: User) => t.db.select().from(aiUsage).where(eq(aiUsage.userId, user.id))
+/** A signed-in account that has agreed to AI (as the app asks first). */
+async function consentingUser(): Promise<User> {
+  const user = await createSignedInUser(t.db)
+  await t.db
+    .insert(aiConsents)
+    .values({ userId: user.id, version: AI_CONSENT_VERSION, providers: 'groq', consentedAt: new Date() })
+  return user
+}
+
 const check = (user: User) => app.inject({ method: 'POST', url: '/ai/check', headers: user.headers, payload: {} })
 
 describe('AI status', () => {
   it('says which provider and model answer, never the key', async () => {
-    const user = await createSignedInUser(t.db)
+    const user = await consentingUser()
     const res = await app.inject({ method: 'GET', url: '/ai/status', headers: user.headers })
-    expect(res.json()).toEqual({ available: true, provider: 'groq', model: 'llama-test', fallbacks: [] })
+    expect(res.json()).toEqual({
+      available: true,
+      provider: 'groq',
+      model: 'llama-test',
+      fallbacks: [],
+      processors: [{ id: 'groq', name: 'Groq', hosted: true }],
+      consented: true
+    })
     expect(res.body).not.toContain('groq-secret-key')
   })
 })
 
 describe('an AI request', () => {
   it('streams the answer, then who answered and the tokens, and meters it', async () => {
-    const user = await createSignedInUser(t.db)
+    const user = await consentingUser()
     const res = await check(user)
     expect(res.statusCode).toBe(200)
     expect(res.headers['content-type']).toContain('text/event-stream')
@@ -84,7 +101,7 @@ describe('an AI request', () => {
   })
 
   it('tells the app when the AI service failed, and doesn’t count it', async () => {
-    const user = await createSignedInUser(t.db)
+    const user = await consentingUser()
     ai.replies.push({ status: 429 })
     const busy = events((await check(user)).body)
     expect(busy).toEqual([['error', { code: 'ai_busy', message: expect.stringMatching(/busy/) }]])
@@ -96,7 +113,7 @@ describe('an AI request', () => {
   })
 
   it('stops the provider and records it as cancelled when the app goes away', async () => {
-    const user = await createSignedInUser(t.db)
+    const user = await consentingUser()
     await app.listen({ port: 0, host: '127.0.0.1' })
     const address = app.server.address() as { port: number }
     ai.replies.push({ chunks: ['One', 'Two', 'Three', 'Four'], delayMs: 150 })
@@ -114,7 +131,7 @@ describe('an AI request', () => {
   })
 
   it('counts an answer that broke off part-way, with what it used', async () => {
-    const user = await createSignedInUser(t.db)
+    const user = await consentingUser()
     ai.replies.push({ chunks: ['Hello, I am'], cutOff: true })
     const res = events((await check(user)).body)
     expect(res[0]).toEqual(['delta', { text: 'Hello, I am' }])
@@ -125,7 +142,7 @@ describe('an AI request', () => {
   })
 
   it('needs an account, a known feature and input that fits it', async () => {
-    const user = await createSignedInUser(t.db)
+    const user = await consentingUser()
     expect((await app.inject({ method: 'POST', url: '/ai/check', payload: {} })).statusCode).toBe(401)
     expect((await app.inject({ method: 'POST', url: '/ai/nope', headers: user.headers, payload: {} })).statusCode).toBe(
       404
@@ -143,7 +160,7 @@ describe('an AI request', () => {
 
 describe('the monthly quota', () => {
   it('allows the plan’s requests a month, then refuses with how many', async () => {
-    const user = await createSignedInUser(t.db)
+    const user = await consentingUser()
     // Free: 20 a month. Nineteen already this month, one last month.
     const now = new Date()
     const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15))
@@ -169,7 +186,7 @@ describe('the monthly quota', () => {
   })
 
   it('gives back the places of requests lost when the server stopped', async () => {
-    const user = await createSignedInUser(t.db)
+    const user = await consentingUser()
     const lost = new Date(Date.now() - 20 * 60_000)
     await t.db.insert(aiUsage).values(
       Array.from({ length: 20 }, (_, i) => ({
@@ -185,7 +202,7 @@ describe('the monthly quota', () => {
   })
 
   it('lets two requests at once take only the places left', async () => {
-    const user = await createSignedInUser(t.db)
+    const user = await consentingUser()
     await t.db.insert(aiUsage).values(
       Array.from({ length: 19 }, (_, i) => ({
         id: `p-${user.id}-${i}`,
@@ -200,7 +217,7 @@ describe('the monthly quota', () => {
   })
 
   it('gives Pro its larger allowance', async () => {
-    const user = await createSignedInUser(t.db)
+    const user = await consentingUser()
     const at = new Date()
     await t.db.insert(entitlements).values({
       userId: user.id,
@@ -228,7 +245,7 @@ describe('with AI turned off', () => {
   it('answers 503, and says so in the status', async () => {
     const { app: off } = await createTestApp(t)
     try {
-      const user = await createSignedInUser(t.db)
+      const user = await consentingUser()
       expect((await off.inject({ method: 'GET', url: '/ai/status', headers: user.headers })).json()).toMatchObject({
         available: false
       })
@@ -237,6 +254,80 @@ describe('with AI turned off', () => {
       expect(await usageOf(user)).toEqual([])
     } finally {
       await off.close()
+    }
+  })
+})
+
+describe('consent', () => {
+  it('is needed before any AI request, and given for what the status names', async () => {
+    const user = await createSignedInUser(t.db)
+    const status = async () => (await app.inject({ method: 'GET', url: '/ai/status', headers: user.headers })).json()
+    expect((await status()).consented).toBe(false)
+    const refused = await check(user)
+    expect(refused.statusCode).toBe(403)
+    expect(refused.json().error.code).toBe('consent_required')
+    expect(ai.requests).toHaveLength(0)
+    expect(await usageOf(user)).toEqual([])
+
+    const old = await app.inject({ method: 'POST', url: '/ai/consent', headers: user.headers, payload: { version: 0 } })
+    expect(old.statusCode).toBe(400)
+    const given = await app.inject({
+      method: 'POST',
+      url: '/ai/consent',
+      headers: user.headers,
+      payload: { version: AI_CONSENT_VERSION }
+    })
+    expect(given.statusCode).toBe(204)
+    expect((await status()).consented).toBe(true)
+    expect((await check(user)).statusCode).toBe(200)
+
+    expect((await app.inject({ method: 'DELETE', url: '/ai/consent', headers: user.headers })).statusCode).toBe(204)
+    expect((await status()).consented).toBe(false)
+    expect((await check(user)).statusCode).toBe(403)
+  })
+
+  it('is asked for again when content could go somewhere else', async () => {
+    const user = await consentingUser()
+    // Another provider (a fallback added): the consent no longer covers where content may go.
+    const { app: wider } = await createTestApp(t, {
+      env: {
+        AI_PROVIDER: 'groq',
+        GROQ_API_KEY: 'k',
+        AI_FALLBACK: 'gemini',
+        GEMINI_API_KEY: 'k',
+        AI_BASE_URL: `${ai.url}/v1`
+      }
+    })
+    try {
+      const res = await wider.inject({ method: 'POST', url: '/ai/check', headers: user.headers, payload: {} })
+      expect(res.json().error.code).toBe('consent_required')
+    } finally {
+      await wider.close()
+    }
+  })
+})
+
+describe('the burst limit', () => {
+  it('turns away a burst of requests from one account, saying when to try again', async () => {
+    const { app: tight } = await createTestApp(t, {
+      env: { AI_PROVIDER: 'groq', GROQ_API_KEY: 'k', AI_BASE_URL: `${ai.url}/v1` },
+      aiBurst: { max: 2, windowMs: 60_000 }
+    })
+    try {
+      const user = await consentingUser()
+      const call = () => tight.inject({ method: 'POST', url: '/ai/check', headers: user.headers, payload: {} })
+      expect((await call()).statusCode).toBe(200)
+      expect((await call()).statusCode).toBe(200)
+      const third = await call()
+      expect(third.statusCode).toBe(429)
+      expect(Number(third.headers['retry-after'])).toBeGreaterThan(0)
+      // Another account isn't held up.
+      const other = await consentingUser()
+      expect(
+        (await tight.inject({ method: 'POST', url: '/ai/check', headers: other.headers, payload: {} })).statusCode
+      ).toBe(200)
+    } finally {
+      await tight.close()
     }
   })
 })

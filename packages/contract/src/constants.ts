@@ -68,3 +68,7 @@ export const EVENT_REMINDERS_MAX = 5
 export const EVENT_REMINDER_MAX_MINUTES = 40_320
 /** Occurrences one series may have removed on their own. */
 export const EVENT_EXDATES_MAX = 1000
+
+/** The version of what the AI consent says (#151). Bump it when what's sent, or how it's used, changes:
+ *  everyone is asked again. */
+export const AI_CONSENT_VERSION = 1

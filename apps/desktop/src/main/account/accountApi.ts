@@ -4,6 +4,7 @@ import type {
   AccountDeletion,
   AccountExport,
   AccountFailure,
+  AiStatus,
   CalendarConnection,
   CalendarConnectStart,
   CalendarFinishResult,
@@ -43,6 +44,10 @@ export function createAccountApi(apiUrl: string, token: string, fetchImpl: typeo
       call<null>(() => api.DELETE('/me/sessions/{id}', { params: { path: { id } } }), { alsoOk: [404] }),
     requestDeletion: () => call<AccountDeletion>(() => api.POST('/me/deletion')),
     getCalendar: () => call<CalendarConnection>(() => api.GET('/calendar/google')),
+    getAiStatus: () => call<AiStatus>(() => api.GET('/ai/status')),
+    giveAiConsent: (version: number) =>
+      call<null>(() => api.POST('/ai/consent', { body: { version: version as never } })),
+    withdrawAiConsent: () => call<null>(() => api.DELETE('/ai/consent')),
     connectCalendar: (returnTo: string) =>
       call<CalendarConnectStart>(() => api.POST('/calendar/google/connect', { body: { returnTo } })),
     finishCalendar: (state: string, code: string) =>

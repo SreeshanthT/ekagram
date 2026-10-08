@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
   AccountResult,
+  AiStatusResult,
   CalendarConnectionResult,
   CalendarConnectResult,
   AccountStatus,
@@ -138,6 +139,11 @@ const api = {
       ipcRenderer.on('account:status', listener)
       return () => ipcRenderer.removeListener('account:status', listener)
     }
+  },
+  ai: {
+    status: (): Promise<AiStatusResult> => ipcRenderer.invoke('ai:status'),
+    giveConsent: (): Promise<AccountResult> => ipcRenderer.invoke('ai:giveConsent'),
+    withdrawConsent: (): Promise<AccountResult> => ipcRenderer.invoke('ai:withdrawConsent')
   },
   data: {
     /** Records changed outside this window (pulled from the server): reload what's shown. */

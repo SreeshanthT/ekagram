@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { AccountManagement } from './AccountManagement'
 import { PlanCard } from './PlanCard'
 import { CalendarSyncCard } from './CalendarSyncCard'
+import { AiAssistantCard } from './AiAssistantCard'
 
 type Mode = 'signIn' | 'signUp'
 
@@ -337,6 +338,7 @@ export function AccountSection() {
         <>
           <PlanCard />
           <CalendarSyncCard />
+          <AiAssistantCard />
           <AccountManagement />
         </>
       )}

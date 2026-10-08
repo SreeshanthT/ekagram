@@ -1,5 +1,6 @@
 import type {
   AccountResult,
+  AiStatusResult,
   CalendarConnectionResult,
   CalendarConnectResult,
   AccountStatus,
@@ -176,6 +177,12 @@ export interface PlatformApi {
     /** Re-reads the account's server-side state (a deletion scheduled elsewhere). */
     refresh(): Promise<void>
     onStatus(callback: (status: AccountStatus) => void): () => void
+  }
+  /** The AI assistant (#147, #151): signed-in accounts only, and only after consent. */
+  ai: {
+    status(): Promise<AiStatusResult>
+    giveConsent(): Promise<AccountResult>
+    withdrawConsent(): Promise<AccountResult>
   }
   data: {
     /** Records changed outside this window (e.g. pulled from the server): reload what's shown. */

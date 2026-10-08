@@ -55,6 +55,7 @@ describe('migrations', () => {
     expect(rows.map((r) => r.table_name)).toEqual([
       'accounts',
       'admin_audit_log',
+      'ai_consents',
       'ai_usage',
       'calendar_connections',
       'calendar_links',

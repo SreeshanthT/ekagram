@@ -48,6 +48,18 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'ai',
     signedIn: true
   },
+  'POST /ai/consent': {
+    operationId: 'giveAiConsent',
+    summary: 'Agree to how AI uses your content (the current consent version, for the services in the status)',
+    tag: 'ai',
+    signedIn: true
+  },
+  'DELETE /ai/consent': {
+    operationId: 'withdrawAiConsent',
+    summary: 'Withdraw consent: AI stops for the account until it agrees again',
+    tag: 'ai',
+    signedIn: true
+  },
   'POST /ai/:feature': {
     operationId: 'runAiFeature',
     summary: 'Run an AI feature; the answer streams as Server-Sent Events (delta, then done or error)',

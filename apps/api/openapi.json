@@ -82,6 +82,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -134,6 +135,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -272,6 +274,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -324,6 +327,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -454,6 +458,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -506,6 +511,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1351,6 +1357,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1403,6 +1410,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1523,6 +1531,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1575,6 +1584,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1661,6 +1671,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1713,6 +1724,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1803,6 +1815,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1855,6 +1868,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1927,6 +1941,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1979,6 +1994,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -2269,6 +2285,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -2321,6 +2338,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -2876,6 +2894,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -2928,6 +2947,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3188,6 +3208,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3240,6 +3261,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3644,6 +3666,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3696,6 +3719,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3780,6 +3804,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3832,6 +3857,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -4092,6 +4118,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -4144,6 +4171,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -4730,6 +4758,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -4782,6 +4811,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -4935,6 +4965,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -4987,6 +5018,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5166,6 +5198,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5218,6 +5251,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5304,6 +5338,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5356,6 +5391,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5511,6 +5547,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5563,6 +5600,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5752,6 +5790,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5804,6 +5843,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5890,6 +5930,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5942,6 +5983,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6148,6 +6190,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6200,6 +6243,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6533,6 +6577,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6585,6 +6630,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6761,6 +6807,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6813,6 +6860,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7055,6 +7103,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7107,6 +7156,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7191,6 +7241,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7243,6 +7294,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7490,6 +7542,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7542,6 +7595,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7995,6 +8049,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8047,6 +8102,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8264,6 +8320,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8316,6 +8373,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8635,6 +8693,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8687,6 +8746,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8771,6 +8831,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8823,6 +8884,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9002,6 +9064,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9054,6 +9117,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9271,6 +9335,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9323,6 +9388,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9500,6 +9566,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9552,6 +9619,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9817,6 +9885,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9869,6 +9938,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10027,6 +10097,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10079,6 +10150,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10152,13 +10224,41 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "processors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "hosted": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "hosted"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "consented": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "available",
                     "provider",
                     "model",
-                    "fallbacks"
+                    "fallbacks",
+                    "processors",
+                    "consented"
                   ],
                   "additionalProperties": false
                 }
@@ -10190,6 +10290,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10242,6 +10343,282 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/consent": {
+      "post": {
+        "operationId": "giveAiConsent",
+        "summary": "Agree to how AI uses your content (the current consent version, for the services in the status)",
+        "tags": [
+          "ai"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "number",
+                    "enum": [
+                      1
+                    ]
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawAiConsent",
+        "summary": "Withdraw consent: AI stops for the account until it agrees again",
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10338,6 +10715,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10390,6 +10768,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10581,6 +10960,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10633,6 +11013,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10879,6 +11260,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10931,6 +11313,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11101,6 +11484,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11153,6 +11537,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11357,6 +11742,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11409,6 +11795,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11493,6 +11880,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11545,6 +11933,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11785,6 +12174,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11837,6 +12227,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11942,6 +12333,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11994,6 +12386,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13757,6 +14150,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13809,6 +14203,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -14747,6 +15142,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -14799,6 +15195,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -14882,6 +15279,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -14934,6 +15332,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15062,6 +15461,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15114,6 +15514,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15251,6 +15652,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15303,6 +15705,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15375,6 +15778,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15427,6 +15831,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15537,6 +15942,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15589,6 +15995,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15772,6 +16179,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15824,6 +16232,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15898,6 +16307,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15950,6 +16360,7 @@
                             "rate_limited",
                             "limit_reached",
                             "device_limit",
+                            "consent_required",
                             "unavailable",
                             "internal"
                           ]
