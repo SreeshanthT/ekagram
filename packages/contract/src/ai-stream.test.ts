@@ -17,6 +17,12 @@ const sse = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.str
 const respond = (response: Response) => vi.fn<typeof fetch>(async () => response)
 
 describe('reading Server-Sent Events', () => {
+  it('reads a CRLF split between two pieces as one line ending', async () => {
+    const events = []
+    for await (const e of readServerSentEvents(bodyOf('event: result\r', '\ndata: {}\r\n\r\n'))) events.push(e)
+    expect(events).toEqual([{ event: 'result', data: '{}' }])
+  })
+
   it('reads events split across pieces, with either line ending', async () => {
     const events = []
     for await (const e of readServerSentEvents(

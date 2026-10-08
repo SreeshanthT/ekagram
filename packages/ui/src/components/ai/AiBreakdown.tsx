@@ -78,9 +78,17 @@ export function AiBreakdown({
   if (!available) return null
 
   const ask = async () => {
-    if (!(await ensureConsent())) return
+    // One request at a time; and from the first click, so closing the form (or Stop) while consent is
+    // still being checked means nothing is sent at all.
+    if (running.current) return
     const abort = new AbortController()
     running.current = abort
+    const agreed = await ensureConsent()
+    if (abort.signal.aborted) return
+    if (!agreed) {
+      running.current = null
+      return
+    }
     setState({ phase: 'asking' })
     const result = await platform.ai.run(
       'breakdown',
@@ -143,7 +151,7 @@ export function AiBreakdown({
   const update = (key: number, change: Partial<Suggestion>) =>
     setState({ phase: 'preview', suggestions: suggestions.map((s) => (s.key === key ? { ...s, ...change } : s)) })
   const chosen = suggestions.filter((s) => s.include && s.title.trim()).slice(0, room)
-  const total = chosen.reduce((sum, s) => sum + s.pomodoros, 0)
+  const total = chosen.reduce((sum, s) => sum + Math.max(1, s.pomodoros), 0)
 
   return (
     <section className="ai-breakdown" aria-label={t('ai.breakdown.title')}>
@@ -170,9 +178,13 @@ export function AiBreakdown({
               className="ai-breakdown-pomodoros"
               min={1}
               max={8}
-              value={s.pomodoros}
+              value={s.pomodoros || ''}
               aria-label={t('ai.breakdown.pomodoros')}
-              onChange={(e) => update(s.key, { pomodoros: Math.min(8, Math.max(1, Number(e.target.value) || 1)) })}
+              // Empty while retyping (0); back to at least 1 on leaving the field.
+              onChange={(e) =>
+                update(s.key, { pomodoros: Math.min(8, Math.max(0, Math.trunc(Number(e.target.value)) || 0)) })
+              }
+              onBlur={() => update(s.key, { pomodoros: Math.max(1, s.pomodoros) })}
             />
           </li>
         ))}

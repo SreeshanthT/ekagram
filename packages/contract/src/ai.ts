@@ -3,6 +3,7 @@ import {
   AI_BREAKDOWN_CONTEXT_MAX_LENGTH,
   AI_BREAKDOWN_MAX_SUBTASKS,
   TASK_NOTES_MAX_LENGTH,
+  TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH
 } from './constants'
 import type { AccountFailure } from './device-account'
@@ -60,7 +61,7 @@ export const aiBreakdownInputSchema = z
     /** Anything else worth knowing (what "done" means, constraints). */
     context: z.string().max(AI_BREAKDOWN_CONTEXT_MAX_LENGTH).optional(),
     /** Subtasks the task already has, so they aren't suggested again. */
-    existing: z.array(z.string().max(TASK_TITLE_MAX_LENGTH)).max(200).optional()
+    existing: z.array(z.string().max(TASK_TITLE_MAX_LENGTH)).max(TASK_SUBTASKS_MAX).optional()
   })
   .strict()
 export type AiBreakdownInput = z.infer<typeof aiBreakdownInputSchema>

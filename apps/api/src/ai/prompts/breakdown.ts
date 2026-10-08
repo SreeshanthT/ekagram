@@ -24,17 +24,30 @@ const SYSTEM = [
   'Answer with JSON only, in exactly this form: {"subtasks":[{"title":"…","pomodoros":1}]}'
 ].join(' ')
 
+/** Enough of the existing subtasks to avoid repeating them, kept short. */
+const EXISTING_SHOWN = 60
+const EXISTING_TITLE_CHARS = 120
+
 /** The task as the model sees it: one block of user content (title, notes, context, existing subtasks). */
 function describe(input: AiBreakdownInput): string {
   const parts = [`Task: ${input.title}`]
   if (input.notes?.trim()) parts.push(`Notes:\n${input.notes.trim()}`)
   if (input.context?.trim()) parts.push(`More about it:\n${input.context.trim()}`)
-  if (input.existing?.length) parts.push(`Subtasks it already has:\n${input.existing.map((s) => `- ${s}`).join('\n')}`)
+  if (input.existing?.length) {
+    const shown = input.existing.slice(0, EXISTING_SHOWN).map((s) => `- ${s.slice(0, EXISTING_TITLE_CHARS)}`)
+    parts.push(`Subtasks it already has:\n${shown.join('\n')}`)
+  }
   return parts.join('\n\n')
 }
 
-/** Room for the title, the notes, the context and a long list of existing subtasks. */
-const MAX_CONTENT = TASK_TITLE_MAX_LENGTH + TASK_NOTES_MAX_LENGTH + AI_BREAKDOWN_CONTEXT_MAX_LENGTH + 4000
+/** Room for the title, the notes, the context, the existing subtasks shown and the labels: nothing
+ *  valid is cut. */
+const MAX_CONTENT =
+  TASK_TITLE_MAX_LENGTH +
+  TASK_NOTES_MAX_LENGTH +
+  AI_BREAKDOWN_CONTEXT_MAX_LENGTH +
+  EXISTING_SHOWN * (EXISTING_TITLE_CHARS + 3) +
+  200
 
 // Typed here, listed in features.ts (a type-only import: no cycle at load).
 const feature: AiFeature<AiBreakdownInput> = {

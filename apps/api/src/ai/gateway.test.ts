@@ -245,4 +245,14 @@ describe('JSON answers', () => {
     // What both tries used is still known, to be metered.
     await expect(failed).rejects.toMatchObject({ result: { usage: { inputTokens: 7, outputTokens: 3 } } })
   })
+
+  it('still meters the first answer when asking again fails', async () => {
+    first.replies.push({ chunks: ['nope'], usage: { prompt_tokens: 3, completion_tokens: 1 } }, { status: 400 })
+    const failed = createAiGateway([provider(first)]).completeJson(request, schema, signal())
+    await expect(failed).rejects.toBeInstanceOf(AiStreamBrokeError)
+    await expect(failed).rejects.toMatchObject({
+      result: { usage: { inputTokens: 3, outputTokens: 1 } },
+      cause: expect.any(AiProviderError)
+    })
+  })
 })

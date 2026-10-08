@@ -349,8 +349,11 @@ export async function createAccountPlatform(user: {
           await call<null>(() => api.POST('/ai/consent', { body: { version: AI_CONSENT_VERSION as never, providers } }))
         )
       },
-      run(feature, input, options = {}) {
-        return runAiFeature({ apiUrl: API_URL, credentials: 'include', feature, input, ...options })
+      async run(feature, input, options = {}) {
+        const result = await runAiFeature({ apiUrl: API_URL, credentials: 'include', feature, input, ...options })
+        // As for any account request: the engine finds out too, so Settings asks to sign in.
+        if (!result.ok && result.reason === 'session_expired') void engine?.syncNow()
+        return result
       },
       async withdrawConsent() {
         return accountResult(await call<null>(() => api.DELETE('/ai/consent')))
