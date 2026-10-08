@@ -563,7 +563,8 @@
         "tasks": "Tasks",
         "savedFilters": "Saved filters",
         "notes": "Notes",
-        "devices": "Synced devices"
+        "devices": "Synced devices",
+        "ai": "AI requests this month"
       },
       "held_one": "{{count}} item is on this computer only: it's past your plan's limit. It syncs once there's room (delete something, or when Pro is available).",
       "held_other": "{{count}} items are on this computer only: they're past your plan's limit. They sync once there's room (delete something, or when Pro is available).",

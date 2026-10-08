@@ -10,7 +10,8 @@ const SHOWN: [LimitKey, string][] = [
   ['tasks.active', 'tasks'],
   ['savedFilters.active', 'savedFilters'],
   ['notes.active', 'notes'],
-  ['devices.synced', 'devices']
+  ['devices.synced', 'devices'],
+  ['ai.requestsPerMonth', 'ai']
 ]
 
 /** Settings → Account, signed in: the plan, how much of each limit is used, and what's held back. */

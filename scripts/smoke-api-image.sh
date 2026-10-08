@@ -19,6 +19,7 @@ server_env=(
   -e BETTER_AUTH_SECRET=smoke-test-secret-that-is-long-enough
   -e SMTP_URL=smtp://localhost:1025
   -e PUBLIC_URL="http://localhost:$port"
+  -e AI_PROVIDER=off
 )
 
 cleanup() {

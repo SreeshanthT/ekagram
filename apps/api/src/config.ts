@@ -1,6 +1,7 @@
 import { hkdfSync } from 'node:crypto'
 import { isIP } from 'node:net'
 import { z } from 'zod'
+import { ANTHROPIC, OPENAI_COMPATIBLE_PRESETS, PROVIDER_IDS, isProviderId, type ProviderId } from './ai/presets'
 
 const isLoopback = (value: string) => ['localhost', '127.0.0.1', '[::1]'].includes(new URL(value).hostname)
 
@@ -104,7 +105,34 @@ const envSchema = z
     }),
     /** Development and tests only: a stand-in for Google's OAuth and Calendar endpoints, serving
      *  /o/oauth2/v2/auth, /token, /revoke and /calendar/v3 under this URL. */
-    GOOGLE_ENDPOINTS_URL: url(/^https?$/, 'an http(s) URL').optional()
+    GOOGLE_ENDPOINTS_URL: url(/^https?$/, 'an http(s) URL').optional(),
+
+    /** The AI provider (#147): ollama (local, the development default), groq, gemini, openrouter,
+     *  cerebras, anthropic - or off. Required in production. */
+    AI_PROVIDER: optionalSetting,
+    /** The model, if not the provider's default (e.g. qwen2.5:7b for Ollama). */
+    AI_MODEL: optionalSetting,
+    /** The provider's address, if not its usual one (Ollama from inside Docker:
+     *  http://host.docker.internal:11434/v1). */
+    AI_BASE_URL: url(/^https?$/, 'an http(s) URL').optional(),
+    /** Where Ollama listens, whenever it's used (first or as a fallback); the dev stack points it at
+     *  the host: http://host.docker.internal:11434/v1. */
+    OLLAMA_URL: url(/^https?$/, 'an http(s) URL').optional(),
+    /** Providers to try in turn when the first is busy or unreachable, comma-separated. */
+    AI_FALLBACK: z
+      .string()
+      .default('')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((p) => p.trim())
+          .filter(Boolean)
+      ),
+    GROQ_API_KEY: optionalSetting,
+    GEMINI_API_KEY: optionalSetting,
+    OPENROUTER_API_KEY: optionalSetting,
+    CEREBRAS_API_KEY: optionalSetting,
+    ANTHROPIC_API_KEY: optionalSetting
   })
   .superRefine((e, ctx) => {
     if (!!e.GOOGLE_CLIENT_ID !== !!e.GOOGLE_CLIENT_SECRET) {
@@ -113,6 +141,31 @@ const envSchema = z
         path: ['GOOGLE_CLIENT_ID'],
         message: 'set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither'
       })
+    }
+    // AI: a known provider (and the key it needs), named explicitly in production.
+    const aiProvider = e.AI_PROVIDER ?? defaultAiProvider(e.NODE_ENV)
+    if (aiProvider === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AI_PROVIDER'],
+        message: `is required in production (${PROVIDER_IDS.join(', ')}, or off)`
+      })
+    }
+    for (const [i, id] of [aiProvider, ...e.AI_FALLBACK].entries()) {
+      if (id === null || (i === 0 && id === 'off')) continue
+      const path = [i === 0 ? 'AI_PROVIDER' : 'AI_FALLBACK']
+      if (!isProviderId(id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path,
+          message: `"${id}" is not one of ${PROVIDER_IDS.join(', ')}${i === 0 ? ', off' : ''}`
+        })
+        continue
+      }
+      const keyVariable = keyVariableOf(id)
+      if (keyVariable && !e[keyVariable as keyof typeof e]) {
+        ctx.addIssue({ code: 'custom', path: [keyVariable], message: `is required for the ${id} AI provider` })
+      }
     }
     if (e.NODE_ENV === 'production' && e.GOOGLE_ENDPOINTS_URL) {
       ctx.addIssue({ code: 'custom', path: ['GOOGLE_ENDPOINTS_URL'], message: 'is for development and tests only' })
@@ -162,6 +215,8 @@ export interface Config {
   googleEndpoints: GoogleEndpoints
   /** Encrypts stored Google Calendar tokens (AES-256-GCM). */
   calendarTokenKey: Buffer
+  /** The AI provider and its fallbacks, in order; null when AI is off. Keys stay server-side. */
+  ai: AiConfig | null
   docsEnabled: boolean
 }
 
@@ -188,6 +243,45 @@ function googleEndpoints(base: string | undefined): GoogleEndpoints {
     revoke: `${root}/revoke`,
     calendar: `${root}/calendar/v3`
   }
+}
+
+export interface AiProviderConfig {
+  id: ProviderId
+  model: string
+  /** null for anthropic's own address. */
+  baseUrl: string | null
+  apiKey: string | null
+}
+
+export type AiConfig = [AiProviderConfig, ...AiProviderConfig[]]
+
+/** Development uses Ollama on this machine; tests switch AI on themselves; production must choose. */
+function defaultAiProvider(env: 'development' | 'test' | 'production'): string | null {
+  return env === 'development' ? 'ollama' : env === 'test' ? 'off' : null
+}
+
+const keyVariableOf = (id: ProviderId) =>
+  id === 'anthropic' ? ANTHROPIC.keyVariable : OPENAI_COMPATIBLE_PRESETS[id].keyVariable
+
+function aiConfig(e: z.infer<typeof envSchema>): AiConfig | null {
+  const primary = e.AI_PROVIDER ?? defaultAiProvider(e.NODE_ENV)
+  if (!primary || primary === 'off') return null
+  const provider = (id: ProviderId, first: boolean): AiProviderConfig => {
+    const keyVariable = keyVariableOf(id)
+    const apiKey = keyVariable ? ((e[keyVariable as keyof typeof e] as string | undefined) ?? null) : null
+    const preset = id === 'anthropic' ? null : OPENAI_COMPATIBLE_PRESETS[id]
+    const presetUrl = id === 'ollama' ? (e.OLLAMA_URL?.replace(/\/+$/, '') ?? preset?.baseUrl) : preset?.baseUrl
+    return {
+      id,
+      model: (first ? e.AI_MODEL : undefined) ?? preset?.model ?? ANTHROPIC.model,
+      baseUrl: (first ? e.AI_BASE_URL?.replace(/\/+$/, '') : undefined) ?? presetUrl ?? null,
+      apiKey
+    }
+  }
+  return [
+    provider(primary as ProviderId, true),
+    ...e.AI_FALLBACK.filter((id) => id !== primary).map((id) => provider(id as ProviderId, false))
+  ]
 }
 
 /** The calendar token key: the configured one, or one derived from the auth secret. */
@@ -239,6 +333,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         : null,
     googleEndpoints: googleEndpoints(e.GOOGLE_ENDPOINTS_URL),
     calendarTokenKey: calendarTokenKey(e.CALENDAR_TOKEN_KEY, e.BETTER_AUTH_SECRET),
+    ai: aiConfig(e),
     docsEnabled: e.DOCS_ENABLED ? e.DOCS_ENABLED === 'true' : e.NODE_ENV !== 'production'
   }
 }

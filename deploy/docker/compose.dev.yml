@@ -42,6 +42,11 @@ x-api-dev: &api-dev
     NODE_ENV: development
     # The web app (apps/web), from `npm run dev:web` or `npm run preview -w @ekagram/web`.
     TRUSTED_ORIGINS: http://localhost:5180
+    # AI in development is Ollama on this computer (apps/api/README.md#ai), reached from the container
+    # through the host. AI_PROVIDER in apps/api/.env picks another provider.
+    OLLAMA_URL: http://host.docker.internal:11434/v1
+  extra_hosts:
+    - host.docker.internal:host-gateway
 
 services:
   postgres:

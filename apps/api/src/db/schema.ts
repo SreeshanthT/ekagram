@@ -283,6 +283,27 @@ export const calendarOauthStates = pgTable(
   (t) => [index('calendar_oauth_states_expires_idx').on(t.expiresAt)]
 )
 
+/** One row per AI request (#147): who asked for what, which provider and model answered, the tokens and
+ *  cost, and how it ended. A `pending` row is the request's place in the month's quota while it runs;
+ *  `error` rows don't count towards the quota. */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    id: text('id').primaryKey(),
+    userId: userIdColumn(),
+    feature: text('feature').notNull(),
+    provider: text('provider'),
+    model: text('model'),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    costMicros: integer('cost_micros').notNull().default(0),
+    status: text('status', { enum: ['pending', 'ok', 'error', 'cancelled'] }).notNull(),
+    latencyMs: integer('latency_ms'),
+    createdAt: timestamptz('created_at').notNull()
+  },
+  (t) => [index('ai_usage_user_month_idx').on(t.userId, t.createdAt)]
+)
+
 /** One row per changed setting (absent = default), mirroring the desktop store so edits to different
  *  settings on different devices merge. Keyed by setting name, so there is no `id`/tombstone. */
 export const userSettings = pgTable(

@@ -154,6 +154,46 @@ Each account can connect a Google Calendar (#146). The server keeps it in sync, 
   - Add the redirect URI `<PUBLIC_URL>/calendar/google/callback` to the OAuth client.
   - Add both scopes to the consent screen.
 
+## AI
+
+Every AI request goes through the API (ADR 0008), so no key reaches an app. Providers are interchangeable (#147):
+
+| `AI_PROVIDER` | What it is                                                                           | Key                  | Default model                            |
+| ------------- | ------------------------------------------------------------------------------------ | -------------------- | ---------------------------------------- |
+| `ollama`      | A model on this computer ([ollama.com](https://ollama.com)). The development default | none                 | `qwen2.5:7b`                             |
+| `groq`        | Hosted; free tier                                                                    | `GROQ_API_KEY`       | `llama-3.3-70b-versatile`                |
+| `gemini`      | Google AI Studio; free tier                                                          | `GEMINI_API_KEY`     | `gemini-2.5-flash`                       |
+| `openrouter`  | Many models behind one key; free models                                              | `OPENROUTER_API_KEY` | `meta-llama/llama-3.3-70b-instruct:free` |
+| `cerebras`    | Hosted; free tier                                                                    | `CEREBRAS_API_KEY`   | `llama-3.3-70b`                          |
+| `anthropic`   | Claude (paid)                                                                        | `ANTHROPIC_API_KEY`  | `claude-opus-5-5`                        |
+| `off`         | AI disabled (the kill switch); routes answer 503                                     |                      |                                          |
+
+**Picking a provider:**
+
+- Production must set `AI_PROVIDER`; tests have AI off unless they turn it on.
+- `AI_MODEL` and `AI_BASE_URL` override the first provider's model and address.
+- `OLLAMA_URL` moves Ollama wherever it's used. The dev stack sets it to the host: `http://host.docker.internal:11434/v1`.
+- `AI_FALLBACK` (e.g. `gemini,openrouter`) is tried in turn when a provider is rate limited or down. Free tiers' limits are shared by every user of the account.
+- **Free tiers change:** check a provider's current limits and whether it uses prompts to train before relying on it. Notes and tasks are users' private content.
+
+**Local setup:**
+
+1. Install Ollama for Windows/macOS/Linux.
+2. Run `ollama pull qwen2.5:7b` (≈4.7 GB; `llama3.2:3b` on a lighter machine).
+3. Run `npm run stack:up`.
+
+Check it with `POST /ai/check`, signed in: it streams a one-line greeting.
+
+**Requests:**
+
+- `GET /ai/status` says what's answering.
+- `POST /ai/:feature` streams Server-Sent Events: `delta` (`{ text }`), then `done` (provider, model, tokens) or `error` (`ai_busy`, `ai_unavailable`, `ai_failed`).
+
+**Metering and quota:**
+
+- Each request is a row in `ai_usage`: feature, provider, model, tokens, cost in micro-dollars (0 for Ollama and free tiers), status and latency.
+- The plan's `ai.requestsPerMonth` (Free 20, Pro 500) counts this UTC calendar month's requests that didn't fail. Over it: `403 limit_reached`.
+
 ## Plans and limits
 
 Free and Pro (#119, [ADR 0007](../../docs/adr/0007-monetization.md)), in `src/entitlements/`. Everything a plan can limit is listed once, with its defaults, in `LIMIT_CATALOG` (`@ekagram/contract`, `entitlements.ts`). Admins change the values without a release.

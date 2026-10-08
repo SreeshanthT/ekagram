@@ -11,7 +11,8 @@ const production = {
   ...required,
   NODE_ENV: 'production',
   SMTP_URL: 'smtps://resend:key@smtp.resend.com:465',
-  PUBLIC_URL: 'https://api.ekagram.app'
+  PUBLIC_URL: 'https://api.ekagram.app',
+  AI_PROVIDER: 'off'
 }
 
 function issuesOf(env: NodeJS.ProcessEnv): string[] {
@@ -47,6 +48,7 @@ describe('loadConfig', () => {
         calendar: 'https://www.googleapis.com/calendar/v3'
       },
       calendarTokenKey: expect.any(Buffer),
+      ai: null,
       docsEnabled: false
     })
   })
@@ -197,6 +199,61 @@ describe('loadConfig', () => {
     expect(issuesOf({ ...production, GOOGLE_ENDPOINTS_URL: 'http://127.0.0.1:9999' })).toEqual([
       'GOOGLE_ENDPOINTS_URL: is for development and tests only'
     ])
+  })
+
+  it('uses Ollama for AI in development, nothing in tests, and makes production choose', () => {
+    expect(loadConfig({ ...base, NODE_ENV: 'development' }).ai).toEqual([
+      { id: 'ollama', model: 'qwen2.5:7b', baseUrl: 'http://localhost:11434/v1', apiKey: null }
+    ])
+    expect(loadConfig(base).ai).toBeNull()
+    expect(issuesOf({ ...production, AI_PROVIDER: undefined })).toContain(
+      'AI_PROVIDER: is required in production (ollama, groq, gemini, openrouter, cerebras, anthropic, or off)'
+    )
+    expect(loadConfig({ ...production, AI_PROVIDER: 'off' }).ai).toBeNull()
+  })
+
+  it('takes a provider, its model and address, fallbacks, and the keys they need', () => {
+    const ai = loadConfig({
+      ...base,
+      AI_PROVIDER: 'groq',
+      AI_MODEL: 'llama-x',
+      AI_FALLBACK: 'gemini, openrouter, groq',
+      GROQ_API_KEY: 'g',
+      GEMINI_API_KEY: 'm',
+      OPENROUTER_API_KEY: 'o'
+    }).ai
+    expect(ai?.map((p) => [p.id, p.model, p.apiKey])).toEqual([
+      ['groq', 'llama-x', 'g'],
+      ['gemini', 'gemini-2.5-flash', 'm'],
+      ['openrouter', 'meta-llama/llama-3.3-70b-instruct:free', 'o']
+    ])
+    expect(
+      loadConfig({ ...base, AI_PROVIDER: 'ollama', AI_BASE_URL: 'http://host.docker.internal:11434/v1/' }).ai?.[0]
+        .baseUrl
+    ).toBe('http://host.docker.internal:11434/v1')
+    // Ollama's address applies wherever Ollama is used, and only there.
+    const withOllama = loadConfig({
+      ...base,
+      AI_PROVIDER: 'groq',
+      GROQ_API_KEY: 'g',
+      AI_FALLBACK: 'ollama',
+      OLLAMA_URL: 'http://host.docker.internal:11434/v1'
+    }).ai
+    expect(withOllama?.map((p) => p.baseUrl)).toEqual([
+      'https://api.groq.com/openai/v1',
+      'http://host.docker.internal:11434/v1'
+    ])
+    expect(issuesOf({ ...base, AI_PROVIDER: 'groq' })).toEqual(['GROQ_API_KEY: is required for the groq AI provider'])
+    expect(issuesOf({ ...base, AI_PROVIDER: 'ollama', AI_FALLBACK: 'anthropic' })).toEqual([
+      'ANTHROPIC_API_KEY: is required for the anthropic AI provider'
+    ])
+    expect(issuesOf({ ...base, AI_PROVIDER: 'chatgpt' })).toEqual([
+      'AI_PROVIDER: "chatgpt" is not one of ollama, groq, gemini, openrouter, cerebras, anthropic, off'
+    ])
+    expect(loadConfig({ ...base, AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'a' }).ai?.[0]).toMatchObject({
+      model: 'claude-opus-5-5',
+      baseUrl: null
+    })
   })
 
   it('requires SMTP_URL in production and validates its scheme', () => {
