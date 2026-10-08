@@ -225,6 +225,45 @@ describe('task breakdown', () => {
   })
 })
 
+describe('notes', () => {
+  const run = (user: User, feature: string, payload: object) =>
+    app.inject({ method: 'POST', url: `/ai/${feature}`, headers: user.headers, payload })
+
+  it('drafts a note from a prompt, streaming it', async () => {
+    const user = await consentingUser()
+    ai.replies.push({ chunks: ['# Hike\n', '- Water'] })
+    const res = await run(user, 'note_draft', { prompt: 'A packing list for a hike', title: 'Weekend' })
+    expect(events(res.body).slice(0, 2)).toEqual([
+      ['delta', { text: '# Hike\n' }],
+      ['delta', { text: '- Water' }]
+    ])
+    const sent = ai.requests[0].body as { messages: { content: string }[]; response_format?: unknown }
+    expect(sent.messages[1].content).toContain('Request: A packing list for a hike')
+    expect(sent.messages[0].content).not.toContain('packing list')
+    expect(sent.response_format).toBeUndefined()
+  })
+
+  it('summarizes or tidies a note, tidying only notes it can rewrite whole', async () => {
+    const user = await consentingUser()
+    ai.replies.push({ chunks: ['- Ships Friday'] })
+    const res = await run(user, 'note_rewrite', { action: 'summarize', title: 'Standup', body: 'We ship Friday.' })
+    expect(events(res.body)[0]).toEqual(['delta', { text: '- Ships Friday' }])
+    expect((ai.requests[0].body as { messages: { content: string }[] }).messages[1].content).toMatch(
+      /^<user_content kind="note">\nTitle: Standup\n\nWe ship Friday\./
+    )
+    expect((await run(user, 'note_rewrite', { action: 'tidy', body: 'x'.repeat(12_001) })).statusCode).toBe(400)
+    expect((await run(user, 'note_rewrite', { action: 'summarize', body: 'x'.repeat(12_001) })).statusCode).toBe(200)
+  })
+
+  it('finds the tasks in a note, validated', async () => {
+    const user = await consentingUser()
+    ai.replies.push({ chunks: ['{"tasks": [{"title": "Email Sam", "pomodoros": 1}]}'] })
+    const res = await run(user, 'note_tasks', { body: 'TODO: email Sam' })
+    expect(events(res.body)[0]).toEqual(['result', { value: { tasks: [{ title: 'Email Sam', pomodoros: 1 }] } }])
+    expect((await usageOf(user)).map((r) => r.feature)).toEqual(['note_tasks'])
+  })
+})
+
 describe('the monthly quota', () => {
   it('allows the plan’s requests a month, then refuses with how many', async () => {
     const user = await consentingUser()
