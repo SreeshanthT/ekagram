@@ -1,9 +1,10 @@
-import { ENTITY_LIMITS, type DeletableSyncEntity, type Entitlements } from '@ekagram/contract'
+import { AI_CONSENT_VERSION, ENTITY_LIMITS, type DeletableSyncEntity, type Entitlements } from '@ekagram/contract'
 import { createRefusalRecheck } from '@ekagram/core'
 import type {
   AccountExport,
   AccountResult,
   AccountStatus,
+  AiStatusResult,
   CalendarConnectionResult,
   CalendarConnectResult,
   CompleteSignInResult,
@@ -344,6 +345,26 @@ export class AccountService {
   async revokeDevice(id: string): Promise<AccountResult> {
     if (!this.session) return { ok: false, reason: 'unavailable' }
     const result = this.checked(await this.api().revokeDevice(id))
+    return result.ok ? { ok: true } : result
+  }
+
+  /** Whether AI is available for the account, what answers, and whether it consented (#151). */
+  async aiStatus(): Promise<AiStatusResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = this.checked(await this.api().getAiStatus())
+    return result.ok ? { ok: true, status: result.value } : result
+  }
+
+  /** Agrees to the current AI consent (for the services the status names). */
+  async giveAiConsent(): Promise<AccountResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = this.checked(await this.api().giveAiConsent(AI_CONSENT_VERSION))
+    return result.ok ? { ok: true } : result
+  }
+
+  async withdrawAiConsent(): Promise<AccountResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = this.checked(await this.api().withdrawAiConsent())
     return result.ok ? { ok: true } : result
   }
 

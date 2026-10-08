@@ -136,7 +136,10 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
     }),
     finishCalendar: vi.fn(async () => ({ ok: true as const, value: { outcome: 'connected', connection: {} } })),
     disconnectCalendar: vi.fn(async () => ({ ok: true as const, value: null })),
-    syncCalendar: vi.fn(async () => ({ ok: true as const, value: null }))
+    syncCalendar: vi.fn(async () => ({ ok: true as const, value: null })),
+    getAiStatus: vi.fn(async () => ({ ok: true as const, value: { available: true, consented: false } })),
+    giveAiConsent: vi.fn(async () => ({ ok: true as const, value: null })),
+    withdrawAiConsent: vi.fn(async () => ({ ok: true as const, value: null }))
   }
   const deps: AccountDeps = {
     auth: auth as unknown as AuthApi,
@@ -369,6 +372,18 @@ describe('AccountService', () => {
       expect(await t.service.listDevices()).toEqual({ ok: true, devices: [{ id: 's1', current: true }] })
       expect(await t.service.revokeDevice('s2')).toEqual({ ok: true })
       expect(t.accountApi.revokeDevice).toHaveBeenCalledWith('s2')
+      t.service.shutdown()
+    })
+
+    it('reads the AI status and gives or withdraws consent, as this account', async () => {
+      const t = setup()
+      t.service.init()
+      expect(await t.service.aiStatus()).toEqual({ ok: false, reason: 'unavailable' })
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      expect(await t.service.aiStatus()).toEqual({ ok: true, status: { available: true, consented: false } })
+      expect(await t.service.giveAiConsent()).toEqual({ ok: true })
+      expect(t.accountApi.giveAiConsent).toHaveBeenCalledWith(1)
+      expect(await t.service.withdrawAiConsent()).toEqual({ ok: true })
       t.service.shutdown()
     })
 

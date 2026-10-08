@@ -1,4 +1,4 @@
-import { aiStatusSchema } from '@ekagram/contract'
+import { AI_CONSENT_VERSION, aiStatusSchema } from '@ekagram/contract'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
@@ -8,6 +8,8 @@ import { AppError, notFound } from '../errors'
 import type { AiFeature } from './features'
 import { AiStreamBrokeError, AiUnavailableError, type AiGateway, type AiResult } from './gateway'
 import { AiProviderError } from './provider'
+import { AI_BURST, createBurstLimiter, type BurstLimit } from './abuse'
+import { giveAiConsent, hasAiConsent, withdrawAiConsent } from './consent'
 import { finishAiRequest, reserveAiRequest } from './usage'
 
 // AI for signed-in apps (#147, ADR 0008). An answer streams back as Server-Sent Events: `delta` events
@@ -18,13 +20,47 @@ export const aiRoutes: FastifyPluginAsyncZod<{
   entitlements: EntitlementService
   gateway: AiGateway
   features: AiFeature[]
-}> = async (app, { db, entitlements, gateway, features }) => {
+  burst?: BurstLimit
+}> = async (app, { db, entitlements, gateway, features, burst = AI_BURST }) => {
   const byId = new Map(features.map((f) => [f.id, f]))
+  const allowBurst = createBurstLimiter(burst)
 
   app.get(
     '/ai/status',
     { onRequest: app.requireUser, schema: { tags: ['ai'], response: { 200: aiStatusSchema } } },
-    async () => gateway.status()
+    async (request) => {
+      const status = gateway.status()
+      return { ...status, consented: await hasAiConsent(db, currentUser(request).id, status.processors) }
+    }
+  )
+
+  // Consent (#151): the app shows what's sent and where (the status' processors), and the person agrees
+  // to that version of it. Withdrawing stops AI for the account until it agrees again.
+  app.post(
+    '/ai/consent',
+    {
+      onRequest: app.requireUser,
+      schema: {
+        tags: ['ai'],
+        body: z.object({ version: z.literal(AI_CONSENT_VERSION) }),
+        response: { 204: z.null() }
+      }
+    },
+    async (request, reply) => {
+      const status = gateway.status()
+      if (!status.available) throw new AppError(503, 'unavailable', 'AI is turned off on this server')
+      await giveAiConsent(db, currentUser(request).id, status.processors, new Date())
+      return reply.status(204).send(null)
+    }
+  )
+
+  app.delete(
+    '/ai/consent',
+    { onRequest: app.requireUser, schema: { tags: ['ai'], response: { 204: z.null() } } },
+    async (request, reply) => {
+      await withdrawAiConsent(db, currentUser(request).id)
+      return reply.status(204).send(null)
+    }
   )
 
   app.post(
@@ -43,7 +79,18 @@ export const aiRoutes: FastifyPluginAsyncZod<{
       const input = feature.input.safeParse(request.body ?? {})
       if (!input.success)
         throw new AppError(400, 'bad_request', 'This request doesn’t fit the AI feature', input.error.issues)
-      if (!gateway.status().available) throw new AppError(503, 'unavailable', 'AI is turned off on this server')
+      const serving = gateway.status()
+      if (!serving.available) throw new AppError(503, 'unavailable', 'AI is turned off on this server')
+      const caller = currentUser(request).id
+      if (!(await hasAiConsent(db, caller, serving.processors))) {
+        throw new AppError(403, 'consent_required', 'Agree to how AI uses your content first')
+      }
+      const allowed = allowBurst(caller)
+      if (!allowed.ok) {
+        const seconds = Math.ceil(allowed.retryAfterMs / 1000)
+        reply.header('retry-after', String(seconds))
+        throw new AppError(429, 'rate_limited', `Too many AI requests at once. Try again in ${seconds}s.`)
+      }
 
       // The client going away stops the provider too (no tokens spent on an answer nobody reads) -
       // watched from the start, so leaving while the quota is checked counts too.

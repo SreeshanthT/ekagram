@@ -1,0 +1,24 @@
+/* The AI assistant (#147-#152). */
+
+.ai-consent {
+  max-width: 480px;
+}
+
+.ai-consent p {
+  line-height: 1.5;
+}
+
+.ai-consent-processors {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* What not to send: the part most worth reading. */
+.ai-consent-pii {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(249, 140, 94, 0.12);
+  border: 1px solid rgba(249, 140, 94, 0.35);
+}

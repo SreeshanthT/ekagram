@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { AiConfig } from '../config'
 import { anthropicProvider } from './anthropic'
 import { openAiCompatible } from './openaiCompatible'
-import { OPENAI_COMPATIBLE_PRESETS } from './presets'
+import { OPENAI_COMPATIBLE_PRESETS, processorOf } from './presets'
 import { AiProviderError, type AiProvider, type AiRequest, type AiUsage } from './provider'
 
 // The AI gateway (#147): the configured provider, then its fallbacks in turn when one is busy or
@@ -23,7 +23,8 @@ export interface AiResult {
 }
 
 export interface AiGateway {
-  status(): AiStatus
+  /** What answers (everything but whether a given account consented). */
+  status(): Omit<AiStatus, 'consented'>
   /** The answer as it streams; its return value says who answered and the tokens used. */
   stream(request: AiRequest, signal: AbortSignal): AsyncGenerator<string, AiResult>
   /** A JSON answer, validated; asked again once (with the problem) if it doesn't fit. */
@@ -108,11 +109,12 @@ export function createAiGateway(
   providers: AiProvider[],
   { attemptTimeoutMs = ATTEMPT_TIMEOUT_MS }: { attemptTimeoutMs?: number } = {}
 ): AiGateway {
-  const status = (): AiStatus => ({
+  const status = (): Omit<AiStatus, 'consented'> => ({
     available: providers.length > 0,
     provider: providers[0]?.id ?? null,
     model: providers[0]?.model ?? null,
-    fallbacks: providers.slice(1).map((p) => p.id)
+    fallbacks: providers.slice(1).map((p) => p.id),
+    processors: providers.map((p) => processorOf(p.id))
   })
 
   async function* stream(request: AiRequest, signal: AbortSignal): AsyncGenerator<string, AiResult> {

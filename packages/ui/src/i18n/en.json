@@ -788,5 +788,26 @@
     },
     "syncNow": "Sync now",
     "syncSoon": "Syncing within a minute."
+  },
+  "ai": {
+    "consent": {
+      "title": "Use the AI assistant?",
+      "what": "When you ask the assistant for something, the task or note you’re working on is sent to:",
+      "own": "a model Ekagram runs itself; your content isn’t shared with another company",
+      "hosted": "an AI service run by another company",
+      "thirdParty": "A third-party AI service receives the content to answer it. Free AI services may keep what they receive, or use it to improve their models.",
+      "pii": "Don’t use the assistant on anything you wouldn’t want shared: passwords, health or financial details, or other people’s personal information.",
+      "control": "Nothing is sent until you ask. You can turn the assistant off again in Settings → Account.",
+      "agree": "Agree and continue",
+      "notNow": "Not now"
+    },
+    "settings": {
+      "title": "AI assistant",
+      "unavailable": "The AI assistant isn’t available on this server.",
+      "off": "Off. Turn it on to break tasks down, tidy notes and ask questions about them.",
+      "on": "On. What you ask about is sent to: {{where}}.",
+      "turnOn": "Turn on…",
+      "turnOff": "Turn off"
+    }
   }
 }

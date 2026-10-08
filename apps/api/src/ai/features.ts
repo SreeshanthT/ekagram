@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { AiRequest } from './provider'
+import { SAFETY_PREAMBLE } from './untrusted'
 
 // The AI features the API answers (POST /ai/:feature), each a prompt template versioned in code
 // (ADR 0008). #148-#150 add task breakdown, notes and "Ask doubts" here; `check` answers a fixed
@@ -9,6 +10,9 @@ export interface AiFeature<Input = unknown> {
   id: string
   input: z.ZodType<Input>
   build(input: Input): AiRequest
+  /** A valid input carrying `text` wherever user content goes: the prompt-injection suite
+   *  (untrusted.test.ts) runs every feature with hostile text through it. */
+  sample(text: string): Input
 }
 
 export const defineFeature = <Input>(feature: AiFeature<Input>): AiFeature => feature as AiFeature
@@ -18,9 +22,10 @@ export const AI_FEATURES: AiFeature[] = [
     id: 'check',
     input: z.object({}).strict(),
     build: () => ({
-      system: 'You are the assistant inside Ekagram, a focus and task app. Answer in one short, friendly sentence.',
+      system: `${SAFETY_PREAMBLE} Answer in one short, friendly sentence.`,
       messages: [{ role: 'user', content: 'Say hello and confirm you are ready to help.' }],
       maxTokens: 100
-    })
+    }),
+    sample: () => ({})
   })
 ]

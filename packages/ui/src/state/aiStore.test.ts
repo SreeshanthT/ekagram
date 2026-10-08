@@ -1,0 +1,68 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AiStatus } from '@ekagram/contract'
+import { configurePlatform, type PlatformApi } from '../platform'
+import { useAiStore } from './aiStore'
+
+let status: AiStatus
+const giveConsent = vi.fn(async () => {
+  status = { ...status, consented: true }
+  return { ok: true as const }
+})
+
+beforeEach(() => {
+  status = {
+    available: true,
+    provider: 'groq',
+    model: 'm',
+    fallbacks: [],
+    processors: [{ id: 'groq', name: 'Groq', hosted: true }],
+    consented: false
+  }
+  giveConsent.mockClear()
+  useAiStore.setState({ status: null, failure: null, asking: null })
+  configurePlatform({
+    ai: {
+      status: async () => ({ ok: true, status }),
+      giveConsent,
+      withdrawConsent: async () => {
+        status = { ...status, consented: false }
+        return { ok: true }
+      }
+    }
+  } as unknown as PlatformApi)
+})
+
+describe('AI consent in the app', () => {
+  it('asks once, and goes ahead only when the person agrees', async () => {
+    const first = useAiStore.getState().ensureConsent()
+    const second = useAiStore.getState().ensureConsent()
+    await vi.waitFor(() => expect(useAiStore.getState().asking).not.toBeNull())
+    await useAiStore.getState().answer(true)
+    expect(await first).toBe(true)
+    expect(await second).toBe(true)
+    expect(giveConsent).toHaveBeenCalledOnce()
+    expect(useAiStore.getState().status?.consented).toBe(true)
+    // Agreed: no question next time.
+    expect(await useAiStore.getState().ensureConsent()).toBe(true)
+    expect(useAiStore.getState().asking).toBeNull()
+  })
+
+  it('doesn’t go ahead when the person declines, or AI isn’t available', async () => {
+    const asked = useAiStore.getState().ensureConsent()
+    await vi.waitFor(() => expect(useAiStore.getState().asking).not.toBeNull())
+    await useAiStore.getState().answer(false)
+    expect(await asked).toBe(false)
+    expect(giveConsent).not.toHaveBeenCalled()
+
+    status = { ...status, available: false }
+    useAiStore.setState({ status: null })
+    expect(await useAiStore.getState().ensureConsent()).toBe(false)
+  })
+
+  it('turns off again', async () => {
+    status = { ...status, consented: true }
+    await useAiStore.getState().load()
+    expect(await useAiStore.getState().withdraw()).toBe(true)
+    expect(useAiStore.getState().status?.consented).toBe(false)
+  })
+})

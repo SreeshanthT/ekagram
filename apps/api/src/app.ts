@@ -23,6 +23,7 @@ import { calendarRoutes } from './calendar/routes'
 import { aiRoutes } from './ai/routes'
 import { createAiGateway, providersFrom, type AiGateway } from './ai/gateway'
 import { AI_FEATURES, type AiFeature } from './ai/features'
+import type { BurstLimit } from './ai/abuse'
 import { registerOpenApi } from './openapi-spec'
 import { BODY_LIMIT_BYTES, registerSecurity, type RateLimits } from './security'
 import { validatorCompiler } from './validation'
@@ -47,6 +48,8 @@ export interface AppOptions {
   ai?: AiGateway
   /** The AI features answered; AI_FEATURES by default (tests add their own). */
   aiFeatures?: AiFeature[]
+  /** The per-account burst limit on AI requests (tests that make many). */
+  aiBurst?: BurstLimit
 }
 
 /** Incoming request ids are reused only if they're short and plain, so they can't inject into logs. */
@@ -72,7 +75,8 @@ export async function buildApp({
   entitlements,
   syncEntitlements,
   ai,
-  aiFeatures
+  aiFeatures,
+  aiBurst
 }: AppOptions) {
   const app = Fastify({
     logger: loggerOptions(config),
@@ -122,7 +126,8 @@ export async function buildApp({
       db,
       entitlements: service,
       gateway: ai ?? createAiGateway(config.ai ? providersFrom(config.ai) : []),
-      features: aiFeatures ?? AI_FEATURES
+      features: aiFeatures ?? AI_FEATURES,
+      burst: aiBurst
     })
     await app.register(adminEntitlementRoutes, { db, entitlements: service })
     await app.register(syncRoutes, { db, entitlements: syncEntitlements ?? service, devices: service })

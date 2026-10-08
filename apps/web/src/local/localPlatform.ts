@@ -55,6 +55,8 @@ async function createLocalPlatform(): Promise<PlatformApi> {
     },
     windows: webWindows,
     ...webFiles(db, store, false, () => channel?.postMessage('reload')),
+    // AI needs an account (ADR 0008).
+    ai: { status: noAccount, giveConsent: noAccount, withdrawConsent: noAccount },
     account: {
       getStatus: async () => ({ user: null, sync: null, choice: null, plan: null }),
       onStatus: () => () => {},

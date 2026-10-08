@@ -1,4 +1,6 @@
+import { AI_CONSENT_VERSION } from '@ekagram/contract/constants'
 import type {
+  AiStatus,
   CalendarConnection,
   CalendarConnectStart,
   CalendarFinishResult,
@@ -336,6 +338,20 @@ export async function createAccountPlatform(user: {
     },
     windows: webWindows,
     ...webFiles(db, store, true),
+    ai: {
+      async status() {
+        const result = await call<AiStatus>(() => api.GET('/ai/status'))
+        return result.ok ? { ok: true, status: result.value } : result
+      },
+      async giveConsent() {
+        return accountResult(
+          await call<null>(() => api.POST('/ai/consent', { body: { version: AI_CONSENT_VERSION as never } }))
+        )
+      },
+      async withdrawConsent() {
+        return accountResult(await call<null>(() => api.DELETE('/ai/consent')))
+      }
+    },
     account: {
       getStatus: async () => status(),
       onStatus(listener) {

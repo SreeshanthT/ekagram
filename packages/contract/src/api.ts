@@ -16,6 +16,8 @@ export const apiErrorCodeSchema = z.enum([
   'limit_reached',
   /** This device is over the account's synced-devices limit (#119): it is signed in but can't sync. */
   'device_limit',
+  /** AI needs the account's consent first (#151), or again (what it agreed to changed). */
+  'consent_required',
   'unavailable',
   'internal'
 ])

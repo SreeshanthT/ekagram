@@ -128,24 +128,45 @@ export function PrivacyPage() {
       <ul>
         <li>No advertising, and no ad or tracking cookies.</li>
         <li>No analytics or usage tracking.</li>
-        <li>No AI processing of your data.</li>
+        <li>No AI processing of your data unless you turn the assistant on and ask it something (see below).</li>
         <li>No selling or renting of personal data, ever.</li>
       </ul>
       <p>
-        If we add ads, analytics, AI features or paid plans, we&rsquo;ll update this policy first. Where consent is
-        needed (for example for ad cookies) we&rsquo;ll ask before anything loads, and paid plans will be handled by a
-        payment provider (<Placeholder>PAYMENT PROVIDERS, e.g. Razorpay, Google Play</Placeholder>) under their own
-        policy.
+        If we add ads, analytics or paid plans, we&rsquo;ll update this policy first. Where consent is needed (for
+        example for ad cookies) we&rsquo;ll ask before anything loads, and paid plans will be handled by a payment
+        provider (<Placeholder>PAYMENT PROVIDERS, e.g. Razorpay, Google Play</Placeholder>) under their own policy.
+      </p>
+
+      <h2 id="ai">The AI assistant (optional)</h2>
+      <p>
+        The assistant is off until you turn it on, and Ekagram asks first, naming where your content goes. After that,
+        only when you ask it something, the task or note you&rsquo;re working on (and your question) is sent to the AI
+        service that answers. That may be a model we run ourselves, or a third-party AI service (
+        <Placeholder>AI PROVIDERS IN USE, e.g. Groq, Google Gemini, OpenRouter</Placeholder>). A third-party service
+        receives that content to answer, and free AI services may keep it or use it to improve their models. Don&rsquo;t
+        use the assistant on passwords, health or financial details, or other people&rsquo;s personal information.
+      </p>
+      <p>
+        We keep a record of each AI request (which feature, which service, how much it used) to run monthly limits and
+        watch costs, but not the content. You can turn the assistant off at any time in Settings &rarr; Account.
+      </p>
+
+      <h2>Google Calendar (optional)</h2>
+      <p>
+        If you connect your Google Calendar, Ekagram keeps your events in sync with it and adds your tasks to a calendar
+        of their own there. Ekagram stores the access Google gives it, encrypted, and uses it only for this.
+        Disconnecting removes that access and the tasks calendar.
       </p>
 
       <h2>Who processes data for us</h2>
       <p>
         Only service providers that run Ekagram for us, under contract, and only as we instruct: hosting and database (
         <Placeholder>HOSTING AND DATABASE PROVIDERS</Placeholder>), email (<Placeholder>EMAIL PROVIDER</Placeholder>),
-        and Google, if you choose to sign in with it. The desktop app checks for updates with{' '}
-        <Placeholder>UPDATE SERVER, e.g. GitHub</Placeholder>, which sees your IP address. Data may be processed in{' '}
-        <Placeholder>COUNTRIES</Placeholder>, with <Placeholder>TRANSFER SAFEGUARDS</Placeholder> where required. We
-        disclose data to authorities only when the law requires it.
+        Google, if you choose to sign in with it or connect your calendar, and the AI services named above if you use
+        the assistant. The desktop app checks for updates with <Placeholder>UPDATE SERVER, e.g. GitHub</Placeholder>,
+        which sees your IP address. Data may be processed in <Placeholder>COUNTRIES</Placeholder>, with{' '}
+        <Placeholder>TRANSFER SAFEGUARDS</Placeholder> where required. We disclose data to authorities only when the law
+        requires it.
       </p>
 
       <h2>Why we may process it (legal bases)</h2>
