@@ -60,6 +60,8 @@ async function createLocalPlatform(): Promise<PlatformApi> {
       status: noAccount,
       giveConsent: noAccount,
       withdrawConsent: noAccount,
+      chat: noAccount,
+      clearChat: noAccount,
       run: async () => ({ ok: false, reason: 'session_expired', partial: '' })
     },
     account: {

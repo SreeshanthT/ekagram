@@ -1,17 +1,23 @@
 import { z } from 'zod'
 import { breakdown } from './prompts/breakdown'
 import { noteFeatures } from './prompts/notes'
-import type { AiRequest } from './provider'
+import { ask } from './prompts/ask'
+import type { AiChatSubject } from '@ekagram/contract'
+import type { AiMessage, AiRequest } from './provider'
 import { SAFETY_PREAMBLE } from './untrusted'
 
 // The AI features the API answers (POST /ai/:feature), each a prompt template versioned in code
-// (ADR 0008): task breakdown (#148), notes (#149); #150 adds "Ask doubts"; `check` answers a fixed
+// (ADR 0008): task breakdown (#148), notes (#149), "Ask doubts" (#150); `check` answers a fixed
 // question, so an app (or a person setting up Ollama) can see that AI works end to end.
 
 export interface AiFeature<Input = unknown> {
   id: string
   input: z.ZodType<Input>
-  build(input: Input): AiRequest
+  /** The request; for a conversation, with the recent part of it (`history`, oldest first). */
+  build(input: Input, history?: AiMessage[]): AiRequest
+  /** A conversation (#150): the task or note it's about and the question asked. The route reads the
+   *  conversation before building the request, and records the question and answer once it's done. */
+  chat?(input: Input): { subject: AiChatSubject; question: string }
   /** A structured feature: the answer is JSON in this shape, validated (asked again once if it isn't)
    *  and sent whole as a `result` event. Without it the answer streams as text. */
   output?: z.ZodType
@@ -34,5 +40,6 @@ export const AI_FEATURES: AiFeature[] = [
     sample: () => ({})
   }),
   breakdown,
-  ...noteFeatures
+  ...noteFeatures,
+  ask
 ]

@@ -83,3 +83,11 @@ export const AI_BREAKDOWN_MAX_SUBTASKS = 12
 export const AI_NOTE_PROMPT_MAX_LENGTH = 2000
 export const AI_NOTE_TIDY_MAX_LENGTH = 12_000
 export const AI_NOTE_TASKS_MAX = 20
+
+/** "Ask doubts" (#150): a question's length; how much of the task or note goes with each question (the
+ *  start of a longer note, marked as cut); how much of the conversation goes back with it (the most
+ *  recent messages, within a budget); how many messages a conversation keeps. */
+export const AI_ASK_QUESTION_MAX_LENGTH = 2000
+export const AI_ASK_CONTEXT_MAX_CHARS = 16_000
+export const AI_ASK_HISTORY_MAX_CHARS = 12_000
+export const AI_CHAT_MAX_MESSAGES = 100

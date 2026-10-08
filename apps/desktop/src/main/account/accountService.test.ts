@@ -140,6 +140,8 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
     getAiStatus: vi.fn(async () => ({ ok: true as const, value: { available: true, consented: false } })),
     giveAiConsent: vi.fn(async () => ({ ok: true as const, value: null })),
     withdrawAiConsent: vi.fn(async () => ({ ok: true as const, value: null })),
+    getAiChat: vi.fn(async () => ({ ok: true as const, value: { messages: [] } })),
+    clearAiChat: vi.fn(async () => ({ ok: true as const, value: null })),
     runAi: vi.fn(async (_feature: string, _input: unknown, onDelta: (text: string) => void) => {
       onDelta('Hi')
       return {
@@ -398,6 +400,8 @@ describe('AccountService', () => {
       expect(await t.service.giveAiConsent(['groq'])).toEqual({ ok: true })
       expect(t.accountApi.giveAiConsent).toHaveBeenCalledWith(1, ['groq'])
       expect(await t.service.withdrawAiConsent()).toEqual({ ok: true })
+      expect(await t.service.aiChat({ kind: 'task', id: 't1' })).toEqual({ ok: true, chat: { messages: [] } })
+      expect(await t.service.clearAiChat({ kind: 'task', id: 't1' })).toEqual({ ok: true })
       const deltas: string[] = []
       const run = await t.service.runAi('check', {}, (text) => deltas.push(text), new AbortController().signal)
       expect(run).toMatchObject({ ok: true, text: 'Hi' })

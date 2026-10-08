@@ -877,6 +877,19 @@
       "tooLong": "Adding this would make the note too long.",
       "adding": "Adding…",
       "done": "Done"
+    },
+    "ask": {
+      "title": "Ask about this",
+      "openNote": "Ask about this note",
+      "openTask": "Ask about this task",
+      "loading": "Loading the conversation…",
+      "empty": "Ask anything about it: what to do next, what a part means, what’s missing.",
+      "question": "Your question",
+      "placeholder": "Ask a question…",
+      "send": "Ask",
+      "clear": "Clear conversation",
+      "clearTitle": "Clear this conversation?",
+      "clearMessage": "It’s deleted from your account on every device. This can’t be undone."
     }
   }
 }

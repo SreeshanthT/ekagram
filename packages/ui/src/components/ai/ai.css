@@ -196,3 +196,63 @@
   background: var(--surface);
   font-size: 14px;
 }
+
+/* "Ask doubts" (#150): a conversation about a task or note. */
+.ai-ask {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--work-soft);
+}
+
+.ai-note .ai-ask {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.ai-ask-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-ask-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+.ai-ask-message {
+  max-width: 90%;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ai-ask-message.user {
+  align-self: flex-end;
+  white-space: pre-wrap;
+  background: var(--work);
+  color: #fff;
+}
+
+.ai-ask-message.assistant {
+  align-self: flex-start;
+  background: var(--surface);
+}
+
+.ai-ask-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}

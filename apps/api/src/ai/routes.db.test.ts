@@ -274,6 +274,73 @@ describe('notes', () => {
   })
 })
 
+describe('ask doubts', () => {
+  const subject = { kind: 'note', id: 'note-1' }
+  const ask = (user: User, question: string, body = 'We ship on Friday.') =>
+    app.inject({
+      method: 'POST',
+      url: '/ai/ask',
+      headers: user.headers,
+      payload: { subject, question, context: { title: 'Release', body } }
+    })
+  const chat = (user: User) => app.inject({ method: 'GET', url: '/ai/chats/note/note-1', headers: user.headers })
+
+  it('keeps the conversation, sending it back with the next question', async () => {
+    const user = await consentingUser()
+    ai.replies.push({ chunks: ['On ', 'Friday.'] }, { chunks: ['Yes.'] })
+    expect(events((await ask(user, 'When do we ship?')).body).slice(0, 2)).toEqual([
+      ['delta', { text: 'On ' }],
+      ['delta', { text: 'Friday.' }]
+    ])
+    const first = ai.requests[0].body as { messages: { role: string; content: string }[] }
+    expect(first.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user'])
+    expect(first.messages[1].content).toMatch(/^<user_content kind="note">\nNote: Release\n\nWe ship on Friday\./)
+    expect(first.messages[3].content).toBe('<user_content kind="question">\nWhen do we ship?\n</user_content>')
+
+    // Another device reads the same conversation.
+    expect((await chat(user)).json().messages).toEqual([
+      { id: expect.any(String), role: 'user', content: 'When do we ship?', createdAt: expect.any(String) },
+      { id: expect.any(String), role: 'assistant', content: 'On Friday.', createdAt: expect.any(String) }
+    ])
+
+    await ask(user, 'Is that sure?')
+    const second = ai.requests[1].body as { messages: { role: string; content: string }[] }
+    expect(second.messages.slice(3).map((m) => [m.role, m.content])).toEqual([
+      ['user', '<user_content kind="question">\nWhen do we ship?\n</user_content>'],
+      ['assistant', 'On Friday.'],
+      ['user', '<user_content kind="question">\nIs that sure?\n</user_content>']
+    ])
+    expect((await chat(user)).json().messages).toHaveLength(4)
+  })
+
+  it('cuts a long note to its start, saying so', async () => {
+    const user = await consentingUser()
+    await ask(user, 'Summary?', 'a'.repeat(30_000))
+    const sent = (ai.requests[0].body as { messages: { content: string }[] }).messages[1].content
+    expect(sent.length).toBeLessThan(17_000)
+    expect(sent).toContain('[…cut short]')
+  })
+
+  it('keeps nothing when there was no answer', async () => {
+    const user = await consentingUser()
+    ai.replies.push({ status: 400 })
+    await ask(user, 'Hello?')
+    expect((await chat(user)).json().messages).toEqual([])
+  })
+
+  it('clears a conversation for good, and shows each account only its own', async () => {
+    const user = await consentingUser()
+    const other = await consentingUser()
+    await ask(user, 'When?')
+    expect((await chat(other)).json().messages).toEqual([])
+    const cleared = await app.inject({ method: 'DELETE', url: '/ai/chats/note/note-1', headers: user.headers })
+    expect(cleared.statusCode).toBe(204)
+    expect((await chat(user)).json().messages).toEqual([])
+    expect((await app.inject({ method: 'GET', url: '/ai/chats/folder/x', headers: user.headers })).statusCode).toBe(400)
+    expect((await app.inject({ method: 'GET', url: '/ai/chats/note/note-1' })).statusCode).toBe(401)
+  })
+})
+
 describe('the monthly quota', () => {
   it('allows the plan’s requests a month, then refuses with how many', async () => {
     const user = await consentingUser()

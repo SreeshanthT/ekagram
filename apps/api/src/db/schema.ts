@@ -316,6 +316,23 @@ export const aiUsage = pgTable(
   (t) => [index('ai_usage_user_month_idx').on(t.userId, t.createdAt)]
 )
 
+/** "Ask doubts" (#150): the conversation about one task or note, kept so it carries across devices, and
+ *  deleted when the person clears it (or the account goes). The subject's id isn't a foreign key: a
+ *  conversation can outlive the task or note it was about until it's cleared. */
+export const aiChatMessages = pgTable(
+  'ai_chat_messages',
+  {
+    id: text('id').primaryKey(),
+    userId: userIdColumn(),
+    subjectKind: text('subject_kind', { enum: ['task', 'note'] }).notNull(),
+    subjectId: text('subject_id').notNull(),
+    role: text('role', { enum: ['user', 'assistant'] }).notNull(),
+    content: text('content').notNull(),
+    createdAt: timestamptz('created_at').notNull()
+  },
+  (t) => [index('ai_chat_messages_subject_idx').on(t.userId, t.subjectKind, t.subjectId, t.createdAt)]
+)
+
 /** One row per changed setting (absent = default), mirroring the desktop store so edits to different
  *  settings on different devices merge. Keyed by setting name, so there is no `id`/tombstone. */
 export const userSettings = pgTable(

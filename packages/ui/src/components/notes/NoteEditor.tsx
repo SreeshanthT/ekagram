@@ -95,6 +95,7 @@ export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocu
 
       {aiAvailable && aiOpen && (
         <NoteAi
+          noteId={note.id}
           title={title}
           body={body}
           onBodyChange={(next) => {

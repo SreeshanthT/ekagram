@@ -1,5 +1,6 @@
 import { AI_CONSENT_VERSION } from '@ekagram/contract/constants'
 import type {
+  AiChat,
   AiStatus,
   CalendarConnection,
   CalendarConnectStart,
@@ -348,6 +349,13 @@ export async function createAccountPlatform(user: {
         return accountResult(
           await call<null>(() => api.POST('/ai/consent', { body: { version: AI_CONSENT_VERSION as never, providers } }))
         )
+      },
+      async chat(subject) {
+        const result = await call<AiChat>(() => api.GET('/ai/chats/{kind}/{id}', { params: { path: subject } }))
+        return result.ok ? { ok: true, chat: result.value } : result
+      },
+      async clearChat(subject) {
+        return accountResult(await call<null>(() => api.DELETE('/ai/chats/{kind}/{id}', { params: { path: subject } })))
       },
       async run(feature, input, options = {}) {
         const result = await runAiFeature({ apiUrl: API_URL, credentials: 'include', feature, input, ...options })

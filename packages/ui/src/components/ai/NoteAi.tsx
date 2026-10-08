@@ -13,6 +13,7 @@ import { useAiRun } from '../../hooks/useAiRun'
 import { useTaskStore } from '../../state/taskStore'
 import { Button } from '../shared/Button'
 import { NoteMarkdown } from '../notes/NoteMarkdown'
+import { AskPanel } from './AskPanel'
 import { chosenSuggestions, readSuggestions, SuggestionList, type Suggestion } from './Suggestions'
 import './ai.css'
 
@@ -68,13 +69,16 @@ type State =
   /** Applied to the note: undoable while the note still reads as it was left. */
   | { phase: 'applied'; before: string; after: string }
   | { phase: 'tasksAdded'; tasks: Task[] }
+  | { phase: 'ask' }
 
 export function NoteAi({
+  noteId,
   title,
   body,
   onBodyChange,
   onClose
 }: {
+  noteId: string
   title: string
   body: string
   /** Changes the note's body (saved like typing). */
@@ -164,7 +168,19 @@ export function NoteAi({
             <Button type="button" variant="ghost" disabled={!hasBody} onClick={() => void findTasks()}>
               {t('ai.notes.tasks')}
             </Button>
+            <Button type="button" variant="ghost" onClick={() => setState({ phase: 'ask' })}>
+              {t('ai.ask.openNote')}
+            </Button>
           </div>
+        )
+      case 'ask':
+        return (
+          <AskPanel
+            subject={{ kind: 'note', id: noteId }}
+            title={title}
+            body={body}
+            onClose={() => setState({ phase: 'menu' })}
+          />
         )
       case 'prompt':
         return (

@@ -26,7 +26,9 @@ const service = {
   revokeDevice: vi.fn(),
   requestDeletion: vi.fn(),
   cancelDeletion: vi.fn(),
-  runAi: vi.fn()
+  runAi: vi.fn(),
+  aiChat: vi.fn(),
+  clearAiChat: vi.fn()
 }
 vi.mock('../account', () => ({ accountService: () => service }))
 
@@ -94,6 +96,19 @@ describe('AI requests over IPC', () => {
     const again = handlers.get('ai:run')!(w.event, { id: 'r3', feature: 'check', input: {} })
     w.once.get('destroyed')!()
     expect(await again).toMatchObject({ reason: 'cancelled' })
+  })
+
+  it('reads and clears a conversation, only for a task or note', async () => {
+    service.aiChat.mockResolvedValue({ ok: true, chat: { messages: [] } })
+    service.clearAiChat.mockResolvedValue({ ok: true })
+    const subject = { kind: 'note', id: 'n1' }
+    expect(await handlers.get('ai:chat')!(null, subject)).toEqual({ ok: true, chat: { messages: [] } })
+    expect(await handlers.get('ai:clearChat')!(null, subject)).toEqual({ ok: true })
+    expect(service.clearAiChat).toHaveBeenCalledWith(subject)
+    expect(await handlers.get('ai:chat')!(null, { kind: 'folder', id: 'x' })).toEqual({
+      ok: false,
+      reason: 'invalid_input'
+    })
   })
 
   it('refuses a malformed request', async () => {
