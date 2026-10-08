@@ -2,6 +2,11 @@ import { z } from 'zod'
 import {
   AI_BREAKDOWN_CONTEXT_MAX_LENGTH,
   AI_BREAKDOWN_MAX_SUBTASKS,
+  AI_NOTE_PROMPT_MAX_LENGTH,
+  AI_NOTE_TASKS_MAX,
+  AI_NOTE_TIDY_MAX_LENGTH,
+  NOTE_BODY_MAX_LENGTH,
+  NOTE_TITLE_MAX_LENGTH,
   TASK_NOTES_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH
@@ -79,3 +84,49 @@ export const aiBreakdownSchema = z.object({
     .max(AI_BREAKDOWN_MAX_SUBTASKS)
 })
 export type AiBreakdown = z.infer<typeof aiBreakdownSchema>
+
+/** Notes (#149): drafting a note from a prompt. The answer streams as Markdown. */
+export const aiNoteDraftInputSchema = z
+  .object({
+    prompt: z.string().trim().min(1).max(AI_NOTE_PROMPT_MAX_LENGTH),
+    /** The note's title, if it has one already. */
+    title: z.string().max(NOTE_TITLE_MAX_LENGTH).optional()
+  })
+  .strict()
+export type AiNoteDraftInput = z.infer<typeof aiNoteDraftInputSchema>
+
+/** Summarizing or tidying a note. The answer streams as Markdown. Tidying rewrites the whole note, so it
+ *  takes notes up to AI_NOTE_TIDY_MAX_LENGTH (its answer has to fit). */
+export const aiNoteRewriteInputSchema = z
+  .object({
+    action: z.enum(['summarize', 'tidy']),
+    title: z.string().max(NOTE_TITLE_MAX_LENGTH).optional(),
+    body: z.string().trim().min(1).max(NOTE_BODY_MAX_LENGTH)
+  })
+  .strict()
+  .refine((input) => input.action !== 'tidy' || input.body.length <= AI_NOTE_TIDY_MAX_LENGTH, {
+    message: `Only notes up to ${AI_NOTE_TIDY_MAX_LENGTH} characters can be tidied`,
+    path: ['body']
+  })
+export type AiNoteRewriteInput = z.infer<typeof aiNoteRewriteInputSchema>
+
+/** The tasks in a note, to preview and add. */
+export const aiNoteTasksInputSchema = z
+  .object({
+    title: z.string().max(NOTE_TITLE_MAX_LENGTH).optional(),
+    body: z.string().trim().min(1).max(NOTE_BODY_MAX_LENGTH)
+  })
+  .strict()
+export type AiNoteTasksInput = z.infer<typeof aiNoteTasksInputSchema>
+
+export const aiNoteTasksSchema = z.object({
+  tasks: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(TASK_TITLE_MAX_LENGTH),
+        pomodoros: z.number().int().min(1).max(8)
+      })
+    )
+    .max(AI_NOTE_TASKS_MAX)
+})
+export type AiNoteTasks = z.infer<typeof aiNoteTasksSchema>

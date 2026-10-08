@@ -107,3 +107,92 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Notes (#149): the assistant's panel above the note. */
+.note-editor-ai {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.note-editor-ai:hover,
+.note-editor-ai.active {
+  color: var(--work);
+  border-color: var(--work);
+}
+
+.ai-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--work-soft);
+}
+
+.ai-note-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-note-close {
+  flex-shrink: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.ai-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ai-note-muted {
+  margin: 0;
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.ai-note-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-note-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-note-prompt-text {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.ai-note-answer {
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 14px;
+}

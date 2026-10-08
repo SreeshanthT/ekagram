@@ -1,10 +1,11 @@
 import { z } from 'zod'
 import { breakdown } from './prompts/breakdown'
+import { noteFeatures } from './prompts/notes'
 import type { AiRequest } from './provider'
 import { SAFETY_PREAMBLE } from './untrusted'
 
 // The AI features the API answers (POST /ai/:feature), each a prompt template versioned in code
-// (ADR 0008). #148-#150 add task breakdown, notes and "Ask doubts" here; `check` answers a fixed
+// (ADR 0008): task breakdown (#148), notes (#149); #150 adds "Ask doubts"; `check` answers a fixed
 // question, so an app (or a person setting up Ollama) can see that AI works end to end.
 
 export interface AiFeature<Input = unknown> {
@@ -32,5 +33,6 @@ export const AI_FEATURES: AiFeature[] = [
     }),
     sample: () => ({})
   }),
-  breakdown
+  breakdown,
+  ...noteFeatures
 ]

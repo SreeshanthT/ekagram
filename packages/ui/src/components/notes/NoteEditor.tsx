@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Note, Task } from '@ekagram/contract'
 import { NOTE_BODY_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH } from '@ekagram/contract/constants'
 import { Select } from '../shared/Select'
 import { PinIcon, TrashIcon } from '../shared/icons'
+import { useAiAvailable } from '../../hooks/useAiRun'
 import { useNoteDraft } from '../../hooks/useNoteDraft'
+import { NoteAi } from '../ai/NoteAi'
 import { NoteMarkdown } from './NoteMarkdown'
 import { linkedTask, tasksById } from './noteList'
 
@@ -23,6 +26,8 @@ interface NoteEditorProps {
 export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocus }: NoteEditorProps) {
   const { t } = useTranslation()
   const { title, body, setTitle, setBody, flush, change } = useNoteDraft(note)
+  const aiAvailable = useAiAvailable()
+  const [aiOpen, setAiOpen] = useState(false)
 
   const task = linkedTask(note, tasksById(tasks))
   const taskOptions = [
@@ -47,6 +52,18 @@ export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocu
           ))}
         </div>
         <div className="note-editor-actions">
+          {aiAvailable && (
+            <button
+              type="button"
+              className={`note-editor-ai${aiOpen ? ' active' : ''}`}
+              aria-pressed={aiOpen}
+              aria-label={t('ai.notes.openLabel')}
+              title={t('ai.notes.openLabel')}
+              onClick={() => setAiOpen((open) => !open)}
+            >
+              {t('ai.notes.open')}
+            </button>
+          )}
           <div className="note-editor-task" title={t('notes.editor.taskLabel')}>
             <span className="note-editor-task-label">{t('notes.editor.taskLabel')}</span>
             <Select value={task?.id ?? ''} options={taskOptions} onChange={(id) => change({ taskId: id || null })} />
@@ -75,6 +92,18 @@ export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocu
           </button>
         </div>
       </div>
+
+      {aiAvailable && aiOpen && (
+        <NoteAi
+          title={title}
+          body={body}
+          onBodyChange={(next) => {
+            setBody(next)
+            flush()
+          }}
+          onClose={() => setAiOpen(false)}
+        />
+      )}
 
       <input
         className="note-editor-title"

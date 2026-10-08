@@ -10,6 +10,8 @@ interface TaskStore {
   loaded: boolean
   load: () => Promise<void>
   addTask: (input: NewTask) => Promise<void>
+  /** Adds these in order; resolves with the ones created (some may fail, toasting). */
+  addTasks: (inputs: NewTask[]) => Promise<Task[]>
   updateTask: (id: string, updates: TaskUpdate) => Promise<void>
   toggleComplete: (id: string) => Promise<void>
   togglePriority: (id: string) => Promise<void>
@@ -41,6 +43,21 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
       console.error('Failed to create task', err)
       useToastStore.getState().pushError(i18n.t('errors.createTask'))
     }
+  },
+
+  addTasks: async (inputs) => {
+    const created: Task[] = []
+    for (const input of inputs) {
+      try {
+        created.push(await platform.tasks.create(input))
+      } catch (err) {
+        console.error('Failed to create task', err)
+        useToastStore.getState().pushError(i18n.t('errors.createTask'))
+        break
+      }
+    }
+    set((state) => ({ tasks: [...state.tasks, ...created] }))
+    return created
   },
 
   // Swallows its own errors (toasting instead) so callers that delegate to it

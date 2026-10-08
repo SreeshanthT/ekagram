@@ -77,3 +77,9 @@ export const AI_CONSENT_VERSION = 1
 /** Task breakdown (#148): how much extra context it takes, and how many subtasks it suggests at most. */
 export const AI_BREAKDOWN_CONTEXT_MAX_LENGTH = 500
 export const AI_BREAKDOWN_MAX_SUBTASKS = 12
+
+/** Notes (#149): a draft's prompt; how long a note can be to tidy (the whole note is rewritten, and the
+ *  answer has to fit); how many tasks it finds in a note at most. */
+export const AI_NOTE_PROMPT_MAX_LENGTH = 2000
+export const AI_NOTE_TIDY_MAX_LENGTH = 12_000
+export const AI_NOTE_TASKS_MAX = 20
