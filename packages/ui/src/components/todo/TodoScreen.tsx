@@ -19,6 +19,7 @@ import { UndoToast } from './UndoToast'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { ChecklistIcon } from '../shared/icons'
 import './todo.css'
+import { useAiAccess } from '../../hooks/useAiRun'
 
 const GROUP_LABEL_KEY: Record<TaskGroup, string> = {
   today: 'todo.groupLabel.today',
@@ -159,7 +160,17 @@ export function TodoScreen() {
     sessions.filter((s) => s.taskId && viewTaskIds.has(s.taskId)).reduce((sum, s) => sum + s.durationSeconds, 0) / 60
   )
 
-  const openEditForm = (task: Task) => setEditingTask(task)
+  const ai = useAiAccess()
+  /** The form opened with the assistant (the task item's AI button). */
+  const [askingAi, setAskingAi] = useState(false)
+  const openEditForm = (task: Task) => {
+    setAskingAi(false)
+    setEditingTask(task)
+  }
+  const openWithAi = (task: Task) => {
+    setAskingAi(true)
+    setEditingTask(task)
+  }
   const closeForm = () => setEditingTask(null)
 
   const handleQuickAdd = (title: string) =>
@@ -305,6 +316,7 @@ export function TodoScreen() {
           selectedIds={selectedIds}
           onToggle={toggleComplete}
           onEdit={openEditForm}
+          onAskAi={ai.available && !ai.offline ? openWithAi : undefined}
           onDelete={handleDelete}
           onToggleSelect={toggleSelected}
           onTogglePriority={togglePriority}
@@ -312,7 +324,7 @@ export function TodoScreen() {
         />
       </div>
 
-      {editingTask && <TaskForm task={editingTask} onSave={handleSave} onClose={closeForm} />}
+      {editingTask && <TaskForm task={editingTask} startAsking={askingAi} onSave={handleSave} onClose={closeForm} />}
 
       <TaskBulkToolbar
         count={selectedIds.size}

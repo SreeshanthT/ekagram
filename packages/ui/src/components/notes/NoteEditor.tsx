@@ -4,7 +4,7 @@ import type { Note, Task } from '@ekagram/contract'
 import { NOTE_BODY_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH } from '@ekagram/contract/constants'
 import { Select } from '../shared/Select'
 import { PinIcon, TrashIcon } from '../shared/icons'
-import { useAiAvailable } from '../../hooks/useAiRun'
+import { useAiAccess } from '../../hooks/useAiRun'
 import { useNoteDraft } from '../../hooks/useNoteDraft'
 import { NoteAi } from '../ai/NoteAi'
 import { NoteMarkdown } from './NoteMarkdown'
@@ -26,7 +26,7 @@ interface NoteEditorProps {
 export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocus }: NoteEditorProps) {
   const { t } = useTranslation()
   const { title, body, setTitle, setBody, flush, change } = useNoteDraft(note)
-  const aiAvailable = useAiAvailable()
+  const ai = useAiAccess()
   const [aiOpen, setAiOpen] = useState(false)
 
   const task = linkedTask(note, tasksById(tasks))
@@ -52,13 +52,14 @@ export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocu
           ))}
         </div>
         <div className="note-editor-actions">
-          {aiAvailable && (
+          {ai.available && (
             <button
               type="button"
               className={`note-editor-ai${aiOpen ? ' active' : ''}`}
               aria-pressed={aiOpen}
               aria-label={t('ai.notes.openLabel')}
-              title={t('ai.notes.openLabel')}
+              title={ai.offline && !aiOpen ? t('ai.offline') : t('ai.notes.openLabel')}
+              disabled={ai.offline && !aiOpen}
               onClick={() => setAiOpen((open) => !open)}
             >
               {t('ai.notes.open')}
@@ -93,7 +94,7 @@ export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocu
         </div>
       </div>
 
-      {aiAvailable && aiOpen && (
+      {ai.available && aiOpen && (
         <NoteAi
           noteId={note.id}
           title={title}

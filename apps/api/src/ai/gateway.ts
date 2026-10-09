@@ -26,7 +26,7 @@ export interface AiResult {
 
 export interface AiGateway {
   /** What answers (everything but whether a given account consented). */
-  status(): Omit<AiStatus, 'consented'>
+  status(): Omit<AiStatus, 'consented' | 'quota'>
   /** The answer as it streams; its return value says who answered and the tokens used. */
   stream(request: AiRequest, signal: AbortSignal): AsyncGenerator<string, AiResult>
   /** A JSON answer, validated; asked again once (with the problem) if it doesn't fit. */
@@ -122,7 +122,7 @@ export function createAiGateway(
   providers: AiProvider[],
   { attemptTimeoutMs = ATTEMPT_TIMEOUT_MS }: { attemptTimeoutMs?: number } = {}
 ): AiGateway {
-  const status = (): Omit<AiStatus, 'consented'> => ({
+  const status = (): Omit<AiStatus, 'consented' | 'quota'> => ({
     available: providers.length > 0,
     provider: providers[0]?.id ?? null,
     model: providers[0]?.model ?? null,

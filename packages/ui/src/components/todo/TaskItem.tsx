@@ -2,7 +2,7 @@ import type { KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Task } from '@ekagram/contract'
 import { isOverdue } from '@ekagram/core'
-import { CheckIcon, DragHandleIcon, StarIcon, TrashIcon } from '../shared/icons'
+import { CheckIcon, DragHandleIcon, SparkleIcon, StarIcon, TrashIcon } from '../shared/icons'
 import { IconButton } from '../shared/IconButton'
 
 interface TaskItemProps {
@@ -14,6 +14,8 @@ interface TaskItemProps {
   total: number
   onToggle: (id: string) => void
   onEdit: (task: Task) => void
+  /** Opens the task with the AI assistant (#152); absent where AI isn't offered. */
+  onAskAi?: (task: Task) => void
   onDelete: (id: string) => void
   onToggleSelect: (id: string) => void
   onTogglePriority: (id: string) => void
@@ -34,6 +36,7 @@ export function TaskItem({
   total,
   onToggle,
   onEdit,
+  onAskAi,
   onDelete,
   onToggleSelect,
   onTogglePriority,
@@ -123,6 +126,12 @@ export function TaskItem({
           ))}
         </span>
       </button>
+
+      {!selectMode && onAskAi && (
+        <IconButton label={t('ai.taskButton', { title: task.title })} onClick={() => onAskAi(task)}>
+          <SparkleIcon />
+        </IconButton>
+      )}
 
       {!selectMode && (
         <IconButton

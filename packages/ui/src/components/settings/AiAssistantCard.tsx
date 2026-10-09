@@ -4,6 +4,7 @@ import { useAiStore } from '../../state/aiStore'
 import { platform } from '../../platform'
 import { useToastStore } from '../../state/toastStore'
 import { Button } from '../shared/Button'
+import { AiQuota } from '../ai/AiQuota'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 
 /** Settings → Account: whether the AI assistant is on for the account, where content goes, and turning
@@ -47,6 +48,7 @@ export function AiAssistantCard() {
         <p className="settings-data-hint">{t('ai.settings.unavailable')}</p>
       ) : (
         <>
+          <AiQuota />
           <p className="settings-data-hint" role="status">
             {status.consented
               ? t('ai.settings.on', { where: status.processors.map((p) => p.name).join(', ') })

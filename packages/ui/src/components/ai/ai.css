@@ -256,3 +256,27 @@
   align-items: flex-end;
   gap: 8px;
 }
+
+/* The month's AI requests (#152). */
+.ai-quota {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ai-quota-meter {
+  width: 60px;
+  height: 6px;
+}
+
+.ai-quota-out {
+  color: var(--text);
+}
+
+.ai-ask-regenerate {
+  align-self: flex-start;
+  font-size: 12px;
+}

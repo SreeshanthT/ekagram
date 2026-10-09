@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AiRunResult } from '@ekagram/contract/ai-stream'
 import { platform } from '../platform'
 import { useAiStore } from '../state/aiStore'
@@ -20,6 +20,7 @@ export interface AiRunCallbacks {
  */
 export function useAiRun() {
   const ensureConsent = useAiStore((s) => s.ensureConsent)
+  const load = useAiStore((s) => s.load)
   const running = useRef<AbortController | null>(null)
 
   useEffect(() => () => running.current?.abort(), [])
@@ -33,12 +34,15 @@ export function useAiRun() {
         const agreed = await ensureConsent()
         if (!agreed || abort.signal.aborted) return null
         callbacks.onStart?.()
-        return await platform.ai.run(feature, input, { signal: abort.signal, onDelta: callbacks.onDelta })
+        const result = await platform.ai.run(feature, input, { signal: abort.signal, onDelta: callbacks.onDelta })
+        // What's left of the month's requests changed (or was found used up).
+        void load()
+        return result
       } finally {
         if (running.current === abort) running.current = null
       }
     },
-    [ensureConsent]
+    [ensureConsent, load]
   )
 
   const stop = useCallback(() => running.current?.abort(), [])
@@ -46,13 +50,32 @@ export function useAiRun() {
   return { run, stop }
 }
 
-/** Whether AI can be offered here (signed in, and on for this server): read once if not known yet. */
-export function useAiAvailable(): boolean {
+/**
+ * Whether AI can be offered here (signed in, and on for this server), read once if not known yet; and
+ * whether it's out of reach for now (offline), so its controls show but are disabled. Coming back
+ * online reads it again.
+ */
+export function useAiAccess(): { available: boolean; offline: boolean } {
   const available = useAiStore((s) => s.status?.available ?? false)
   const known = useAiStore((s) => s.status !== null || s.failure !== null)
+  const unreachable = useAiStore((s) => s.failure === 'offline')
   const load = useAiStore((s) => s.load)
+  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine)
   useEffect(() => {
     if (!known) void load()
   }, [known, load])
-  return available
+  useEffect(() => {
+    const on = () => {
+      setOnline(true)
+      void load()
+    }
+    const off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', off)
+    }
+  }, [load])
+  return { available, offline: !online || unreachable }
 }

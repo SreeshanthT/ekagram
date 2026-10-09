@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AI_BREAKDOWN_MAX_SUBTASKS } from '@ekagram/contract/constants'
 import type { AiFailure } from '@ekagram/contract/ai-stream'
-import { useAiAvailable, useAiRun } from '../../hooks/useAiRun'
+import { useAiAccess, useAiRun } from '../../hooks/useAiRun'
 import { Button } from '../shared/Button'
 import { chosenSuggestions, readSuggestions, SuggestionList, type Suggestion } from './Suggestions'
 import './ai.css'
@@ -42,7 +42,7 @@ export function AiBreakdown({
   onAccept: (accepted: AcceptedBreakdown) => void
 }) {
   const { t } = useTranslation()
-  const available = useAiAvailable()
+  const { available, offline } = useAiAccess()
   const { run, stop } = useAiRun()
   const [state, setState] = useState<State>({ phase: 'idle' })
   const [setEstimate, setSetEstimate] = useState(false)
@@ -73,7 +73,8 @@ export function AiBreakdown({
           type="button"
           variant="ghost"
           className="ai-breakdown-ask"
-          disabled={asking || !title.trim()}
+          disabled={asking || !title.trim() || offline}
+          title={offline ? t('ai.offline') : undefined}
           onClick={() => void ask()}
         >
           {asking ? t('ai.breakdown.asking') : t('ai.breakdown.ask')}

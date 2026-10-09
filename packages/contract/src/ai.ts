@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { idSchema } from './common'
+import { planSchema } from './entitlements'
 import {
   AI_ASK_QUESTION_MAX_LENGTH,
   AI_BREAKDOWN_CONTEXT_MAX_LENGTH,
@@ -37,7 +38,13 @@ export const aiStatusSchema = z.object({
   /** Every service a request may go to, in order: what the consent names. */
   processors: z.array(aiProcessorSchema),
   /** Whether this account agreed to send content to exactly these, under the current consent. */
-  consented: z.boolean()
+  consented: z.boolean(),
+  /** This month's AI requests on the account's plan: used, and the limit (null: unlimited). */
+  quota: z.object({
+    plan: planSchema,
+    used: z.number().int().min(0),
+    limit: z.number().int().min(0).nullable()
+  })
 })
 export type AiStatus = z.infer<typeof aiStatusSchema>
 
@@ -143,6 +150,8 @@ export const aiAskInputSchema = z
   .object({
     subject: aiChatSubjectSchema,
     question: z.string().trim().min(1).max(AI_ASK_QUESTION_MAX_LENGTH),
+    /** Ask the last question again, for a new answer in place of the last one. */
+    regenerate: z.boolean().optional(),
     /** The task or note as it reads now on this device (only the start of a long note is used). */
     context: z.object({
       title: z.string().max(TASK_TITLE_MAX_LENGTH),

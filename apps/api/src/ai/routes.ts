@@ -13,10 +13,10 @@ import type { EntitlementService } from '../entitlements/service'
 import { AppError, notFound } from '../errors'
 import type { AiFeature } from './features'
 import { AiInvalidOutputError, AiStreamBrokeError, AiUnavailableError, type AiGateway, type AiResult } from './gateway'
-import { AiProviderError } from './provider'
+import { AiProviderError, type AiMessage } from './provider'
 import { AI_BURST, createBurstLimiter, type BurstLimit } from './abuse'
 import { giveAiConsent, hasAiConsent, withdrawAiConsent } from './consent'
-import { finishAiRequest, reserveAiRequest } from './usage'
+import { aiRequestsThisMonth, finishAiRequest, reserveAiRequest } from './usage'
 import { clearAllChats, clearChat, readChat, readRecentChat, recentHistory, saveExchange } from './chat'
 
 // AI for signed-in apps (#147, ADR 0008). An answer streams back as Server-Sent Events: `delta` events
@@ -38,7 +38,19 @@ export const aiRoutes: FastifyPluginAsyncZod<{
     { onRequest: app.requireUser, schema: { tags: ['ai'], response: { 200: aiStatusSchema } } },
     async (request) => {
       const status = gateway.status()
-      return { ...status, consented: await hasAiConsent(db, currentUser(request).id, status.processors) }
+      const userId = currentUser(request).id
+      const now = new Date()
+      const [consented, resolved, used] = await Promise.all([
+        hasAiConsent(db, userId, status.processors),
+        entitlements.resolve(db, userId),
+        aiRequestsThisMonth(db, userId, now)
+      ])
+      const limit = resolved.limits['ai.requestsPerMonth']
+      return {
+        ...status,
+        consented,
+        quota: { plan: resolved.plan, used, limit: typeof limit === 'number' ? limit : null }
+      }
     }
   )
 
@@ -163,7 +175,22 @@ export const aiRoutes: FastifyPluginAsyncZod<{
       let status: 'ok' | 'partial' | 'error' | 'cancelled' = 'ok'
       try {
         // A conversation: what was said lately goes with the question.
-        const history = chat ? recentHistory(await readRecentChat(db, userId, chat.subject)) : undefined
+        let history: AiMessage[] | undefined
+        let replacing: string[] = []
+        if (chat) {
+          const recent = await readRecentChat(db, userId, chat.subject)
+          const [question, answer] = recent.slice(-2)
+          if (
+            chat.regenerate &&
+            question?.role === 'user' &&
+            answer?.role === 'assistant' &&
+            question.content === chat.question
+          ) {
+            replacing = [question.id, answer.id]
+            recent.splice(-2)
+          }
+          history = recentHistory(recent)
+        }
         const built = feature.build(input.data, history)
         let answered = ''
         if (feature.output) {
@@ -189,7 +216,7 @@ export const aiRoutes: FastifyPluginAsyncZod<{
         if (chat && answered.trim()) {
           if (abort.signal.aborted) throw abort.signal.reason
           const answer = result
-          await saveExchange(db, userId, chat.subject, chat.question, answered, startedAt).catch((err) => {
+          await saveExchange(db, userId, chat.subject, chat.question, answered, startedAt, replacing).catch((err) => {
             // Answered but not kept: a failure for the app, which keeps the question to ask again.
             throw new AiStreamBrokeError(answer, err)
           })
