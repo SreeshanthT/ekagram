@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveRelativeDay } from './relative-day'
+import { parseClockTime, resolveRelativeDay } from './relative-day'
 
 // Friday 9 October 2026.
 const today = '2026-10-09'
@@ -52,5 +52,25 @@ describe('days as people say them', () => {
     ]) {
       expect(resolveRelativeDay(phrase, today)).toBeNull()
     }
+  })
+})
+
+describe('times as people write them', () => {
+  it.each([
+    ['17:30', '17:30'],
+    ['9:05', '09:05'],
+    ['5pm', '17:00'],
+    ['5 PM', '17:00'],
+    ['5:30 pm', '17:30'],
+    ['12am', '00:00'],
+    ['12pm', '12:00'],
+    ['10.15 a.m.', '10:15'],
+    ['at 9', '09:00'],
+    ['noon', '12:00'],
+    ['midnight', '00:00']
+  ])('%s → %s', (phrase, time) => expect(parseClockTime(phrase)).toBe(time))
+
+  it('takes nothing else', () => {
+    for (const phrase of ['25:00', '13pm', '9:75', 'evening', '', '0930']) expect(parseClockTime(phrase)).toBeNull()
   })
 })

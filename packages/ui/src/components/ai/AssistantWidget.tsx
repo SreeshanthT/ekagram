@@ -12,11 +12,15 @@ import {
   type ActionContext,
   type Applied,
   type Resolved,
-  type TaskOps
+  type StoreOps
 } from '../../ai/agentActions'
 import { buildWorkspace } from '../../ai/workspace'
+import { viewerZone } from '../calendar/calendarModel'
 import { useAiAccess, useAiRun } from '../../hooks/useAiRun'
 import { platform } from '../../platform'
+import { useAssistantContext } from '../../state/assistantContextStore'
+import { useEventStore } from '../../state/eventStore'
+import { useNoteStore } from '../../state/noteStore'
 import { useProjectStore } from '../../state/projectStore'
 import { useTaskStore } from '../../state/taskStore'
 import { Button } from '../shared/Button'
@@ -45,14 +49,28 @@ interface Card {
 }
 
 /** Whether a card can be applied as it stands (a day it couldn't work out needs a date picked). */
-const ready = (card: Card) =>
-  canApply(card.resolved) && !(card.unclearDay && !('dueDate' in card.resolved.action && card.resolved.action.dueDate))
-
-/** The task store as the actions use it (reading a task back as it is now). */
-const taskOps = (): TaskOps => {
-  const store = useTaskStore.getState()
-  return { ...store, getTask: (id) => useTaskStore.getState().tasks.find((t) => t.id === id) }
+const ready = (card: Card) => {
+  const a = card.resolved.action as { dueDate?: string; date?: string }
+  return canApply(card.resolved) && !(card.unclearDay && !a.dueDate && !a.date)
 }
+
+/** The stores as the actions use them (reading each record back as it is now). */
+const storeOps = (): StoreOps => ({
+  ...useTaskStore.getState(),
+  ...useEventStore.getState(),
+  ...useNoteStore.getState(),
+  getTask: (id) => useTaskStore.getState().tasks.find((t) => t.id === id),
+  getEvent: (id) => useEventStore.getState().events.find((e) => e.id === id),
+  getNote: (id) => useNoteStore.getState().notes.find((n) => n.id === id)
+})
+
+/** Everything the actions read, as the stores have it now. */
+const current = () => ({
+  tasks: useTaskStore.getState().tasks,
+  events: useEventStore.getState().events,
+  notes: useNoteStore.getState().notes,
+  projects: useProjectStore.getState().projects
+})
 
 /** Ctrl+. (Cmd+. on a Mac): not Ctrl+Alt, which is AltGr on Windows keyboards that type with it. */
 const isShortcut = (e: KeyboardEvent) =>
@@ -140,17 +158,21 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
   const send = async () => {
     const asked = message.trim()
     if (!asked || pending !== null || loaded !== 'yes' || offline) return
-    const tasks = useTaskStore.getState()
-    if (!tasks.loaded) await tasks.load()
+    // Everything it may be asked about, loaded (the person may not have opened those screens yet).
+    await Promise.all([
+      useTaskStore.getState().loaded || useTaskStore.getState().load(),
+      useEventStore.getState().loaded || useEventStore.getState().load(),
+      useNoteStore.getState().loaded || useNoteStore.getState().load()
+    ])
     const today = todayIso()
-    const projects = useProjectStore.getState().projects
-    const workspace = buildWorkspace({ tasks: useTaskStore.getState().tasks, projects, today })
+    const timeZone = viewerZone()
+    const workspace = buildWorkspace({ ...current(), today, openNoteId: useAssistantContext.getState().openNoteId })
     const result = await run(
       'assistant',
       {
         message: asked,
         now: localNow(),
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timeZone,
         workspace: workspace.text
       },
       {
@@ -170,7 +192,7 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
       setFailure(result.ok ? 'ai_invalid_output' : result.reason)
       return
     }
-    const ctx: ActionContext = { handles: workspace.handles, tasks: useTaskStore.getState().tasks, projects, today }
+    const ctx: ActionContext = { handles: workspace.handles, ...current(), today, timeZone }
     const at = Date.now()
     setTurns((all) => [
       ...all,
@@ -193,8 +215,8 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
     if (!turn.ctx || card.state !== 'proposed') return
     setCard(turn.id, index, { state: 'applying' })
     // As things are now (the task may have changed since the answer).
-    const ctx = { ...turn.ctx, tasks: useTaskStore.getState().tasks, today: todayIso() }
-    const applied = await applyAction(resolveAction(card.resolved.action, ctx), ctx, taskOps())
+    const ctx = { ...turn.ctx, ...current(), today: todayIso() }
+    const applied = await applyAction(resolveAction(card.resolved.action, ctx), ctx, storeOps())
     if (!applied) return setCard(turn.id, index, { state: 'failed' })
     setCard(turn.id, index, { state: 'applied', applied })
     // Undo is offered for a while; then a delete is made final, and the card just says it's done.
@@ -214,7 +236,8 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
   const applyAll = async (turn: Extract<Turn, { role: 'assistant' }>) => {
     // Deletes aren't part of it: each one is confirmed on its own.
     for (const [i, card] of turn.cards.entries()) {
-      if (card.state === 'proposed' && ready(card) && card.resolved.action.type !== 'delete_task') await apply(turn, i)
+      if (card.state === 'proposed' && ready(card) && !card.resolved.action.type.startsWith('delete_'))
+        await apply(turn, i)
     }
   }
 
@@ -318,7 +341,7 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
                     />
                   ))}
                   {turn.cards.filter(
-                    (c) => c.state === 'proposed' && c.resolved.ok && c.resolved.action.type !== 'delete_task'
+                    (c) => c.state === 'proposed' && c.resolved.ok && !c.resolved.action.type.startsWith('delete_')
                   ).length > 1 && (
                     <Button
                       type="button"

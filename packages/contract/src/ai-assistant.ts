@@ -4,15 +4,20 @@ import {
   AI_ASSISTANT_MESSAGE_MAX_LENGTH,
   AI_ASSISTANT_REPLY_MAX_LENGTH,
   AI_ASSISTANT_WORKSPACE_MAX_LENGTH,
+  EVENT_NOTES_MAX_LENGTH,
+  EVENT_REMINDER_MAX_MINUTES,
+  EVENT_TITLE_MAX_LENGTH,
+  NOTE_BODY_MAX_LENGTH,
+  NOTE_TITLE_MAX_LENGTH,
   TASK_NOTES_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH
 } from './constants'
 import { localDateTimeSchema } from './event'
-import { DAY_PHRASE_MAX_LENGTH } from './relative-day'
+import { CLOCK_TIME_MAX_LENGTH, DAY_PHRASE_MAX_LENGTH } from './relative-day'
 
-// The AI assistant (#229-#231): a floating chat that proposes changes to the person's tasks (and, with
-// #230, events and notes). The model never writes anything: it answers with a reply and a list of
+// The AI assistant (#229-#231): a floating chat that proposes changes to the person's tasks, events
+// and notes. The model never writes anything: it answers with a reply and a list of
 // actions, validated here, which the app shows as cards to edit and apply - or not.
 
 /** A workspace item as the model sees it: `t` and a few characters for a task (`e`/`n` for events and
@@ -64,7 +69,65 @@ export const aiUpdateTaskSchema = z.object({
 
 export const aiDeleteTaskSchema = z.object({ type: z.literal('delete_task'), ref: aiHandleSchema })
 
-export const aiActionSchema = z.discriminatedUnion('type', [aiCreateTaskSchema, aiUpdateTaskSchema, aiDeleteTaskSchema])
+/** A time of day, as the person put it ("5pm", "17:30"): the app works it out. */
+const clockTime = z.string().trim().min(1).max(CLOCK_TIME_MAX_LENGTH)
+const eventTitle = z.string().trim().min(1).max(EVENT_TITLE_MAX_LENGTH)
+
+/** Events (#230). Times are in the person's own zone; how it repeats is one of a few words (the app
+ *  writes the rule), and a change is to the whole event or series. */
+export const aiCreateEventSchema = z.object({
+  type: z.literal('create_event'),
+  title: eventTitle,
+  date: aiDaySchema,
+  /** Without a start, it's an all-day event. */
+  start: clockTime.optional(),
+  end: clockTime.optional(),
+  allDay: z.boolean().optional(),
+  repeat: z.enum(['daily', 'weekdays', 'weekly', 'monthly']).optional(),
+  reminderMinutes: z.number().int().min(0).max(EVENT_REMINDER_MAX_MINUTES).optional(),
+  notes: z.string().max(EVENT_NOTES_MAX_LENGTH).optional()
+})
+
+export const aiUpdateEventSchema = z.object({
+  type: z.literal('update_event'),
+  ref: aiHandleSchema,
+  title: eventTitle.optional(),
+  date: aiDaySchema.optional(),
+  start: clockTime.optional(),
+  end: clockTime.optional(),
+  allDay: z.boolean().optional()
+})
+
+export const aiDeleteEventSchema = z.object({ type: z.literal('delete_event'), ref: aiHandleSchema })
+
+/** Notes (#230): Markdown. A change replaces the title or body, or adds to the end. */
+export const aiCreateNoteSchema = z.object({
+  type: z.literal('create_note'),
+  title: z.string().trim().max(NOTE_TITLE_MAX_LENGTH),
+  body: z.string().max(NOTE_BODY_MAX_LENGTH)
+})
+
+export const aiUpdateNoteSchema = z.object({
+  type: z.literal('update_note'),
+  ref: aiHandleSchema,
+  title: z.string().trim().max(NOTE_TITLE_MAX_LENGTH).optional(),
+  body: z.string().max(NOTE_BODY_MAX_LENGTH).optional(),
+  append: z.string().max(NOTE_BODY_MAX_LENGTH).optional()
+})
+
+export const aiDeleteNoteSchema = z.object({ type: z.literal('delete_note'), ref: aiHandleSchema })
+
+export const aiActionSchema = z.discriminatedUnion('type', [
+  aiCreateTaskSchema,
+  aiUpdateTaskSchema,
+  aiDeleteTaskSchema,
+  aiCreateEventSchema,
+  aiUpdateEventSchema,
+  aiDeleteEventSchema,
+  aiCreateNoteSchema,
+  aiUpdateNoteSchema,
+  aiDeleteNoteSchema
+])
 export type AiAction = z.infer<typeof aiActionSchema>
 export type AiActionType = AiAction['type']
 

@@ -113,6 +113,8 @@ export interface PlatformApi {
     create(input: NewEvent): Promise<CalendarEvent>
     update(id: string, updates: EventUpdate): Promise<CalendarEvent | null>
     delete(id: string): Promise<void>
+    /** Brings back an event deleted in this session (its overrides too), or null. */
+    restore(id: string): Promise<CalendarEvent | null>
     /** Events changed in another window of this app (data.onChanged covers other devices and tabs). */
     onChanged(callback: () => void): () => void
   }
@@ -127,6 +129,8 @@ export interface PlatformApi {
     create(input: NewNote): Promise<Note>
     update(id: string, updates: NoteUpdate): Promise<Note | null>
     delete(id: string): Promise<void>
+    /** Brings back a note deleted in this session, or null. */
+    restore(id: string): Promise<Note | null>
     /** Notes changed in another window of this app (data.onChanged covers other devices and tabs). */
     onChanged(callback: () => void): () => void
   }

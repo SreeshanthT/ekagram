@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AiAction } from '@ekagram/contract'
-import { TASK_TITLE_MAX_LENGTH } from '@ekagram/contract/constants'
+import { EVENT_TITLE_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH, TASK_TITLE_MAX_LENGTH } from '@ekagram/contract/constants'
 import type { Resolved } from '../../ai/agentActions'
+import { NoteMarkdown } from '../notes/NoteMarkdown'
 import { Button } from '../shared/Button'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 
-// One action the assistant proposed (#229), to look over, edit and apply - or dismiss. A delete needs
-// its own confirmation; once applied, it can be undone.
+// One action the assistant proposed (#229, #230), to look over, edit and apply - or dismiss. A delete
+// needs its own confirmation; once applied, it can be undone (for a while).
 
 export type CardState = 'proposed' | 'applying' | 'applied' | 'dismissed' | 'failed' | 'undoing' | 'undone'
 
@@ -26,7 +27,7 @@ export function ActionCard({
   state: CardState
   /** Undo is still offered (for a while after applying). */
   canUndo: boolean
-  /** The person's words for a day the app couldn't work out: a date is asked for. */
+  /** The person's words for a day or time the app couldn't work out: it's asked for. */
   unclearDay?: string
   /** It can be applied as it stands. */
   ready: boolean
@@ -40,48 +41,50 @@ export function ActionCard({
   const [confirming, setConfirming] = useState(false)
   const { action } = resolved
   const editable = state === 'proposed' && resolved.ok
-  const destructive = action.type === 'delete_task'
+  const destructive = action.type.startsWith('delete_')
+  const name = resolved.ok ? (resolved.task?.title ?? resolved.event?.title ?? resolved.note?.title) : undefined
+  const subject = name || ('ref' in action ? action.ref : '')
+  const heading = t(`ai.assistant.cards.${action.type}`, { title: subject })
+  const set = (change: Record<string, unknown>) => onChange({ ...action, ...change } as AiAction)
 
-  const heading = (() => {
-    switch (action.type) {
-      case 'create_task':
-        return t('ai.assistant.cards.createTask')
-      case 'update_task':
-        return t('ai.assistant.cards.updateTask', { title: resolved.ok ? resolved.task?.title : action.ref })
-      case 'delete_task':
-        return t('ai.assistant.cards.deleteTask', { title: resolved.ok ? resolved.task?.title : action.ref })
-    }
-  })()
+  const text = (label: string, value: string, key: string, max: number) => (
+    <label className="ai-card-field">
+      <span>{label}</span>
+      <input
+        className="ai-card-input"
+        value={value}
+        maxLength={max}
+        disabled={!editable}
+        onChange={(e) => set({ [key]: e.target.value })}
+      />
+    </label>
+  )
+  const picker = (type: 'date' | 'time', label: string, value: string | undefined, key: string, was?: string) => (
+    <label className="ai-card-field">
+      <span>{label}</span>
+      {was !== undefined && (
+        <>
+          <s className="ai-card-muted">{was || '—'}</s>→
+        </>
+      )}
+      <input
+        type={type}
+        className="ai-card-input"
+        value={value ?? ''}
+        disabled={!editable}
+        onChange={(e) => set({ [key]: e.target.value || undefined })}
+      />
+    </label>
+  )
 
-  const body = (() => {
-    if (!resolved.ok)
-      return (
-        <p className="ai-card-muted">
-          {t(resolved.reason === 'repeating' ? 'ai.assistant.cards.repeating' : 'ai.assistant.cards.notFound')}
-        </p>
-      )
+  const body = ((): ReactNode => {
+    if (!resolved.ok) return <p className="ai-card-muted">{t(`ai.assistant.cards.why.${resolved.reason}`)}</p>
     switch (action.type) {
       case 'create_task':
         return (
           <div className="ai-card-fields">
-            <input
-              className="ai-card-input"
-              value={action.title}
-              maxLength={TASK_TITLE_MAX_LENGTH}
-              disabled={!editable}
-              aria-label={t('ai.assistant.cards.title')}
-              onChange={(e) => onChange({ ...action, title: e.target.value })}
-            />
-            <label className="ai-card-field">
-              <span>{t('ai.assistant.cards.due')}</span>
-              <input
-                type="date"
-                className="ai-card-input"
-                value={action.dueDate ?? ''}
-                disabled={!editable}
-                onChange={(e) => onChange({ ...action, dueDate: e.target.value || undefined })}
-              />
-            </label>
+            {text(t('ai.assistant.cards.title'), action.title, 'title', TASK_TITLE_MAX_LENGTH)}
+            {picker('date', t('ai.assistant.cards.due'), action.dueDate, 'dueDate')}
             {action.project && (
               <p className="ai-card-muted">{t('ai.assistant.cards.project', { name: action.project })}</p>
             )}
@@ -97,35 +100,6 @@ export function ActionCard({
       case 'update_task': {
         const task = resolved.task!
         const rows: [string, string, string][] = []
-        const editableRows = (
-          <>
-            {action.title !== undefined && (
-              <label className="ai-card-field">
-                <span>{t('ai.assistant.cards.title')}</span>
-                <input
-                  className="ai-card-input"
-                  value={action.title}
-                  maxLength={TASK_TITLE_MAX_LENGTH}
-                  disabled={!editable}
-                  onChange={(e) => onChange({ ...action, title: e.target.value })}
-                />
-              </label>
-            )}
-            {(action.dueDate !== undefined || unclearDay) && (
-              <label className="ai-card-field">
-                <span>{t('ai.assistant.cards.due')}</span>
-                <s className="ai-card-muted">{task.dueDate}</s>→
-                <input
-                  type="date"
-                  className="ai-card-input"
-                  value={action.dueDate ?? ''}
-                  disabled={!editable}
-                  onChange={(e) => e.target.value && onChange({ ...action, dueDate: e.target.value })}
-                />
-              </label>
-            )}
-          </>
-        )
         if (action.completed !== undefined)
           rows.push([
             t('ai.assistant.cards.status'),
@@ -143,24 +117,98 @@ export function ActionCard({
         if (action.notes !== undefined) rows.push([t('ai.assistant.cards.notes'), task.notes ?? '', action.notes])
         return (
           <div className="ai-card-fields">
-            {editableRows}
-            {rows.length > 0 && (
-              <dl className="ai-card-changes">
-                {rows.map(([label, from, to]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>
-                      <s>{from || '—'}</s> → <strong>{to || '—'}</strong>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
+            {action.title !== undefined &&
+              text(t('ai.assistant.cards.title'), action.title, 'title', TASK_TITLE_MAX_LENGTH)}
+            {(action.dueDate !== undefined || unclearDay) &&
+              picker('date', t('ai.assistant.cards.due'), action.dueDate, 'dueDate', task.dueDate)}
+            <Changes rows={rows} />
           </div>
         )
       }
+      case 'create_event':
+        return (
+          <div className="ai-card-fields">
+            {text(t('ai.assistant.cards.title'), action.title, 'title', EVENT_TITLE_MAX_LENGTH)}
+            {picker('date', t('ai.assistant.cards.date'), action.date, 'date')}
+            {action.start ? (
+              <div className="ai-card-row">
+                {picker('time', t('ai.assistant.cards.from'), action.start, 'start')}
+                {picker('time', t('ai.assistant.cards.to'), action.end, 'end')}
+              </div>
+            ) : (
+              <p className="ai-card-muted">{t('ai.assistant.cards.allDay')}</p>
+            )}
+            {action.repeat && <p className="ai-card-muted">{t(`ai.assistant.cards.repeat.${action.repeat}`)}</p>}
+            {action.reminderMinutes !== undefined && (
+              <p className="ai-card-muted">{t('ai.assistant.cards.reminder', { count: action.reminderMinutes })}</p>
+            )}
+          </div>
+        )
+      case 'update_event': {
+        const event = resolved.event!
+        const wasDay = event.start.slice(0, 10)
+        const wasTime = event.allDay
+          ? t('ai.assistant.cards.allDay')
+          : `${event.start.slice(11, 16)}–${event.end.slice(11, 16)}`
+        return (
+          <div className="ai-card-fields">
+            {action.title !== undefined &&
+              text(t('ai.assistant.cards.title'), action.title, 'title', EVENT_TITLE_MAX_LENGTH)}
+            {(action.date !== undefined || unclearDay) &&
+              picker('date', t('ai.assistant.cards.date'), action.date, 'date', wasDay)}
+            {action.start !== undefined && picker('time', t('ai.assistant.cards.from'), action.start, 'start', wasTime)}
+            {action.end !== undefined && picker('time', t('ai.assistant.cards.to'), action.end, 'end')}
+            {action.allDay !== undefined && (
+              <p className="ai-card-muted">
+                {t(action.allDay ? 'ai.assistant.cards.allDay' : 'ai.assistant.cards.timed')}
+              </p>
+            )}
+            {event.rrule && <p className="ai-card-muted">{t('ai.assistant.cards.wholeSeries')}</p>}
+          </div>
+        )
+      }
+      case 'create_note':
+        return (
+          <div className="ai-card-fields">
+            {text(t('ai.assistant.cards.title'), action.title, 'title', NOTE_TITLE_MAX_LENGTH)}
+            <div className="ai-card-preview">
+              <NoteMarkdown source={action.body} />
+            </div>
+          </div>
+        )
+      case 'update_note':
+        return (
+          <div className="ai-card-fields">
+            {action.title !== undefined &&
+              text(t('ai.assistant.cards.title'), action.title, 'title', NOTE_TITLE_MAX_LENGTH)}
+            {action.body !== undefined && (
+              <>
+                <p className="ai-card-muted">{t('ai.assistant.cards.replacesBody')}</p>
+                <div className="ai-card-preview">
+                  <NoteMarkdown source={action.body} />
+                </div>
+              </>
+            )}
+            {action.append !== undefined && (
+              <>
+                <p className="ai-card-muted">{t('ai.assistant.cards.adds')}</p>
+                <div className="ai-card-preview">
+                  <NoteMarkdown source={action.append} />
+                </div>
+              </>
+            )}
+          </div>
+        )
       case 'delete_task':
         return <p className="ai-card-muted">{t('ai.assistant.cards.deleteHint')}</p>
+      case 'delete_event':
+        return (
+          <p className="ai-card-muted">
+            {t(resolved.event?.rrule ? 'ai.assistant.cards.deleteSeriesHint' : 'ai.assistant.cards.deleteEventHint')}
+          </p>
+        )
+      case 'delete_note':
+        return <p className="ai-card-muted">{t('ai.assistant.cards.deleteNoteHint')}</p>
     }
   })()
 
@@ -171,7 +219,7 @@ export function ActionCard({
     >
       <h4 className="ai-card-heading">{heading}</h4>
       {body}
-      {unclearDay && !('dueDate' in action && action.dueDate) && state === 'proposed' && (
+      {unclearDay && !ready && state === 'proposed' && (
         <p className="ai-card-muted" role="status">
           {t('ai.assistant.cards.unclearDay', { words: unclearDay })}
         </p>
@@ -221,5 +269,22 @@ export function ActionCard({
         />
       )}
     </article>
+  )
+}
+
+/** A change's other fields: what they were, and what they'd be. */
+function Changes({ rows }: { rows: [string, string, string][] }) {
+  if (!rows.length) return null
+  return (
+    <dl className="ai-card-changes">
+      {rows.map(([label, from, to]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>
+            <s>{from || '—'}</s> → <strong>{to || '—'}</strong>
+          </dd>
+        </div>
+      ))}
+    </dl>
   )
 }

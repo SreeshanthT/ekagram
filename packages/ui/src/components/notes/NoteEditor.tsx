@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Note, Task } from '@ekagram/contract'
 import { NOTE_BODY_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH } from '@ekagram/contract/constants'
@@ -6,6 +6,7 @@ import { Select } from '../shared/Select'
 import { PinIcon, TrashIcon } from '../shared/icons'
 import { useAiAccess } from '../../hooks/useAiRun'
 import { useNoteDraft } from '../../hooks/useNoteDraft'
+import { useAssistantContext } from '../../state/assistantContextStore'
 import { NoteAi } from '../ai/NoteAi'
 import { NoteMarkdown } from './NoteMarkdown'
 import { linkedTask, tasksById } from './noteList'
@@ -27,6 +28,13 @@ export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocu
   const { t } = useTranslation()
   const { title, body, setTitle, setBody, flush, change } = useNoteDraft(note)
   const ai = useAiAccess()
+  // The assistant's "this note" (#230).
+  useEffect(() => {
+    useAssistantContext.getState().setOpenNote(note.id)
+    return () => {
+      if (useAssistantContext.getState().openNoteId === note.id) useAssistantContext.getState().setOpenNote(null)
+    }
+  }, [note.id])
   const [aiOpen, setAiOpen] = useState(false)
 
   const task = linkedTask(note, tasksById(tasks))

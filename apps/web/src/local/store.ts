@@ -124,6 +124,23 @@ export function createLocalStore(
   let lastStamp = 0
   /** Tasks deleted in this page whose undo window is still open. */
   const undoable = new Set<string>()
+  /** Notes and events deleted in this page, restorable (an undo); for an event, every record its
+   *  delete removed and the occurrence it added to its series' exdates. */
+  const undoableNotes = new Set<string>()
+  const undoableEvents = new Map<string, { ids: string[]; exdate?: { seriesId: string; start: string } }>()
+
+  /** Clears a record's deletion with a newer write than it, so it comes back everywhere. */
+  async function revive<T extends { deletedAt: string | null; updatedAt: string }>(
+    table: 'notes' | 'events',
+    id: string
+  ): Promise<T | null> {
+    const record = (await db.table(table).get(id)) as T | undefined
+    if (!record) return null
+    const next = { ...record, deletedAt: null, updatedAt: stamp(record.updatedAt) }
+    await db.table(table).put(next)
+    await queue(upsert(ENTITY_OF[table], strip(next as never)))
+    return next
+  }
   /** Counted by Dexie's hooks whenever a write really creates, changes or deletes something. */
   let changes = 0
   // The outbox counts too: queueing held records again changes nothing else, but must reach the tab
@@ -493,7 +510,17 @@ export function createLocalStore(
       },
 
       async delete(id: string): Promise<void> {
-        await write([db.notes], () => tombstone('notes', id))
+        await write([db.notes], async () => {
+          if (await tombstone('notes', id)) undoableNotes.add(id)
+        })
+      },
+
+      async restore(id: string): Promise<Note | null> {
+        if (!undoableNotes.delete(id)) return null
+        return write([db.notes], async () => {
+          const note = await revive<Stored<Note>>('notes', id)
+          return note ? strip(note) : null
+        })
       }
     },
 
@@ -543,9 +570,11 @@ export function createLocalStore(
       async delete(id: string): Promise<void> {
         await write([db.events], async () => {
           const event = await db.events.get(id)
-          await tombstone('events', id)
+          const removed: string[] = []
+          if (await tombstone('events', id)) removed.push(id)
           const overrides = await db.events.where('recurringEventId').equals(id).toArray()
-          for (const o of overrides.filter(live)) await tombstone('events', o.id)
+          for (const o of overrides.filter(live)) if (await tombstone('events', o.id)) removed.push(o.id)
+          if (removed.length > 0) undoableEvents.set(id, { ids: removed })
           if (!live(event) || !event.recurringEventId || !event.originalStart) return
           const series = await db.events.get(event.recurringEventId)
           if (!live(series) || series.exdates.includes(event.originalStart)) return
@@ -556,6 +585,35 @@ export function createLocalStore(
           }
           await db.events.put(next)
           await queue(upsert('event', strip(next)))
+          const undo = undoableEvents.get(id)
+          if (undo) undo.exdate = { seriesId: series.id, start: event.originalStart }
+        })
+      },
+
+      /** Brings back an event deleted in this page, as it was (its overrides, its occurrence). */
+      async restore(id: string): Promise<CalendarEvent | null> {
+        const undo = undoableEvents.get(id)
+        if (!undo) return null
+        undoableEvents.delete(id)
+        return write([db.events], async () => {
+          let restored: CalendarEvent | null = null
+          for (const recordId of undo.ids) {
+            const event = await revive<Stored<CalendarEvent>>('events', recordId)
+            if (event && recordId === id) restored = strip(event)
+          }
+          if (undo.exdate) {
+            const series = await db.events.get(undo.exdate.seriesId)
+            if (live(series) && series.exdates.includes(undo.exdate.start)) {
+              const next = {
+                ...series,
+                exdates: series.exdates.filter((d) => d !== undo.exdate!.start),
+                updatedAt: stamp(series.updatedAt)
+              }
+              await db.events.put(next)
+              await queue(upsert('event', strip(next)))
+            }
+          }
+          return restored
         })
       }
     },

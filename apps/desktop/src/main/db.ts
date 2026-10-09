@@ -170,6 +170,11 @@ let db: DatabaseSync
 /** Ids soft-deleted during this run whose undo window is still open. In memory on purpose: an
  *  undo window can't survive a restart, and a finished delete must stay deleted. */
 const undoableTaskIds = new Set<string>()
+/** Notes deleted in this run, restorable by `restoreNote` (an undo, e.g. the assistant's #230). */
+const undoableNoteIds = new Set<string>()
+/** Events deleted in this run, restorable by `restoreEvent`: every record the delete removed (a series
+ *  takes its overrides) and the occurrence it added to its series' exdates (an override's). */
+const undoableEventDeletes = new Map<string, { ids: string[]; exdate?: { seriesId: string; start: string } }>()
 
 interface TaskRow {
   id: string
@@ -1223,7 +1228,25 @@ export async function deleteNote(id: string): Promise<void> {
         `UPDATE notes SET deletedAt = ?, updatedAt = ${STAMP} WHERE id = ? AND deletedAt IS NULL RETURNING updatedAt`
       )
       .get(now, now, id) as { updatedAt: string } | undefined
-    if (deleted) queue(deleteRecord('note', id, deleted.updatedAt))
+    if (deleted) {
+      undoableNoteIds.add(id)
+      queue(deleteRecord('note', id, deleted.updatedAt))
+    }
+  })
+}
+
+/** Brings back a note deleted in this run (null if it wasn't, or doesn't exist). A newer write than
+ *  the delete, so it comes back everywhere. */
+export async function restoreNote(id: string): Promise<Note | null> {
+  if (!undoableNoteIds.delete(id)) return null
+  return write(() => {
+    const row = db
+      .prepare(`UPDATE notes SET deletedAt = NULL, updatedAt = ${STAMP} WHERE id = ? RETURNING *`)
+      .get(nowIso(), id) as NoteRow | undefined
+    if (!row) return null
+    const note = rowToNote(row)
+    queue(upsertNote(note))
+    return note
   })
 }
 
@@ -1358,6 +1381,7 @@ export async function deleteEvent(id: string): Promise<void> {
       )
       .all(now, now, id, id) as { id: string; updatedAt: string }[]
     queue(...deleted.map((d) => deleteRecord('event', d.id, d.updatedAt)))
+    if (deleted.length > 0) undoableEventDeletes.set(id, { ids: deleted.map((d) => d.id) })
     const override = row ? rowToEvent(row) : null
     if (!override?.recurringEventId || !override.originalStart) return
     const seriesRow = db
@@ -1371,6 +1395,43 @@ export async function deleteEvent(id: string): Promise<void> {
       .prepare(`UPDATE events SET exdates = ?, updatedAt = ${STAMP} WHERE id = ? RETURNING *`)
       .get(JSON.stringify(exdates), now, series.id) as unknown as EventRow
     queue(upsertEvent(rowToEvent(updated)))
+    const undo = undoableEventDeletes.get(id)
+    if (undo) undo.exdate = { seriesId: series.id, start: override.originalStart }
+  })
+}
+
+/** Brings back an event deleted in this run, as it was: its overrides, and its occurrence in its
+ *  series. Null if it wasn't deleted in this run. */
+export async function restoreEvent(id: string): Promise<CalendarEvent | null> {
+  const undo = undoableEventDeletes.get(id)
+  if (!undo) return null
+  undoableEventDeletes.delete(id)
+  return write(() => {
+    const now = nowIso()
+    let restored: CalendarEvent | null = null
+    for (const recordId of undo.ids) {
+      const row = db
+        .prepare(`UPDATE events SET deletedAt = NULL, updatedAt = ${STAMP} WHERE id = ? RETURNING *`)
+        .get(now, recordId) as EventRow | undefined
+      if (!row) continue
+      const event = rowToEvent(row)
+      queue(upsertEvent(event))
+      if (recordId === id) restored = event
+    }
+    if (undo.exdate) {
+      const seriesRow = db
+        .prepare('SELECT * FROM events WHERE id = ? AND deletedAt IS NULL')
+        .get(undo.exdate.seriesId) as EventRow | undefined
+      const series = seriesRow ? rowToEvent(seriesRow) : null
+      if (series?.exdates.includes(undo.exdate.start)) {
+        const exdates = series.exdates.filter((d) => d !== undo.exdate!.start)
+        const updated = db
+          .prepare(`UPDATE events SET exdates = ?, updatedAt = ${STAMP} WHERE id = ? RETURNING *`)
+          .get(JSON.stringify(exdates), now, series.id) as unknown as EventRow
+        queue(upsertEvent(rowToEvent(updated)))
+      }
+    }
+    return restored
   })
 }
 

@@ -19,6 +19,8 @@ interface NoteStore {
    *  been made since. */
   updateNote: (id: string, updates: NoteUpdate) => Promise<void>
   removeNote: (id: string) => Promise<void>
+  /** Brings back a note removed in this session; whether it came back. */
+  restoreNote: (id: string) => Promise<boolean>
 }
 
 const replace = (notes: Note[], note: Note) => notes.map((n) => (n.id === note.id ? note : n))
@@ -97,6 +99,19 @@ export const useNoteStore = create<NoteStore>((set, get) => ({
     } catch (err) {
       console.error('Failed to delete note', err)
       useToastStore.getState().pushError(i18n.t('errors.deleteNote'))
+    }
+  },
+
+  restoreNote: async (id) => {
+    try {
+      const note = await platform.notes.restore(id)
+      if (!note) return false
+      set((state) => ({ notes: [...state.notes.filter((n) => n.id !== id), note] }))
+      return true
+    } catch (err) {
+      console.error('Failed to restore note', err)
+      useToastStore.getState().pushError(i18n.t('errors.saveNote'))
+      return false
     }
   }
 }))

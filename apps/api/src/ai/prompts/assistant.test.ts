@@ -24,6 +24,28 @@ describe('the assistant', () => {
     expect(transcript(aiAssistantAnswerSchema.parse({ reply: 'Hi!' }))).toBe('Hi!')
   })
 
+  it('summarizes event and note actions too', () => {
+    const answer = aiAssistantAnswerSchema.parse({
+      reply: 'Here you go.',
+      actions: [
+        { type: 'create_event', title: 'Team sync', date: 'monday', start: '10am', end: '10:30am', repeat: 'weekly' },
+        { type: 'create_event', title: 'Holiday', date: 'Dec 25' },
+        { type: 'update_event', ref: 'e8a2c', start: '11am' },
+        { type: 'create_note', title: 'Packing', body: '- Water' },
+        { type: 'update_note', ref: 'n5d1f', append: '- Snacks' },
+        { type: 'delete_note', ref: 'n5d1f' }
+      ]
+    })
+    expect(transcript(answer).split('\n').slice(2)).toEqual([
+      '- Proposed: create event “Team sync” monday 10am–10:30am, repeating weekly',
+      '- Proposed: create event “Holiday” Dec 25 all day',
+      '- Proposed: change event e8a2c: start "11am"',
+      '- Proposed: create note “Packing”',
+      '- Proposed: change note n5d1f: added text',
+      '- Proposed: delete note n5d1f'
+    ])
+  })
+
   it('refuses actions that don’t fit: an invented id, a bad date, too many', () => {
     const bad = [
       { type: 'delete_task', ref: 'a8f3c2-real-id' },
