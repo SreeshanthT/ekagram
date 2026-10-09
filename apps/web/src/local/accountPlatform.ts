@@ -357,6 +357,9 @@ export async function createAccountPlatform(user: {
       async clearChat(subject) {
         return accountResult(await call<null>(() => api.DELETE('/ai/chats/{kind}/{id}', { params: { path: subject } })))
       },
+      async clearAllChats() {
+        return accountResult(await call<null>(() => api.DELETE('/ai/chats')))
+      },
       async run(feature, input, options = {}) {
         const result = await runAiFeature({ apiUrl: API_URL, credentials: 'include', feature, input, ...options })
         // As for any account request: the engine finds out too, so Settings asks to sign in.

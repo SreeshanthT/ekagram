@@ -16,6 +16,16 @@ describe('the conversation sent with a question', () => {
 
   it('skips anything that isn’t a question with its answer', () => {
     expect(recentHistory([{ role: 'assistant', content: 'stray' }, ...exchange('q', 'a')])).toEqual(exchange('q', 'a'))
-    expect(recentHistory([...exchange('q', 'a'), { role: 'user', content: 'unanswered' }])).toEqual([])
+    expect(recentHistory([...exchange('q', 'a'), { role: 'user', content: 'unanswered' }])).toEqual(exchange('q', 'a'))
+    // Two devices' questions interleaved: only the pair that reads as one is kept, and earlier ones still are.
+    expect(
+      recentHistory([
+        ...exchange('first', 'one'),
+        { role: 'user', content: 'q1' },
+        { role: 'user', content: 'q2' },
+        { role: 'assistant', content: 'a1' },
+        { role: 'assistant', content: 'a2' }
+      ]).map((m) => m.content)
+    ).toEqual(['first', 'one', 'q2', 'a1'])
   })
 })

@@ -28,7 +28,8 @@ const service = {
   cancelDeletion: vi.fn(),
   runAi: vi.fn(),
   aiChat: vi.fn(),
-  clearAiChat: vi.fn()
+  clearAiChat: vi.fn(),
+  clearAllAiChats: vi.fn()
 }
 vi.mock('../account', () => ({ accountService: () => service }))
 

@@ -199,6 +199,8 @@ export interface PlatformApi {
     chat(subject: AiChatSubject): Promise<AiChatResult>
     /** Deletes that conversation from the server. */
     clearChat(subject: AiChatSubject): Promise<AccountResult>
+    /** Deletes every conversation, including those about tasks and notes since deleted. */
+    clearAllChats(): Promise<AccountResult>
   }
   data: {
     /** Records changed outside this window (e.g. pulled from the server): reload what's shown. */

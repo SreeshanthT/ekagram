@@ -4,6 +4,7 @@ import type { AccountFailure, AiChatMessage, AiChatSubject } from '@ekagram/cont
 import type { AiFailure } from '@ekagram/contract/ai-stream'
 import { AI_ASK_QUESTION_MAX_LENGTH } from '@ekagram/contract/constants'
 import { useAiRun } from '../../hooks/useAiRun'
+import { useThrottledRender } from '../../hooks/useThrottledRender'
 import { platform } from '../../platform'
 import { Button } from '../shared/Button'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
@@ -13,9 +14,6 @@ import './ai.css'
 // "Ask doubts" (#150): a conversation about one task or note. The server keeps it, so it's the same on
 // every device, and clearing it deletes it there. Each question goes with the task or note as it reads
 // now on this device.
-
-/** How often a streaming answer is re-rendered (each render parses all of it as Markdown). */
-const STREAM_RENDER_MS = 100
 
 type Loaded = { phase: 'loading' } | { phase: 'failed'; reason: AccountFailure } | { phase: 'ready' }
 
@@ -40,7 +38,9 @@ export function AskPanel({
   const [question, setQuestion] = useState('')
   const [failure, setFailure] = useState<AiFailure | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
-  const renderTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const throttle = useThrottledRender()
+  /** Answers given here that stopped at their length limit. */
+  const [cutShort, setCutShort] = useState<Set<string>>(() => new Set())
   const end = useRef<HTMLDivElement>(null)
 
   const { kind, id } = subject
@@ -55,17 +55,14 @@ export function AskPanel({
   useEffect(() => {
     void load()
   }, [load])
-  useEffect(() => () => clearTimeout(renderTimer.current), [])
   useEffect(() => end.current?.scrollIntoView?.({ block: 'nearest' }), [messages, pending])
 
   const send = async () => {
     const asked = question.trim()
-    if (!asked || pending) return
+    // Only once the conversation is read (an answer added before then would be lost under it).
+    if (!asked || pending || loaded.phase !== 'ready') return
     let text = ''
-    const show = () => {
-      renderTimer.current = undefined
-      setPending({ question: asked, answer: text })
-    }
+    const show = () => setPending({ question: asked, answer: text })
     const result = await run(
       'ask',
       { subject, question: asked, context: { title: title.trim() || '…', body: body.trim() || undefined } },
@@ -77,12 +74,11 @@ export function AskPanel({
         },
         onDelta: (delta) => {
           text += delta
-          renderTimer.current ??= setTimeout(show, STREAM_RENDER_MS)
+          throttle.schedule(show)
         }
       }
     )
-    clearTimeout(renderTimer.current)
-    renderTimer.current = undefined
+    throttle.cancel()
     if (!result) return
     setPending(null)
     if (result.ok) {
@@ -93,6 +89,7 @@ export function AskPanel({
         { id: `local-q-${at}`, role: 'user', content: asked, createdAt: at },
         { id: `local-a-${at}`, role: 'assistant', content: result.text, createdAt: at }
       ])
+      if (result.done.cutShort) setCutShort((ids) => new Set(ids).add(`local-a-${at}`))
       return
     }
     // Not answered, so not kept: the question goes back in the box.
@@ -150,6 +147,7 @@ export function AskPanel({
           {messages.map((m) => (
             <div key={m.id} className={`ai-ask-message ${m.role}`}>
               {m.role === 'assistant' ? <NoteMarkdown source={m.content} /> : m.content}
+              {cutShort.has(m.id) && <p className="ai-note-muted">{t('ai.notes.cutShort')}</p>}
             </div>
           ))}
           {pending && (
@@ -174,13 +172,8 @@ export function AskPanel({
         </p>
       )}
 
-      <form
-        className="ai-ask-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void send()
-        }}
-      >
+      {/* Not a <form>: the panel can sit inside the task form, which a submit would save and close. */}
+      <div className="ai-ask-form">
         <textarea
           className="ai-note-prompt-text"
           rows={2}
@@ -191,7 +184,8 @@ export function AskPanel({
           aria-label={t('ai.ask.question')}
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            // Not while an input method is composing (Enter there picks a candidate).
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
               void send()
             }
@@ -202,11 +196,16 @@ export function AskPanel({
             {t('ai.stop')}
           </Button>
         ) : (
-          <Button type="submit" variant="primary" disabled={!question.trim() || loaded.phase !== 'ready'}>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={!question.trim() || loaded.phase !== 'ready'}
+            onClick={() => void send()}
+          >
             {t('ai.ask.send')}
           </Button>
         )}
-      </form>
+      </div>
 
       {confirmClear && (
         <ConfirmDialog

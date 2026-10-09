@@ -152,6 +152,7 @@ const api = {
     withdrawConsent: (): Promise<AccountResult> => ipcRenderer.invoke('ai:withdrawConsent'),
     chat: (subject: AiChatSubject): Promise<AiChatResult> => ipcRenderer.invoke('ai:chat', subject),
     clearChat: (subject: AiChatSubject): Promise<AccountResult> => ipcRenderer.invoke('ai:clearChat', subject),
+    clearAllChats: (): Promise<AccountResult> => ipcRenderer.invoke('ai:clearAllChats'),
     /** The request runs in the main process; its text comes back as `ai:delta` events for this run. */
     run: (
       feature: string,

@@ -30,17 +30,39 @@ export async function readChat(db: Db, userId: string, subject: AiChatSubject): 
   return rows.map((r) => ({ id: r.id, role: r.role, content: r.content, createdAt: r.createdAt.toISOString() }))
 }
 
+/** The latest part of a conversation, oldest first: enough for recentHistory, never all of it. */
+export async function readRecentChat(db: Db, userId: string, subject: AiChatSubject): Promise<AiChatMessage[]> {
+  const rows = await db
+    .select()
+    .from(aiChatMessages)
+    .where(ofSubject(userId, subject))
+    .orderBy(desc(aiChatMessages.createdAt), desc(aiChatMessages.id))
+    .limit(RECENT_MESSAGES)
+  return rows
+    .reverse()
+    .map((r) => ({ id: r.id, role: r.role, content: r.content, createdAt: r.createdAt.toISOString() }))
+}
+
+/** How many of the latest messages recentHistory looks through. */
+const RECENT_MESSAGES = 40
+
 /** What goes back to the model with a new question: the most recent exchanges that fit the budget,
- *  whole (a question with its answer), oldest first. */
+ *  whole (a question directly followed by its answer), oldest first. Anything else (a question with no
+ *  answer, two devices' questions interleaved) is skipped on its own, not with what's before it. */
 export function recentHistory(messages: Pick<AiChatMessage, 'role' | 'content'>[]): AiMessage[] {
   const kept: AiMessage[] = []
   let used = 0
-  for (let i = messages.length - 1; i >= 1; i -= 2) {
+  let i = messages.length - 1
+  while (i >= 1) {
     const [question, answer] = [messages[i - 1], messages[i]]
-    if (question.role !== 'user' || answer.role !== 'assistant') continue
+    if (question.role !== 'user' || answer.role !== 'assistant') {
+      i -= 1
+      continue
+    }
     used += question.content.length + answer.content.length
     if (used > AI_ASK_HISTORY_MAX_CHARS) break
     kept.unshift({ role: 'user', content: question.content }, { role: 'assistant', content: answer.content })
+    i -= 2
   }
   return kept
 }
@@ -79,4 +101,9 @@ export async function saveExchange(
 
 export async function clearChat(db: Db, userId: string, subject: AiChatSubject): Promise<void> {
   await db.delete(aiChatMessages).where(ofSubject(userId, subject))
+}
+
+/** Every conversation the account has, including those about tasks and notes since deleted. */
+export async function clearAllChats(db: Db, userId: string): Promise<void> {
+  await db.delete(aiChatMessages).where(eq(aiChatMessages.userId, userId))
 }

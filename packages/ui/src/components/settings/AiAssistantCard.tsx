@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAiStore } from '../../state/aiStore'
+import { platform } from '../../platform'
+import { useToastStore } from '../../state/toastStore'
 import { Button } from '../shared/Button'
+import { ConfirmDialog } from '../shared/ConfirmDialog'
 
 /** Settings → Account: whether the AI assistant is on for the account, where content goes, and turning
  *  it on (through the consent dialog) or off (#151). */
@@ -13,6 +16,8 @@ export function AiAssistantCard() {
   const withdraw = useAiStore((s) => s.withdraw)
   const failure = useAiStore((s) => s.failure)
   const [busy, setBusy] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [cleared, setCleared] = useState(false)
 
   useEffect(() => {
     void load()
@@ -75,6 +80,33 @@ export function AiAssistantCard() {
             )}
           </div>
         </>
+      )}
+      {/* Even with AI off now: conversations kept from before can still be deleted. */}
+      <div className="settings-data-actions">
+        <Button variant="ghost" disabled={busy} onClick={() => setConfirmClear(true)}>
+          {t('ai.settings.clearChats')}
+        </Button>
+        {cleared && (
+          <span className="settings-data-hint" role="status">
+            {t('ai.settings.chatsCleared')}
+          </span>
+        )}
+      </div>
+      {confirmClear && (
+        <ConfirmDialog
+          title={t('ai.settings.clearChatsTitle')}
+          message={t('ai.settings.clearChatsMessage')}
+          confirmLabel={t('ai.settings.clearChats')}
+          onCancel={() => setConfirmClear(false)}
+          onConfirm={async () => {
+            setConfirmClear(false)
+            setBusy(true)
+            const result = await platform.ai.clearAllChats()
+            setBusy(false)
+            if (result.ok) setCleared(true)
+            else useToastStore.getState().pushError(t(`account.errors.${result.reason}`))
+          }}
+        />
       )}
     </section>
   )

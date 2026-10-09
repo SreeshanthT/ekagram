@@ -153,7 +153,8 @@ export function PrivacyPage() {
       <p>
         The one exception is &ldquo;Ask about this&rdquo;: the questions you ask about a task or note, and the answers,
         are kept with your account so the conversation is there on all your devices. Clearing a conversation deletes it
-        from our servers, and it&rsquo;s included in your data export and deleted with your account.
+        from our servers; Settings &rarr; Account can delete all of them at once (including those about tasks and notes
+        you&rsquo;ve deleted). They&rsquo;re included in your data export and deleted with your account.
       </p>
 
       <h2>Google Calendar (optional)</h2>

@@ -338,6 +338,14 @@ describe('ask doubts', () => {
     expect((await chat(user)).json().messages).toEqual([])
     expect((await app.inject({ method: 'GET', url: '/ai/chats/folder/x', headers: user.headers })).statusCode).toBe(400)
     expect((await app.inject({ method: 'GET', url: '/ai/chats/note/note-1' })).statusCode).toBe(401)
+
+    // Every conversation at once, whatever it was about; only this account's.
+    await ask(user, 'Again?')
+    await ask(other, 'Mine?')
+    const all = await app.inject({ method: 'DELETE', url: '/ai/chats', headers: user.headers })
+    expect(all.statusCode).toBe(204)
+    expect((await chat(user)).json().messages).toEqual([])
+    expect((await chat(other)).json().messages).toHaveLength(2)
   })
 })
 

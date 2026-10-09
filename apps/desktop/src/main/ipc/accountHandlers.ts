@@ -82,6 +82,7 @@ export function registerAccountHandlers(): void {
     if (!parsed.success) return { ok: false, reason: 'invalid_input' }
     return accountService().aiChat(parsed.data)
   })
+  ipcMain.handle('ai:clearAllChats', () => accountService().clearAllAiChats())
   ipcMain.handle('ai:clearChat', (_event, subject: unknown) => {
     const parsed = aiChatSubjectSchema.safeParse(subject)
     if (!parsed.success) return { ok: false, reason: 'invalid_input' }
