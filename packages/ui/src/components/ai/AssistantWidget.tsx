@@ -19,7 +19,6 @@ import {
 import { buildWorkspace } from '../../ai/workspace'
 import { viewerZone } from '../calendar/calendarModel'
 import { useAiAccess, useAiRun } from '../../hooks/useAiRun'
-import { useAiStore } from '../../state/aiStore'
 import { platform } from '../../platform'
 import { useAssistantContext } from '../../state/assistantContextStore'
 import { useEventStore } from '../../state/eventStore'
@@ -102,16 +101,13 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
   const [confirmClear, setConfirmClear] = useState(false)
   const end = useRef<HTMLDivElement>(null)
   const fab = useRef<HTMLButtonElement>(null)
-  // The month's requests used up: nothing more can be asked until they renew (the quota line says so).
-  const usedUp = useAiStore((s) => {
-    const quota = s.status?.quota
-    return !!quota && quota.limit !== null && quota.used >= quota.limit
-  })
   /** Closes the panel, back to the button that opened it (for the keyboard). */
   const close = () => {
     setOpen(false)
     fab.current?.focus()
   }
+  const isOpen = useRef(open)
+  isOpen.current = open
   const input = useRef<HTMLTextAreaElement>(null)
 
   const load = useCallback(async () => {
@@ -144,7 +140,10 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
     const onKey = (e: KeyboardEvent) => {
       if (isShortcut(e)) {
         e.preventDefault()
-        setOpen((o) => !o)
+        if (isOpen.current) {
+          setOpen(false)
+          fab.current?.focus()
+        } else setOpen(true)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -164,7 +163,7 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
 
   const send = async () => {
     const asked = message.trim()
-    if (!asked || pending !== null || loaded !== 'yes' || offline || usedUp) return
+    if (!asked || pending !== null || loaded !== 'yes' || offline) return
     // Everything it may be asked about, loaded (the person may not have opened those screens yet).
     await Promise.all([
       useTaskStore.getState().loaded || useTaskStore.getState().load(),
@@ -288,8 +287,9 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
           role="dialog"
           aria-label={t('ai.assistant.title')}
           onKeyDown={(e) => {
-            // A dialog inside it (confirming a delete) closes on its own Escape, not the panel too.
-            if (e.key === 'Escape' && !(e.target as HTMLElement).closest('[aria-modal="true"]')) close()
+            // (A confirm dialog inside handles its own Escape before this sees it.) Not while an input
+            // method is composing: there Escape cancels the composition.
+            if (e.key === 'Escape' && !e.nativeEvent.isComposing) close()
           }}
         >
           <header className="ai-assistant-header">
@@ -414,7 +414,7 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
               <Button
                 type="button"
                 variant="primary"
-                disabled={!message.trim() || loaded !== 'yes' || offline || usedUp}
+                disabled={!message.trim() || loaded !== 'yes' || offline}
                 onClick={() => void send()}
               >
                 {t('ai.ask.send')}
