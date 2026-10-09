@@ -91,3 +91,10 @@ export const AI_ASK_QUESTION_MAX_LENGTH = 2000
 export const AI_ASK_CONTEXT_MAX_CHARS = 16_000
 export const AI_ASK_HISTORY_MAX_CHARS = 12_000
 export const AI_CHAT_MAX_MESSAGES = 100
+
+/** The assistant (#229): a message's length; its reply's; how many actions one answer may propose; and
+ *  how much of the person's items (the workspace) goes with a message. */
+export const AI_ASSISTANT_MESSAGE_MAX_LENGTH = 2000
+export const AI_ASSISTANT_REPLY_MAX_LENGTH = 2000
+export const AI_ASSISTANT_MAX_ACTIONS = 10
+export const AI_ASSISTANT_WORKSPACE_MAX_LENGTH = 12_000

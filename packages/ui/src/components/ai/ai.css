@@ -284,3 +284,182 @@
 .settings-section .ai-quota {
   margin-bottom: 12px;
 }
+
+/* The assistant (#229): a floating button (above the mini timer) and its panel. */
+.ai-assistant-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 88px;
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--work);
+  color: #fff;
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+}
+
+.ai-assistant-fab svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ai-assistant-fab:hover,
+.ai-assistant-fab.active {
+  filter: brightness(1.15);
+}
+
+.ai-assistant-panel {
+  position: fixed;
+  right: 20px;
+  bottom: 148px;
+  z-index: 32;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(420px, calc(100vw - 40px));
+  max-height: min(70vh, 640px);
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: rgba(20, 24, 32, 0.92);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  box-shadow: var(--shadow-md);
+}
+
+.ai-assistant-panel > * {
+  flex-shrink: 0;
+}
+
+.ai-assistant-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ai-assistant-header h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.ai-assistant-messages {
+  display: flex;
+  flex: 1 1 auto;
+  flex-shrink: 1;
+  min-height: 80px;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.ai-assistant-empty ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.ai-assistant-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-assistant-apply-all {
+  align-self: flex-end;
+}
+
+/* An action the assistant proposed. */
+.ai-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--work);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.ai-card.destructive {
+  border-left-color: #e5534b;
+}
+
+.ai-card.faded {
+  opacity: 0.6;
+}
+
+.ai-card-heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-card-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-card-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.ai-card-input {
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.ai-card-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.ai-card-changes {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.ai-card-changes div {
+  display: flex;
+  gap: 6px;
+}
+
+.ai-card-changes dt {
+  min-width: 72px;
+  color: var(--text-muted);
+}
+
+.ai-card-changes dd {
+  margin: 0;
+}
+
+.ai-card-muted {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.ai-card-done {
+  color: var(--short-break);
+}
+
+.ai-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}

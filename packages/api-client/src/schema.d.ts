@@ -1053,7 +1053,7 @@ export interface operations {
                             createdAt: string;
                             subject: {
                                 /** @enum {string} */
-                                kind: "task" | "note";
+                                kind: "task" | "note" | "assistant";
                                 id: string;
                             };
                         }[];
@@ -3814,7 +3814,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "task" | "note";
+                kind: "task" | "note" | "assistant";
                 id: string;
             };
             cookie?: never;
@@ -3879,7 +3879,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "task" | "note";
+                kind: "task" | "note" | "assistant";
                 id: string;
             };
             cookie?: never;

@@ -324,7 +324,7 @@ export const aiChatMessages = pgTable(
   {
     id: text('id').primaryKey(),
     userId: userIdColumn(),
-    subjectKind: text('subject_kind', { enum: ['task', 'note'] }).notNull(),
+    subjectKind: text('subject_kind', { enum: ['task', 'note', 'assistant'] }).notNull(),
     subjectId: text('subject_id').notNull(),
     role: text('role', { enum: ['user', 'assistant'] }).notNull(),
     content: text('content').notNull(),
