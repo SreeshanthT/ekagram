@@ -893,7 +893,17 @@
       "send": "Ask",
       "clear": "Clear conversation",
       "clearTitle": "Clear this conversation?",
-      "clearMessage": "It’s deleted from your account on every device. This can’t be undone."
-    }
+      "clearMessage": "It’s deleted from your account on every device. This can’t be undone.",
+      "regenerate": "Regenerate",
+      "regenerateLabel": "Ask the last question again for a new answer"
+    },
+    "quota": {
+      "left_one": "{{count}} of {{limit}} AI requests left this month",
+      "left_other": "{{count}} of {{limit}} AI requests left this month",
+      "out": "You’ve used this month’s AI requests. More come on the 1st.",
+      "upgrade": "Pro, with many more, is coming soon."
+    },
+    "offline": "The AI assistant needs a connection.",
+    "taskButton": "Ask the AI assistant about “{{title}}”"
   }
 }

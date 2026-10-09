@@ -9,7 +9,8 @@ import {
   NOTE_BODY_MAX_LENGTH
 } from '@ekagram/contract/constants'
 import { todayIso } from '@ekagram/core'
-import { useAiRun } from '../../hooks/useAiRun'
+import { useAiAccess, useAiRun } from '../../hooks/useAiRun'
+import { AiQuota } from './AiQuota'
 import { useThrottledRender } from '../../hooks/useThrottledRender'
 import { useTaskStore } from '../../state/taskStore'
 import { Button } from '../shared/Button'
@@ -85,6 +86,7 @@ export function NoteAi({
 }) {
   const { t } = useTranslation()
   const { run, stop } = useAiRun()
+  const { offline } = useAiAccess()
   const addTasks = useTaskStore((s) => s.addTasks)
   const removeTask = useTaskStore((s) => s.removeTask)
   const purgeTask = useTaskStore((s) => s.purgeTask)
@@ -162,6 +164,8 @@ export function NoteAi({
             <Button type="button" variant="ghost" onClick={() => setState({ phase: 'ask' })}>
               {t('ai.ask.openNote')}
             </Button>
+            {offline && <span className="ai-note-muted">{t('ai.offline')}</span>}
+            <AiQuota />
           </div>
         )
       case 'ask':

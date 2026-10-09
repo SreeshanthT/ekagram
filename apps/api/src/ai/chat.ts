@@ -67,17 +67,21 @@ export function recentHistory(messages: Pick<AiChatMessage, 'role' | 'content'>[
   return kept
 }
 
-/** Records a question and its answer, then drops the oldest messages past the conversation's limit. */
+/** Records a question and its answer (in place of `replacing`), then drops the oldest messages past the conversation's limit. */
 export async function saveExchange(
   db: Db,
   userId: string,
   subject: AiChatSubject,
   question: string,
   answer: string,
-  at: Date
+  at: Date,
+  /** Messages this exchange replaces (an answer regenerated): deleted with it, or not at all. */
+  replacing: string[] = []
 ): Promise<void> {
   const base = { userId, subjectKind: subject.kind, subjectId: subject.id }
   await db.transaction(async (tx) => {
+    if (replacing.length > 0)
+      await tx.delete(aiChatMessages).where(and(ofSubject(userId, subject), inArray(aiChatMessages.id, replacing)))
     await tx.insert(aiChatMessages).values([
       { ...base, id: randomUUID(), role: 'user', content: question, createdAt: at },
       // A millisecond later, so the answer always sorts after its question.

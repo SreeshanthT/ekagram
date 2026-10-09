@@ -8,7 +8,7 @@ import { useProjectStore } from '../../state/projectStore'
 import { AiBreakdown } from '../ai/AiBreakdown'
 import { AskPanel } from '../ai/AskPanel'
 import { taskContext } from '../ai/askContext'
-import { useAiAvailable } from '../../hooks/useAiRun'
+import { useAiAccess } from '../../hooks/useAiRun'
 import { useSessionStore } from '../../state/sessionStore'
 import { Button } from '../shared/Button'
 import { Select } from '../shared/Select'
@@ -19,6 +19,8 @@ interface TaskFormProps {
   task: Task
   onSave: (input: TaskUpdate) => void
   onClose: () => void
+  /** Open with the AI assistant's conversation (the task item's AI button). */
+  startAsking?: boolean
 }
 
 type RecurrenceChoice = 'none' | RecurrenceType
@@ -31,7 +33,7 @@ const RECURRENCE_OPTION_KEYS: { value: RecurrenceChoice; labelKey: string }[] = 
   { value: 'custom', labelKey: 'todo.form.repeatOptions.custom' }
 ]
 
-export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
+export function TaskForm({ task, onSave, onClose, startAsking = false }: TaskFormProps) {
   const { t } = useTranslation()
   const projects = useProjectStore((s) => s.projects)
   const sessions = useSessionStore((s) => s.sessions)
@@ -49,8 +51,8 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
   const [tags, setTags] = useState<string[]>(task.tags)
   const [subtasks, setSubtasks] = useState<Subtask[]>(task.subtasks)
   const [subtaskInput, setSubtaskInput] = useState('')
-  const aiAvailable = useAiAvailable()
-  const [asking, setAsking] = useState(false)
+  const ai = useAiAccess()
+  const [asking, setAsking] = useState(startAsking)
 
   const panelRef = useModalDialog<HTMLFormElement>(onClose)
 
@@ -262,7 +264,7 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
           </div>
         </div>
 
-        {aiAvailable &&
+        {ai.available &&
           (asking ? (
             <AskPanel
               subject={{ kind: 'task', id: task.id }}
@@ -272,7 +274,14 @@ export function TaskForm({ task, onSave, onClose }: TaskFormProps) {
             />
           ) : (
             <div className="ai-breakdown-bar">
-              <Button type="button" variant="ghost" className="ai-breakdown-ask" onClick={() => setAsking(true)}>
+              <Button
+                type="button"
+                variant="ghost"
+                className="ai-breakdown-ask"
+                disabled={ai.offline}
+                title={ai.offline ? t('ai.offline') : undefined}
+                onClick={() => setAsking(true)}
+              >
                 {t('ai.ask.openTask')}
               </Button>
             </div>

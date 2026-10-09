@@ -17,7 +17,7 @@ export interface AiFeature<Input = unknown> {
   build(input: Input, history?: AiMessage[]): AiRequest
   /** A conversation (#150): the task or note it's about and the question asked. The route reads the
    *  conversation before building the request, and records the question and answer once it's done. */
-  chat?(input: Input): { subject: AiChatSubject; question: string }
+  chat?(input: Input): { subject: AiChatSubject; question: string; regenerate?: boolean }
   /** A structured feature: the answer is JSON in this shape, validated (asked again once if it isn't)
    *  and sent whole as a `result` event. Without it the answer streams as text. */
   output?: z.ZodType

@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import type { AccountFailure, AiChatMessage, AiChatSubject } from '@ekagram/contract'
 import type { AiFailure } from '@ekagram/contract/ai-stream'
 import { AI_ASK_QUESTION_MAX_LENGTH } from '@ekagram/contract/constants'
-import { useAiRun } from '../../hooks/useAiRun'
+import { useAiAccess, useAiRun } from '../../hooks/useAiRun'
+import { AiQuota } from './AiQuota'
 import { useThrottledRender } from '../../hooks/useThrottledRender'
 import { platform } from '../../platform'
 import { Button } from '../shared/Button'
@@ -31,6 +32,7 @@ export function AskPanel({
 }) {
   const { t } = useTranslation()
   const { run, stop } = useAiRun()
+  const { offline } = useAiAccess()
   const [loaded, setLoaded] = useState<Loaded>({ phase: 'loading' })
   const [messages, setMessages] = useState<AiChatMessage[]>([])
   /** The question being answered, and the answer streaming in. */
@@ -57,19 +59,27 @@ export function AskPanel({
   }, [load])
   useEffect(() => end.current?.scrollIntoView?.({ block: 'nearest' }), [messages, pending])
 
-  const send = async () => {
-    const asked = question.trim()
+  /** Asks a question; or, regenerating, the last one again for a new answer in place of its answer. */
+  const send = async (asked: string, regenerate = false) => {
     // Only once the conversation is read (an answer added before then would be lost under it).
     if (!asked || pending || loaded.phase !== 'ready') return
+    const before = messages
     let text = ''
     const show = () => setPending({ question: asked, answer: text })
     const result = await run(
       'ask',
-      { subject, question: asked, context: { title: title.trim() || '…', body: body.trim() || undefined } },
+      {
+        subject,
+        question: asked,
+        ...(regenerate ? { regenerate: true } : {}),
+        context: { title: title.trim() || '…', body: body.trim() || undefined }
+      },
       {
         onStart: () => {
           setFailure(null)
-          setQuestion('')
+          // The exchange being replaced makes way for the new one.
+          if (regenerate) setMessages((m) => m.slice(0, -2))
+          else setQuestion('')
           setPending({ question: asked, answer: '' })
         },
         onDelta: (delta) => {
@@ -92,8 +102,9 @@ export function AskPanel({
       if (result.done.cutShort) setCutShort((ids) => new Set(ids).add(`local-a-${at}`))
       return
     }
-    // Not answered, so not kept: the question goes back in the box.
-    setQuestion(asked)
+    // Not answered, so not kept: the question goes back in the box (or the old answer, back in place).
+    if (regenerate) setMessages(before)
+    else setQuestion(asked)
     if (result.reason !== 'cancelled') setFailure(result.reason)
   }
 
@@ -105,6 +116,7 @@ export function AskPanel({
   }
 
   const asking = pending !== null
+  const [previous, last] = messages.slice(-2)
 
   return (
     <section className="ai-ask" aria-label={t('ai.ask.title')}>
@@ -162,6 +174,18 @@ export function AskPanel({
               </div>
             </>
           )}
+          {!pending && last?.role === 'assistant' && previous?.role === 'user' && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="ai-ask-regenerate"
+              aria-label={t('ai.ask.regenerateLabel')}
+              disabled={offline}
+              onClick={() => void send(previous.content, true)}
+            >
+              {t('ai.ask.regenerate')}
+            </Button>
+          )}
           <div ref={end} />
         </div>
       )}
@@ -171,6 +195,8 @@ export function AskPanel({
           {t(`ai.errors.${failure}`)}
         </p>
       )}
+      {offline && <p className="ai-note-muted">{t('ai.offline')}</p>}
+      <AiQuota />
 
       {/* Not a <form>: the panel can sit inside the task form, which a submit would save and close. */}
       <div className="ai-ask-form">
@@ -187,7 +213,7 @@ export function AskPanel({
             // Not while an input method is composing (Enter there picks a candidate).
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
-              void send()
+              void send(question.trim())
             }
           }}
         />
@@ -199,8 +225,8 @@ export function AskPanel({
           <Button
             type="button"
             variant="primary"
-            disabled={!question.trim() || loaded.phase !== 'ready'}
-            onClick={() => void send()}
+            disabled={!question.trim() || loaded.phase !== 'ready' || offline}
+            onClick={() => void send(question.trim())}
           >
             {t('ai.ask.send')}
           </Button>

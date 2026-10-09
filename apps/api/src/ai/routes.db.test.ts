@@ -67,8 +67,12 @@ describe('AI status', () => {
       model: 'llama-test',
       fallbacks: [],
       processors: [{ id: 'groq', name: 'Groq', hosted: true }],
-      consented: true
+      consented: true,
+      quota: { plan: 'free', used: 0, limit: 20 }
     })
+    await check(user)
+    const after = await app.inject({ method: 'GET', url: '/ai/status', headers: user.headers })
+    expect(after.json().quota).toEqual({ plan: 'free', used: 1, limit: 20 })
     expect(res.body).not.toContain('groq-secret-key')
   })
 })
@@ -311,6 +315,28 @@ describe('ask doubts', () => {
       ['user', '<user_content kind="question">\nIs that sure?\n</user_content>']
     ])
     expect((await chat(user)).json().messages).toHaveLength(4)
+  })
+
+  it('regenerates the last answer in place, without it in the history', async () => {
+    const user = await consentingUser()
+    ai.replies.push({ chunks: ['First.'] }, { chunks: ['Second.'] }, { chunks: ['Better.'] })
+    await ask(user, 'One?')
+    await ask(user, 'Two?')
+    await app.inject({
+      method: 'POST',
+      url: '/ai/ask',
+      headers: user.headers,
+      payload: { subject, question: 'Two?', regenerate: true, context: { title: 'Release' } }
+    })
+    const sent = (ai.requests[2].body as { messages: { content: string }[] }).messages.map((m) => m.content)
+    expect(sent).not.toContain('Second.')
+    expect(sent).toContain('First.')
+    expect((await chat(user)).json().messages.map((m: { content: string }) => m.content)).toEqual([
+      'One?',
+      'First.',
+      'Two?',
+      'Better.'
+    ])
   })
 
   it('cuts a long note to its start, saying so', async () => {

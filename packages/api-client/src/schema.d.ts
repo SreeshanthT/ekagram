@@ -3652,6 +3652,12 @@ export interface operations {
                             hosted: boolean;
                         }[];
                         consented: boolean;
+                        quota: {
+                            /** @enum {string} */
+                            plan: "free" | "pro";
+                            used: number;
+                            limit: number | null;
+                        };
                     };
                 };
             };

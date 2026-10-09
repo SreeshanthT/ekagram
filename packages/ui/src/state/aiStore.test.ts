@@ -16,7 +16,8 @@ beforeEach(() => {
     model: 'm',
     fallbacks: [],
     processors: [{ id: 'groq', name: 'Groq', hosted: true }],
-    consented: false
+    consented: false,
+    quota: { plan: 'free', used: 0, limit: 20 }
   }
   giveConsent.mockClear()
   useAiStore.setState({ status: null, failure: null, asking: null, saving: false })
@@ -85,6 +86,19 @@ describe('AI consent in the app', () => {
     expect(await asked).toBe(true)
     expect(await later).toBe(true)
     expect(useAiStore.getState().asking).toBeNull()
+  })
+
+  it('keeps what it last knew while offline, and forgets it otherwise', async () => {
+    await useAiStore.getState().load()
+    const known = useAiStore.getState().status
+    configurePlatform({ ai: { status: async () => ({ ok: false, reason: 'offline' }) } } as unknown as PlatformApi)
+    expect(await useAiStore.getState().load()).toBeNull()
+    expect(useAiStore.getState()).toMatchObject({ status: known, failure: 'offline' })
+    configurePlatform({
+      ai: { status: async () => ({ ok: false, reason: 'session_expired' }) }
+    } as unknown as PlatformApi)
+    await useAiStore.getState().load()
+    expect(useAiStore.getState()).toMatchObject({ status: null, failure: 'session_expired' })
   })
 
   it('turns off again', async () => {

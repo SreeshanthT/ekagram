@@ -10,6 +10,7 @@ interface TaskListProps {
   selectedIds: Set<string>
   onToggle: (id: string) => void
   onEdit: (task: Task) => void
+  onAskAi?: (task: Task) => void
   onDelete: (id: string) => void
   onToggleSelect: (id: string) => void
   onTogglePriority: (id: string) => void
@@ -23,6 +24,7 @@ export function TaskList({
   selectedIds,
   onToggle,
   onEdit,
+  onAskAi,
   onDelete,
   onToggleSelect,
   onTogglePriority,
@@ -65,6 +67,7 @@ export function TaskList({
             total={tasks.length}
             onToggle={onToggle}
             onEdit={onEdit}
+            onAskAi={onAskAi}
             onDelete={onDelete}
             onToggleSelect={onToggleSelect}
             onTogglePriority={onTogglePriority}

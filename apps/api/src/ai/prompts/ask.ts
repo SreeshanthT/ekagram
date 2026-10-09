@@ -27,7 +27,7 @@ const READ_IT = 'I’ve read it. What would you like to know?'
 const feature: AiFeature<AiAskInput> = {
   id: 'ask',
   input: aiAskInputSchema,
-  chat: (input) => ({ subject: input.subject, question: input.question }),
+  chat: (input) => ({ subject: input.subject, question: input.question, regenerate: input.regenerate }),
   build: (input, history = []) => {
     const { title, body } = input.context
     const kind = input.subject.kind
