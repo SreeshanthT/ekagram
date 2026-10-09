@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Task } from '@ekagram/contract'
 import type { AiFailure } from '@ekagram/contract/ai-stream'
@@ -10,6 +10,7 @@ import {
 } from '@ekagram/contract/constants'
 import { todayIso } from '@ekagram/core'
 import { useAiRun } from '../../hooks/useAiRun'
+import { useThrottledRender } from '../../hooks/useThrottledRender'
 import { useTaskStore } from '../../state/taskStore'
 import { Button } from '../shared/Button'
 import { NoteMarkdown } from '../notes/NoteMarkdown'
@@ -22,9 +23,6 @@ import './ai.css'
 // whatever was applied can be undone.
 
 export type NoteTextAction = 'draft' | 'summarize' | 'tidy'
-
-/** How often a streaming answer is re-rendered (each render parses all of it as Markdown). */
-const STREAM_RENDER_MS = 100
 
 /** The note's body with an answer applied, or null if that would make the note too long (nothing of
  *  the note is ever cut to make room). */
@@ -92,9 +90,7 @@ export function NoteAi({
   const purgeTask = useTaskStore((s) => s.purgeTask)
   const [state, setState] = useState<State>({ phase: 'menu' })
   const [prompt, setPrompt] = useState('')
-  const renderTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  useEffect(() => () => clearTimeout(renderTimer.current), [])
+  const throttle = useThrottledRender()
 
   const hasBody = body.trim() !== ''
   const noteTitle = title.trim() || undefined
@@ -102,22 +98,17 @@ export function NoteAi({
   const write = async (action: NoteTextAction) => {
     const source = body
     let text = ''
-    const show = () => {
-      renderTimer.current = undefined
-      setState({ phase: 'writing', action, text })
-    }
+    const show = () => setState({ phase: 'writing', action, text })
     const input =
       action === 'draft' ? { prompt: prompt.trim(), title: noteTitle } : { action, title: noteTitle, body: body.trim() }
     const result = await run(action === 'draft' ? 'note_draft' : 'note_rewrite', input, {
       onStart: show,
       onDelta: (delta) => {
         text += delta
-        // At most a few renders a second, however finely it streams.
-        renderTimer.current ??= setTimeout(show, STREAM_RENDER_MS)
+        throttle.schedule(show)
       }
     })
-    clearTimeout(renderTimer.current)
-    renderTimer.current = undefined
+    throttle.cancel()
     if (!result) return
     const written = { action, source, stopped: false, cutShort: false }
     if (result.ok)
@@ -204,7 +195,7 @@ export function NoteAi({
               placeholder={t('ai.notes.promptPlaceholder')}
               onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault()
                   if (prompt.trim()) void write('draft')
                 }

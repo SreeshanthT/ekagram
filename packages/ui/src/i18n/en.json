@@ -808,7 +808,11 @@
       "on": "On. What you ask about is sent to: {{where}}.",
       "turnOn": "Turn on…",
       "turnOff": "Turn off",
-      "retry": "Try again"
+      "retry": "Try again",
+      "clearChats": "Delete all AI conversations",
+      "clearChatsTitle": "Delete all AI conversations?",
+      "clearChatsMessage": "Every “Ask about this” conversation is deleted from your account on every device, including those about tasks and notes you’ve deleted. This can’t be undone.",
+      "chatsCleared": "All AI conversations deleted."
     },
     "stop": "Stop",
     "retry": "Try again",

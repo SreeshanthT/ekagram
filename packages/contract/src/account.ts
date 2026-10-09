@@ -1,3 +1,4 @@
+import { aiChatMessageSchema, aiChatSubjectSchema } from './ai'
 import { z } from 'zod'
 import { noteSchema } from './note'
 import { eventSchema } from './event'
@@ -55,12 +56,7 @@ export const accountExportSchema = z.object({
   settings: settingsSchema,
   /** "Ask doubts" conversations (#150): every message, oldest first, with the task or note it's about. */
   aiConversations: z.array(
-    z.object({
-      subject: z.object({ kind: z.enum(['task', 'note']), id: z.string() }),
-      role: z.enum(['user', 'assistant']),
-      content: z.string(),
-      createdAt: z.string()
-    })
+    aiChatMessageSchema.pick({ role: true, content: true, createdAt: true }).extend({ subject: aiChatSubjectSchema })
   ),
   /** Devices registered to the account. */
   devices: z.array(

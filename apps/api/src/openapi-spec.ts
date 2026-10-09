@@ -72,6 +72,12 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'ai',
     signedIn: true
   },
+  'DELETE /ai/chats': {
+    operationId: 'clearAllAiChats',
+    summary: 'Delete every conversation the account has, including those about deleted tasks and notes',
+    tag: 'ai',
+    signedIn: true
+  },
   'POST /ai/:feature': {
     operationId: 'runAiFeature',
     summary: 'Run an AI feature; the answer streams as Server-Sent Events (delta or result, then done or error)',

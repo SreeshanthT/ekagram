@@ -53,6 +53,7 @@ export function createAccountApi(apiUrl: string, token: string, fetchImpl: typeo
     withdrawAiConsent: () => call<null>(() => api.DELETE('/ai/consent')),
     getAiChat: (subject: AiChatSubject) =>
       call<AiChat>(() => api.GET('/ai/chats/{kind}/{id}', { params: { path: subject } })),
+    clearAllAiChats: () => call<null>(() => api.DELETE('/ai/chats')),
     clearAiChat: (subject: AiChatSubject) =>
       call<null>(() => api.DELETE('/ai/chats/{kind}/{id}', { params: { path: subject } })),
     runAi: (feature: string, input: unknown, onDelta: (text: string) => void, signal: AbortSignal) =>

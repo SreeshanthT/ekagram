@@ -384,6 +384,12 @@ export class AccountService {
     return result.ok ? { ok: true } : result
   }
 
+  async clearAllAiChats(): Promise<AccountResult> {
+    if (!this.session) return { ok: false, reason: 'unavailable' }
+    const result = this.checked(await this.api().clearAllAiChats())
+    return result.ok ? { ok: true } : result
+  }
+
   /** Runs an AI feature as this account (#148): text streams to `onDelta`. */
   async runAi(
     feature: string,
