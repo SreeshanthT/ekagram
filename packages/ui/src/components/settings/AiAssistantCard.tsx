@@ -48,52 +48,52 @@ export function AiAssistantCard() {
         <p className="settings-data-hint">{t('ai.settings.unavailable')}</p>
       ) : (
         <>
-          <AiQuota />
           <p className="settings-data-hint" role="status">
             {status.consented
               ? t('ai.settings.on', { where: status.processors.map((p) => p.name).join(', ') })
               : t('ai.settings.off')}
           </p>
-          <div className="settings-data-actions">
-            {status.consented ? (
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true)
-                  await withdraw()
-                  setBusy(false)
-                }}
-              >
-                {t('ai.settings.turnOff')}
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true)
-                  await ensureConsent()
-                  setBusy(false)
-                }}
-              >
-                {t('ai.settings.turnOn')}
-              </Button>
-            )}
-          </div>
+          <AiQuota />
         </>
       )}
-      {/* Even with AI off now: conversations kept from before can still be deleted. */}
+      {/* One row of actions, like the other cards. Deleting conversations stays offered with AI off:
+          ones kept from before can still be deleted. */}
       <div className="settings-data-actions">
-        <Button variant="ghost" disabled={busy} onClick={() => setConfirmClear(true)}>
+        {status.available &&
+          (status.consented ? (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true)
+                await withdraw()
+                setBusy(false)
+              }}
+            >
+              {t('ai.settings.turnOff')}
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true)
+                await ensureConsent()
+                setBusy(false)
+              }}
+            >
+              {t('ai.settings.turnOn')}
+            </Button>
+          ))}
+        <Button variant="secondary" disabled={busy} onClick={() => setConfirmClear(true)}>
           {t('ai.settings.clearChats')}
         </Button>
-        {cleared && (
-          <span className="settings-data-hint" role="status">
-            {t('ai.settings.chatsCleared')}
-          </span>
-        )}
       </div>
+      {cleared && (
+        <p className="settings-data-hint" role="status">
+          {t('ai.settings.chatsCleared')}
+        </p>
+      )}
       {confirmClear && (
         <ConfirmDialog
           title={t('ai.settings.clearChatsTitle')}
