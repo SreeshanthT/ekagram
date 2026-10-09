@@ -192,6 +192,7 @@ Check it with `POST /ai/check`, signed in: it streams a one-line greeting.
 - `POST /ai/:feature` streams Server-Sent Events: `delta` (`{ text }`), or for a structured feature one validated `result` (`{ value }`). Then comes `done` (provider, model, tokens) or `error` (`ai_busy`, `ai_unavailable`, `ai_invalid_output`, `ai_failed`).
 - Features: `check`; `breakdown` (a task into subtasks with pomodoro estimates; JSON, asked again once if it doesn't fit); `note_draft` and `note_rewrite` (summarize or tidy; streamed Markdown); `note_tasks` (the tasks in a note; JSON).
 - `ask` ("Ask doubts" about a task or note): the conversation is kept per task or note, sent back within a budget, and the note is cut to its start. `GET` / `DELETE /ai/chats/:kind/:id` read and clear it.
+- `assistant` (the floating assistant, #229-#231): answers `{reply, actions[]}` (JSON, validated). Actions create, change or delete tasks, events and notes, naming existing items by the handles of the workspace the app sends (never ids); days and times are the person's words, worked out by the app. The API never writes those records: the app shows each action as a card and applies only what the person applies. Its conversation is `assistant/main`, kept as the replies plus "Proposed: …" lines.
 
 **Metering and quota:**
 
