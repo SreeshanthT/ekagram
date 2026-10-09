@@ -4,7 +4,7 @@ import { App } from '@ekagram/ui'
 import '@ekagram/ui/styles/global.css'
 import type { SessionUser } from '../auth/authClient'
 import { createAccountPlatform, type AccountPlatform } from '../local/accountPlatform'
-import { accountDatabaseName, openLocalDatabase } from '../local/db'
+import { accountDatabaseName, clearLocalRecords, openLocalDatabase } from '../local/db'
 import { createLocalStore } from '../local/store'
 import { savedTimer } from '../local/browserTimer'
 import { AuthLayout, Notice } from '../components/AuthLayout'
@@ -60,15 +60,8 @@ async function addLocalDataToAccount(userId: string): Promise<void> {
       channel.postMessage({ type: 'changed' })
       channel.close()
     }
-    await local.transaction('rw', [local.tasks, local.projects, local.sessions, local.filters, local.settings], () =>
-      Promise.all([
-        local.tasks.clear(),
-        local.projects.clear(),
-        local.sessions.clear(),
-        local.filters.clear(),
-        local.settings.clear()
-      ])
-    )
+    // All of it (notes and events too): anything left would be asked about again on every load.
+    await clearLocalRecords(local)
   } finally {
     local.close()
     account.close()

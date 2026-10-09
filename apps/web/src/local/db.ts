@@ -80,6 +80,13 @@ export function tablesByEntity(db: LocalDatabase): Record<DeletableSyncEntity, T
 /** Every synced record table. */
 export const recordTables = (db: LocalDatabase): Table[] => Object.values(tablesByEntity(db))
 
+/** Empties every record table and the settings (a browser's signed-out data, once it's moved into an
+ *  account): the same tables as recordTables, so a new kind of record can't be left behind. */
+export async function clearLocalRecords(db: LocalDatabase): Promise<void> {
+  const tables = [...recordTables(db), db.settings]
+  await db.transaction('rw', tables, () => Promise.all(tables.map((table) => table.clear())))
+}
+
 /** The database a signed-in account's copy lives in; signed out, the browser uses `ekagram`. */
 export const accountDatabaseName = (userId: string) => `ekagram-${userId}`
 
