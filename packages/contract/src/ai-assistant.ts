@@ -103,8 +103,8 @@ export const aiDeleteEventSchema = z.object({ type: z.literal('delete_event'), r
 /** Notes (#230): Markdown. A change replaces the title or body, or adds to the end. */
 export const aiCreateNoteSchema = z.object({
   type: z.literal('create_note'),
-  title: z.string().trim().max(NOTE_TITLE_MAX_LENGTH),
-  body: z.string().max(NOTE_BODY_MAX_LENGTH)
+  title: z.string().trim().max(NOTE_TITLE_MAX_LENGTH).default(''),
+  body: z.string().max(NOTE_BODY_MAX_LENGTH).default('')
 })
 
 export const aiUpdateNoteSchema = z.object({

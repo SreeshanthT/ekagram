@@ -1,5 +1,6 @@
 import type { CalendarEvent, Note, Project, Task } from '@ekagram/contract'
 import { AI_ASSISTANT_WORKSPACE_MAX_LENGTH } from '@ekagram/contract/constants'
+import { addDaysToIso, instantToWallTime, wallTimeToInstant } from '@ekagram/core'
 
 // What the assistant (#229, #230) is shown of the person's items with each message: a compact text,
 // each item under a short handle instead of its id. The handles map back to records here, so an action
@@ -7,7 +8,7 @@ import { AI_ASSISTANT_WORKSPACE_MAX_LENGTH } from '@ekagram/contract/constants'
 //
 // A handle comes from the item's id (its kind's letter + a few characters of its hash), so it's the
 // same in every message and on every device: what an earlier answer said about `tk3f9` still means
-// the same task.
+// the same task. Event times are shown in the person's own zone, as their calendar shows them.
 
 export type HandleTarget = { kind: 'task' | 'event' | 'note'; id: string }
 
@@ -16,12 +17,13 @@ export interface Workspace {
   handles: Map<string, HandleTarget>
 }
 
-/** Shares of the workspace: the open note's text, events, other notes; tasks take the rest. */
+/** Shares of the workspace: project names, the open note's text, events, other notes; tasks take the
+ *  rest. */
 const PROJECTS_MAX_LENGTH = 1500
 const OPEN_NOTE_MAX_LENGTH = 3000
 const EVENTS_MAX_LENGTH = 3000
 const NOTES_MAX_LENGTH = 2000
-/** Events shown: from a week ago to this far ahead (a series is shown once, whenever it started). */
+/** One-off events shown: from a week ago to this far ahead. Repeating ones: those still going. */
 const EVENTS_PAST_DAYS = 7
 const EVENTS_AHEAD_DAYS = 60
 const NOTES_SHOWN = 30
@@ -36,7 +38,7 @@ function hash(id: string): number {
 
 /** The item's handle: its kind's letter and 4 characters of its id's hash, more if another item shown
  *  in the same workspace already has those. */
-export function handleFor(kind: 't' | 'e' | 'n', id: string, taken: Set<string>): string {
+export function handleFor(kind: 't' | 'e' | 'n', id: string, taken: { has(handle: string): boolean }): string {
   const digits = hash(id).toString(36).padStart(7, '0')
   for (let length = 4; length <= 6; length++) {
     const handle = `${kind}${digits.slice(0, length)}`
@@ -57,11 +59,6 @@ function byRelevance(a: Task, b: Task): number {
 const quote = (s: string) => `“${s.replace(/\s+/g, ' ').trim()}”`
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const weekday = (date: string) => WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]
-const addDays = (date: string, days: number) => {
-  const d = new Date(`${date}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
-}
 
 /** One line per task: its handle, title and what helps to act on it. */
 export function taskLine(handle: string, task: Task, projects: Map<string, string>, today: string): string {
@@ -81,6 +78,13 @@ export function taskLine(handle: string, task: Task, projects: Map<string, strin
   return parts.join(' · ')
 }
 
+/** A timed event's start and end as wall times in `zone` (the person's), whatever zone it's kept in. */
+export function inZone(event: CalendarEvent, zone: string): { start: string; end: string } {
+  if (event.allDay || event.timeZone === zone) return { start: event.start, end: event.end }
+  const convert = (wall: string) => instantToWallTime(wallTimeToInstant(wall, event.timeZone), zone).slice(0, 16)
+  return { start: convert(event.start), end: convert(event.end) }
+}
+
 /** How an event repeats, in words. */
 function repeatWords(rrule: string): string {
   if (rrule.includes('BYDAY=MO,TU,WE,TH,FR') && rrule.includes('FREQ=WEEKLY')) return 'repeats weekdays'
@@ -88,12 +92,13 @@ function repeatWords(rrule: string): string {
   return `repeats ${freq}`
 }
 
-/** One line per event: its handle, title, when, and whether it repeats. */
-export function eventLine(handle: string, event: CalendarEvent): string {
-  const day = event.start.slice(0, 10)
+/** One line per event: its handle, title, when (in the person's zone), and whether it repeats. */
+export function eventLine(handle: string, event: CalendarEvent, zone: string): string {
+  const { start, end } = inZone(event, zone)
+  const day = start.slice(0, 10)
   const when = event.allDay
     ? `${weekday(day)} ${day} all day`
-    : `${weekday(day)} ${day} ${event.start.slice(11, 16)}–${event.end.slice(11, 16)}`
+    : `${weekday(day)} ${day} ${start.slice(11, 16)}–${end.slice(11, 16)}`
   const parts = [`${handle} ${quote(event.title)}`, event.rrule ? `from ${when}` : when]
   if (event.rrule) parts.push(repeatWords(event.rrule))
   return parts.join(' · ')
@@ -109,16 +114,10 @@ export function noteLine(handle: string, note: Note): string {
   ].join(' · ')
 }
 
-/** The lines that fit in `budget` characters, and how many didn't. */
-function fit(lines: string[], budget: number): { shown: string[]; more: number } {
-  const shown: string[] = []
-  let used = 0
-  for (const line of lines) {
-    if (used + line.length + 1 > budget) break
-    shown.push(line)
-    used += line.length + 1
-  }
-  return { shown, more: lines.length - shown.length }
+/** Whether a series is still going at `from` (its UNTIL, if any, not before it). */
+function stillGoing(rrule: string, from: string): boolean {
+  const until = /UNTIL=(\d{4})(\d{2})(\d{2})/.exec(rrule)
+  return !until || `${until[1]}-${until[2]}-${until[3]}` >= from
 }
 
 /**
@@ -132,6 +131,7 @@ export function buildWorkspace({
   notes = [],
   projects,
   today,
+  timeZone = 'UTC',
   openNoteId = null,
   maxLength = AI_ASSISTANT_WORKSPACE_MAX_LENGTH
 }: {
@@ -140,99 +140,106 @@ export function buildWorkspace({
   notes?: Note[]
   projects: Project[]
   today: string
+  /** The person's zone: event times are shown in it. */
+  timeZone?: string
   openNoteId?: string | null
   maxLength?: number
 }): Workspace {
   const handles = new Map<string, HandleTarget>()
-  const handle = (kind: 'task' | 'event' | 'note', id: string) => {
-    const h = handleFor(kind[0] as 't' | 'e' | 'n', id, new Set(handles.keys()))
-    handles.set(h, { kind, id })
-    return h
-  }
-  const sections: string[] = []
   let left = maxLength - 200
 
-  // Projects (names only).
-  const projectsFit = fit(
-    projects.map((p) => quote(p.name)),
-    PROJECTS_MAX_LENGTH
-  )
-  const projectsLine = projects.length
-    ? `Projects: ${projectsFit.shown.join(', ')}${projectsFit.more ? ` (and ${projectsFit.more} more)` : ''}`
-    : 'Projects: none'
-  sections.push(projectsLine)
-  left -= projectsLine.length
+  /** Lines for these records (most relevant first) that fit `budget`, each under its handle. */
+  function section<T extends { id: string }>(
+    kind: HandleTarget['kind'],
+    records: T[],
+    line: (handle: string, record: T) => string,
+    budget: number
+  ): { lines: string[]; more: number } {
+    const lines: string[] = []
+    let used = 0
+    for (const record of records) {
+      const handle = handleFor(kind[0] as 't' | 'e' | 'n', record.id, handles)
+      const text = line(handle, record)
+      if (used + text.length + 1 > budget) break
+      handles.set(handle, { kind, id: record.id })
+      lines.push(text)
+      used += text.length + 1
+    }
+    left -= used
+    return { lines, more: records.length - lines.length }
+  }
+  const block = (title: string, { lines, more }: { lines: string[]; more: number }, moreText: string) =>
+    [title, ...(lines.length ? lines : ['none']), ...(more > 0 ? [moreText.replace('N', String(more))] : [])].join('\n')
 
-  // The note being looked at.
+  // Project names.
+  const names: string[] = []
+  for (const p of projects) {
+    if (names.join(', ').length + p.name.length + 4 > PROJECTS_MAX_LENGTH) break
+    names.push(quote(p.name))
+  }
+  const projectsText = projects.length
+    ? `Projects: ${names.join(', ')}${projects.length > names.length ? ` (and ${projects.length - names.length} more)` : ''}`
+    : 'Projects: none'
+  left -= projectsText.length
+
+  // The note being looked at, in full (as much as fits).
   const open = openNoteId ? notes.find((n) => n.id === openNoteId) : undefined
+  let openText = ''
   if (open) {
-    const h = handle('note', open.id)
+    const h = handleFor('n', open.id, handles)
+    handles.set(h, { kind: 'note', id: open.id })
     const body =
       open.body.length > OPEN_NOTE_MAX_LENGTH ? `${open.body.slice(0, OPEN_NOTE_MAX_LENGTH)}\n[…]` : open.body
-    const text = `Open note (the one they're looking at; "this note" means it): ${h} ${quote(open.title || 'Untitled')}\n${body || '(empty)'}`
-    sections.push(text)
-    left -= text.length
+    openText = `Open note (the one they're looking at; "this note" means it): ${h} ${quote(open.title || 'Untitled')}\n${body || '(empty)'}`
+    left -= openText.length
   }
 
-  // Events around now; a series once.
-  const from = addDays(today, -EVENTS_PAST_DAYS)
-  const until = addDays(today, EVENTS_AHEAD_DAYS)
-  const shownEvents = events
-    .filter(
-      (e) => e.recurringEventId === null && (e.rrule || (e.start.slice(0, 10) >= from && e.start.slice(0, 10) <= until))
-    )
-    .sort((a, b) => a.start.localeCompare(b.start))
-  const eventLines = fit(
-    shownEvents.map((e) => eventLine(handleFor('e', e.id, new Set()), e)),
-    Math.min(EVENTS_MAX_LENGTH, left / 3)
+  // Events: upcoming one-offs first, then repeating ones still going, then the past week's.
+  const from = addDaysToIso(today, -EVENTS_PAST_DAYS)
+  const until = addDaysToIso(today, EVENTS_AHEAD_DAYS)
+  const day = (e: CalendarEvent) => inZone(e, timeZone).start.slice(0, 10)
+  const own = events.filter((e) => e.recurringEventId === null)
+  const upcoming = own.filter((e) => !e.rrule && day(e) >= today && day(e) <= until)
+  const repeating = own.filter((e) => e.rrule && stillGoing(e.rrule, today))
+  const recent = own.filter((e) => !e.rrule && day(e) >= from && day(e) < today)
+  const byStart = (a: CalendarEvent, b: CalendarEvent) => a.start.localeCompare(b.start)
+  const eventsText = block(
+    'Events (times in their zone):',
+    section(
+      'event',
+      [...upcoming.sort(byStart), ...repeating.sort(byStart), ...recent.sort(byStart)],
+      (h, e) => eventLine(h, e, timeZone),
+      Math.min(EVENTS_MAX_LENGTH, left / 3)
+    ),
+    '(and N more not shown)'
   )
-  const eventHandles = eventLines.shown.map((_, i) => handle('event', shownEvents[i].id))
-  const events_ = eventLines.shown.map((line, i) => line.replace(/^\S+/, eventHandles[i]))
-  const eventsText = [
-    'Events:',
-    ...(events_.length ? events_ : ['none']),
-    ...(eventLines.more ? [`(and ${eventLines.more} more not shown)`] : [])
-  ].join('\n')
-  left -= eventsText.length
 
   // Recent notes (the open one is shown above).
-  const recentNotes = notes
+  const others = notes
     .filter((n) => n.id !== open?.id)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, NOTES_SHOWN)
-  const noteLines = fit(
-    recentNotes.map((n) => noteLine(handleFor('n', n.id, new Set()), n)),
-    Math.min(NOTES_MAX_LENGTH, left / 2)
-  )
-  const noteHandles = noteLines.shown.map((_, i) => handle('note', recentNotes[i].id))
-  const notes_ = noteLines.shown.map((line, i) => line.replace(/^\S+/, noteHandles[i]))
-  const notesText = [
+  const notesText = block(
     'Notes (most recent first):',
-    ...(notes_.length ? notes_ : ['none']),
-    ...(notes.length - (open ? 1 : 0) > notes_.length ? ['(older notes not shown)'] : [])
-  ].join('\n')
-  left -= notesText.length
+    section('note', others, noteLine, Math.min(NOTES_MAX_LENGTH, left / 2)),
+    '(and N more not shown)'
+  )
 
   // Open tasks: the rest of the room.
   const projectNames = new Map(projects.map((p) => [p.id, p.name]))
-  const openTasks = tasks.filter((t) => !t.completed).sort(byRelevance)
-  const taskLines: string[] = []
-  for (const task of openTasks) {
-    const h = handleFor('t', task.id, new Set(handles.keys()))
-    const line = taskLine(h, task, projectNames, today)
-    if (line.length + 1 > left) break
-    handles.set(h, { kind: 'task', id: task.id })
-    taskLines.push(line)
-    left -= line.length + 1
-  }
-  const more = openTasks.length - taskLines.length
-  sections.push(
-    [
-      'Open tasks:',
-      ...(taskLines.length ? taskLines : ['none']),
-      ...(more > 0 ? [`(and ${more} more not shown)`] : [])
-    ].join('\n')
+  const tasksText = block(
+    'Open tasks:',
+    section(
+      'task',
+      tasks.filter((t) => !t.completed).sort(byRelevance),
+      (h, t) => taskLine(h, t, projectNames, today),
+      left
+    ),
+    '(and N more not shown)'
   )
-  sections.push(eventsText, notesText)
-  return { text: sections.join('\n\n'), handles }
+
+  return {
+    text: [projectsText, ...(openText ? [openText] : []), tasksText, eventsText, notesText].join('\n\n'),
+    handles
+  }
 }

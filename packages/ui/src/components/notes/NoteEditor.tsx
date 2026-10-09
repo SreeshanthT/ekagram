@@ -30,11 +30,11 @@ export function NoteEditor({ note, tasks, mode, onModeChange, onDelete, autoFocu
   const ai = useAiAccess()
   // The assistant's "this note" (#230).
   useEffect(() => {
-    useAssistantContext.getState().setOpenNote(note.id)
+    useAssistantContext.getState().setOpenNote(note.id, flush)
     return () => {
       if (useAssistantContext.getState().openNoteId === note.id) useAssistantContext.getState().setOpenNote(null)
     }
-  }, [note.id])
+  }, [note.id, flush])
   const [aiOpen, setAiOpen] = useState(false)
 
   const task = linkedTask(note, tasksById(tasks))

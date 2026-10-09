@@ -376,6 +376,8 @@ export function resetLocalData(): void {
     db.prepare("DELETE FROM kv WHERE key LIKE 'sync.%'").run()
   })
   undoableTaskIds.clear()
+  undoableNoteIds.clear()
+  undoableEventDeletes.clear()
   syncEnabled = false
 }
 
@@ -752,6 +754,8 @@ export async function initDb(): Promise<void> {
   const isNewDb = !existsSync(dbPath)
 
   undoableTaskIds.clear()
+  undoableNoteIds.clear()
+  undoableEventDeletes.clear()
   lastStamp = 0
   db = new DatabaseSync(dbPath)
   db.exec(SCHEMA)

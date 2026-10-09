@@ -182,7 +182,15 @@ const notes = [
   note('ideas', { title: 'Ideas' })
 ]
 const projects = [project('p1', 'Work')]
-const ws = buildWorkspace({ tasks, events, notes, projects, today: '2026-10-09', openNoteId: 'trip' })
+const ws = buildWorkspace({
+  tasks,
+  events,
+  notes,
+  projects,
+  today: '2026-10-09',
+  timeZone: 'Asia/Kolkata',
+  openNoteId: 'trip'
+})
 const ctx: ActionContext = {
   handles: ws.handles,
   tasks,
@@ -246,9 +254,16 @@ describe('days and times as said', () => {
     expect(
       withDates({ type: 'create_event', title: 'x', date: 'tomorrow', start: '5pm', end: 'whenever' }, '2026-10-09')
     ).toEqual({
-      action: { type: 'create_event', title: 'x', date: '2026-10-10', start: '17:00', end: undefined },
-      unclearDay: 'whenever'
+      // Left empty, to be filled in on the card (which can't be applied until it is).
+      action: { type: 'create_event', title: 'x', date: '2026-10-10', start: '17:00', end: '' },
+      unclear: { end: 'whenever' }
     })
+    const unclearStart = withDates(
+      { type: 'create_event', title: 'Dentist', date: 'tomorrow', start: '3 in the afternoon' },
+      '2026-10-09'
+    )
+    expect(canApply(resolveAction(unclearStart.action, ctx))).toBe(false)
+    expect(canApply(resolveAction({ ...unclearStart.action, start: '15:00' } as AiAction, ctx))).toBe(true)
   })
 })
 
@@ -368,6 +383,89 @@ describe('event actions', () => {
     })
   })
 
+  it('moves a repeating series with its exceptions and changed days, as the calendar does', async () => {
+    const series = event('standup', {
+      title: 'Standup',
+      rrule: 'FREQ=DAILY',
+      start: '2026-10-05T09:00',
+      end: '2026-10-05T09:15',
+      exdates: ['2026-10-12T09:00']
+    })
+    const changed = event('standup-14', {
+      title: 'Standup',
+      recurringEventId: 'standup',
+      originalStart: '2026-10-14T09:00',
+      start: '2026-10-14T11:00',
+      end: '2026-10-14T11:15'
+    })
+    const all = [series, changed]
+    const w = buildWorkspace({ tasks: [], events: all, projects: [], today: '2026-10-09', timeZone: 'Asia/Kolkata' })
+    const c: ActionContext = { ...ctx, handles: w.handles, events: all }
+    const ref = [...w.handles].find(([, t]) => t.id === 'standup')![0]
+    const { ops, live } = fakeOps([], all)
+    const applied = await applyAction(resolveAction({ type: 'update_event', ref, start: '10:00' }, c), c, ops)
+    expect(live.event.get('standup')).toMatchObject({
+      start: '2026-10-05T10:00',
+      end: '2026-10-05T10:15',
+      exdates: ['2026-10-12T10:00']
+    })
+    expect(live.event.get('standup-14')).toMatchObject({ originalStart: '2026-10-14T10:00' })
+    await applied!.undo()
+    expect(live.event.get('standup')).toMatchObject({ start: '2026-10-05T09:00', exdates: ['2026-10-12T09:00'] })
+    expect(live.event.get('standup-14')).toMatchObject({ originalStart: '2026-10-14T09:00' })
+  })
+
+  it('shows and moves times in the person’s zone', async () => {
+    const ny = event('ny', {
+      title: 'NY call',
+      start: '2026-10-12T10:00',
+      end: '2026-10-12T10:30',
+      timeZone: 'America/New_York'
+    })
+    const w = buildWorkspace({ tasks: [], events: [ny], projects: [], today: '2026-10-09', timeZone: 'Asia/Kolkata' })
+    // 10:00 in New York is 19:30 in Kolkata.
+    expect(w.text).toContain('“NY call” · Mon 2026-10-12 19:30–20:00')
+    const c: ActionContext = { ...ctx, handles: w.handles, events: [ny] }
+    const ref = [...w.handles].find(([, t]) => t.id === 'ny')![0]
+    const { ops, live } = fakeOps([], [ny])
+    await applyAction(resolveAction({ type: 'update_event', ref, start: '20:00' }, c), c, ops)
+    expect(live.event.get('ny')).toMatchObject({
+      start: '2026-10-12T20:00',
+      end: '2026-10-12T20:30',
+      timeZone: 'Asia/Kolkata'
+    })
+    // A repeating one kept elsewhere is left to the calendar.
+    const series = { ...ny, id: 'nys', rrule: 'FREQ=WEEKLY;BYDAY=MO' }
+    const w2 = buildWorkspace({
+      tasks: [],
+      events: [series],
+      projects: [],
+      today: '2026-10-09',
+      timeZone: 'Asia/Kolkata'
+    })
+    const c2: ActionContext = { ...ctx, handles: w2.handles, events: [series] }
+    expect(resolveAction({ type: 'update_event', ref: [...w2.handles.keys()][0], start: '21:00' }, c2)).toMatchObject({
+      reason: 'other_zone'
+    })
+  })
+
+  it('leaves out series that have ended, and puts what’s coming first', () => {
+    const ended = event('ended', {
+      title: 'Old class',
+      rrule: 'FREQ=WEEKLY;UNTIL=20250101T000000Z',
+      start: '2024-01-01T10:00'
+    })
+    const w = buildWorkspace({
+      tasks: [],
+      events: [ended, ...events],
+      projects: [],
+      today: '2026-10-09',
+      timeZone: 'Asia/Kolkata'
+    })
+    expect(w.text).not.toContain('Old class')
+    expect(w.text.indexOf('Dentist')).toBeLessThan(w.text.indexOf('Team sync'))
+  })
+
   it('leaves a repeating event’s days to the calendar, but moves its time', () => {
     expect(resolveAction({ type: 'update_event', ref: handle('sync'), date: '2026-10-13' }, ctx)).toMatchObject({
       reason: 'repeating_event_day'
@@ -412,6 +510,27 @@ describe('note actions', () => {
     })
     expect(noteChanges({ type: 'update_note', ref: 'x', body: 'New' }, notes[0])).toEqual({ body: 'New' })
     expect(canApply(resolveAction({ type: 'update_note', ref: handle('trip'), append: '  ' }, ctx))).toBe(false)
+  })
+
+  it('makes a note with only a title, won’t grow a note past its limit, and saves typing waiting first', async () => {
+    expect(canApply(resolveAction({ type: 'create_note', title: 'Gift ideas' } as AiAction, ctx))).toBe(true)
+    const full = note('full', { body: 'x'.repeat(50_000) })
+    const w = buildWorkspace({ tasks: [], notes: [full], projects: [], today: '2026-10-09' })
+    const c: ActionContext = { ...ctx, handles: w.handles, notes: [full] }
+    expect(resolveAction({ type: 'update_note', ref: [...w.handles.keys()][0], append: 'more' }, c)).toMatchObject({
+      reason: 'note_too_long'
+    })
+    const { ops } = fakeOps(tasks, events, notes)
+    const flushed: string[] = []
+    ops.beforeNoteChange = (id) => flushed.push(id)
+    await applyAction(resolveAction({ type: 'update_note', ref: handle('trip'), append: '- Snacks' }, ctx), ctx, ops)
+    expect(flushed).toEqual(['trip'])
+  })
+
+  it('won’t apply a change that changes nothing, or an emptied day', () => {
+    expect(canApply(resolveAction({ type: 'update_task', ref: handle('a'), title: 'Write report' }, ctx))).toBe(false)
+    expect(canApply(resolveAction({ type: 'update_task', ref: handle('a'), dueDate: '' }, ctx))).toBe(false)
+    expect(canApply(resolveAction({ type: 'update_event', ref: handle('dentist') }, ctx))).toBe(false)
   })
 
   it('applies and undoes each: create, add to, delete', async () => {

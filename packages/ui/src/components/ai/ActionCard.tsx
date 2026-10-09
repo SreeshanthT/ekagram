@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AiAction } from '@ekagram/contract'
 import { EVENT_TITLE_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH, TASK_TITLE_MAX_LENGTH } from '@ekagram/contract/constants'
-import type { Resolved } from '../../ai/agentActions'
+import type { Resolved, Unclear } from '../../ai/agentActions'
 import { NoteMarkdown } from '../notes/NoteMarkdown'
 import { Button } from '../shared/Button'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
@@ -16,7 +16,7 @@ export function ActionCard({
   resolved,
   state,
   canUndo,
-  unclearDay,
+  unclear,
   ready,
   onChange,
   onApply,
@@ -27,8 +27,8 @@ export function ActionCard({
   state: CardState
   /** Undo is still offered (for a while after applying). */
   canUndo: boolean
-  /** The person's words for a day or time the app couldn't work out: it's asked for. */
-  unclearDay?: string
+  /** The person's words for days or times the app couldn't work out, by field: they're asked for. */
+  unclear?: Unclear
   /** It can be applied as it stands. */
   ready: boolean
   /** The action as edited here. */
@@ -72,7 +72,8 @@ export function ActionCard({
         className="ai-card-input"
         value={value ?? ''}
         disabled={!editable}
-        onChange={(e) => set({ [key]: e.target.value || undefined })}
+        // Cleared, it stays on the card, empty (and the card can't be applied until it's filled in).
+        onChange={(e) => set({ [key]: e.target.value })}
       />
     </label>
   )
@@ -119,7 +120,7 @@ export function ActionCard({
           <div className="ai-card-fields">
             {action.title !== undefined &&
               text(t('ai.assistant.cards.title'), action.title, 'title', TASK_TITLE_MAX_LENGTH)}
-            {(action.dueDate !== undefined || unclearDay) &&
+            {action.dueDate !== undefined &&
               picker('date', t('ai.assistant.cards.due'), action.dueDate, 'dueDate', task.dueDate)}
             <Changes rows={rows} />
           </div>
@@ -130,7 +131,7 @@ export function ActionCard({
           <div className="ai-card-fields">
             {text(t('ai.assistant.cards.title'), action.title, 'title', EVENT_TITLE_MAX_LENGTH)}
             {picker('date', t('ai.assistant.cards.date'), action.date, 'date')}
-            {action.start ? (
+            {action.start !== undefined ? (
               <div className="ai-card-row">
                 {picker('time', t('ai.assistant.cards.from'), action.start, 'start')}
                 {picker('time', t('ai.assistant.cards.to'), action.end, 'end')}
@@ -154,8 +155,7 @@ export function ActionCard({
           <div className="ai-card-fields">
             {action.title !== undefined &&
               text(t('ai.assistant.cards.title'), action.title, 'title', EVENT_TITLE_MAX_LENGTH)}
-            {(action.date !== undefined || unclearDay) &&
-              picker('date', t('ai.assistant.cards.date'), action.date, 'date', wasDay)}
+            {action.date !== undefined && picker('date', t('ai.assistant.cards.date'), action.date, 'date', wasDay)}
             {action.start !== undefined && picker('time', t('ai.assistant.cards.from'), action.start, 'start', wasTime)}
             {action.end !== undefined && picker('time', t('ai.assistant.cards.to'), action.end, 'end')}
             {action.allDay !== undefined && (
@@ -219,9 +219,9 @@ export function ActionCard({
     >
       <h4 className="ai-card-heading">{heading}</h4>
       {body}
-      {unclearDay && !ready && state === 'proposed' && (
+      {unclear && !ready && state === 'proposed' && (
         <p className="ai-card-muted" role="status">
-          {t('ai.assistant.cards.unclearDay', { words: unclearDay })}
+          {t('ai.assistant.cards.unclear', { words: Object.values(unclear).join('”, “') })}
         </p>
       )}
       <div className="ai-card-actions" aria-live="polite">

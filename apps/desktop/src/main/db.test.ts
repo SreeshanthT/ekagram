@@ -317,6 +317,17 @@ describe('events', () => {
     expect(await db.restoreEvent('never-deleted')).toBeNull()
   })
 
+  it('forgets restorable deletes when the database is opened again', async () => {
+    const event = await db.createEvent(standup)
+    const note = await db.createNote({ kind: 'note', title: 'Gone', body: '' })
+    await db.deleteEvent(event.id)
+    await db.deleteNote(note.id)
+    db.closeDb()
+    await db.initDb()
+    expect(await db.restoreEvent(event.id)).toBeNull()
+    expect(await db.restoreNote(note.id)).toBeNull()
+  })
+
   it('unlinks events from a deleted project, and ignores fields an edit sends as undefined', async () => {
     const project = await db.createProject({ name: 'Work', color: '#4f46e5' })
     const event = await db.createEvent({ ...standup, projectId: project.id, color: '#a8c8ff' })

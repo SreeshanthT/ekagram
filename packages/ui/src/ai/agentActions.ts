@@ -13,7 +13,9 @@ import type {
 } from '@ekagram/contract'
 import { NOTE_BODY_MAX_LENGTH } from '@ekagram/contract/constants'
 import { parseClockTime, resolveRelativeDay } from '@ekagram/contract/relative-day'
-import type { HandleTarget } from './workspace'
+import { addDaysToIso } from '@ekagram/core'
+import { planChange } from '../components/calendar/calendarModel'
+import { inZone, type HandleTarget } from './workspace'
 
 // The assistant's actions (#229, #230) in the app: what each one would do to which task, event or
 // note, and doing it - only when the person applies it - with a way to undo it. The stores do the
@@ -43,6 +45,8 @@ export interface StoreOps {
   removeNote(id: string): Promise<void>
   restoreNote(id: string): Promise<boolean>
   getNote(id: string): Note | undefined
+  /** Before a note changes: saves typing still waiting in its editor, so it isn't saved over this. */
+  beforeNoteChange?(id: string): void
 }
 
 export interface ActionContext {
@@ -52,45 +56,46 @@ export interface ActionContext {
   notes: Note[]
   projects: Project[]
   today: string
-  /** The person's zone: new events are in it. */
+  /** The person's zone: new events are in it, and times they give are in it. */
   timeZone: string
 }
 
 /** Why an action can't be applied: its item isn't there (any more); completing a repeating task is
  *  left to the task list (it makes its next occurrence, which undo can't remove); a repeating event's
- *  days are changed in the calendar (its rule names them). */
-export type NotApplicable = 'not_found' | 'repeating' | 'repeating_event_day'
+ *  days are changed in the calendar (its rule names them), as is the time of one kept in another zone;
+ *  a note can't grow past its limit. */
+export type NotApplicable = 'not_found' | 'repeating' | 'repeating_event_day' | 'other_zone' | 'note_too_long'
 
 /** An action as the app understands it: what it's about, or why it can't be applied. */
 export type Resolved =
   | ({ ok: true; action: AiAction } & Partial<{ task: Task; event: CalendarEvent; note: Note }>)
   | { ok: false; action: AiAction; reason: NotApplicable }
 
+/** The fields that hold a day or a time, and which they hold. */
+export const WHEN_FIELDS = { dueDate: 'date', date: 'date', start: 'time', end: 'time' } as const
+export type WhenField = keyof typeof WHEN_FIELDS
+/** The person's words for days and times the app couldn't work out, by field. */
+export type Unclear = Partial<Record<WhenField, string>>
+
 // ---- days and times
 
 /** "YYYY-MM-DDTHH:mm" as minutes, and back (wall time, no zone: arithmetic only). */
 const toMinutes = (local: string) => Date.parse(`${local}:00Z`) / 60_000
 const fromMinutes = (minutes: number) => new Date(minutes * 60_000).toISOString().slice(0, 16)
-const addDays = (date: string, days: number) => fromMinutes(toMinutes(`${date}T00:00`) + days * 1440).slice(0, 10)
 
 /** An action with its days and times worked out from the person's words ("tomorrow", "next monday",
- *  "5pm"). `unclearDay`: words for a day or time it couldn't work out, for the card to ask about. */
-export function withDates(action: AiAction, today: string): { action: AiAction; unclearDay?: string } {
+ *  "5pm"). `unclear`: the words it couldn't work out, by field, for the card to ask about (the field
+ *  is left empty, to be filled in). */
+export function withDates(action: AiAction, today: string): { action: AiAction; unclear?: Unclear } {
   const next = { ...action } as Record<string, unknown>
-  const unclear: string[] = []
-  for (const key of ['dueDate', 'date'] as const) {
+  const unclear: Unclear = {}
+  for (const [key, kind] of Object.entries(WHEN_FIELDS) as [WhenField, 'date' | 'time'][]) {
     if (typeof next[key] !== 'string') continue
-    const date = resolveRelativeDay(next[key] as string, today)
-    if (!date) unclear.push(next[key] as string)
-    next[key] = date ?? undefined
+    const value = kind === 'date' ? resolveRelativeDay(next[key] as string, today) : parseClockTime(next[key] as string)
+    if (!value) unclear[key] = next[key] as string
+    next[key] = value ?? ''
   }
-  for (const key of ['start', 'end'] as const) {
-    if (typeof next[key] !== 'string') continue
-    const time = parseClockTime(next[key] as string)
-    if (!time) unclear.push(next[key] as string)
-    next[key] = time ?? undefined
-  }
-  return { action: next as AiAction, ...(unclear.length ? { unclearDay: unclear.join(', ') } : {}) }
+  return { action: next as AiAction, ...(Object.keys(unclear).length ? { unclear } : {}) }
 }
 
 /** A change without what wouldn't change (the model sometimes repeats a field as it is). */
@@ -119,32 +124,59 @@ export function resolveAction(action: AiAction, ctx: ActionContext): Resolved {
   if (target.kind === 'event') {
     const event = ctx.events.find((e) => e.id === target.id)
     if (!event) return { ok: false, action, reason: 'not_found' }
-    if (action.type === 'update_event' && event.rrule && action.date && action.date !== event.start.slice(0, 10)) {
-      return { ok: false, action, reason: 'repeating_event_day' }
+    if (action.type === 'update_event') {
+      const shown = inZone(event, ctx.timeZone)
+      const trimmed = withoutNoOps(action, {
+        ...event,
+        date: shown.start.slice(0, 10),
+        start: event.allDay ? undefined : shown.start.slice(11, 16),
+        end: event.allDay ? undefined : shown.end.slice(11, 16)
+      }) as Extract<AiAction, { type: 'update_event' }>
+      const moves = trimmed.date !== undefined || trimmed.start !== undefined || trimmed.end !== undefined
+      if (event.rrule && trimmed.date !== undefined) return { ok: false, action, reason: 'repeating_event_day' }
+      // A repeating event kept in another zone: its exceptions are named in that zone's times.
+      if (event.rrule && !event.allDay && event.timeZone !== ctx.timeZone && (moves || trimmed.allDay !== undefined)) {
+        return { ok: false, action, reason: 'other_zone' }
+      }
+      return { ok: true, action: trimmed, event }
     }
-    return { ok: true, action: withoutNoOps(action, { ...event, date: event.start.slice(0, 10) }), event }
+    return { ok: true, action, event }
   }
   const note = ctx.notes.find((n) => n.id === target.id)
-  return note ? { ok: true, action: withoutNoOps(action, note), note } : { ok: false, action, reason: 'not_found' }
+  if (!note) return { ok: false, action, reason: 'not_found' }
+  if (action.type === 'update_note' && (noteChanges(action, note).body?.length ?? 0) > NOTE_BODY_MAX_LENGTH) {
+    return { ok: false, action, reason: 'note_too_long' }
+  }
+  return { ok: true, action: withoutNoOps(action, note), note }
 }
 
-/** Whether an action, as edited on its card, can be applied (a title can't be emptied, an event
- *  needs its day, a note change needs something to change). */
+/** Whether an action, as edited on its card, can be applied: a title can't be emptied, a day or time
+ *  shown on the card can't be left empty, and a change has to change something. */
 export function canApply(resolved: Resolved): boolean {
   if (!resolved.ok) return false
   const { action } = resolved
+  const values = action as Record<string, unknown>
+  if (Object.keys(WHEN_FIELDS).some((k) => values[k] === '')) return false
   switch (action.type) {
     case 'create_task':
       return action.title.trim() !== ''
     case 'update_task':
-    case 'update_event':
-      return action.title === undefined || action.title.trim() !== ''
+      return (
+        (action.title === undefined || action.title.trim() !== '') &&
+        (Object.keys(taskChanges(action)).length > 0 ||
+          (action.completed !== undefined && action.completed !== resolved.task?.completed))
+      )
     case 'create_event':
       return action.title.trim() !== '' && !!action.date
+    case 'update_event':
+      return (
+        (action.title === undefined || action.title.trim() !== '') &&
+        ['title', 'date', 'start', 'end', 'allDay'].some((k) => values[k] !== undefined)
+      )
     case 'create_note':
-      return action.title.trim() !== '' || action.body.trim() !== ''
+      return (action.title ?? '').trim() !== '' || (action.body ?? '').trim() !== ''
     case 'update_note':
-      return action.title !== undefined || action.body !== undefined || !!action.append?.trim()
+      return !!resolved.note && Object.keys(noteChanges(action, resolved.note)).length > 0
     default:
       return true
   }
@@ -161,7 +193,7 @@ export function projectNamed(name: string | undefined, projects: Project[]): str
 export function newTaskFrom(action: Extract<AiAction, { type: 'create_task' }>, ctx: ActionContext): NewTask {
   return {
     title: action.title.trim(),
-    dueDate: action.dueDate ?? ctx.today,
+    dueDate: action.dueDate || ctx.today,
     ...(action.estimatedPomodoros ? { estimatedPomodoros: action.estimatedPomodoros } : {}),
     ...(action.priority !== undefined ? { priority: action.priority } : {}),
     ...(action.notes?.trim() ? { notes: action.notes.trim() } : {}),
@@ -201,18 +233,22 @@ export function ruleFor(repeat: 'daily' | 'weekdays' | 'weekly' | 'monthly', dat
 /** A start and end on `date`: all day (to the next day, exclusive), or from `start` to `end` (the
  *  next day if it's not after the start; an hour if there's no end). */
 function times(date: string, start: string | undefined, end: string | undefined, allDay: boolean) {
-  if (allDay || !start) return { allDay: true, start: date, end: addDays(date, 1) }
+  if (allDay || !start) return { allDay: true, start: date, end: addDaysToIso(date, 1) }
   const from = `${date}T${start}`
-  const to = end ? (end > start ? `${date}T${end}` : `${addDays(date, 1)}T${end}`) : fromMinutes(toMinutes(from) + 60)
+  const to = end
+    ? end > start
+      ? `${date}T${end}`
+      : `${addDaysToIso(date, 1)}T${end}`
+    : fromMinutes(toMinutes(from) + 60)
   return { allDay: false, start: from, end: to }
 }
 
 /** The new event a create_event makes, in the person's zone. */
 export function newEventFrom(action: Extract<AiAction, { type: 'create_event' }>, ctx: ActionContext): NewEvent {
-  const date = action.date ?? ctx.today
+  const date = action.date || ctx.today
   return {
     title: action.title.trim(),
-    ...times(date, action.start, action.end, action.allDay ?? false),
+    ...times(date, action.start || undefined, action.end || undefined, action.allDay ?? false),
     timeZone: ctx.timeZone,
     ...(action.repeat ? { rrule: ruleFor(action.repeat, date) } : {}),
     ...(action.reminderMinutes !== undefined ? { reminders: [action.reminderMinutes] } : {}),
@@ -220,40 +256,84 @@ export function newEventFrom(action: Extract<AiAction, { type: 'create_event' }>
   }
 }
 
-/** An update_event's changes to an event: a new day or start keeps its length; all day or not. */
-export function eventChanges(action: Extract<AiAction, { type: 'update_event' }>, event: CalendarEvent): EventUpdate {
+/**
+ * An update_event's changes to an event, as the person sees it (times in their zone): a new day or
+ * start keeps its length; all day or not. A timed one-off kept in another zone moves into theirs.
+ */
+export function eventChanges(
+  action: Extract<AiAction, { type: 'update_event' }>,
+  event: CalendarEvent,
+  zone = event.timeZone
+): EventUpdate {
   const changes: EventUpdate = {}
   if (action.title !== undefined) changes.title = action.title.trim()
-  const moved = action.date !== undefined || action.start !== undefined || action.end !== undefined
+  const moved = !!action.date || !!action.start || !!action.end
   if (!moved && action.allDay === undefined) return changes
-  const date = action.date ?? event.start.slice(0, 10)
-  const allDay = action.allDay ?? (event.allDay && action.start === undefined)
+  const shown = inZone(event, zone)
+  const date = action.date || shown.start.slice(0, 10)
+  const allDay = action.allDay ?? (event.allDay && !action.start)
   if (allDay) {
     const days = event.allDay
       ? Math.max(1, (toMinutes(`${event.end}T00:00`) - toMinutes(`${event.start}T00:00`)) / 1440)
       : 1
-    return { ...changes, allDay: true, start: date, end: addDays(date, days) }
+    return { ...changes, allDay: true, start: date, end: addDaysToIso(date, days) }
   }
-  const start = action.start ?? (event.allDay ? '09:00' : event.start.slice(11, 16))
+  const start = action.start || (event.allDay ? '09:00' : shown.start.slice(11, 16))
   const from = `${date}T${start}`
-  if (action.end) return { ...changes, ...times(date, start, action.end, false) }
-  const length = event.allDay ? 60 : toMinutes(event.end) - toMinutes(event.start)
-  return { ...changes, allDay: false, start: from, end: fromMinutes(toMinutes(from) + length) }
+  const span = action.end
+    ? times(date, start, action.end, false)
+    : {
+        allDay: false,
+        start: from,
+        end: fromMinutes(toMinutes(from) + (event.allDay ? 60 : toMinutes(shown.end) - toMinutes(shown.start)))
+      }
+  // Kept in another zone: the times are the person's, so it moves into their zone.
+  return { ...changes, ...span, ...(!event.allDay && event.timeZone !== zone ? { timeZone: zone } : {}) }
 }
 
-/** A note's changes: a new title or body, or more added to the end. */
+/** The record updates a change to an event takes: one for a one-off; for a repeating series, the
+ *  series and, when its times move, its exceptions and overrides with it (as the calendar does). */
+export function eventSteps(
+  action: Extract<AiAction, { type: 'update_event' }>,
+  event: CalendarEvent,
+  ctx: ActionContext
+): { id: string; updates: EventUpdate }[] {
+  const changes = eventChanges(action, event, ctx.timeZone)
+  if (!Object.keys(changes).length) return []
+  if (!event.rrule) return [{ id: event.id, updates: changes }]
+  const overrides = ctx.events.filter((e) => e.recurringEventId === event.id)
+  const first = {
+    event,
+    seriesId: event.id,
+    occurrenceKey: event.start,
+    allDay: event.allDay,
+    startMs: 0,
+    endMs: 0,
+    startDate: null,
+    endDate: null
+  }
+  return planChange(first, event, overrides, changes, 'all').flatMap((step) =>
+    step.kind === 'update' ? [{ id: step.id, updates: step.updates }] : []
+  )
+}
+
+/** A note's changes: a new title or body, or more added to the end (which may be too long: checked
+ *  where it's resolved). */
 export function noteChanges(action: Extract<AiAction, { type: 'update_note' }>, note: Note): NoteUpdate {
   const changes: NoteUpdate = {}
   if (action.title !== undefined && action.title.trim() !== note.title) changes.title = action.title.trim()
   let body = action.body ?? note.body
   if (action.append?.trim()) body = `${body.trimEnd()}${body.trim() ? '\n\n' : ''}${action.append.trim()}`
-  if (body !== note.body) changes.body = body.slice(0, NOTE_BODY_MAX_LENGTH)
+  if (body !== note.body) changes.body = body
   return changes
 }
 
 /** Whether a record now has these values (a change that landed). */
 const has = (record: object | undefined, values: object) =>
-  !!record && Object.entries(values).every(([k, v]) => ((record as Record<string, unknown>)[k] ?? '') === (v ?? ''))
+  !!record &&
+  Object.entries(values).every(
+    ([k, v]) => JSON.stringify((record as Record<string, unknown>)[k] ?? '') === JSON.stringify(v ?? '')
+  )
 /** What these fields were, to put back. */
 const previously = (record: object, changes: object) =>
   Object.fromEntries(
@@ -325,15 +405,27 @@ export async function applyAction(resolved: Resolved, ctx: ActionContext, ops: S
     case 'update_event': {
       const event = ops.getEvent(resolved.event!.id)
       if (!event) return null
-      const changes = eventChanges(action, event)
-      if (!Object.keys(changes).length) return null
-      const before = previously(event, changes) as EventUpdate
-      if (!(await ops.updateEvent(event.id, changes)) || !has(ops.getEvent(event.id), changes)) return null
-      return {
-        undo: async () => {
-          await ops.updateEvent(event.id, before)
-        }
+      const steps = eventSteps(action, event, { ...ctx, events: ctx.events })
+      if (!steps.length) return null
+      // Each record's fields as they were, to put back (in reverse) on undo, or if a step fails.
+      const done: { id: string; before: EventUpdate }[] = []
+      const putBack = async () => {
+        for (const step of [...done].reverse()) await ops.updateEvent(step.id, step.before)
       }
+      for (const step of steps) {
+        const record = ops.getEvent(step.id)
+        if (!record) {
+          await putBack()
+          return null
+        }
+        const before = previously(record, step.updates) as EventUpdate
+        if (!(await ops.updateEvent(step.id, step.updates)) || !has(ops.getEvent(step.id), step.updates)) {
+          await putBack()
+          return null
+        }
+        done.push({ id: step.id, before })
+      }
+      return { undo: putBack }
     }
     case 'delete_event': {
       const event = resolved.event!
@@ -346,19 +438,25 @@ export async function applyAction(resolved: Resolved, ctx: ActionContext, ops: S
       }
     }
     case 'create_note': {
-      const created = await ops.addNote({ kind: 'note', title: action.title.trim(), body: action.body })
+      const created = await ops.addNote({ kind: 'note', title: (action.title ?? '').trim(), body: action.body ?? '' })
       if (!created) return null
       return { undo: () => ops.removeNote(created.id) }
     }
     case 'update_note': {
+      ops.beforeNoteChange?.(resolved.note!.id)
       const note = ops.getNote(resolved.note!.id)
       if (!note) return null
       const changes = noteChanges(action, note)
-      if (!Object.keys(changes).length) return null
+      if (!Object.keys(changes).length || (changes.body?.length ?? 0) > NOTE_BODY_MAX_LENGTH) return null
       const before = previously(note, changes) as NoteUpdate
       await ops.updateNote(note.id, changes)
       if (!has(ops.getNote(note.id), changes)) return null
-      return { undo: () => ops.updateNote(note.id, before) }
+      return {
+        undo: async () => {
+          ops.beforeNoteChange?.(note.id)
+          await ops.updateNote(note.id, before)
+        }
+      }
     }
     case 'delete_note': {
       const note = resolved.note!
