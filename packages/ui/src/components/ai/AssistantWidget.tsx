@@ -6,11 +6,13 @@ import { AI_ASSISTANT_MESSAGE_MAX_LENGTH } from '@ekagram/contract/constants'
 import { todayIso } from '@ekagram/core'
 import {
   applyAction,
+  canApply,
   resolveAction,
   withDates,
   type ActionContext,
+  type Applied,
   type Resolved,
-  type Undo
+  type TaskOps
 } from '../../ai/agentActions'
 import { buildWorkspace } from '../../ai/workspace'
 import { useAiAccess, useAiRun } from '../../hooks/useAiRun'
@@ -30,12 +32,31 @@ import './ai.css'
 // The conversation is kept on the server, so it's the same on every device.
 
 const SUBJECT = { kind: 'assistant', id: 'main' } as const
+/** How long an applied change can be undone; after that a delete is made final (purged), as the task
+ *  list does with its own deletes. */
+const UNDO_WINDOW_MS = 10 * 60_000
 
 interface Card {
   resolved: Resolved
   state: CardState
-  undo?: Undo
+  applied?: Applied
+  /** The person's words for a day that couldn't be worked out: the card asks for a date. */
+  unclearDay?: string
 }
+
+/** Whether a card can be applied as it stands (a day it couldn't work out needs a date picked). */
+const ready = (card: Card) =>
+  canApply(card.resolved) && !(card.unclearDay && !('dueDate' in card.resolved.action && card.resolved.action.dueDate))
+
+/** The task store as the actions use it (reading a task back as it is now). */
+const taskOps = (): TaskOps => {
+  const store = useTaskStore.getState()
+  return { ...store, getTask: (id) => useTaskStore.getState().tasks.find((t) => t.id === id) }
+}
+
+/** Ctrl+. (Cmd+. on a Mac): not Ctrl+Alt, which is AltGr on Windows keyboards that type with it. */
+const isShortcut = (e: KeyboardEvent) =>
+  (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === '.' && !e.getModifierState?.('AltGraph')
 
 type Turn =
   | { id: string; role: 'user'; text: string }
@@ -52,7 +73,9 @@ function answerOf(value: unknown): { reply: string; actions: AiAction[] } | null
   return { reply: v.reply, actions }
 }
 
-export function AssistantWidget() {
+/** `hidden`: on the full-screen timer. It stays mounted, so a conversation and its cards (and their
+ *  undo) survive going there and back. */
+export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
   const { t } = useTranslation()
   const { available, offline } = useAiAccess()
   const { run, stop } = useAiRun()
@@ -90,20 +113,20 @@ export function AssistantWidget() {
     end.current?.scrollIntoView?.({ block: 'nearest' })
   }, [turns, pending])
 
-  // Ctrl+Alt+A opens and closes it, anywhere in the app.
+  // Ctrl+. opens and closes it, anywhere in the app.
   useEffect(() => {
-    if (!available) return
+    if (!available || hidden) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'a') {
+      if (isShortcut(e)) {
         e.preventDefault()
         setOpen((o) => !o)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [available])
+  }, [available, hidden])
 
-  if (!available) return null
+  if (!available || hidden) return null
 
   const setCard = (turnId: string, index: number, change: Partial<Card>) =>
     setTurns((all) =>
@@ -157,10 +180,10 @@ export function AssistantWidget() {
         role: 'assistant',
         text: answer.reply,
         ctx,
-        cards: answer.actions.map((action) => ({
-          resolved: resolveAction(withDates(action, today), ctx),
-          state: 'proposed'
-        }))
+        cards: answer.actions.map((proposed) => {
+          const { action, unclearDay } = withDates(proposed, today)
+          return { resolved: resolveAction(action, ctx), state: 'proposed', unclearDay }
+        })
       }
     ])
   }
@@ -171,23 +194,35 @@ export function AssistantWidget() {
     setCard(turn.id, index, { state: 'applying' })
     // As things are now (the task may have changed since the answer).
     const ctx = { ...turn.ctx, tasks: useTaskStore.getState().tasks, today: todayIso() }
-    const undo = await applyAction(resolveAction(card.resolved.action, ctx), ctx, useTaskStore.getState())
-    setCard(turn.id, index, undo ? { state: 'applied', undo } : { state: 'failed' })
+    const applied = await applyAction(resolveAction(card.resolved.action, ctx), ctx, taskOps())
+    if (!applied) return setCard(turn.id, index, { state: 'failed' })
+    setCard(turn.id, index, { state: 'applied', applied })
+    // Undo is offered for a while; then a delete is made final, and the card just says it's done.
+    setTimeout(() => {
+      setTurns((all) =>
+        all.map((t) => {
+          if (t.id !== turn.id || t.role !== 'assistant') return t
+          const current = t.cards[index]
+          if (current?.state !== 'applied' || current.applied !== applied) return t
+          void applied.finalize?.()
+          return { ...t, cards: t.cards.map((c, i) => (i === index ? { ...c, applied: undefined } : c)) }
+        })
+      )
+    }, UNDO_WINDOW_MS)
   }
 
   const applyAll = async (turn: Extract<Turn, { role: 'assistant' }>) => {
     // Deletes aren't part of it: each one is confirmed on its own.
     for (const [i, card] of turn.cards.entries()) {
-      if (card.state === 'proposed' && card.resolved.ok && card.resolved.action.type !== 'delete_task')
-        await apply(turn, i)
+      if (card.state === 'proposed' && ready(card) && card.resolved.action.type !== 'delete_task') await apply(turn, i)
     }
   }
 
   const undo = async (turnId: string, index: number, card: Card) => {
-    if (!card.undo) return
+    if (!card.applied) return
     setCard(turnId, index, { state: 'undoing' })
-    await card.undo()
-    setCard(turnId, index, { state: 'undone', undo: undefined })
+    await card.applied.undo()
+    setCard(turnId, index, { state: 'undone', applied: undefined })
   }
 
   const clear = async () => {
@@ -204,8 +239,8 @@ export function AssistantWidget() {
         className={`ai-assistant-fab${open ? ' active' : ''}`}
         aria-label={t('ai.assistant.open')}
         aria-expanded={open}
-        aria-keyshortcuts="Control+Alt+A"
-        title={offline ? t('ai.offline') : `${t('ai.assistant.open')} (Ctrl+Alt+A)`}
+        aria-keyshortcuts="Control+Period"
+        title={offline ? t('ai.offline') : `${t('ai.assistant.open')} (Ctrl+.)`}
         onClick={() => setOpen((o) => !o)}
       >
         <SparkleIcon />
@@ -273,6 +308,9 @@ export function AssistantWidget() {
                       key={i}
                       resolved={card.resolved}
                       state={card.state}
+                      canUndo={!!card.applied}
+                      unclearDay={card.unclearDay}
+                      ready={ready(card)}
                       onChange={(action) => setCard(turn.id, i, { resolved: { ...card.resolved, action } as Resolved })}
                       onApply={() => void apply(turn, i)}
                       onDismiss={() => setCard(turn.id, i, { state: 'dismissed' })}

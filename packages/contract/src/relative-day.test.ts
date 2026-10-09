@@ -8,16 +8,29 @@ describe('days as people say them', () => {
   it.each([
     ['today', '2026-10-09'],
     ['Tomorrow', '2026-10-10'],
+    ['the day after tomorrow', '2026-10-11'],
     ['monday', '2026-10-12'],
     ['next Monday', '2026-10-12'],
-    ['this monday', '2026-10-12'],
+    ['on Monday', '2026-10-12'],
+    ['this mon', '2026-10-12'],
     ['saturday', '2026-10-10'],
     // The same weekday as today means a week on.
     ['friday', '2026-10-16'],
     ['next friday', '2026-10-16'],
     ['in 3 days', '2026-10-12'],
-    ['in 1 day', '2026-10-10'],
+    ['in a day', '2026-10-10'],
     ['in 2 weeks', '2026-10-23'],
+    ['in two weeks', '2026-10-23'],
+    ['next week', '2026-10-16'],
+    ['Oct 20', '2026-10-20'],
+    ['October 20th', '2026-10-20'],
+    ['20 oct', '2026-10-20'],
+    ['20th of October', '2026-10-20'],
+    ['by Dec 25', '2026-12-25'],
+    // Gone by this year: next year's.
+    ['March 3', '2027-03-03'],
+    ['oct 9', '2026-10-09'],
+    ['december 25, 2027', '2027-12-25'],
     ['2026-12-25', '2026-12-25']
   ])('%s → %s', (phrase, date) => expect(resolveRelativeDay(phrase, today)).toBe(date))
 
@@ -27,7 +40,16 @@ describe('days as people say them', () => {
   })
 
   it('takes nothing else', () => {
-    for (const phrase of ['soon', 'next month', 'monday at 5', 'in a week', '']) {
+    for (const phrase of [
+      'soon',
+      'next month',
+      'monday at 5',
+      'after the trip',
+      'feb 30',
+      'smarch 3',
+      '2026-13-01',
+      ''
+    ]) {
       expect(resolveRelativeDay(phrase, today)).toBeNull()
     }
   })

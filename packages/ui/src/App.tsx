@@ -120,6 +120,8 @@ export function App() {
 
   const showingFullTimer = screen === 'timer' && !timerMinimized
   const showRail = !showingFullTimer
+  // One assistant per account: another account starts with its own conversation.
+  const accountId = useAccountStore((s) => s.status.user?.id ?? null)
 
   const minimizeTimer = () => {
     setTimerMinimized(true)
@@ -170,7 +172,7 @@ export function App() {
 
       {timerMinimized && <MiniTimerBar onExpand={restoreTimer} />}
       <AiConsentHost />
-      {showRail && <AssistantWidget />}
+      <AssistantWidget key={accountId ?? 'none'} hidden={!showRail} />
 
       {!onboardingCompleted && <OnboardingWalkthrough onDone={completeOnboarding} />}
 

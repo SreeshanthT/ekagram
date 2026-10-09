@@ -14,6 +14,9 @@ export type CardState = 'proposed' | 'applying' | 'applied' | 'dismissed' | 'fai
 export function ActionCard({
   resolved,
   state,
+  canUndo,
+  unclearDay,
+  ready,
   onChange,
   onApply,
   onDismiss,
@@ -21,6 +24,12 @@ export function ActionCard({
 }: {
   resolved: Resolved
   state: CardState
+  /** Undo is still offered (for a while after applying). */
+  canUndo: boolean
+  /** The person's words for a day the app couldn't work out: a date is asked for. */
+  unclearDay?: string
+  /** It can be applied as it stands. */
+  ready: boolean
   /** The action as edited here. */
   onChange: (action: AiAction) => void
   onApply: () => void
@@ -45,7 +54,12 @@ export function ActionCard({
   })()
 
   const body = (() => {
-    if (!resolved.ok) return <p className="ai-card-muted">{t('ai.assistant.cards.notFound')}</p>
+    if (!resolved.ok)
+      return (
+        <p className="ai-card-muted">
+          {t(resolved.reason === 'repeating' ? 'ai.assistant.cards.repeating' : 'ai.assistant.cards.notFound')}
+        </p>
+      )
     switch (action.type) {
       case 'create_task':
         return (
@@ -97,14 +111,14 @@ export function ActionCard({
                 />
               </label>
             )}
-            {action.dueDate !== undefined && (
+            {(action.dueDate !== undefined || unclearDay) && (
               <label className="ai-card-field">
                 <span>{t('ai.assistant.cards.due')}</span>
                 <s className="ai-card-muted">{task.dueDate}</s>→
                 <input
                   type="date"
                   className="ai-card-input"
-                  value={action.dueDate}
+                  value={action.dueDate ?? ''}
                   disabled={!editable}
                   onChange={(e) => e.target.value && onChange({ ...action, dueDate: e.target.value })}
                 />
@@ -157,6 +171,11 @@ export function ActionCard({
     >
       <h4 className="ai-card-heading">{heading}</h4>
       {body}
+      {unclearDay && !('dueDate' in action && action.dueDate) && state === 'proposed' && (
+        <p className="ai-card-muted" role="status">
+          {t('ai.assistant.cards.unclearDay', { words: unclearDay })}
+        </p>
+      )}
       <div className="ai-card-actions" aria-live="polite">
         {state === 'proposed' && resolved.ok && (
           <>
@@ -166,7 +185,7 @@ export function ActionCard({
             <Button
               type="button"
               variant={destructive ? 'secondary' : 'primary'}
-              disabled={action.type === 'create_task' && !action.title.trim()}
+              disabled={!ready}
               onClick={() => (destructive ? setConfirming(true) : onApply())}
             >
               {destructive ? t('ai.assistant.cards.delete') : t('ai.assistant.cards.apply')}
@@ -177,9 +196,11 @@ export function ActionCard({
         {state === 'applied' && (
           <>
             <span className="ai-card-done">{t('ai.assistant.cards.applied')}</span>
-            <Button type="button" variant="ghost" onClick={onUndo}>
-              {t('ai.notes.undo')}
-            </Button>
+            {canUndo && (
+              <Button type="button" variant="ghost" onClick={onUndo}>
+                {t('ai.notes.undo')}
+              </Button>
+            )}
           </>
         )}
         {state === 'undoing' && <span className="ai-card-muted">{t('ai.assistant.cards.undoing')}</span>}
