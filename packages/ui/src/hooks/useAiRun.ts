@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { AiRunResult } from '@ekagram/contract/ai-stream'
 import { platform } from '../platform'
+import { useAccountStore } from '../state/accountStore'
 import { useAiStore } from '../state/aiStore'
 
 export interface AiRunCallbacks {
@@ -20,7 +21,7 @@ export interface AiRunCallbacks {
  */
 export function useAiRun() {
   const ensureConsent = useAiStore((s) => s.ensureConsent)
-  const load = useAiStore((s) => s.load)
+  const counted = useAiStore((s) => s.counted)
   const running = useRef<AbortController | null>(null)
 
   useEffect(() => () => running.current?.abort(), [])
@@ -36,13 +37,13 @@ export function useAiRun() {
         callbacks.onStart?.()
         const result = await platform.ai.run(feature, input, { signal: abort.signal, onDelta: callbacks.onDelta })
         // What's left of the month's requests changed (or was found used up).
-        void load()
+        counted(result)
         return result
       } finally {
         if (running.current === abort) running.current = null
       }
     },
-    [ensureConsent, load]
+    [ensureConsent, counted]
   )
 
   const stop = useCallback(() => running.current?.abort(), [])
@@ -58,24 +59,21 @@ export function useAiRun() {
 export function useAiAccess(): { available: boolean; offline: boolean } {
   const available = useAiStore((s) => s.status?.available ?? false)
   const known = useAiStore((s) => s.status !== null || s.failure !== null)
+  // Unreachable until a read succeeds (the store reads again shortly, and on reconnecting).
   const unreachable = useAiStore((s) => s.failure === 'offline')
+  const online = useAiStore((s) => s.online)
   const load = useAiStore((s) => s.load)
-  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine)
+  const watchConnection = useAiStore((s) => s.watchConnection)
+  const account = useAccountStore((s) => s.status.user?.id ?? null)
+  const seenAccount = useRef(account)
   useEffect(() => {
+    watchConnection()
     if (!known) void load()
-  }, [known, load])
+  }, [known, load, watchConnection])
   useEffect(() => {
-    const on = () => {
-      setOnline(true)
-      void load()
-    }
-    const off = () => setOnline(false)
-    window.addEventListener('online', on)
-    window.addEventListener('offline', off)
-    return () => {
-      window.removeEventListener('online', on)
-      window.removeEventListener('offline', off)
-    }
-  }, [load])
+    if (seenAccount.current === account) return
+    seenAccount.current = account
+    void load()
+  }, [account, load])
   return { available, offline: !online || unreachable }
 }

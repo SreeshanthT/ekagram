@@ -30,6 +30,14 @@ export async function readChat(db: Db, userId: string, subject: AiChatSubject): 
   return rows.map((r) => ({ id: r.id, role: r.role, content: r.content, createdAt: r.createdAt.toISOString() }))
 }
 
+/** A regenerate asked to replace an exchange that's no longer the conversation's last. */
+export class AiChatChangedError extends Error {
+  constructor() {
+    super('The conversation changed on another device. Here it is as it is now.')
+    this.name = 'AiChatChangedError'
+  }
+}
+
 /** The latest part of a conversation, oldest first: enough for recentHistory, never all of it. */
 export async function readRecentChat(db: Db, userId: string, subject: AiChatSubject): Promise<AiChatMessage[]> {
   const rows = await db

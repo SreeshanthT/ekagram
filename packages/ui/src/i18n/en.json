@@ -840,7 +840,8 @@
       "ai_invalid_output": "The AI’s answer couldn’t be used. Try again.",
       "ai_failed": "The AI couldn’t answer this time. Try again.",
       "invalid_input": "This can’t be sent to the AI assistant as it is.",
-      "unavailable": "The AI assistant isn’t available right now."
+      "unavailable": "The AI assistant isn’t available right now.",
+      "ai_chat_changed": "The conversation changed on another device. Here it is as it is now."
     },
     "suggestions": {
       "include": "Include this",

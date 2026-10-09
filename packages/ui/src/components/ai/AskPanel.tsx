@@ -62,7 +62,7 @@ export function AskPanel({
   /** Asks a question; or, regenerating, the last one again for a new answer in place of its answer. */
   const send = async (asked: string, regenerate = false) => {
     // Only once the conversation is read (an answer added before then would be lost under it).
-    if (!asked || pending || loaded.phase !== 'ready') return
+    if (!asked || pending || loaded.phase !== 'ready' || offline) return
     const before = messages
     let text = ''
     const show = () => setPending({ question: asked, answer: text })
@@ -105,6 +105,7 @@ export function AskPanel({
     // Not answered, so not kept: the question goes back in the box (or the old answer, back in place).
     if (regenerate) setMessages(before)
     else setQuestion(asked)
+    if (!result.ok && result.reason === 'ai_chat_changed') void load()
     if (result.reason !== 'cancelled') setFailure(result.reason)
   }
 
