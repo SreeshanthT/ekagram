@@ -98,3 +98,16 @@ export const AI_ASSISTANT_MESSAGE_MAX_LENGTH = 2000
 export const AI_ASSISTANT_REPLY_MAX_LENGTH = 2000
 export const AI_ASSISTANT_MAX_ACTIONS = 10
 export const AI_ASSISTANT_WORKSPACE_MAX_LENGTH = 12_000
+/** Every kind of action the assistant may propose (#229, #230): the schema's union is built over
+ *  these, and the apps read only these. */
+export const AI_ACTION_TYPES = [
+  'create_task',
+  'update_task',
+  'delete_task',
+  'create_event',
+  'update_event',
+  'delete_event',
+  'create_note',
+  'update_note',
+  'delete_note'
+] as const

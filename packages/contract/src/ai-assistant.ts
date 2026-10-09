@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  AI_ACTION_TYPES,
   AI_ASSISTANT_MAX_ACTIONS,
   AI_ASSISTANT_MESSAGE_MAX_LENGTH,
   AI_ASSISTANT_REPLY_MAX_LENGTH,
@@ -117,17 +118,25 @@ export const aiUpdateNoteSchema = z.object({
 
 export const aiDeleteNoteSchema = z.object({ type: z.literal('delete_note'), ref: aiHandleSchema })
 
-export const aiActionSchema = z.discriminatedUnion('type', [
-  aiCreateTaskSchema,
-  aiUpdateTaskSchema,
-  aiDeleteTaskSchema,
-  aiCreateEventSchema,
-  aiUpdateEventSchema,
-  aiDeleteEventSchema,
-  aiCreateNoteSchema,
-  aiUpdateNoteSchema,
-  aiDeleteNoteSchema
-])
+const ACTION_SCHEMAS = {
+  create_task: aiCreateTaskSchema,
+  update_task: aiUpdateTaskSchema,
+  delete_task: aiDeleteTaskSchema,
+  create_event: aiCreateEventSchema,
+  update_event: aiUpdateEventSchema,
+  delete_event: aiDeleteEventSchema,
+  create_note: aiCreateNoteSchema,
+  update_note: aiUpdateNoteSchema,
+  delete_note: aiDeleteNoteSchema
+} satisfies Record<(typeof AI_ACTION_TYPES)[number], z.ZodObject>
+
+export const aiActionSchema = z.discriminatedUnion(
+  'type',
+  AI_ACTION_TYPES.map((type) => ACTION_SCHEMAS[type]) as [
+    (typeof ACTION_SCHEMAS)[(typeof AI_ACTION_TYPES)[number]],
+    ...(typeof ACTION_SCHEMAS)[(typeof AI_ACTION_TYPES)[number]][]
+  ]
+)
 export type AiAction = z.infer<typeof aiActionSchema>
 export type AiActionType = AiAction['type']
 

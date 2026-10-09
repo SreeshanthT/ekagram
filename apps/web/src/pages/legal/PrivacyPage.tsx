@@ -158,10 +158,11 @@ export function PrivacyPage() {
       </p>
       <p>
         The AI assistant (the ✨ button) is shown your items so it can act on them: with each message you send it, a
-        summary of your open tasks, your events from the past week to two months ahead, your recent notes (their titles
-        and first lines) and any note you have open goes to the AI service with your message. It only proposes changes;
-        nothing in your account changes until you apply them. Its conversation is kept like the others (its replies and
-        what it proposed, not the summary of your items), and is cleared the same way.
+        summary goes to the AI service with your message: your project names, your open tasks, your events from the past
+        week to two months ahead and your repeating events still going, your recent notes (their titles and first lines)
+        and any note you have open. It only proposes changes; nothing in your account changes until you apply them. Its
+        conversation is kept like the others (your messages, its replies and what it proposed, not the summary of your
+        items), and is cleared the same way.
       </p>
 
       <h2>Google Calendar (optional)</h2>
