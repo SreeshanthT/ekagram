@@ -23,6 +23,8 @@ export type AiFailure =
   | 'ai_unavailable'
   /** The AI's answer couldn't be used, even after asking again. */
   | 'ai_invalid_output'
+  /** The conversation moved on elsewhere (a regenerate no longer matches): read it again. */
+  | 'ai_chat_changed'
   | 'ai_failed'
   | 'invalid_input'
   | 'unavailable'
@@ -90,7 +92,13 @@ export function aiHttpFailure(status: number, code: string | undefined): AiFailu
   return 'unavailable'
 }
 
-const AI_ERROR_CODES = new Set<string>(['ai_busy', 'ai_unavailable', 'ai_invalid_output', 'ai_failed'])
+const AI_ERROR_CODES = new Set<string>([
+  'ai_busy',
+  'ai_unavailable',
+  'ai_invalid_output',
+  'ai_chat_changed',
+  'ai_failed'
+])
 
 /** Runs an AI feature: text streams to `onDelta`; resolves with the whole answer, or why there's none. */
 export async function runAiFeature(request: AiRunRequest): Promise<AiRunResult> {

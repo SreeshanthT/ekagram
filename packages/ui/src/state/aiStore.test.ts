@@ -101,6 +101,20 @@ describe('AI consent in the app', () => {
     expect(useAiStore.getState()).toMatchObject({ status: null, failure: 'session_expired' })
   })
 
+  it('counts a request against the month’s quota without asking the server again', async () => {
+    await useAiStore.getState().load()
+    const used = () => useAiStore.getState().status?.quota.used
+    const done = { provider: 'groq', model: 'm', usage: { inputTokens: 1, outputTokens: 1 } }
+    useAiStore.getState().counted({ ok: true, text: 'Hi', value: null, done })
+    expect(used()).toBe(1)
+    useAiStore.getState().counted({ ok: false, reason: 'ai_failed', partial: '' })
+    expect(used()).toBe(1)
+    useAiStore.getState().counted({ ok: false, reason: 'cancelled', partial: 'Hal' })
+    expect(used()).toBe(2)
+    useAiStore.getState().counted({ ok: false, reason: 'limit_reached', partial: '' })
+    expect(used()).toBe(20)
+  })
+
   it('turns off again', async () => {
     status = { ...status, consented: true }
     await useAiStore.getState().load()

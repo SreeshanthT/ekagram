@@ -16,8 +16,16 @@ import { AiInvalidOutputError, AiStreamBrokeError, AiUnavailableError, type AiGa
 import { AiProviderError, type AiMessage } from './provider'
 import { AI_BURST, createBurstLimiter, type BurstLimit } from './abuse'
 import { giveAiConsent, hasAiConsent, withdrawAiConsent } from './consent'
-import { aiRequestsThisMonth, finishAiRequest, reserveAiRequest } from './usage'
-import { clearAllChats, clearChat, readChat, readRecentChat, recentHistory, saveExchange } from './chat'
+import { aiQuota, finishAiRequest, reserveAiRequest } from './usage'
+import {
+  AiChatChangedError,
+  clearAllChats,
+  clearChat,
+  readChat,
+  readRecentChat,
+  recentHistory,
+  saveExchange
+} from './chat'
 
 // AI for signed-in apps (#147, ADR 0008). An answer streams back as Server-Sent Events: `delta` events
 // with text (or, for a structured feature, one validated `result`), then `done` (who answered, tokens
@@ -39,18 +47,11 @@ export const aiRoutes: FastifyPluginAsyncZod<{
     async (request) => {
       const status = gateway.status()
       const userId = currentUser(request).id
-      const now = new Date()
-      const [consented, resolved, used] = await Promise.all([
+      const [consented, quota] = await Promise.all([
         hasAiConsent(db, userId, status.processors),
-        entitlements.resolve(db, userId),
-        aiRequestsThisMonth(db, userId, now)
+        aiQuota(db, entitlements, userId, new Date())
       ])
-      const limit = resolved.limits['ai.requestsPerMonth']
-      return {
-        ...status,
-        consented,
-        quota: { plan: resolved.plan, used, limit: typeof limit === 'number' ? limit : null }
-      }
+      return { ...status, consented, quota }
     }
   )
 
@@ -171,6 +172,7 @@ export const aiRoutes: FastifyPluginAsyncZod<{
         if (!reply.raw.writableEnded) reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
       }
 
+      let failure: { code: string; message: string } | undefined
       let result: AiResult | undefined
       let status: 'ok' | 'partial' | 'error' | 'cancelled' = 'ok'
       try {
@@ -180,12 +182,12 @@ export const aiRoutes: FastifyPluginAsyncZod<{
         if (chat) {
           const recent = await readRecentChat(db, userId, chat.subject)
           const [question, answer] = recent.slice(-2)
-          if (
-            chat.regenerate &&
-            question?.role === 'user' &&
-            answer?.role === 'assistant' &&
-            question.content === chat.question
-          ) {
+          if (chat.regenerate) {
+            // Only the exchange this app showed last: if the conversation moved on (another device), the
+            // app reads it again rather than the two disagreeing.
+            if (question?.role !== 'user' || answer?.role !== 'assistant' || question.content !== chat.question) {
+              throw new AiChatChangedError()
+            }
             replacing = [question.id, answer.id]
             recent.splice(-2)
           }
@@ -242,32 +244,37 @@ export const aiRoutes: FastifyPluginAsyncZod<{
         } else {
           status = result ? 'partial' : 'error'
           const busy = err instanceof AiUnavailableError && err.rateLimited
-          if (!(err instanceof AiUnavailableError || err instanceof AiProviderError || invalid)) {
+          const changed = err instanceof AiChatChangedError
+          if (!(err instanceof AiUnavailableError || err instanceof AiProviderError || invalid || changed)) {
             request.log.error({ err }, 'An AI request failed')
           } else {
             request.log.warn({ err: { message: (err as Error).message } }, 'An AI request failed')
           }
-          send('error', {
-            code: busy
-              ? 'ai_busy'
-              : err instanceof AiUnavailableError
-                ? 'ai_unavailable'
-                : invalid
-                  ? 'ai_invalid_output'
-                  : 'ai_failed',
+          failure = {
+            code: changed
+              ? 'ai_chat_changed'
+              : busy
+                ? 'ai_busy'
+                : err instanceof AiUnavailableError
+                  ? 'ai_unavailable'
+                  : invalid
+                    ? 'ai_invalid_output'
+                    : 'ai_failed',
             message:
-              err instanceof AiUnavailableError
-                ? err.message
+              changed || err instanceof AiUnavailableError
+                ? (err as Error).message
                 : invalid
                   ? 'The AI’s answer couldn’t be used. Try again.'
                   : 'The AI couldn’t answer this time. Try again.'
-          })
+          }
         }
       } finally {
-        // Recorded before the stream ends, so the app reading its usage next sees the outcome.
+        // Recorded before the stream ends (and before an error is sent), so the app reading its usage
+        // next sees the outcome.
         await finishAiRequest(db, usageId, { status, result, latencyMs: Date.now() - startedAt.getTime() }).catch(
           (err) => request.log.error({ err }, 'Failed to record AI usage')
         )
+        if (failure) send('error', failure)
         reply.raw.end()
       }
     }

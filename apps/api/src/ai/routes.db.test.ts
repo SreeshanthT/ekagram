@@ -339,6 +339,21 @@ describe('ask doubts', () => {
     ])
   })
 
+  it('refuses to regenerate an answer that’s no longer the last', async () => {
+    const user = await consentingUser()
+    await ask(user, 'One?')
+    await ask(user, 'Two?')
+    const res = await app.inject({
+      method: 'POST',
+      url: '/ai/ask',
+      headers: user.headers,
+      payload: { subject, question: 'One?', regenerate: true, context: { title: 'Release' } }
+    })
+    expect(events(res.body)).toEqual([['error', { code: 'ai_chat_changed', message: expect.any(String) }]])
+    expect(ai.requests).toHaveLength(2)
+    expect((await chat(user)).json().messages).toHaveLength(4)
+  })
+
   it('cuts a long note to its start, saying so', async () => {
     const user = await consentingUser()
     await ask(user, 'Summary?', 'a'.repeat(30_000))

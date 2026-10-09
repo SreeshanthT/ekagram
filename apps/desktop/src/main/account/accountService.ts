@@ -353,7 +353,7 @@ export class AccountService {
 
   /** Whether AI is available for the account, what answers, and whether it consented (#151). */
   async aiStatus(): Promise<AiStatusResult> {
-    if (!this.session) return { ok: false, reason: 'unavailable' }
+    if (!this.session) return { ok: false, reason: 'session_expired' }
     const result = this.checked(await this.api().getAiStatus())
     return result.ok ? { ok: true, status: result.value } : result
   }

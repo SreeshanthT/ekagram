@@ -24,6 +24,13 @@ export async function aiRequestsThisMonth(db: Db | Tx, userId: string, at: Date)
   return row?.n ?? 0
 }
 
+/** This month's AI requests on the account's plan: used, and the limit (null: unlimited). */
+export async function aiQuota(db: Db | Tx, entitlements: EntitlementService, userId: string, at: Date) {
+  const [resolved, used] = await Promise.all([entitlements.resolve(db, userId), aiRequestsThisMonth(db, userId, at)])
+  const limit = resolved.limits['ai.requestsPerMonth']
+  return { plan: resolved.plan, used, limit: typeof limit === 'number' ? limit : null }
+}
+
 /**
  * Takes a place in the month's quota for one request, or refuses with 403 limit_reached. One at a time
  * per account, so two requests at once can't both take the last place.
@@ -48,8 +55,8 @@ export async function reserveAiRequest(
           lt(aiUsage.createdAt, new Date(at.getTime() - LOST_AFTER_MS))
         )
       )
-    const limit = (await entitlements.resolve(tx, userId)).limits['ai.requestsPerMonth']
-    if (typeof limit === 'number' && (await aiRequestsThisMonth(tx, userId, at)) >= limit) {
+    const { used, limit } = await aiQuota(tx, entitlements, userId, at)
+    if (limit !== null && used >= limit) {
       throw new AppError(
         403,
         'limit_reached',

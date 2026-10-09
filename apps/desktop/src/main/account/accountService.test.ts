@@ -389,7 +389,7 @@ describe('AccountService', () => {
     it('reads the AI status and gives or withdraws consent, as this account', async () => {
       const t = setup()
       t.service.init()
-      expect(await t.service.aiStatus()).toEqual({ ok: false, reason: 'unavailable' })
+      expect(await t.service.aiStatus()).toEqual({ ok: false, reason: 'session_expired' })
       expect(await t.service.runAi('check', {}, () => {}, new AbortController().signal)).toEqual({
         ok: false,
         reason: 'session_expired',
