@@ -89,6 +89,15 @@ describe('events in the browser', () => {
     await store.projects.delete(project.id)
     expect((await store.events.getAll())[0].projectId).toBeNull()
 
+    // Deleted in this page: it comes back as it was (the occurrence leaves the exdates again).
+    expect(await store.events.restore(override.id)).toMatchObject({ id: override.id })
+    expect((await store.events.getAll()).find((e) => e.id === series.id)?.exdates).toEqual([])
+    expect(await store.events.restore(override.id)).toBeNull()
+    await store.events.delete(series.id)
+    expect(await store.events.getAll()).toEqual([])
+    await store.events.restore(series.id)
+    expect((await store.events.getAll()).map((e) => e.id).sort()).toEqual([series.id, override.id].sort())
+
     // An override that arrives after its series was deleted still goes with it.
     await store.events.delete(series.id)
     await db.events.put({ ...override, id: 'late', deletedAt: null })

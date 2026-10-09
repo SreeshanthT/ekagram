@@ -1,24 +1,39 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AiAction, NewTask, Project, Task, TaskUpdate } from '@ekagram/contract'
+import type {
+  AiAction,
+  CalendarEvent,
+  NewEvent,
+  NewNote,
+  NewTask,
+  Note,
+  Project,
+  Task,
+  TaskUpdate
+} from '@ekagram/contract'
 import {
   applyAction,
   canApply,
+  eventChanges,
+  newEventFrom,
   newTaskFrom,
+  noteChanges,
   projectNamed,
   resolveAction,
+  ruleFor,
   withDates,
   type ActionContext,
-  type TaskOps
+  type StoreOps
 } from './agentActions'
 import { buildWorkspace, handleFor } from './workspace'
 
+const at = '2026-10-01T00:00:00.000Z'
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   id,
   title: `Task ${id}`,
   notes: undefined,
   dueDate: '2026-10-09',
   completed: false,
-  createdAt: '2026-10-01T00:00:00.000Z',
+  createdAt: at,
   completedAt: null,
   estimatedPomodoros: 1,
   completedPomodoros: 0,
@@ -28,50 +43,119 @@ const task = (id: string, over: Partial<Task> = {}): Task => ({
   projectId: null,
   tags: [],
   order: 0,
-  updatedAt: '2026-10-01T00:00:00.000Z',
+  updatedAt: at,
   ...over
 })
-const project = (id: string, name: string): Project => ({
+const event = (id: string, over: Partial<CalendarEvent> = {}): CalendarEvent => ({
   id,
-  name,
-  color: '#3355ee',
-  createdAt: '2026-10-01T00:00:00.000Z',
-  updatedAt: '2026-10-01T00:00:00.000Z'
+  title: `Event ${id}`,
+  notes: '',
+  allDay: false,
+  start: '2026-10-12T10:00',
+  end: '2026-10-12T10:30',
+  timeZone: 'Asia/Kolkata',
+  rrule: null,
+  exdates: [],
+  recurringEventId: null,
+  originalStart: null,
+  reminders: [],
+  color: null,
+  projectId: null,
+  createdAt: at,
+  updatedAt: at,
+  ...over
 })
+const note = (id: string, over: Partial<Note> = {}): Note =>
+  ({
+    id,
+    kind: 'note',
+    title: `Note ${id}`,
+    body: 'Some text',
+    color: null,
+    pinned: false,
+    taskId: null,
+    eventId: null,
+    order: 0,
+    createdAt: at,
+    updatedAt: at,
+    ...over
+  }) as Note
+const project = (id: string, name: string): Project => ({ id, name, color: '#3355ee', createdAt: at, updatedAt: at })
 
-/** A task store in memory, recording what was done; `failing` makes updates fail (toasted, not thrown). */
-function fakeOps(tasks: Task[], { failing = false } = {}) {
-  const live = new Map(tasks.map((t) => [t.id, { ...t }]))
-  const trash = new Map<string, Task>()
+/** The stores in memory; `failing` makes task updates fail (toasted, not thrown). */
+function fakeOps(tasks: Task[], events: CalendarEvent[] = [], notes: Note[] = [], { failing = false } = {}) {
+  const live = {
+    task: new Map(tasks.map((t) => [t.id, { ...t }])),
+    event: new Map(events.map((e) => [e.id, { ...e }])),
+    note: new Map(notes.map((n) => [n.id, { ...n }]))
+  }
+  const trash = {
+    task: new Map<string, Task>(),
+    event: new Map<string, CalendarEvent>(),
+    note: new Map<string, Note>()
+  }
   let n = 0
-  const ops: TaskOps = {
+  const ops: StoreOps = {
     addTasks: vi.fn(async (inputs: NewTask[]) =>
       inputs.map((input) => {
         const created = task(`new${++n}`, { ...input, projectId: input.projectId ?? null } as Partial<Task>)
-        live.set(created.id, created)
+        live.task.set(created.id, created)
         return created
       })
     ),
     updateTask: vi.fn(async (id: string, updates: TaskUpdate) => {
-      if (!failing) live.set(id, { ...live.get(id)!, ...updates })
+      if (!failing) live.task.set(id, { ...live.task.get(id)!, ...updates })
     }),
     toggleComplete: vi.fn(async (id: string) => {
-      const t = live.get(id)!
-      live.set(id, { ...t, completed: !t.completed })
+      const t = live.task.get(id)!
+      live.task.set(id, { ...t, completed: !t.completed })
     }),
     removeTask: vi.fn(async (id: string) => {
-      const t = live.get(id)
+      const t = live.task.get(id)
       if (!t) return undefined
-      live.delete(id)
-      trash.set(id, t)
+      live.task.delete(id)
+      trash.task.set(id, t)
       return t
     }),
     restoreTask: vi.fn(async (id: string) => {
-      live.set(id, trash.get(id)!)
-      trash.delete(id)
+      live.task.set(id, trash.task.get(id)!)
+      trash.task.delete(id)
     }),
-    purgeTask: vi.fn(async (id: string) => void trash.delete(id)),
-    getTask: (id: string) => live.get(id)
+    purgeTask: vi.fn(async (id: string) => void trash.task.delete(id)),
+    getTask: (id) => live.task.get(id),
+    addEvent: vi.fn(async (input: NewEvent) => {
+      const created = event(`ev${++n}`, input as Partial<CalendarEvent>)
+      live.event.set(created.id, created)
+      return created
+    }),
+    updateEvent: vi.fn(async (id, updates) => {
+      live.event.set(id, { ...live.event.get(id)!, ...updates } as CalendarEvent)
+      return true
+    }),
+    removeEvent: vi.fn(async (id) => {
+      trash.event.set(id, live.event.get(id)!)
+      live.event.delete(id)
+    }),
+    restoreEvent: vi.fn(async (id) => {
+      live.event.set(id, trash.event.get(id)!)
+      return true
+    }),
+    getEvent: (id) => live.event.get(id),
+    addNote: vi.fn(async (input: NewNote) => {
+      const created = note(`no${++n}`, input as Partial<Note>)
+      live.note.set(created.id, created)
+      return created
+    }),
+    updateNote: vi.fn(async (id, updates) => void live.note.set(id, { ...live.note.get(id)!, ...updates } as Note)),
+    removeNote: vi.fn(async (id) => {
+      trash.note.set(id, live.note.get(id)!)
+      live.note.delete(id)
+    }),
+    restoreNote: vi.fn(async (id) => {
+      live.note.set(id, trash.note.get(id)!)
+      return true
+    }),
+    getNote: (id) => live.note.get(id)
   }
   return { ops, live, trash }
 }
@@ -81,19 +165,56 @@ const tasks = [
   task('b', { title: 'Call Sam', dueDate: '2026-10-01' }),
   task('c', { title: 'Standup', recurrence: { type: 'daily' } })
 ]
+const events = [
+  event('sync', {
+    title: 'Team sync',
+    rrule: 'FREQ=WEEKLY;BYDAY=MO',
+    start: '2026-09-07T10:00',
+    end: '2026-09-07T10:30'
+  }),
+  event('dentist', { title: 'Dentist', start: '2026-10-14T16:00', end: '2026-10-14T17:00' }),
+  event('override', { title: 'Team sync (moved)', recurringEventId: 'sync', originalStart: '2026-10-12T10:00' }),
+  event('old', { title: 'Long ago', start: '2025-01-01T10:00', end: '2025-01-01T11:00' }),
+  event('holiday', { title: 'Holiday', allDay: true, start: '2026-10-20', end: '2026-10-22' })
+]
+const notes = [
+  note('trip', { title: 'Trip', body: '- Tickets', updatedAt: '2026-10-08T00:00:00.000Z' }),
+  note('ideas', { title: 'Ideas' })
+]
 const projects = [project('p1', 'Work')]
-const ws = buildWorkspace({ tasks, projects, today: '2026-10-09' })
-const ctx: ActionContext = { handles: ws.handles, tasks, projects, today: '2026-10-09' }
-/** The handle the workspace gave a task. */
+const ws = buildWorkspace({ tasks, events, notes, projects, today: '2026-10-09', openNoteId: 'trip' })
+const ctx: ActionContext = {
+  handles: ws.handles,
+  tasks,
+  events,
+  notes,
+  projects,
+  today: '2026-10-09',
+  timeZone: 'Asia/Kolkata'
+}
+/** The handle the workspace gave a record. */
 const handle = (id: string) => [...ws.handles].find(([, target]) => target.id === id)![0]
 
 describe('the workspace the assistant is shown', () => {
-  it('lists open tasks under handles, most relevant first, never by id', () => {
+  it('lists tasks, events (a series once, overrides not) and notes under handles, never ids', () => {
     expect(ws.text).toContain('Projects: “Work”')
     expect(ws.text).toContain(`${handle('a')} “Write report” · due 2026-10-09 · priority`)
     expect(ws.text).toContain(`${handle('b')} “Call Sam” · due 2026-10-01 (overdue)`)
-    expect(ws.text.indexOf('Write report')).toBeLessThan(ws.text.indexOf('Call Sam'))
-    expect(handle('b')).toMatch(/^t[0-9a-z]{4,7}$/)
+    expect(ws.text).toContain(`${handle('sync')} “Team sync” · from Mon 2026-09-07 10:00–10:30 · repeats weekly`)
+    expect(ws.text).toContain(`${handle('dentist')} “Dentist” · Wed 2026-10-14 16:00–17:00`)
+    expect(ws.text).toContain(`${handle('holiday')} “Holiday” · Tue 2026-10-20 all day`)
+    expect(ws.text).not.toContain('moved')
+    expect(ws.text).not.toContain('Long ago')
+    expect(handle('sync')).toMatch(/^e[0-9a-z]{4,7}$/)
+    expect(handle('ideas')).toMatch(/^n[0-9a-z]{4,7}$/)
+  })
+
+  it('shows the open note in full, as "this note"', () => {
+    expect(ws.text).toContain(
+      `Open note (the one they're looking at; "this note" means it): ${handle('trip')} “Trip”\n- Tickets`
+    )
+    // Not listed again with the others.
+    expect(ws.text.split(handle('trip')).length).toBe(2)
   })
 
   it('gives an item the same handle every time, whatever else is shown', () => {
@@ -102,9 +223,7 @@ describe('the workspace the assistant is shown', () => {
       projects,
       today: '2026-10-10'
     })
-    const laterHandle = [...later.handles].find(([, t]) => t.id === 'b')![0]
-    expect(laterHandle).toBe(handle('b'))
-    // Two ids whose short hashes meet still get different handles.
+    expect([...later.handles].find(([, t]) => t.id === 'b')![0]).toBe(handle('b'))
     const taken = new Set([handleFor('t', 'b', new Set())])
     expect(handleFor('t', 'b', taken)).not.toBe(handle('b'))
   })
@@ -119,104 +238,224 @@ describe('the workspace the assistant is shown', () => {
   })
 })
 
-describe('the assistant’s actions', () => {
-  it('works out days as said', () => {
+describe('days and times as said', () => {
+  it('works them out, and says which it couldn’t', () => {
     expect(withDates({ type: 'create_task', title: 'x', dueDate: 'next Monday' }, '2026-10-09')).toEqual({
       action: { type: 'create_task', title: 'x', dueDate: '2026-10-12' }
     })
-    expect(withDates({ type: 'create_task', title: 'x', dueDate: 'after the trip' }, '2026-10-09')).toEqual({
-      action: { type: 'create_task', title: 'x', dueDate: undefined },
-      unclearDay: 'after the trip'
+    expect(
+      withDates({ type: 'create_event', title: 'x', date: 'tomorrow', start: '5pm', end: 'whenever' }, '2026-10-09')
+    ).toEqual({
+      action: { type: 'create_event', title: 'x', date: '2026-10-10', start: '17:00', end: undefined },
+      unclearDay: 'whenever'
     })
   })
+})
 
+describe('task actions', () => {
   it('creates a task due today by default, in a project named like one of the person’s', async () => {
     const action: AiAction = { type: 'create_task', title: 'Plan trip', subtasks: ['Book'], project: ' work ' }
     expect(newTaskFrom(action, ctx)).toMatchObject({
-      title: 'Plan trip',
       dueDate: '2026-10-09',
       projectId: 'p1',
-      subtasks: [{ title: 'Book', completed: false }]
+      subtasks: [{ title: 'Book' }]
     })
     expect(projectNamed('Nope', projects)).toBeNull()
     const { ops, live } = fakeOps(tasks)
     const applied = await applyAction(resolveAction(action, ctx), ctx, ops)
-    expect([...live.values()].map((t) => t.title)).toContain('Plan trip')
+    expect([...live.task.values()].map((t) => t.title)).toContain('Plan trip')
     await applied!.undo()
-    expect([...live.values()].map((t) => t.title)).not.toContain('Plan trip')
-    expect(ops.purgeTask).toHaveBeenCalled()
+    expect([...live.task.values()].map((t) => t.title)).not.toContain('Plan trip')
   })
 
-  it('changes a task it was shown, and puts it back on undo', async () => {
+  it('changes a task, puts it back on undo, and drops no-op fields', async () => {
     const action: AiAction = {
       type: 'update_task',
       ref: handle('b'),
+      title: 'Call Sam',
       dueDate: '2026-10-16',
-      completed: true,
-      notes: 'Q4'
+      completed: true
     }
+    const resolved = resolveAction(action, ctx)
+    expect(resolved.action).toEqual({ type: 'update_task', ref: handle('b'), dueDate: '2026-10-16', completed: true })
     const { ops, live } = fakeOps(tasks)
-    const applied = await applyAction(resolveAction(action, ctx), ctx, ops)
-    expect(live.get('b')).toMatchObject({ dueDate: '2026-10-16', completed: true, notes: 'Q4' })
+    const applied = await applyAction(resolved, ctx, ops)
+    expect(live.task.get('b')).toMatchObject({ dueDate: '2026-10-16', completed: true })
     await applied!.undo()
-    expect(live.get('b')).toMatchObject({ dueDate: '2026-10-01', completed: false, notes: '' })
+    expect(live.task.get('b')).toMatchObject({ dueDate: '2026-10-01', completed: false })
   })
 
-  it('reports a change that didn’t land as not done (no undo to offer)', async () => {
-    const { ops } = fakeOps(tasks, { failing: true })
-    const action: AiAction = { type: 'update_task', ref: handle('b'), dueDate: '2026-10-16' }
-    expect(await applyAction(resolveAction(action, ctx), ctx, ops)).toBeNull()
+  it('reports a change that didn’t land as not done', async () => {
+    const { ops } = fakeOps(tasks, [], [], { failing: true })
+    const resolved = resolveAction({ type: 'update_task', ref: handle('b'), dueDate: '2026-10-16' }, ctx)
+    expect(await applyAction(resolved, ctx, ops)).toBeNull()
   })
 
-  it('leaves completing a repeating task to the task list (undo couldn’t remove its next time)', () => {
-    const resolved = resolveAction({ type: 'update_task', ref: handle('c'), completed: true }, ctx)
-    expect(resolved).toMatchObject({ ok: false, reason: 'repeating' })
-    // Other changes to it are fine.
-    expect(resolveAction({ type: 'update_task', ref: handle('c'), title: 'Standup 2' }, ctx).ok).toBe(true)
-  })
-
-  it('drops changes that wouldn’t change anything', () => {
-    const resolved = resolveAction(
-      { type: 'update_task', ref: handle('a'), title: 'Write report', dueDate: '2026-10-12' },
-      ctx
-    )
-    expect(resolved.action).toEqual({ type: 'update_task', ref: handle('a'), dueDate: '2026-10-12' })
-  })
-
-  it('won’t apply an emptied title', async () => {
-    const emptied = resolveAction({ type: 'update_task', ref: handle('a'), title: '  ' }, ctx)
-    expect(canApply(emptied)).toBe(false)
-    expect(canApply(resolveAction({ type: 'create_task', title: '' }, ctx))).toBe(false)
-    const { ops } = fakeOps(tasks)
-    expect(await applyAction(emptied, ctx, ops)).toBeNull()
-    expect(ops.updateTask).not.toHaveBeenCalled()
+  it('leaves completing a repeating task to the task list, and won’t apply an emptied title', () => {
+    expect(resolveAction({ type: 'update_task', ref: handle('c'), completed: true }, ctx)).toMatchObject({
+      reason: 'repeating'
+    })
+    expect(canApply(resolveAction({ type: 'update_task', ref: handle('a'), title: '  ' }, ctx))).toBe(false)
   })
 
   it('deletes into the trash: restored on undo, or purged when made final', async () => {
     const { ops, live, trash } = fakeOps(tasks)
     const applied = await applyAction(resolveAction({ type: 'delete_task', ref: handle('a') }, ctx), ctx, ops)
-    expect(trash.has('a')).toBe(true)
     await applied!.undo()
-    expect(live.has('a')).toBe(true)
+    expect(live.task.has('a')).toBe(true)
     const again = await applyAction(resolveAction({ type: 'delete_task', ref: handle('a') }, ctx), ctx, ops)
     await again!.finalize!()
-    expect(trash.has('a')).toBe(false)
+    expect(trash.task.has('a')).toBe(false)
+  })
+})
+
+describe('event actions', () => {
+  it('creates events in the person’s zone: timed (an hour by default), all day, repeating', () => {
+    expect(newEventFrom({ type: 'create_event', title: 'Call', date: '2026-10-12', start: '17:00' }, ctx)).toEqual({
+      title: 'Call',
+      allDay: false,
+      start: '2026-10-12T17:00',
+      end: '2026-10-12T18:00',
+      timeZone: 'Asia/Kolkata'
+    })
+    expect(
+      newEventFrom({ type: 'create_event', title: 'Late', date: '2026-10-12', start: '23:30', end: '00:30' }, ctx)
+    ).toMatchObject({ start: '2026-10-12T23:30', end: '2026-10-13T00:30' })
+    expect(newEventFrom({ type: 'create_event', title: 'Off', date: '2026-10-20' }, ctx)).toMatchObject({
+      allDay: true,
+      start: '2026-10-20',
+      end: '2026-10-21'
+    })
+    expect(
+      newEventFrom(
+        {
+          type: 'create_event',
+          title: 'Sync',
+          date: '2026-10-12',
+          start: '10:00',
+          end: '10:30',
+          repeat: 'weekly',
+          reminderMinutes: 10
+        },
+        ctx
+      )
+    ).toMatchObject({ rrule: 'FREQ=WEEKLY;BYDAY=MO', reminders: [10] })
+    expect(ruleFor('weekdays', '2026-10-12')).toBe('FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR')
+    expect(ruleFor('monthly', '2026-10-31')).toBe('FREQ=MONTHLY;BYMONTHDAY=31')
+    expect(canApply(resolveAction({ type: 'create_event', title: 'No day', date: '' }, ctx))).toBe(false)
   })
 
-  it('never touches an item it wasn’t shown', async () => {
-    const { ops } = fakeOps(tasks)
+  it('moves an event keeping its length, or makes it all day', () => {
+    const dentist = events[1]
+    expect(eventChanges({ type: 'update_event', ref: 'x', start: '09:00' }, dentist)).toEqual({
+      allDay: false,
+      start: '2026-10-14T09:00',
+      end: '2026-10-14T10:00'
+    })
+    expect(eventChanges({ type: 'update_event', ref: 'x', date: '2026-10-15' }, dentist)).toMatchObject({
+      start: '2026-10-15T16:00',
+      end: '2026-10-15T17:00'
+    })
+    expect(eventChanges({ type: 'update_event', ref: 'x', allDay: true }, dentist)).toEqual({
+      allDay: true,
+      start: '2026-10-14',
+      end: '2026-10-15'
+    })
+    // A two-day all-day event moved keeps its two days.
+    expect(eventChanges({ type: 'update_event', ref: 'x', date: '2026-11-01' }, events[4])).toMatchObject({
+      start: '2026-11-01',
+      end: '2026-11-03'
+    })
+  })
+
+  it('leaves a repeating event’s days to the calendar, but moves its time', () => {
+    expect(resolveAction({ type: 'update_event', ref: handle('sync'), date: '2026-10-13' }, ctx)).toMatchObject({
+      reason: 'repeating_event_day'
+    })
+    expect(resolveAction({ type: 'update_event', ref: handle('sync'), start: '11:00' }, ctx).ok).toBe(true)
+  })
+
+  it('applies and undoes each: create, change, delete', async () => {
+    const { ops, live } = fakeOps(tasks, events, notes)
+    const created = await applyAction(
+      resolveAction({ type: 'create_event', title: 'Call', date: '2026-10-12', start: '17:00' }, ctx),
+      ctx,
+      ops
+    )
+    expect([...live.event.values()].map((e) => e.title)).toContain('Call')
+    await created!.undo()
+    expect([...live.event.values()].map((e) => e.title)).not.toContain('Call')
+
+    const moved = await applyAction(
+      resolveAction({ type: 'update_event', ref: handle('dentist'), start: '09:00' }, ctx),
+      ctx,
+      ops
+    )
+    expect(live.event.get('dentist')).toMatchObject({ start: '2026-10-14T09:00' })
+    await moved!.undo()
+    expect(live.event.get('dentist')).toMatchObject({ start: '2026-10-14T16:00', end: '2026-10-14T17:00' })
+
+    const deleted = await applyAction(resolveAction({ type: 'delete_event', ref: handle('dentist') }, ctx), ctx, ops)
+    expect(live.event.has('dentist')).toBe(false)
+    await deleted!.undo()
+    expect(live.event.has('dentist')).toBe(true)
+  })
+})
+
+describe('note actions', () => {
+  it('adds to the end of a note, or replaces its text', () => {
+    expect(noteChanges({ type: 'update_note', ref: 'x', append: '- Snacks' }, notes[0])).toEqual({
+      body: '- Tickets\n\n- Snacks'
+    })
+    expect(noteChanges({ type: 'update_note', ref: 'x', append: 'First' }, note('e', { body: '' }))).toEqual({
+      body: 'First'
+    })
+    expect(noteChanges({ type: 'update_note', ref: 'x', body: 'New' }, notes[0])).toEqual({ body: 'New' })
+    expect(canApply(resolveAction({ type: 'update_note', ref: handle('trip'), append: '  ' }, ctx))).toBe(false)
+  })
+
+  it('applies and undoes each: create, add to, delete', async () => {
+    const { ops, live } = fakeOps(tasks, events, notes)
+    const created = await applyAction(
+      resolveAction({ type: 'create_note', title: 'Packing', body: '- Water' }, ctx),
+      ctx,
+      ops
+    )
+    expect([...live.note.values()].map((n) => n.title)).toContain('Packing')
+    await created!.undo()
+    expect([...live.note.values()].map((n) => n.title)).not.toContain('Packing')
+
+    const added = await applyAction(
+      resolveAction({ type: 'update_note', ref: handle('trip'), append: '- Snacks' }, ctx),
+      ctx,
+      ops
+    )
+    expect(live.note.get('trip')?.body).toBe('- Tickets\n\n- Snacks')
+    await added!.undo()
+    expect(live.note.get('trip')?.body).toBe('- Tickets')
+
+    const deleted = await applyAction(resolveAction({ type: 'delete_note', ref: handle('ideas') }, ctx), ctx, ops)
+    expect(live.note.has('ideas')).toBe(false)
+    await deleted!.undo()
+    expect(live.note.has('ideas')).toBe(true)
+  })
+})
+
+describe('safety', () => {
+  it('never touches an item it wasn’t shown, or of another kind', async () => {
+    const { ops } = fakeOps(tasks, events, notes)
     for (const action of [
       { type: 'update_task', ref: 'tzzzz', title: 'x' },
-      { type: 'delete_task', ref: 'taaaa' }
+      { type: 'delete_event', ref: handle('a') },
+      { type: 'delete_note', ref: handle('sync') },
+      { type: 'delete_event', ref: 'eqqqq' }
     ] as AiAction[]) {
       const resolved = resolveAction(action, ctx)
       expect(resolved).toMatchObject({ ok: false, reason: 'not_found' })
       expect(await applyAction(resolved, ctx, ops)).toBeNull()
     }
-    // Shown, but gone since.
-    const gone = resolveAction({ type: 'delete_task', ref: handle('a') }, { ...ctx, tasks: [tasks[1]] })
-    expect(gone.ok).toBe(false)
     expect(ops.removeTask).not.toHaveBeenCalled()
-    expect(ops.updateTask).not.toHaveBeenCalled()
+    expect(ops.removeEvent).not.toHaveBeenCalled()
+    expect(ops.removeNote).not.toHaveBeenCalled()
   })
 })

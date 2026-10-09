@@ -284,6 +284,39 @@ describe('events', () => {
     expect(db.getEvents()).toEqual([expect.objectContaining({ id: series.id, exdates: ['2026-10-06T09:00'] })])
   })
 
+  it('restores an event deleted in this run as it was: a series with its overrides, an override in its series', async () => {
+    const series = await db.createEvent({ ...standup, rrule: 'FREQ=DAILY' })
+    const override = await db.createEvent({
+      ...standup,
+      start: '2026-10-06T11:00',
+      end: '2026-10-06T11:15',
+      recurringEventId: series.id,
+      originalStart: '2026-10-06T09:00'
+    })
+    await db.deleteEvent(series.id)
+    const restored = await db.restoreEvent(series.id)
+    expect(restored).toMatchObject({ id: series.id })
+    expect(
+      db
+        .getEvents()
+        .map((e) => e.id)
+        .sort()
+    ).toEqual([series.id, override.id].sort())
+    // Once only.
+    expect(await db.restoreEvent(series.id)).toBeNull()
+
+    await db.deleteEvent(override.id)
+    expect(db.getEvents().find((e) => e.id === series.id)?.exdates).toEqual(['2026-10-06T09:00'])
+    await db.restoreEvent(override.id)
+    expect(db.getEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: series.id, exdates: [] }),
+        expect.objectContaining({ id: override.id })
+      ])
+    )
+    expect(await db.restoreEvent('never-deleted')).toBeNull()
+  })
+
   it('unlinks events from a deleted project, and ignores fields an edit sends as undefined', async () => {
     const project = await db.createProject({ name: 'Work', color: '#4f46e5' })
     const event = await db.createEvent({ ...standup, projectId: project.id, color: '#a8c8ff' })
@@ -335,6 +368,12 @@ describe('notes', () => {
     await db.deleteNote(note.id)
     expect(db.getNotes()).toEqual([])
     expect(await db.updateNote(note.id, { title: 'Back?' })).toBeNull()
+
+    // Deleted in this run: it can be brought back (once), newer than its delete.
+    const restored = await db.restoreNote(note.id)
+    expect(restored).toMatchObject({ id: note.id, body: 'More' })
+    expect(db.getNotes().map((n) => n.id)).toEqual([note.id])
+    expect(await db.restoreNote(note.id)).toBeNull()
   })
 
   it('adds the notes table to a database from before notes, keeping its data', async () => {

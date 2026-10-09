@@ -17,6 +17,8 @@ interface EventStore {
    *  been made since. False if it couldn't be saved (the user has been told). */
   updateEvent: (id: string, updates: EventUpdate) => Promise<boolean>
   removeEvent: (id: string) => Promise<void>
+  /** Brings back an event removed in this session; whether it came back. */
+  restoreEvent: (id: string) => Promise<boolean>
 }
 
 const replace = (events: CalendarEvent[], event: CalendarEvent) => events.map((e) => (e.id === event.id ? event : e))
@@ -81,6 +83,19 @@ export const useEventStore = create<EventStore>((set, get) => ({
     } catch (err) {
       console.error('Failed to delete event', err)
       useToastStore.getState().pushError(i18n.t('errors.deleteEvent'))
+    }
+  },
+
+  restoreEvent: async (id) => {
+    try {
+      const restored = await platform.events.restore(id)
+      // Its overrides and its series' occurrence come back too: read back what the store did.
+      await get().load()
+      return restored !== null
+    } catch (err) {
+      console.error('Failed to restore event', err)
+      useToastStore.getState().pushError(i18n.t('errors.saveEvent'))
+      return false
     }
   }
 }))

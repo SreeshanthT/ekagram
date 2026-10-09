@@ -85,6 +85,7 @@ const api = {
     update: (id: string, updates: EventUpdate): Promise<CalendarEvent | null> =>
       ipcRenderer.invoke('events:update', id, updates),
     delete: (id: string): Promise<void> => ipcRenderer.invoke('events:delete', id),
+    restore: (id: string): Promise<CalendarEvent | null> => ipcRenderer.invoke('events:restore', id),
     /** Events changed in another window: reload them. */
     onChanged: (callback: () => void): (() => void) => {
       const listener = (): void => callback()
@@ -98,6 +99,7 @@ const api = {
     create: (input: NewNote): Promise<Note> => ipcRenderer.invoke('notes:create', input),
     update: (id: string, updates: NoteUpdate): Promise<Note | null> => ipcRenderer.invoke('notes:update', id, updates),
     delete: (id: string): Promise<void> => ipcRenderer.invoke('notes:delete', id),
+    restore: (id: string): Promise<Note | null> => ipcRenderer.invoke('notes:restore', id),
     /** Notes changed in any window: reload them. */
     onChanged: (callback: () => void): (() => void) => {
       const listener = (): void => callback()

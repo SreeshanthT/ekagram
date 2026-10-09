@@ -91,3 +91,27 @@ export function resolveRelativeDay(phrase: string, today: string): string | null
   }
   return null
 }
+
+/** The longest time of day the assistant may write. */
+export const CLOCK_TIME_MAX_LENGTH = 12
+
+/** A time of day as people write it ("17:30", "5pm", "5:30 pm", "noon", "midnight") as "HH:mm", or
+ *  null if it isn't one. */
+export function parseClockTime(phrase: string): string | null {
+  const value = phrase.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^at /, '')
+  if (value === 'noon' || value === 'midday') return '12:00'
+  if (value === 'midnight') return '00:00'
+  const m = /^(\d{1,2})(?:[:.](\d{2}))?(?: ?(am|pm|a\.m\.|p\.m\.))?$/.exec(value)
+  if (!m) return null
+  let hour = Number(m[1])
+  const minute = m[2] ? Number(m[2]) : 0
+  const meridiem = m[3]?.replace(/\./g, '')
+  if (minute > 59) return null
+  if (meridiem) {
+    if (hour < 1 || hour > 12) return null
+    hour = (hour % 12) + (meridiem === 'pm' ? 12 : 0)
+  } else if (hour > 23 || (!m[2] && value.length > 2)) {
+    return null
+  }
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}

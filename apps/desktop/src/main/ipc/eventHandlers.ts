@@ -1,5 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
-import { createEvent, deleteEvent, getEvents, updateEvent } from '../db'
+import { createEvent, deleteEvent, getEvents, restoreEvent, updateEvent } from '../db'
 import { eventSchemas } from './validation'
 import { broadcast } from '../windowManager'
 
@@ -23,5 +23,10 @@ export function registerEventHandlers(): void {
   ipcMain.handle('events:delete', async (event, id: unknown) => {
     await deleteEvent(eventSchemas.id.parse(id))
     broadcastEvents(event)
+  })
+  ipcMain.handle('events:restore', async (event, id: unknown) => {
+    const restored = await restoreEvent(eventSchemas.id.parse(id))
+    broadcastEvents(event)
+    return restored
   })
 }
