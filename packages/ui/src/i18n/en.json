@@ -937,7 +937,6 @@
         "undone": "Undone",
         "dismissed": "Dismissed",
         "failed": "This couldn’t be applied.",
-        "unclearDay": "Couldn’t tell which day or time “{{words}}” means: pick it here.",
         "create_task": "New task",
         "update_task": "Change task “{{title}}”",
         "delete_task": "Delete task “{{title}}”",
@@ -950,7 +949,9 @@
         "why": {
           "not_found": "This item isn’t there any more, so this can’t be applied.",
           "repeating": "This task repeats: complete it from your task list, which also sets up its next time.",
-          "repeating_event_day": "This event repeats: change its days in the calendar."
+          "repeating_event_day": "This event repeats: change its days in the calendar.",
+          "other_zone": "This repeating event is kept in another time zone: change its time in the calendar.",
+          "note_too_long": "Adding this would make the note longer than a note can be."
         },
         "date": "Date",
         "from": "From",
@@ -970,7 +971,8 @@
         "adds": "Adds to the end:",
         "deleteEventHint": "Removes it from your calendar.",
         "deleteSeriesHint": "Removes it, every time it repeats, from your calendar.",
-        "deleteNoteHint": "Deletes the note."
+        "deleteNoteHint": "Deletes the note.",
+        "unclear": "Couldn’t tell what “{{words}}” means: pick it here."
       }
     }
   }

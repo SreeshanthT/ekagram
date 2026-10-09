@@ -5,10 +5,13 @@ import { create } from 'zustand'
 
 interface AssistantContext {
   openNoteId: string | null
-  setOpenNote: (id: string | null) => void
+  /** Saves the open note's typing still waiting to be saved (its editor's draft). */
+  flushOpenNote: (() => void) | null
+  setOpenNote: (id: string | null, flush?: () => void) => void
 }
 
 export const useAssistantContext = create<AssistantContext>((set) => ({
   openNoteId: null,
-  setOpenNote: (openNoteId) => set({ openNoteId })
+  flushOpenNote: null,
+  setOpenNote: (openNoteId, flush) => set({ openNoteId, flushOpenNote: openNoteId ? (flush ?? null) : null })
 }))

@@ -12,7 +12,8 @@ import {
   type ActionContext,
   type Applied,
   type Resolved,
-  type StoreOps
+  type StoreOps,
+  type Unclear
 } from '../../ai/agentActions'
 import { buildWorkspace } from '../../ai/workspace'
 import { viewerZone } from '../calendar/calendarModel'
@@ -44,15 +45,12 @@ interface Card {
   resolved: Resolved
   state: CardState
   applied?: Applied
-  /** The person's words for a day that couldn't be worked out: the card asks for a date. */
-  unclearDay?: string
+  /** The person's words for days or times that couldn't be worked out: the card asks for them. */
+  unclear?: Unclear
 }
 
 /** Whether a card can be applied as it stands (a day it couldn't work out needs a date picked). */
-const ready = (card: Card) => {
-  const a = card.resolved.action as { dueDate?: string; date?: string }
-  return canApply(card.resolved) && !(card.unclearDay && !a.dueDate && !a.date)
-}
+const ready = (card: Card) => canApply(card.resolved)
 
 /** The stores as the actions use them (reading each record back as it is now). */
 const storeOps = (): StoreOps => ({
@@ -61,7 +59,11 @@ const storeOps = (): StoreOps => ({
   ...useNoteStore.getState(),
   getTask: (id) => useTaskStore.getState().tasks.find((t) => t.id === id),
   getEvent: (id) => useEventStore.getState().events.find((e) => e.id === id),
-  getNote: (id) => useNoteStore.getState().notes.find((n) => n.id === id)
+  getNote: (id) => useNoteStore.getState().notes.find((n) => n.id === id),
+  beforeNoteChange: (id) => {
+    const open = useAssistantContext.getState()
+    if (open.openNoteId === id) open.flushOpenNote?.()
+  }
 })
 
 /** Everything the actions read, as the stores have it now. */
@@ -166,7 +168,12 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
     ])
     const today = todayIso()
     const timeZone = viewerZone()
-    const workspace = buildWorkspace({ ...current(), today, openNoteId: useAssistantContext.getState().openNoteId })
+    const workspace = buildWorkspace({
+      ...current(),
+      today,
+      timeZone,
+      openNoteId: useAssistantContext.getState().openNoteId
+    })
     const result = await run(
       'assistant',
       {
@@ -203,8 +210,8 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
         text: answer.reply,
         ctx,
         cards: answer.actions.map((proposed) => {
-          const { action, unclearDay } = withDates(proposed, today)
-          return { resolved: resolveAction(action, ctx), state: 'proposed', unclearDay }
+          const { action, unclear } = withDates(proposed, today)
+          return { resolved: resolveAction(action, ctx), state: 'proposed', unclear }
         })
       }
     ])
@@ -332,7 +339,7 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
                       resolved={card.resolved}
                       state={card.state}
                       canUndo={!!card.applied}
-                      unclearDay={card.unclearDay}
+                      unclear={card.unclear}
                       ready={ready(card)}
                       onChange={(action) => setCard(turn.id, i, { resolved: { ...card.resolved, action } as Resolved })}
                       onApply={() => void apply(turn, i)}
