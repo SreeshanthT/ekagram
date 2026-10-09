@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '@ekagram/contract/constants'
 import { SyncEngine } from '@ekagram/sync-client'
 import { FakeNetwork, FakeServer } from '@ekagram/sync-client/testing'
-import { openLocalDatabase, type LocalDatabase } from './db'
+import { clearLocalRecords, openLocalDatabase, recordTables, type LocalDatabase } from './db'
 import { createLocalStore } from './store'
 import { createIndexedDbSyncStorage } from './syncStorage'
 
@@ -155,6 +155,20 @@ describe('web sync', () => {
     await account.sync()
     expect([...server.live('task').values()]).toMatchObject([{ title: 'Made signed out' }])
     expect(server.live('setting').get('workDurationMin')).toMatchObject({ value: 45 })
+  })
+
+  it('empties a browser’s signed-out data once it’s in the account, notes and events included', async () => {
+    const local = openLocalDatabase(`sync-test-${++n}`)
+    opened.push(local)
+    const localStore = createLocalStore(local)
+    await localStore.tasks.create(task('A task'))
+    await localStore.notes.create({ kind: 'note', title: 'A note', body: 'Body' })
+    await localStore.settings.save({ ...DEFAULT_SETTINGS, workDurationMin: 45 })
+    expect(await localStore.countRecords()).toEqual({ records: 2, settings: 1 })
+    await clearLocalRecords(local)
+    expect(await localStore.countRecords()).toEqual({ records: 0, settings: 0 })
+    // Every record table, whatever is added later.
+    for (const table of recordTables(local)) expect(await table.count()).toBe(0)
   })
 
   it('stops holding a record once it is deleted here', async () => {
