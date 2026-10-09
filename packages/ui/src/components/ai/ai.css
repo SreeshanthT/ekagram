@@ -280,3 +280,7 @@
   align-self: flex-start;
   font-size: 12px;
 }
+
+.settings-section .ai-quota {
+  margin-bottom: 12px;
+}
