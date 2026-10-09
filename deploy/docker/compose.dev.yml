@@ -160,6 +160,45 @@ services:
       postgres:
         condition: service_healthy
 
+  # Ollama in Docker, for AI in development without installing it on this computer. Off by default:
+  # uncomment `ollama`, `ollama-pull` and the `ollama-data` volume below to use it. It publishes the
+  # port Ollama would use on the host, so the dev services' OLLAMA_URL (host.docker.internal:11434)
+  # reaches it unchanged - run this or Ollama on the host, not both.
+  # `ollama-pull` downloads the model once (into the volume) and exits; OLLAMA_MODEL picks another,
+  # e.g. `OLLAMA_MODEL=qwen2.5:3b npm run stack:up` (then set AI_MODEL to match in apps/api/.env).
+  # It runs on the CPU here; with an NVIDIA GPU (and Docker's GPU support), uncomment `deploy` too.
+  # ollama:
+  #   image: ollama/ollama:0.40.1
+  #   ports:
+  #     - '11434:11434'
+  #   volumes:
+  #     - ollama-data:/root/.ollama
+  #   environment:
+  #     # Keep a model loaded between requests for 30 minutes (loading one takes a while on the CPU).
+  #     OLLAMA_KEEP_ALIVE: 30m
+  #   healthcheck:
+  #     test: ['CMD', 'ollama', 'list']
+  #     interval: 5s
+  #     timeout: 5s
+  #     retries: 20
+  #   # deploy:
+  #   #   resources:
+  #   #     reservations:
+  #   #       devices:
+  #   #         - driver: nvidia
+  #   #           count: all
+  #   #           capabilities: [gpu]
+  #
+  # ollama-pull:
+  #   image: ollama/ollama:0.40.1
+  #   entrypoint: ['ollama', 'pull', '${OLLAMA_MODEL:-qwen2.5:7b}']
+  #   environment:
+  #     OLLAMA_HOST: http://ollama:11434
+  #   depends_on:
+  #     ollama:
+  #       condition: service_healthy
+
 volumes:
   postgres-data:
   s3-data:
+  # ollama-data:

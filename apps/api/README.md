@@ -182,6 +182,8 @@ Every AI request goes through the API (ADR 0008), so no key reaches an app. Prov
 2. Run `ollama pull qwen2.5:7b` (≈4.7 GB; `llama3.2:3b` on a lighter machine).
 3. Run `npm run stack:up`.
 
+Or run Ollama in Docker instead of installing it: uncomment the `ollama` and `ollama-pull` services and the `ollama-data` volume in `deploy/docker/compose.dev.yml`, then `npm run stack:up`. The first run downloads the model; `OLLAMA_MODEL` picks another one (set `AI_MODEL` to match). It uses the CPU unless the GPU block there is uncommented too.
+
 Check it with `POST /ai/check`, signed in: it streams a one-line greeting.
 
 **Requests:**
