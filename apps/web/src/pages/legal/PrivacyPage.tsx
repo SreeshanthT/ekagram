@@ -156,6 +156,13 @@ export function PrivacyPage() {
         from our servers; Settings &rarr; Account can delete all of them at once (including those about tasks and notes
         you&rsquo;ve deleted). They&rsquo;re included in your data export and deleted with your account.
       </p>
+      <p>
+        The AI assistant (the ✨ button) is shown your items so it can act on them: with each message you send it, a
+        summary of your open tasks, your events from the past week to two months ahead, your recent notes (their titles
+        and first lines) and any note you have open goes to the AI service with your message. It only proposes changes;
+        nothing in your account changes until you apply them. Its conversation is kept like the others (its replies and
+        what it proposed, not the summary of your items), and is cleared the same way.
+      </p>
 
       <h2>Google Calendar (optional)</h2>
       <p>

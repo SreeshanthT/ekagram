@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AccountFailure, AiAction } from '@ekagram/contract'
+import type { AccountFailure } from '@ekagram/contract'
 import type { AiFailure } from '@ekagram/contract/ai-stream'
 import { AI_ASSISTANT_MESSAGE_MAX_LENGTH } from '@ekagram/contract/constants'
 import { todayIso } from '@ekagram/core'
 import {
   applyAction,
   canApply,
+  readAnswer,
   resolveAction,
   withDates,
   type ActionContext,
@@ -18,6 +19,7 @@ import {
 import { buildWorkspace } from '../../ai/workspace'
 import { viewerZone } from '../calendar/calendarModel'
 import { useAiAccess, useAiRun } from '../../hooks/useAiRun'
+import { useAiStore } from '../../state/aiStore'
 import { platform } from '../../platform'
 import { useAssistantContext } from '../../state/assistantContextStore'
 import { useEventStore } from '../../state/eventStore'
@@ -85,14 +87,6 @@ type Turn =
 const localNow = (at = new Date()) =>
   `${todayIso(at)}T${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
 
-/** The answer's reply and actions (checked by the API; read defensively all the same). */
-function answerOf(value: unknown): { reply: string; actions: AiAction[] } | null {
-  const v = value as { reply?: unknown; actions?: unknown } | null
-  if (typeof v?.reply !== 'string') return null
-  const actions = Array.isArray(v.actions) ? (v.actions as AiAction[]).filter((a) => typeof a?.type === 'string') : []
-  return { reply: v.reply, actions }
-}
-
 /** `hidden`: on the full-screen timer. It stays mounted, so a conversation and its cards (and their
  *  undo) survive going there and back. */
 export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
@@ -107,6 +101,17 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
   const [failure, setFailure] = useState<AiFailure | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
   const end = useRef<HTMLDivElement>(null)
+  const fab = useRef<HTMLButtonElement>(null)
+  // The month's requests used up: nothing more can be asked until they renew (the quota line says so).
+  const usedUp = useAiStore((s) => {
+    const quota = s.status?.quota
+    return !!quota && quota.limit !== null && quota.used >= quota.limit
+  })
+  /** Closes the panel, back to the button that opened it (for the keyboard). */
+  const close = () => {
+    setOpen(false)
+    fab.current?.focus()
+  }
   const input = useRef<HTMLTextAreaElement>(null)
 
   const load = useCallback(async () => {
@@ -159,7 +164,7 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
 
   const send = async () => {
     const asked = message.trim()
-    if (!asked || pending !== null || loaded !== 'yes' || offline) return
+    if (!asked || pending !== null || loaded !== 'yes' || offline || usedUp) return
     // Everything it may be asked about, loaded (the person may not have opened those screens yet).
     await Promise.all([
       useTaskStore.getState().loaded || useTaskStore.getState().load(),
@@ -192,7 +197,7 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
     )
     if (!result) return
     setPending(null)
-    const answer = result.ok ? answerOf(result.value) : null
+    const answer = result.ok ? readAnswer(result.value) : null
     if (!result.ok || !answer) {
       setMessage(asked)
       if (!result.ok && result.reason === 'cancelled') return
@@ -266,6 +271,7 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
     <>
       <button
         type="button"
+        ref={fab}
         className={`ai-assistant-fab${open ? ' active' : ''}`}
         aria-label={t('ai.assistant.open')}
         aria-expanded={open}
@@ -282,7 +288,8 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
           role="dialog"
           aria-label={t('ai.assistant.title')}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') setOpen(false)
+            // A dialog inside it (confirming a delete) closes on its own Escape, not the panel too.
+            if (e.key === 'Escape' && !(e.target as HTMLElement).closest('[aria-modal="true"]')) close()
           }}
         >
           <header className="ai-assistant-header">
@@ -293,7 +300,7 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
                   {t('ai.ask.clear')}
                 </Button>
               )}
-              <Button type="button" variant="ghost" aria-label={t('ai.notes.close')} onClick={() => setOpen(false)}>
+              <Button type="button" variant="ghost" aria-label={t('ai.notes.close')} onClick={close}>
                 ×
               </Button>
             </div>
@@ -407,7 +414,7 @@ export function AssistantWidget({ hidden = false }: { hidden?: boolean }) {
               <Button
                 type="button"
                 variant="primary"
-                disabled={!message.trim() || loaded !== 'yes' || offline}
+                disabled={!message.trim() || loaded !== 'yes' || offline || usedUp}
                 onClick={() => void send()}
               >
                 {t('ai.ask.send')}

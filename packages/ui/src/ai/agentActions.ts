@@ -71,6 +71,40 @@ export type Resolved =
   | ({ ok: true; action: AiAction } & Partial<{ task: Task; event: CalendarEvent; note: Note }>)
   | { ok: false; action: AiAction; reason: NotApplicable }
 
+/** Every reason, for the card's wording. */
+export const NOT_APPLICABLE: NotApplicable[] = [
+  'not_found',
+  'repeating',
+  'repeating_event_day',
+  'other_zone',
+  'note_too_long'
+]
+
+/** An answer's reply and actions (checked by the API; read defensively all the same: anything that
+ *  isn't an action of a known kind is dropped). */
+export function readAnswer(value: unknown): { reply: string; actions: AiAction[] } | null {
+  const v = value as { reply?: unknown; actions?: unknown } | null
+  if (typeof v?.reply !== 'string') return null
+  const known = new Set<string>(ACTION_TYPES)
+  const actions = Array.isArray(v.actions)
+    ? (v.actions as AiAction[]).filter((a) => typeof a === 'object' && a !== null && known.has(a.type))
+    : []
+  return { reply: v.reply, actions }
+}
+
+/** Every kind of action the app can show and apply. */
+export const ACTION_TYPES: AiAction['type'][] = [
+  'create_task',
+  'update_task',
+  'delete_task',
+  'create_event',
+  'update_event',
+  'delete_event',
+  'create_note',
+  'update_note',
+  'delete_note'
+]
+
 /** The fields that hold a day or a time, and which they hold. */
 export const WHEN_FIELDS = { dueDate: 'date', date: 'date', start: 'time', end: 'time' } as const
 export type WhenField = keyof typeof WHEN_FIELDS
