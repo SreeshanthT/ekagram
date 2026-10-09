@@ -57,7 +57,11 @@ export function AskPanel({
   useEffect(() => {
     void load()
   }, [load])
-  useEffect(() => end.current?.scrollIntoView?.({ block: 'nearest' }), [messages, pending])
+  // A block, not an expression: scrollIntoView returns a Promise in newer browsers, and an effect may
+  // return only its cleanup function (React calls whatever it returns).
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [messages, pending])
 
   /** Asks a question; or, regenerating, the last one again for a new answer in place of its answer. */
   const send = async (asked: string, regenerate = false) => {

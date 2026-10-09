@@ -11,8 +11,14 @@ import { AiProviderError, type AiProvider, type AiRequest, type AiUsage } from '
 // on to the next provider straight away; an outage gets one more try first. Once an answer has started
 // streaming it can't move to another provider, so a failure then ends the request.
 
-/** How long one provider gets to answer before the next is tried (a cold local model can be slow). */
-const ATTEMPT_TIMEOUT_MS = 60_000
+/** How long a provider gets to start answering before it counts as down (and the next is tried). A
+ *  model on this server's own machine may first have to load into memory: on a CPU that alone can take
+ *  a minute or more, so it gets longer. */
+const START_TIMEOUT_MS = 60_000
+const LOCAL_START_TIMEOUT_MS = 180_000
+/** Once it's answering, how long it may go quiet. There's no limit on the whole answer: a local model
+ *  on a CPU writes a few words a second, and a long answer takes minutes. */
+const IDLE_TIMEOUT_MS = 60_000
 /** A pause before trying a provider that was down once more. */
 const RETRY_PAUSE_MS = 500
 
@@ -120,7 +126,11 @@ const pause = (ms: number, signal: AbortSignal) =>
 
 export function createAiGateway(
   providers: AiProvider[],
-  { attemptTimeoutMs = ATTEMPT_TIMEOUT_MS }: { attemptTimeoutMs?: number } = {}
+  {
+    startTimeoutMs = START_TIMEOUT_MS,
+    localStartTimeoutMs = LOCAL_START_TIMEOUT_MS,
+    idleTimeoutMs = IDLE_TIMEOUT_MS
+  }: { startTimeoutMs?: number; localStartTimeoutMs?: number; idleTimeoutMs?: number } = {}
 ): AiGateway {
   const status = (): Omit<AiStatus, 'consented' | 'quota'> => ({
     available: providers.length > 0,
@@ -137,18 +147,29 @@ export function createAiGateway(
       for (let attempt = 0; attempt < 2; attempt++) {
         if (attempt > 0) await pause(RETRY_PAUSE_MS, signal)
         if (signal.aborted) throw signal.reason
-        const timeout = AbortSignal.timeout(attemptTimeoutMs)
+        // Quiet for too long (not started, or stalled part-way): taken as down.
+        const timeout = new AbortController()
+        let timer = setTimeout(
+          () => timeout.abort(),
+          processorOf(provider.id).hosted ? startTimeoutMs : localStartTimeoutMs
+        )
+        const heard = () => {
+          clearTimeout(timer)
+          timer = setTimeout(() => timeout.abort(), idleTimeoutMs)
+        }
         let written = ''
         let usage: AiUsage | null = null
         let cutShort = false
         try {
-          for await (const delta of provider.stream(request, AbortSignal.any([signal, timeout]))) {
+          for await (const delta of provider.stream(request, AbortSignal.any([signal, timeout.signal]))) {
+            heard()
             if ('text' in delta) {
               written += delta.text
               yield delta.text
             } else if ('usage' in delta) usage = delta.usage
             else cutShort = true
           }
+          clearTimeout(timer)
           return {
             provider: provider.id,
             model: provider.model,
@@ -156,9 +177,10 @@ export function createAiGateway(
             ...(cutShort ? { cutShort } : {})
           }
         } catch (raw) {
+          clearTimeout(timer)
           if (signal.aborted) throw raw
           // Taking too long counts as down: on to another try.
-          const err = timeout.aborted ? new AiProviderError(`${provider.id} took too long`, 'unavailable') : raw
+          const err = timeout.signal.aborted ? new AiProviderError(`${provider.id} took too long`, 'unavailable') : raw
           if (written) {
             // Part of an answer: it can't move elsewhere now, and what it used still counts.
             throw new AiStreamBrokeError(
