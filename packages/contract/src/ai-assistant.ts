@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { isoDateSchema } from './common'
 import {
   AI_ASSISTANT_MAX_ACTIONS,
   AI_ASSISTANT_MESSAGE_MAX_LENGTH,
@@ -10,15 +9,17 @@ import {
   TASK_TITLE_MAX_LENGTH
 } from './constants'
 import { localDateTimeSchema } from './event'
-import { RELATIVE_DAY_PATTERN } from './relative-day'
+import { DAY_PHRASE_MAX_LENGTH } from './relative-day'
 
 // The AI assistant (#229-#231): a floating chat that proposes changes to the person's tasks (and, with
 // #230, events and notes). The model never writes anything: it answers with a reply and a list of
 // actions, validated here, which the app shows as cards to edit and apply - or not.
 
-/** A workspace item as the model sees it: `t1` for a task (and `e`/`n` for events and notes). The app
- *  maps handles back to records, so the model can't name a record that wasn't shown to it. */
-export const aiHandleSchema = z.string().regex(/^[ten]\d{1,4}$/, 'must be a handle from the workspace, e.g. t3')
+/** A workspace item as the model sees it: `t` and a few characters for a task (`e`/`n` for events and
+ *  notes). The app maps handles back to records, so the model can't name a record it wasn't shown. */
+export const aiHandleSchema = z
+  .string()
+  .regex(/^[ten][0-9a-z]{4,7}$/, 'must be a handle from the workspace, e.g. tk3f9')
 
 export const aiAssistantInputSchema = z
   .object({
@@ -33,14 +34,9 @@ export const aiAssistantInputSchema = z
 export type AiAssistantInput = z.infer<typeof aiAssistantInputSchema>
 
 const title = z.string().trim().min(1).max(TASK_TITLE_MAX_LENGTH)
-/** A day: YYYY-MM-DD, or as said ("tomorrow", "next monday", "in 3 days"), which the app resolves. */
-export const aiDaySchema = z.union([
-  isoDateSchema,
-  z
-    .string()
-    .trim()
-    .regex(RELATIVE_DAY_PATTERN, 'must be a date (YYYY-MM-DD) or a day such as "tomorrow" or "next monday"')
-])
+/** A day, in the person's own words ("tomorrow", "next monday", "oct 20") or as a date: the app works
+ *  it out (and asks for one if it can't). */
+export const aiDaySchema = z.string().trim().min(1).max(DAY_PHRASE_MAX_LENGTH)
 const pomodoros = z.number().int().min(1).max(99)
 
 export const aiCreateTaskSchema = z.object({

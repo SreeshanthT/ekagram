@@ -940,7 +940,9 @@
         "undoing": "Undoing…",
         "undone": "Undone",
         "dismissed": "Dismissed",
-        "failed": "This couldn’t be applied."
+        "failed": "This couldn’t be applied.",
+        "repeating": "This task repeats: complete it from your task list, which also sets up its next time.",
+        "unclearDay": "Couldn’t tell which day “{{words}}” means: pick the date."
       }
     }
   }

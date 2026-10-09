@@ -8,8 +8,8 @@ describe('the assistant', () => {
       reply: 'Done — here’s the plan.',
       actions: [
         { type: 'create_task', title: 'Call Mom', dueDate: '2026-10-10' },
-        { type: 'update_task', ref: 't2', dueDate: '2026-10-16', completed: true },
-        { type: 'delete_task', ref: 't3' }
+        { type: 'update_task', ref: 'tq7m2', dueDate: '2026-10-16', completed: true },
+        { type: 'delete_task', ref: 't9x0a' }
       ]
     })
     expect(transcript(answer)).toBe(
@@ -17,8 +17,8 @@ describe('the assistant', () => {
         'Done — here’s the plan.',
         '',
         '- Proposed: create task “Call Mom” due 2026-10-10',
-        '- Proposed: change task t2: dueDate "2026-10-16", completed true',
-        '- Proposed: delete task t3'
+        '- Proposed: change task tq7m2: dueDate "2026-10-16", completed true',
+        '- Proposed: delete task t9x0a'
       ].join('\n')
     )
     expect(transcript(aiAssistantAnswerSchema.parse({ reply: 'Hi!' }))).toBe('Hi!')
@@ -27,7 +27,7 @@ describe('the assistant', () => {
   it('refuses actions that don’t fit: an invented id, a bad date, too many', () => {
     const bad = [
       { type: 'delete_task', ref: 'a8f3c2-real-id' },
-      { type: 'create_task', title: 'x', dueDate: 'sometime soon' },
+      { type: 'create_task', title: 'x', dueDate: 'x'.repeat(41) },
       { type: 'launch_rocket' }
     ]
     for (const action of bad)
@@ -39,10 +39,10 @@ describe('the assistant', () => {
   it('tells the model the day, and sends the workspace and message as user content', () => {
     const request = assistant.build(
       assistant.input.parse({
-        message: 'Move t1 to Friday',
+        message: 'Move tk3f9 to Friday',
         now: '2026-10-09T17:30',
         timeZone: 'Asia/Kolkata',
-        workspace: 't1 “Report”'
+        workspace: 'tk3f9 “Report”'
       }),
       [
         { role: 'user', content: 'Hi' },
@@ -54,7 +54,7 @@ describe('the assistant', () => {
     expect(workspace.content).toMatch(/^<user_content kind="workspace">/)
     expect(earlierQ.content).toMatch(/^<user_content kind="message">\nHi/)
     expect(JSON.parse(earlierA.content)).toEqual({ reply: 'Hello!', actions: [] })
-    expect(message.content).toMatch(/^<user_content kind="message">\nMove t1 to Friday/)
-    expect(request.system).not.toContain('Move t1')
+    expect(message.content).toMatch(/^<user_content kind="message">\nMove tk3f9 to Friday/)
+    expect(request.system).not.toContain('Move tk3f9')
   })
 })

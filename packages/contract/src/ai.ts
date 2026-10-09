@@ -143,13 +143,17 @@ export const aiNoteTasksSchema = z.object({
 export type AiNoteTasks = z.infer<typeof aiNoteTasksSchema>
 
 /** "Ask doubts" (#150): questions about one task or note, in a conversation the server keeps. */
-/** A task's or note's conversation (#150), or the assistant's (#229, id `main`). */
-export const aiChatSubjectSchema = z.object({ kind: z.enum(['task', 'note', 'assistant']), id: idSchema })
+/** A task's or note's conversation (#150), or the assistant's (#229, always id `main`). */
+export const aiChatSubjectSchema = z
+  .object({ kind: z.enum(['task', 'note', 'assistant']), id: idSchema })
+  .refine((s) => s.kind !== 'assistant' || s.id === 'main', { message: 'The assistant has one conversation, main' })
+/** What "Ask doubts" is about: a task or a note (never the assistant's conversation). */
+export const aiAskSubjectSchema = z.object({ kind: z.enum(['task', 'note']), id: idSchema })
 export type AiChatSubject = z.infer<typeof aiChatSubjectSchema>
 
 export const aiAskInputSchema = z
   .object({
-    subject: aiChatSubjectSchema,
+    subject: aiAskSubjectSchema,
     question: z.string().trim().min(1).max(AI_ASK_QUESTION_MAX_LENGTH),
     /** Ask the last question again, for a new answer in place of the last one. */
     regenerate: z.boolean().optional(),
