@@ -541,6 +541,12 @@
   box-shadow: var(--shadow-md);
 }
 
+/* A scrolling column: when its content is taller than the form, it scrolls rather than squashing
+   the fields (the notes box down to nothing). */
+.task-form > * {
+  flex-shrink: 0;
+}
+
 .task-form-title-row {
   display: flex;
   align-items: center;

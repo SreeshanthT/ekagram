@@ -160,15 +160,24 @@ describe('the gateway', () => {
     await expect(collect(createAiGateway([]).stream(request, signal()))).rejects.toBeInstanceOf(AiUnavailableError)
   })
 
-  it('moves on from a provider that takes too long', async () => {
+  it('moves on from a provider that takes too long to start', async () => {
     first.replies.push({ hang: true }, { hang: true })
     const answer = await collect(
-      createAiGateway([provider(first), provider(second, 'gemini')], { attemptTimeoutMs: 200 }).stream(
-        request,
-        signal()
-      )
+      createAiGateway([provider(first), provider(second, 'gemini')], {
+        startTimeoutMs: 200,
+        localStartTimeoutMs: 200
+      }).stream(request, signal())
     )
     expect(answer.result).toMatchObject({ provider: 'gemini' })
+  })
+
+  it('lets a slow answer take as long as it needs, while it keeps coming', async () => {
+    // 5 pieces 150 ms apart: longer in all than either limit, never quiet for longer than one.
+    first.replies.push({ chunks: ['a', 'b', 'c', 'd', 'e'], delayMs: 150 })
+    const answer = await collect(
+      createAiGateway([provider(first)], { localStartTimeoutMs: 400, idleTimeoutMs: 400 }).stream(request, signal())
+    )
+    expect(answer.text).toBe('abcde')
   })
 
   it('meters an answer that broke off part-way, without moving elsewhere', async () => {
