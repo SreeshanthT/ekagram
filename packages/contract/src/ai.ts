@@ -143,7 +143,8 @@ export const aiNoteTasksSchema = z.object({
 export type AiNoteTasks = z.infer<typeof aiNoteTasksSchema>
 
 /** "Ask doubts" (#150): questions about one task or note, in a conversation the server keeps. */
-export const aiChatSubjectSchema = z.object({ kind: z.enum(['task', 'note']), id: idSchema })
+/** A task's or note's conversation (#150), or the assistant's (#229, id `main`). */
+export const aiChatSubjectSchema = z.object({ kind: z.enum(['task', 'note', 'assistant']), id: idSchema })
 export type AiChatSubject = z.infer<typeof aiChatSubjectSchema>
 
 export const aiAskInputSchema = z

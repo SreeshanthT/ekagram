@@ -1264,7 +1264,8 @@
                                 "type": "string",
                                 "enum": [
                                   "task",
-                                  "note"
+                                  "note",
+                                  "assistant"
                                 ]
                               },
                               "id": {
@@ -10758,7 +10759,8 @@
               "type": "string",
               "enum": [
                 "task",
-                "note"
+                "note",
+                "assistant"
               ]
             },
             "in": "path",
@@ -10952,7 +10954,8 @@
               "type": "string",
               "enum": [
                 "task",
-                "note"
+                "note",
+                "assistant"
               ]
             },
             "in": "path",

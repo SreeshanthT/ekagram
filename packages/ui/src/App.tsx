@@ -8,6 +8,7 @@ import { CalendarScreen } from './components/calendar/CalendarScreen'
 import { SettingsScreen } from './components/settings/SettingsScreen'
 import { MiniTimerBar } from './components/timer/MiniTimerBar'
 import { AiConsentHost } from './components/ai/AiConsentDialog'
+import { AssistantWidget } from './components/ai/AssistantWidget'
 import { ToastContainer } from './components/shared/ToastContainer'
 import { OnboardingWalkthrough } from './components/onboarding/OnboardingWalkthrough'
 import { BarChartIcon, CalendarIcon, ChecklistIcon, NoteIcon, PlusIcon, SettingsIcon } from './components/shared/icons'
@@ -169,6 +170,7 @@ export function App() {
 
       {timerMinimized && <MiniTimerBar onExpand={restoreTimer} />}
       <AiConsentHost />
+      {showRail && <AssistantWidget />}
 
       {!onboardingCompleted && <OnboardingWalkthrough onDone={completeOnboarding} />}
 

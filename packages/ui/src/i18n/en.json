@@ -905,6 +905,43 @@
       "upgrade": "Pro, with many more, is coming soon."
     },
     "offline": "The AI assistant needs a connection.",
-    "taskButton": "Ask the AI assistant about “{{title}}”"
+    "taskButton": "Ask the AI assistant about “{{title}}”",
+    "assistant": {
+      "open": "AI assistant",
+      "title": "AI assistant",
+      "message": "Message to the assistant",
+      "placeholder": "Ask me to add, move, finish or remove tasks…",
+      "empty": "Tell me what to do with your tasks. I’ll propose the changes; nothing happens until you apply them.",
+      "example1": "“Remind me to call Mom tomorrow”",
+      "example2": "“Plan the conference talk: break it into tasks for this week”",
+      "example3": "“Move my overdue tasks to Friday”",
+      "applyAll": "Apply all",
+      "cards": {
+        "createTask": "New task",
+        "updateTask": "Change “{{title}}”",
+        "deleteTask": "Delete “{{title}}”",
+        "notFound": "This item isn’t in your list any more, so this can’t be applied.",
+        "title": "Title",
+        "due": "Due",
+        "status": "Status",
+        "done": "Done",
+        "open": "Open",
+        "priority": "Priority",
+        "pomodoros": "Pomodoros",
+        "notes": "Notes",
+        "project": "Project: {{name}}",
+        "deleteHint": "Moves it to the trash.",
+        "deleteConfirm": "Delete this task? You can undo it right after.",
+        "apply": "Apply",
+        "delete": "Delete…",
+        "dismiss": "Dismiss",
+        "applying": "Applying…",
+        "applied": "Done ✓",
+        "undoing": "Undoing…",
+        "undone": "Undone",
+        "dismissed": "Dismissed",
+        "failed": "This couldn’t be applied."
+      }
+    }
   }
 }

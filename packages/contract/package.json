@@ -11,6 +11,7 @@
     "./constants": "./src/constants.ts",
     "./auth": "./src/auth-failures.ts",
     "./ai-stream": "./src/ai-stream.ts",
+    "./relative-day": "./src/relative-day.ts",
     "./limits": "./src/limits.ts",
     "./event-rules": "./src/event-rules.ts"
   },

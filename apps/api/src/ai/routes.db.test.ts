@@ -390,6 +390,78 @@ describe('ask doubts', () => {
   })
 })
 
+describe('the assistant', () => {
+  const say = (user: User, message: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/ai/assistant',
+      headers: user.headers,
+      payload: {
+        message,
+        now: '2026-10-09T17:30',
+        timeZone: 'Asia/Kolkata',
+        workspace: 't1 “Call Sam” · due 2026-10-01'
+      }
+    })
+  const chat = (user: User) => app.inject({ method: 'GET', url: '/ai/chats/assistant/main', headers: user.headers })
+
+  it('answers with actions, validated, and keeps the turn as text', async () => {
+    const user = await consentingUser()
+    ai.replies.push({
+      chunks: [
+        '{"reply":"Moved it.","actions":[{"type":"update_task","ref":"t1","dueDate":"2026-10-16"},',
+        '{"type":"create_task","title":"Buy a gift"}]}'
+      ]
+    })
+    const res = await say(user, 'Move Call Sam to next Friday and add buy a gift')
+    expect(events(res.body)[0]).toEqual([
+      'result',
+      {
+        value: {
+          reply: 'Moved it.',
+          actions: [
+            { type: 'update_task', ref: 't1', dueDate: '2026-10-16' },
+            { type: 'create_task', title: 'Buy a gift' }
+          ]
+        }
+      }
+    ])
+    const sent = ai.requests[0].body as { messages: { content: string }[] }
+    expect(sent.messages[1].content).toMatch(/^<user_content kind="workspace">\nNow: Friday 2026-10-09 17:30/)
+    expect(sent.messages[1].content).toContain('t1 “Call Sam”')
+    expect((await chat(user)).json().messages.map((m: { content: string }) => m.content)).toEqual([
+      'Move Call Sam to next Friday and add buy a gift',
+      'Moved it.\n\n- Proposed: change task t1: dueDate "2026-10-16"\n- Proposed: create task “Buy a gift”'
+    ])
+
+    // The next message carries the conversation, as text the model can read.
+    ai.replies.push({ chunks: ['{"reply":"You’re welcome!","actions":[]}'] })
+    await say(user, 'Thanks')
+    const next = (ai.requests[1].body as { messages: { role: string; content: string }[] }).messages
+    expect(next.at(-2)).toEqual({
+      role: 'assistant',
+      content: JSON.stringify({
+        reply: 'Moved it.\n\n- Proposed: change task t1: dueDate "2026-10-16"\n- Proposed: create task “Buy a gift”',
+        actions: []
+      })
+    })
+  })
+
+  it('asks again when an action doesn’t fit (an id it made up), then gives up', async () => {
+    const user = await consentingUser()
+    ai.replies.push(
+      { chunks: ['{"reply":"Deleted.","actions":[{"type":"delete_task","ref":"3f2a9c-id"}]}'] },
+      { chunks: ['{"reply":"Deleted.","actions":[{"type":"delete_task","ref":"t1"}]}'] }
+    )
+    const res = await say(user, 'Delete Call Sam')
+    expect(events(res.body)[0]).toEqual([
+      'result',
+      { value: { reply: 'Deleted.', actions: [{ type: 'delete_task', ref: 't1' }] } }
+    ])
+    expect(ai.requests).toHaveLength(2)
+  })
+})
+
 describe('the monthly quota', () => {
   it('allows the plan’s requests a month, then refuses with how many', async () => {
     const user = await consentingUser()

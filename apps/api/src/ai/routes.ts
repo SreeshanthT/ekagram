@@ -199,7 +199,7 @@ export const aiRoutes: FastifyPluginAsyncZod<{
           // Structured: validated whole, then sent in one piece.
           const answer = await gateway.completeJson(built, feature.output, abort.signal)
           result = answer.result
-          answered = JSON.stringify(answer.value)
+          answered = feature.chatTranscript?.(answer.value) ?? JSON.stringify(answer.value)
           send('result', { value: answer.value })
         } else {
           const answer = gateway.stream(built, abort.signal)
