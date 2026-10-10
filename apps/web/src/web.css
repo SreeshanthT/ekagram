@@ -242,7 +242,7 @@ a {
 /* A new version: bottom centre, above everything. */
 .web-update {
   left: 50%;
-  bottom: 20px;
+  bottom: calc(20px + var(--app-bottom-inset));
   transform: translateX(-50%);
   z-index: 1100;
   max-width: calc(100% - 32px);
@@ -257,7 +257,7 @@ body.has-storage-notice .auth-page {
 
 .storage-notice {
   left: 16px;
-  bottom: 16px;
+  bottom: calc(16px + var(--app-bottom-inset));
   z-index: 900;
   max-width: min(440px, calc(100% - 32px));
 }
@@ -269,7 +269,7 @@ body.has-storage-notice .auth-page {
 
 @media (max-width: 720px) {
   .storage-notice {
-    top: 16px;
+    top: calc(16px + env(safe-area-inset-top));
     bottom: auto;
     right: 16px;
   }
@@ -447,10 +447,12 @@ body.has-storage-notice .auth-page {
   color: var(--text-muted);
 }
 
-/* Touch (#247): controls a fingertip can hit, and inputs of 16 px so iPhones don't zoom into them. */
+/* Touch (#247): controls a fingertip can hit. */
 @media (pointer: coarse) {
   .site-brand,
   .site-cta,
+  .site-button,
+  .auth-legal a,
   .site-header li > a,
   .site-footer a {
     display: inline-flex;

@@ -781,7 +781,7 @@
 
 .task-bulk-toolbar {
   position: fixed;
-  bottom: 20px;
+  bottom: calc(20px + var(--app-bottom-inset));
   left: 50%;
   transform: translateX(-50%);
   z-index: 15;
@@ -824,7 +824,7 @@
 
 .undo-toast {
   position: fixed;
-  bottom: 20px;
+  bottom: calc(20px + var(--app-bottom-inset));
   left: 20px;
   z-index: 25;
   display: flex;
@@ -861,7 +861,7 @@
     max-height: 92vh;
     border-bottom: none;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    padding: 20px 20px 24px;
+    padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
   }
 }
 
@@ -1038,7 +1038,7 @@
   cursor: pointer;
 }
 
-/* Touch (#247): controls a fingertip can hit, and inputs of 16 px so iPhones don't zoom into them. */
+/* Touch (#247): controls a fingertip can hit. */
 @media (pointer: coarse) {
   .task-sidebar-item,
   .task-sidebar-add-project {
@@ -1048,10 +1048,5 @@
   .todo-select-toggle {
     width: 40px;
     height: 40px;
-  }
-
-  .task-sidebar-search input,
-  .task-quick-add input {
-    font-size: 16px;
   }
 }

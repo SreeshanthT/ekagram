@@ -454,7 +454,7 @@
   color: var(--danger);
 }
 
-/* Touch (#247): controls a fingertip can hit, and inputs of 16 px so iPhones don't zoom into them. */
+/* Touch (#247): controls a fingertip can hit. */
 @media (pointer: coarse) {
   .settings-nav > button,
   .settings-toggle-btn,
@@ -466,10 +466,5 @@
   .settings-bg-swatch {
     min-width: 40px;
     min-height: 40px;
-  }
-
-  .settings-inline-row input,
-  .settings-screen label > input {
-    font-size: 16px;
   }
 }

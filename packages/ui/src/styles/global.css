@@ -1,14 +1,16 @@
 @import './theme.css';
 
-/* Breakpoints (#247), the same everywhere (plain CSS can't share them as variables):
+/* Responsive layout (#247). New rules use these (plain CSS can't share them as variables); a few older
+   screens still switch at their own widths (notes 900 px, settings 760 px, the web's 720 px):
    - phone:           (max-width: 700px)   the rail is a bottom tab bar, screens stack
    - tablet:          (max-width: 1024px)  side panels narrow
-   - touch:           (pointer: coarse)    tap targets of at least 40 px, inputs of at least 16 px
+   - touch:           (pointer: coarse)    tap targets of at least 40 px, inputs of 16 px
    - short landscape: (max-height: 500px) and (orientation: landscape)
-   Fixed things near the bottom (the mini timer, the assistant) sit above the bottom bar by adding
-   var(--app-bottom-inset), which is 0 where there's no bar. */
+   Anything fixed near the bottom (the mini timer, the assistant, toasts, banners) adds
+   var(--app-bottom-inset): the bottom bar and the home indicator, or just the indicator. */
 :root {
-  --app-bottom-inset: 0px;
+  --bottom-bar-height: 61px;
+  --app-bottom-inset: env(safe-area-inset-bottom);
 }
 
 body {
@@ -77,50 +79,6 @@ body {
 .app-rail-item.active {
   color: var(--work);
   background: var(--work-soft);
-}
-
-/* A phone: the rail is a tab bar along the bottom (the shell's column is reversed, so it stays in
-   the flow below the content), clear of the home indicator. */
-@media (max-width: 700px) {
-  /* Only with the bar there (the floating timer and the assistant are inside the shell). */
-  .app-shell:has(> .app-rail) {
-    --app-bottom-inset: calc(60px + env(safe-area-inset-bottom));
-  }
-
-  .app-shell {
-    flex-direction: column-reverse;
-  }
-
-  .app-rail {
-    flex-direction: row;
-    justify-content: space-around;
-    width: auto;
-    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-    gap: 0;
-    border-right: none;
-    border-top: 1px solid var(--border);
-  }
-
-  .app-rail-item {
-    flex: 1;
-    min-width: 0;
-    min-height: 52px;
-    margin: 0;
-    padding: 6px 0;
-    gap: 3px;
-    font-size: 10px;
-  }
-
-  .app-rail-item span {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .screen {
-    padding: 16px 16px 20px;
-  }
 }
 
 .screen {
@@ -224,6 +182,11 @@ body {
   .btn {
     min-height: 40px;
   }
+
+  /* iPhones zoom into a field set under 16 px when it's focused. */
+  :is(input, textarea, select):not([type='checkbox'], [type='radio'], [type='range'], .note-editor-title) {
+    font-size: 16px !important;
+  }
 }
 
 /* Visually hidden but still announced by screen readers - for live-region status updates and
@@ -238,4 +201,53 @@ body {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* A phone: the rail is a tab bar along the bottom (the shell's column is reversed, so it stays in
+   the flow below the content), clear of the home indicator. */
+@media (max-width: 700px) {
+  /* With the bar there (on the whole page, so banners outside the shell clear it too). The bar pads
+     for the home indicator itself. */
+  :root:has(.app-shell > .app-rail) {
+    --app-bottom-inset: calc(var(--bottom-bar-height) + env(safe-area-inset-bottom));
+  }
+
+  #root:has(.app-shell > .app-rail) {
+    padding-bottom: 0;
+  }
+
+  .app-shell {
+    flex-direction: column-reverse;
+  }
+
+  .app-rail {
+    flex-direction: row;
+    justify-content: space-around;
+    width: auto;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    gap: 0;
+    border-right: none;
+    border-top: 1px solid var(--border);
+  }
+
+  .app-rail-item {
+    flex: 1;
+    min-width: 0;
+    height: calc(var(--bottom-bar-height) - 9px);
+    margin: 0;
+    padding: 6px 0;
+    gap: 3px;
+    font-size: 10px;
+  }
+
+  .app-rail-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .screen {
+    padding: 16px 16px 20px;
+  }
 }
