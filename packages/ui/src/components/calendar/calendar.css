@@ -5,10 +5,12 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  padding: 24px 0 12px;
 }
 
+/* .screen pads the sides; the toolbar adds the rest of the top, as the tasks screen's columns do,
+   so every screen's title lines up. */
 .calendar-toolbar {
+  padding-top: 24px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -682,8 +684,11 @@
 /* A phone: the toolbar wraps, month days show dots, and the week's seven days fit the width as
    narrow columns (#249), as phone calendars do: no sideways scrolling, and dragging still works. */
 @media (max-width: 700px) {
+  .calendar-toolbar {
+    padding-top: 16px;
+  }
+
   .calendar-screen {
-    padding: 12px 16px 12px;
     --time-grid-day-min: 0px;
     --time-grid-gutter: 36px;
   }

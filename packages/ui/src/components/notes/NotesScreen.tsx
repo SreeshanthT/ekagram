@@ -133,7 +133,7 @@ export function NotesScreen() {
 
   return (
     // On a phone an open note has the screen to itself, with a way back to the list (#249).
-    <div className={`notes-screen${selected && view !== 'sticky' ? ' note-open' : ''}`}>
+    <div className={`screen screen-wide notes-screen${selected && view !== 'sticky' ? ' note-open' : ''}`}>
       <aside className="task-sidebar notes-sidebar">
         <div className="task-sidebar-search">
           <SearchIcon />

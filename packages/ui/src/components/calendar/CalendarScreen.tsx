@@ -283,7 +283,7 @@ export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
   }, [view, anchor, days, i18n.language])
 
   return (
-    <div className="calendar-screen">
+    <div className="screen screen-wide calendar-screen">
       <div className="calendar-toolbar">
         <h1 className="screen-title">{t('calendar.title')}</h1>
         <div className="calendar-nav">
