@@ -1,17 +1,25 @@
-import { and, count, desc, eq, gte, ilike, lt, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, gt, gte, ilike, like, or, sql, type SQL } from 'drizzle-orm'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { entitlementsSchema } from '@ekagram/contract'
 import { z } from 'zod'
-import { deletionDue } from '../account/deletion'
+import { deletionDue, scheduleDeletion } from '../account/deletion'
+import { CODE_PREFIX } from '../auth/desktopSignIn'
 import { currentUser } from '../auth/plugin'
-import type { Db } from '../db/client'
-import { adminAuditLog, entitlements, sessions, syncDevices, userActivityDays, users } from '../db/schema'
+import type { Db, Tx } from '../db/client'
+import {
+  adminAuditLog,
+  entitlements,
+  sessions,
+  syncDevices,
+  userActivityDays,
+  users,
+  verifications
+} from '../db/schema'
 import type { EntitlementService } from '../entitlements/service'
 import { AppError, notFound } from '../errors'
 import { audit } from './audit'
+import { userParams } from './params'
 import { requireStepUp } from './stepUp'
-
-const userParams = z.object({ id: z.string().min(1).max(200) })
 
 const userSummarySchema = z.object({
   id: z.string(),
@@ -44,6 +52,17 @@ const userDetailSchema = userSummarySchema.extend({
   recentAudit: z.array(z.object({ id: z.number(), at: z.string(), action: z.string(), actorId: z.string().nullable() }))
 })
 
+/** A page cursor: the last account's creation time, then its id (the time is everything before the
+ *  first "|", so an id may contain one). */
+const cursorFor = (user: { createdAt: Date; id: string }) => `${user.createdAt.toISOString()}|${user.id}`
+const parseCursor = (cursor: string): { at: Date; id: string } | null => {
+  const split = cursor.indexOf('|')
+  if (split < 0) return null
+  const at = new Date(cursor.slice(0, split))
+  const id = cursor.slice(split + 1)
+  return Number.isNaN(at.getTime()) || !id ? null : { at, id }
+}
+
 /** The `LIKE` pattern for text anywhere in a value, with the user's own wildcards taken literally. */
 const containing = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`
 
@@ -66,8 +85,8 @@ export const adminUserRoutes: FastifyPluginAsyncZod<{
         tags: ['admin'],
         querystring: z.object({
           q: z.string().trim().max(200).optional(),
-          /** The createdAt of the previous page's last account (newest first). */
-          before: z.iso.datetime({ offset: true }).optional(),
+          /** The previous page's nextCursor (newest first). */
+          before: z.string().max(300).optional(),
           limit: z.coerce.number().int().min(1).max(100).default(25)
         }),
         response: { 200: z.object({ users: z.array(userSummarySchema), nextCursor: z.string().nullable() }) }
@@ -77,13 +96,18 @@ export const adminUserRoutes: FastifyPluginAsyncZod<{
       const { q, before, limit } = request.query
       const where: SQL[] = []
       if (q) where.push(or(ilike(users.email, containing(q)), ilike(users.name, containing(q)), eq(users.id, q))!)
-      if (before) where.push(lt(users.createdAt, new Date(before)))
+      if (before) {
+        const cursor = parseCursor(before)
+        if (!cursor) throw new AppError(400, 'bad_request', 'That page cursor isn’t one this API gave')
+        // By time, then id: accounts created in the same instant are neither skipped nor repeated.
+        where.push(sql`(${users.createdAt}, ${users.id}) < (${cursor.at}, ${cursor.id})`)
+      }
       const rows = await db
         .select({ user: users, plan: entitlements.plan })
         .from(users)
         .leftJoin(entitlements, eq(entitlements.userId, users.id))
         .where(where.length ? and(...where) : undefined)
-        .orderBy(desc(users.createdAt))
+        .orderBy(desc(users.createdAt), desc(users.id))
         .limit(limit + 1)
       const page = rows.slice(0, limit)
       return {
@@ -96,7 +120,7 @@ export const adminUserRoutes: FastifyPluginAsyncZod<{
           plan: plan ?? 'free',
           createdAt: user.createdAt.toISOString()
         })),
-        nextCursor: rows.length > limit ? page[page.length - 1]!.user.createdAt.toISOString() : null
+        nextCursor: rows.length > limit ? cursorFor(page[page.length - 1]!.user) : null
       }
     }
   )
@@ -113,17 +137,23 @@ export const adminUserRoutes: FastifyPluginAsyncZod<{
         .where(eq(users.id, id))
       if (!row) throw notFound('Account not found')
       const since = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10)
-      const [described, [activity], signIns, recent] = await Promise.all([
+      const now = new Date()
+      const [described, [recentDays], [lastActive], signIns, recent] = await Promise.all([
         service.describe(db, id),
         db
-          .select({ days: count(), last: sql<string | null>`max(${userActivityDays.day})::text` })
+          .select({ days: count() })
           .from(userActivityDays)
           .where(and(eq(userActivityDays.userId, id), gte(userActivityDays.day, since))),
+        db
+          .select({ day: sql<string | null>`max(${userActivityDays.day})::text` })
+          .from(userActivityDays)
+          .where(eq(userActivityDays.userId, id)),
+        // Sign-ins that still work (an expired one is gone, whether or not its row is).
         db
           .select({ session: sessions, lastSyncedAt: syncDevices.lastSyncedAt })
           .from(sessions)
           .leftJoin(syncDevices, eq(syncDevices.sessionId, sessions.id))
-          .where(eq(sessions.userId, id))
+          .where(and(eq(sessions.userId, id), gt(sessions.expiresAt, now)))
           .orderBy(desc(sessions.updatedAt)),
         db
           .select()
@@ -144,8 +174,8 @@ export const adminUserRoutes: FastifyPluginAsyncZod<{
         emailVerified: user.emailVerified,
         suspendReason: user.banReason,
         deletionScheduledFor: user.deletionRequestedAt ? deletionDue(user.deletionRequestedAt).toISOString() : null,
-        activeDaysLast30: activity?.days ?? 0,
-        lastActiveDay: activity?.last ?? null,
+        activeDaysLast30: recentDays?.days ?? 0,
+        lastActiveDay: lastActive?.day ?? null,
         entitlements: described,
         signIns: signIns.map(({ session, lastSyncedAt }) => ({
           id: session.id,
@@ -164,9 +194,13 @@ export const adminUserRoutes: FastifyPluginAsyncZod<{
     }
   )
 
-  /** The account an action is on: it must exist, and not be the admin's own or another admin's. */
-  async function actionable(request: { params: { id: string } }, actorId: string) {
-    const [user] = await db.select().from(users).where(eq(users.id, request.params.id))
+  /**
+   * The account an action is on, locked for the action's transaction (a concurrent action waits, so
+   * each audit entry's "before" is what it really replaced). It must exist, and not be the admin's
+   * own or another admin's.
+   */
+  async function actionable(tx: Tx, id: string, actorId: string) {
+    const [user] = await tx.select().from(users).where(eq(users.id, id)).for('update')
     if (!user) throw notFound('Account not found')
     if (user.id === actorId) throw new AppError(403, 'forbidden', 'Not on your own account')
     if (user.role === 'admin') throw new AppError(403, 'forbidden', 'Not on another admin’s account')
@@ -184,13 +218,17 @@ export const adminUserRoutes: FastifyPluginAsyncZod<{
     },
     async (request) => {
       const actor = currentUser(request).id
-      const user = await actionable(request, actor)
       await db.transaction(async (tx) => {
+        const user = await actionable(tx, request.params.id, actor)
         await tx
           .update(users)
           .set({ banned: true, banReason: request.body.reason, banExpires: null, updatedAt: new Date() })
           .where(eq(users.id, user.id))
         await tx.delete(sessions).where(eq(sessions.userId, user.id))
+        // And any desktop sign-in still to be exchanged (the exchange refuses a suspended account too).
+        await tx
+          .delete(verifications)
+          .where(and(like(verifications.identifier, `${CODE_PREFIX}%`), eq(verifications.value, user.id)))
         await audit(
           tx,
           actor,
@@ -206,8 +244,8 @@ export const adminUserRoutes: FastifyPluginAsyncZod<{
 
   app.post('/admin/users/:id/restore', { onRequest: stepUp, schema: action }, async (request) => {
     const actor = currentUser(request).id
-    const user = await actionable(request, actor)
     await db.transaction(async (tx) => {
+      const user = await actionable(tx, request.params.id, actor)
       await tx
         .update(users)
         .set({ banned: false, banReason: null, banExpires: null, updatedAt: new Date() })
@@ -227,8 +265,8 @@ export const adminUserRoutes: FastifyPluginAsyncZod<{
   /** Signs the account out everywhere (a lost device, say): every session ends, live streams too. */
   app.post('/admin/users/:id/sign-out', { onRequest: stepUp, schema: action }, async (request) => {
     const actor = currentUser(request).id
-    const user = await actionable(request, actor)
     await db.transaction(async (tx) => {
+      const user = await actionable(tx, request.params.id, actor)
       const ended = await tx.delete(sessions).where(eq(sessions.userId, user.id)).returning({ id: sessions.id })
       await audit(tx, actor, 'user.sign_out', `user:${user.id}`, { sessions: ended.length }, { sessions: 0 })
     })
@@ -247,14 +285,9 @@ export const adminUserRoutes: FastifyPluginAsyncZod<{
     },
     async (request) => {
       const actor = currentUser(request).id
-      const user = await actionable(request, actor)
       const requestedAt = await db.transaction(async (tx) => {
-        const [row] = await tx
-          .update(users)
-          .set({ deletionRequestedAt: sql`COALESCE(${users.deletionRequestedAt}, now())` })
-          .where(eq(users.id, user.id))
-          .returning({ requestedAt: users.deletionRequestedAt })
-        const at = row!.requestedAt!
+        const user = await actionable(tx, request.params.id, actor)
+        const at = (await scheduleDeletion(tx, user.id))!
         await audit(
           tx,
           actor,

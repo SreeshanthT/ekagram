@@ -1,0 +1,1 @@
+CREATE INDEX "admin_audit_log_subject_idx" ON "admin_audit_log" USING btree ("subject_user_id","id");

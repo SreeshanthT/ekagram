@@ -9,7 +9,7 @@ import {
   type DeletableSyncEntity,
   type UserRole
 } from '@ekagram/contract'
-import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, isNull } from 'drizzle-orm'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
@@ -18,7 +18,7 @@ import { aiChatMessages, devices, sessions, syncDevices, users } from '../db/sch
 import { AppError, notFound } from '../errors'
 import { effectiveSettings } from '../resources/settings'
 import { RECORD_ENTITIES } from '../sync/registry'
-import { deletionDue } from './deletion'
+import { deletionDue, scheduleDeletion } from './deletion'
 
 // The signed-in user's own account (#122): who they are, a full export of their data, the devices
 // signed in to it, and deleting it. Everything is scoped to the session's user; the only id taken
@@ -173,15 +173,9 @@ export const accountRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
       if (request.impersonatedBy) {
         throw new AppError(403, 'forbidden', "An account can't be deleted while an admin is acting as its user")
       }
-      // One statement: asking again keeps the original date (it can't postpone the deletion), and a
-      // concurrent cancel can't be overwritten by a stale read.
-      const [row] = await db
-        .update(users)
-        .set({ deletionRequestedAt: sql`COALESCE(${users.deletionRequestedAt}, now())` })
-        .where(eq(users.id, currentUser(request).id))
-        .returning({ requestedAt: users.deletionRequestedAt })
-      if (!row?.requestedAt) throw notFound('Account not found')
-      return { deletionScheduledFor: deletionDue(row.requestedAt).toISOString() }
+      const requestedAt = await scheduleDeletion(db, currentUser(request).id)
+      if (!requestedAt) throw notFound('Account not found')
+      return { deletionScheduledFor: deletionDue(requestedAt).toISOString() }
     }
   )
 

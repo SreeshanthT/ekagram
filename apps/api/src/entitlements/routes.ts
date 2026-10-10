@@ -17,6 +17,7 @@ import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
 import { excluded, type Db, type Tx } from '../db/client'
 import { audit } from '../admin/audit'
+import { userParams } from '../admin/params'
 import { requireStepUp } from '../admin/stepUp'
 import { entitlements, limitOverrides, planLimits, users } from '../db/schema'
 import { AppError, notFound } from '../errors'
@@ -39,7 +40,6 @@ export const meEntitlementRoutes: FastifyPluginAsyncZod<Options> = async (app, {
   )
 }
 
-const userParams = z.object({ id: z.string().min(1).max(200) })
 const userLimitParams = userParams.extend({ key: limitKeySchema })
 const planListSchema = z.object({ limits: z.array(planLimitEntrySchema) })
 

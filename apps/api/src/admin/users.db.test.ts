@@ -1,8 +1,10 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ACCOUNT_DELETION_GRACE_DAYS } from '@ekagram/contract'
 import type { App } from '../app'
-import { adminAuditLog, sessions, users } from '../db/schema'
+import { CODE_PREFIX } from '../auth/desktopSignIn'
+import { adminAuditLog, sessions, userActivityDays, users, verifications } from '../db/schema'
 import { createTestApp } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
 import { createAccount, createSession, createSignedInUser } from '../test/factories'
@@ -54,6 +56,36 @@ describe('finding accounts (#157)', () => {
     expect(rest.nextCursor).toBeNull()
   })
 
+  it('pages without skipping accounts created in the same instant', async () => {
+    const tag = crypto.randomUUID().slice(0, 8)
+    const at = new Date('2003-05-05T05:05:05.000Z')
+    for (let i = 0; i < 3; i++) {
+      await t.db
+        .insert(users)
+        .values({ id: `tie-${tag}-${i}`, name: 'Tie', email: `tie-${tag}-${i}@example.com`, createdAt: at })
+    }
+    const seen: string[] = []
+    let cursor: string | null = null
+    do {
+      const page: { users: { id: string }[]; nextCursor: string | null } = (
+        await get(`/admin/users?q=tie-${tag}&limit=1${cursor ? `&before=${encodeURIComponent(cursor)}` : ''}`)
+      ).json()
+      seen.push(...page.users.map((u) => u.id))
+      cursor = page.nextCursor
+    } while (cursor)
+    expect(seen.sort()).toEqual([0, 1, 2].map((i) => `tie-${tag}-${i}`))
+    expect((await get('/admin/users?before=not-a-cursor')).statusCode).toBe(400)
+  })
+
+  it('shows only live sign-ins, and the last active day however long ago', async () => {
+    const p = await person()
+    await createSession(t.db, p.id, { expiresAt: new Date(Date.now() - 1000) })
+    await t.db.insert(userActivityDays).values({ userId: p.id, day: '2001-01-01' })
+    const detail = (await get(`/admin/users/${p.id}`)).json()
+    expect(detail.signIns).toHaveLength(1)
+    expect(detail).toMatchObject({ activeDaysLast30: 0, lastActiveDay: '2001-01-01' })
+  })
+
   it('shows an account’s plan, sign-ins and recent admin actions', async () => {
     const p = await person()
     const detail = await get(`/admin/users/${p.id}`)
@@ -87,6 +119,36 @@ describe('acting on an account (#157)', () => {
     const entries = await auditFor(p.id)
     expect(entries.map((e) => e.action)).toEqual(['user.suspend', 'user.restore'])
     expect(entries[0]).toMatchObject({ actorId: admin.id, after: { suspended: true, reason: 'Spam' } })
+  })
+
+  it('keeps a suspended account out of the desktop sign-in exchange too', async () => {
+    const p = await person()
+    // A desktop sign-in finished in the browser, its code not yet exchanged.
+    const sha = (v: string) => createHash('sha256').update(v).digest('base64url')
+    const pendingCode = async () => {
+      const code = randomBytes(24).toString('base64url')
+      const verifier = randomBytes(32).toString('base64url')
+      await t.db.insert(verifications).values({
+        id: randomUUID(),
+        identifier: `${CODE_PREFIX}${sha(code)}:${sha(verifier)}`,
+        value: p.id,
+        expiresAt: new Date(Date.now() + 60_000),
+        createdAt: new Date(),
+        updatedAt: new Date()
+      })
+      return { code, verifier }
+    }
+    const exchange = (body: object) => app.inject({ method: 'POST', url: '/desktop-sign-in/exchange', payload: body })
+
+    const before = await pendingCode()
+    expect((await post(`/admin/users/${p.id}/suspend`, { reason: 'Spam' })).statusCode).toBe(200)
+    // Suspending removed the code waiting to be exchanged...
+    expect((await exchange(before)).statusCode).toBe(400)
+    // ...and one made anyway is refused at the exchange.
+    const after = await pendingCode()
+    const refused = await exchange(after)
+    expect(refused.statusCode).toBe(403)
+    expect(await t.db.select().from(sessions).where(eq(sessions.userId, p.id))).toEqual([])
   })
 
   it('signs it out everywhere', async () => {

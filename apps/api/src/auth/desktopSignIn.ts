@@ -32,7 +32,7 @@ import { SESSION_EXPIRES_IN_SECONDS, sessionCookieName, usesSecureCookies, type 
 const START_TTL_MS = 10 * 60 * 1000
 const CODE_TTL_MS = 3 * 60 * 1000
 const START_PREFIX = 'desktop-start:'
-const CODE_PREFIX = 'desktop-code:'
+export const CODE_PREFIX = 'desktop-code:'
 const HANDOFF_COOKIE = 'ekagram.desktop_sign_in'
 /** What the desktop's session reports as its user agent (see describeDevice in the UI). */
 export const DESKTOP_USER_AGENT = 'Ekagram desktop'
@@ -223,10 +223,12 @@ export const desktopSignInRoutes: FastifyPluginAsyncZod<{ auth: Auth; db: Db; co
       if (sha256(request.body.verifier) !== challenge) throw invalid()
 
       const [user] = await db
-        .select({ id: users.id, email: users.email, name: users.name })
+        .select({ id: users.id, email: users.email, name: users.name, banned: users.banned })
         .from(users)
         .where(eq(users.id, claimed.userId))
       if (!user) throw invalid()
+      // This writes the session itself, past Better Auth's ban check: so it checks too (#157).
+      if (user.banned) throw new AppError(403, 'forbidden', 'This account is suspended')
       const token = randomBytes(32).toString('base64url')
       const now = new Date()
       await db.insert(sessions).values({
@@ -239,7 +241,7 @@ export const desktopSignInRoutes: FastifyPluginAsyncZod<{ auth: Auth; db: Db; co
         createdAt: now,
         updatedAt: now
       })
-      return { token, user }
+      return { token, user: { id: user.id, email: user.email, name: user.name } }
     }
   )
 }

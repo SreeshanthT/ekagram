@@ -494,7 +494,11 @@ export const adminAuditLog = pgTable(
     after: jsonb('after'),
     createdAt: timestamptz('created_at').notNull().defaultNow()
   },
-  (t) => [index('admin_audit_log_created_idx').on(t.createdAt)]
+  (t) => [
+    index('admin_audit_log_created_idx').on(t.createdAt),
+    // An account's own history (its admin page, the audit log's account filter).
+    index('admin_audit_log_subject_idx').on(t.subjectUserId, t.id)
+  ]
 )
 
 /** Tables that take part in sync, i.e. carry server_version and get the bump trigger. */

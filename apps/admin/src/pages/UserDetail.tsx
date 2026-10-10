@@ -1,37 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError, api } from '../api'
+import type { Answer } from '../apiTypes'
 
-interface UserDetail {
-  id: string
-  email: string
-  name: string
-  role: string
-  suspended: boolean
-  suspendReason: string | null
-  plan: string
-  createdAt: string
-  emailVerified: boolean
-  deletionScheduledFor: string | null
-  activeDaysLast30: number
-  lastActiveDay: string | null
-  entitlements: {
-    plan: string
-    source: string | null
-    periodEnd: string | null
-    limits: Record<string, number | boolean | null>
-    usage: Record<string, number>
-    overLimit: string[]
-  }
-  signIns: {
-    id: string
-    userAgent: string | null
-    createdAt: string
-    lastActiveAt: string
-    lastSyncedAt: string | null
-  }[]
-  recentAudit: { id: number; at: string; action: string; actorId: string | null }[]
-}
+type UserDetail = Answer<'/admin/users/{id}'>
 
 /** One account, and what an admin can do about it (#157). Every action asks for a recent password. */
 export function UserDetail() {
@@ -102,7 +74,10 @@ export function UserDetail() {
       )}
       {user.deletionScheduledFor && (
         <p className="admin-badge-warn">
-          To be erased on {new Date(user.deletionScheduledFor).toLocaleDateString()} (the person can still cancel)
+          To be erased on {new Date(user.deletionScheduledFor).toLocaleDateString()}
+          {user.suspended
+            ? ' (suspended, so the person can’t sign in to cancel: restore the account to let them)'
+            : ' (the person can still cancel from their account)'}
         </p>
       )}
       {notice && (
@@ -205,7 +180,13 @@ export function UserDetail() {
                 onClick={() => {
                   const until = window.prompt('Complimentary Pro until (YYYY-MM-DD), or leave empty for no end date')
                   if (until === null) return
-                  const periodEnd = until.trim() ? new Date(`${until.trim()}T23:59:59Z`).toISOString() : null
+                  const day = until.trim()
+                  const end = day ? new Date(`${day}T23:59:59Z`) : null
+                  if (day && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(end!.getTime()))) {
+                    setError(`“${day}” isn’t a date like 2026-12-31. Nothing was granted.`)
+                    return
+                  }
+                  const periodEnd = end?.toISOString() ?? null
                   void act('Pro granted.', () => api.send('PUT', `${path}/entitlement`, { plan: 'pro', periodEnd }))
                 }}
               >
@@ -219,8 +200,11 @@ export function UserDetail() {
               disabled={busy}
               onClick={() => {
                 const typed = window.prompt(`Type the account’s email to schedule its erasure:\n${user.email}`)
-                if (typed?.trim().toLowerCase() === user.email.toLowerCase()) {
+                if (typed === null) return
+                if (typed.trim().toLowerCase() === user.email.toLowerCase()) {
                   void act('Erasure scheduled.', () => api.send('POST', `${path}/deletion`))
+                } else {
+                  setError('The email didn’t match, so nothing was scheduled.')
                 }
               }}
             >
