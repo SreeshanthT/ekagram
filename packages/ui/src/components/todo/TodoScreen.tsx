@@ -92,7 +92,7 @@ export function TodoScreen() {
 
   // Which list is shown, and the task open in it: the URL (#235).
   const route = useRoute((s) => s.route)
-  const list: ListRoute = route.screen === 'tasks' ? route.list : { group: 'today' }
+  const list: ListRoute = useMemo(() => (route.screen === 'tasks' ? route.list : { group: 'today' }), [route])
   const openTaskId = route.screen === 'tasks' ? route.task : undefined
   const activeGroup: TaskGroup = 'group' in list ? list.group : 'today'
   const activeProjectId = 'project' in list ? list.project : null
