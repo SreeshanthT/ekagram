@@ -19,7 +19,7 @@ import { StatsBar } from './StatsBar'
 import { TaskBulkToolbar } from './TaskBulkToolbar'
 import { UndoToast } from './UndoToast'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
-import { ChecklistIcon } from '../shared/icons'
+import { ChecklistIcon, ChevronDownIcon } from '../shared/icons'
 import './todo.css'
 import { useAiAccess } from '../../hooks/useAiRun'
 
@@ -97,6 +97,16 @@ export function TodoScreen() {
   const activeGroup: TaskGroup = 'group' in list ? list.group : 'today'
   const activeProjectId = 'project' in list ? list.project : null
   const activeFilterId = 'filter' in list ? list.filter : null
+
+  // On a phone the lists (groups, projects, filters, search) are a sheet opened from the title
+  // (#248); choosing one closes it. Elsewhere they're the sidebar, always shown.
+  const [listsOpen, setListsOpen] = useState(false)
+  const listsButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => setListsOpen(false), [activeGroup, activeProjectId, activeFilterId])
+  const closeLists = () => {
+    setListsOpen(false)
+    listsButton.current?.focus()
+  }
   const goTo = (next: ListRoute) => navigate({ screen: 'tasks', list: next })
   const [searchQuery, setSearchQuery] = useState('')
   const [selectMode, setSelectMode] = useState(false)
@@ -283,7 +293,16 @@ export function TodoScreen() {
   }
 
   return (
-    <div className="screen screen-wide todo-screen">
+    <div
+      className={`screen screen-wide todo-screen${listsOpen ? ' lists-open' : ''}`}
+      onKeyDown={(e) => {
+        if (listsOpen && e.key === 'Escape') {
+          e.stopPropagation()
+          closeLists()
+        }
+      }}
+    >
+      {listsOpen && <div className="task-sidebar-backdrop" onClick={closeLists} aria-hidden="true" />}
       <TaskSidebar
         active={activeGroup}
         counts={counts}
@@ -308,7 +327,21 @@ export function TodoScreen() {
 
       <div className="todo-main">
         <div className="todo-header">
-          <h1 className="screen-title">{title}</h1>
+          <h1 className="screen-title">
+            <span className="todo-title-text">{title}</span>
+            {/* A phone's way to the lists (hidden elsewhere, where the sidebar shows them). */}
+            <button
+              ref={listsButton}
+              type="button"
+              className="todo-lists-button"
+              aria-expanded={listsOpen}
+              aria-label={t('todo.chooseList', { list: title })}
+              onClick={() => setListsOpen((open) => !open)}
+            >
+              {title}
+              <ChevronDownIcon />
+            </button>
+          </h1>
           <button
             className={`todo-select-toggle${selectMode ? ' active' : ''}`}
             onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}

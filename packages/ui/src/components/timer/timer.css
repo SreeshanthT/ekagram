@@ -533,3 +533,72 @@
   border: none;
   color: #fff;
 }
+
+/* A tablet: the cards take less room. */
+@media (max-width: 1024px) {
+  .timer-layout {
+    gap: 20px;
+  }
+
+  .timer-sidebar {
+    width: 220px;
+  }
+}
+
+/* A phone (#248): the dial and its controls first, the day's cards below them, all scrolling. */
+@media (max-width: 700px) {
+  .timer-screen {
+    height: auto;
+    min-height: 100%;
+  }
+
+  .timer-layout {
+    flex-direction: column;
+    height: auto;
+    gap: 8px;
+  }
+
+  /* Clear of the minimize button in the corner. */
+  .timer-main {
+    padding: 48px 0 0;
+  }
+
+  .timer-sidebar {
+    width: auto;
+    overflow: visible;
+    padding: 0 0 calc(24px + var(--app-bottom-inset));
+  }
+}
+
+/* A phone on its side: too short for the dial above its controls, so they sit side by side (the dial
+   a little smaller) and the cards wait for portrait. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .timer-layout {
+    flex-direction: row;
+    height: 100%;
+  }
+
+  .timer-main {
+    display: grid;
+    grid-template-columns: auto minmax(0, 320px);
+    column-gap: 32px;
+    align-content: center;
+    justify-content: center;
+    justify-items: center;
+    padding: 8px 0;
+  }
+
+  .timer-main > .timer-dial {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    zoom: 0.8;
+  }
+
+  .timer-main > .screen-title {
+    margin: 0 0 8px;
+  }
+
+  .timer-sidebar {
+    display: none;
+  }
+}

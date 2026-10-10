@@ -160,7 +160,9 @@ const measure = (touch) => `(() => {
   const inline = (el) =>
     el.tagName === 'A' &&
     [...(el.parentElement?.childNodes ?? [])].some((n) => n !== el && n.nodeType === 3 && n.textContent.trim())
-  const small = taps.filter((el) => !inline(el)).filter((el) => {
+  // Smaller on purpose, past the 24 px minimum (see the rule): the task list's round checkbox (32 px).
+  const exempt = (el) => el.matches('.task-checkbox')
+  const small = taps.filter((el) => !inline(el) && !exempt(el)).filter((el) => {
     const r = el.getBoundingClientRect()
     return r.width < 40 || r.height < 40
   })
@@ -223,6 +225,48 @@ for (const viewport of VIEWPORTS) {
     ].filter(Boolean)
     console.log(`${viewport.name.padEnd(9)} ${route.padEnd(18)} ${notes.length ? notes.join(' | ') : 'ok'}`)
   }
+}
+
+// What only appears on a tap, on a phone: the tasks screen's lists sheet, and a task's form.
+await page('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true })
+await page('Emulation.setTouchEmulationEnabled', { enabled: true })
+await page('Emulation.setEmulatedMedia', {
+  features: [
+    { name: 'pointer', value: 'coarse' },
+    { name: 'hover', value: 'none' }
+  ]
+})
+const INTERACTIONS = [
+  { name: 'tasks-lists', route: '/tasks', act: `document.querySelector('.todo-lists-button')?.click()` },
+  {
+    name: 'task-form',
+    route: '/tasks',
+    // A task in this throwaway profile, then its form.
+    act: `(async () => {
+      const input = document.querySelector('.task-quick-add input')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'A task with a title long enough to wrap on a phone')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.form.requestSubmit()
+      await new Promise((r) => setTimeout(r, 500))
+      document.querySelector('.task-item .task-body')?.click()
+    })()`
+  }
+]
+for (const { name, route, act } of INTERACTIONS) {
+  await open(route)
+  await evaluate(act)
+  await sleep(600)
+  const result = await evaluate(measure(true))
+  writeFileSync(
+    join(OUT, `phone_${name}.png`),
+    Buffer.from((await page('Page.captureScreenshot', { format: 'png' })).data, 'base64')
+  )
+  report.push({ viewport: 'phone', route: `${route} (${name})`, ...result })
+  const broken = result.overflow > 0 || result.pastRight.length > 0
+  failed ||= broken
+  console.log(
+    `phone     ${name.padEnd(18)} ${broken ? `PAST THE EDGE ${result.pastRight.join(' ')}` : 'ok'}${result.smallTaps.length ? ` | small taps: ${result.smallTaps.join(' ')}` : ''}`
+  )
 }
 
 writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2))
