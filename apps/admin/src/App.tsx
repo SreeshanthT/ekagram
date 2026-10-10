@@ -5,10 +5,12 @@ import { SignIn } from './SignIn'
 import { StepUpDialog } from './StepUpDialog'
 import { Analytics } from './pages/Analytics'
 import { AuditLog } from './pages/AuditLog'
+import { UserDetail } from './pages/UserDetail'
+import { Users } from './pages/Users'
 
 /** The dashboard's sections (ADR 0009): each one's page, or the issue that builds it. */
 const SECTIONS: { path: string; label: string; issue: number; page?: ReactNode }[] = [
-  { path: '/users', label: 'Users', issue: 157 },
+  { path: '/users', label: 'Users', issue: 157, page: <Users /> },
   { path: '/content', label: 'Content', issue: 155 },
   { path: '/config', label: 'Config', issue: 159 },
   { path: '/announcements', label: 'Announcements', issue: 160 },
@@ -82,6 +84,7 @@ function Dashboard({ admin, onSignedOut }: { admin: Admin; onSignedOut: () => vo
       <main className="admin-main">
         <Routes>
           <Route path="/" element={<Overview admin={admin} stepUpUntil={stepUpUntil} />} />
+          <Route path="/users/:id" element={<UserDetail />} />
           {SECTIONS.map((s) => (
             <Route key={s.path} path={s.path} element={s.page ?? <NotYet label={s.label} issue={s.issue} />} />
           ))}

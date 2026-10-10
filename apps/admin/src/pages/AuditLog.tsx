@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { ApiError, api } from '../api'
 
 interface Entry {
@@ -15,6 +16,7 @@ interface Entry {
 /** The areas actions are written under (e.g. "entitlement.grant"): each area adds its own as it's built. */
 const AREAS = [
   { prefix: 'admin.', label: 'Admin sign-in (step-up)' },
+  { prefix: 'user.', label: 'Accounts (suspend, sign-out, erasure)' },
   { prefix: 'entitlement.', label: 'Pro grants' },
   { prefix: 'limit.', label: 'Limit overrides' }
 ]
@@ -22,11 +24,13 @@ const AREAS = [
 /** The audit log (#161): every admin action, newest first. Read-only: entries can't be changed. */
 export function AuditLog() {
   const [area, setArea] = useState('')
-  const [subject, setSubject] = useState('')
+  // From a link (an account's page): its entries.
+  const [params] = useSearchParams()
+  const [subject, setSubject] = useState(() => params.get('subject') ?? '')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   // The account box asks once typing pauses, not on every keystroke.
-  const [subjectQuery, setSubjectQuery] = useState('')
+  const [subjectQuery, setSubjectQuery] = useState(() => (params.get('subject') ?? '').trim())
   useEffect(() => {
     const timer = setTimeout(() => setSubjectQuery(subject.trim()), 300)
     return () => clearTimeout(timer)

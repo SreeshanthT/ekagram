@@ -312,6 +312,41 @@ h2 {
   background: var(--work);
 }
 
+.admin-grow {
+  flex: 1;
+  min-width: 240px;
+}
+
+.admin-badge-warn {
+  color: #ffb74d;
+  font-weight: 600;
+}
+
+.admin-notice {
+  color: #81c784;
+}
+
+.admin-btn-danger {
+  border-color: rgba(255, 138, 128, 0.5);
+  color: #ff8a80;
+}
+
+.admin-actions-start {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.admin-list {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 14px;
+}
+
+.admin-main a {
+  color: var(--work);
+}
+
 @media (max-width: 700px) {
   .admin-shell {
     flex-direction: column;
