@@ -66,10 +66,13 @@ export interface AccountDeps {
   db: {
     isSyncEnabled(): boolean
     /** Starts sync mode for an account, queueing every local record for upload. */
-    enableSync(accountId: string): void
+    enableSync(accountId: string, email?: string): void
     disableSync(): void
     /** The account this device's data belongs to, or null if it never synced. */
     getSyncAccountId(): string | null
+    /** That account's email, if known; and keeping it, for devices that synced before it was kept. */
+    getSyncAccountEmail(): string | null
+    setSyncAccountEmail(email: string): void
     /** Tasks, projects, sessions and filters on this device. */
     countLocalRecords(): number
     /** Records (even deleted), settings or unpushed changes: anything emptying the device would lose. */
@@ -172,7 +175,8 @@ export class AccountService {
         this.deps.session.clear()
         this.session = null
       } else {
-        if (!this.deps.db.isSyncEnabled()) this.deps.db.enableSync(this.session.user.id)
+        if (!this.deps.db.isSyncEnabled()) this.deps.db.enableSync(this.session.user.id, this.session.user.email)
+        else if (!this.deps.db.getSyncAccountEmail()) this.deps.db.setSyncAccountEmail(this.session.user.email)
         this.startEngine()
         void this.refreshAccount()
       }
@@ -248,9 +252,15 @@ export class AccountService {
     const otherAccount = owner !== null && owner !== session.user.id
     if (otherAccount || (!owner && this.deps.db.hasLocalData())) {
       // Another account's data must never be uploaded, and data from before the first sign-in is the
-      // user's call: ask, even if it's only settings (they'd overwrite the account's).
+      // user's call: ask, even if it's only settings (they'd overwrite the account's). An account
+      // with the owner's email is that account created again (#239): its data may be merged.
+      const ownerEmail = this.session?.user.email ?? this.deps.db.getSyncAccountEmail()
       const choice: SignInChoice = {
-        kind: otherAccount ? 'other_account' : 'existing_data',
+        kind: !otherAccount
+          ? 'existing_data'
+          : sameEmail(ownerEmail, session.user.email)
+            ? 'same_email'
+            : 'other_account',
         localRecords: this.deps.db.countLocalRecords()
       }
       if (this.deps.db.hasLocalData() || this.session) {
@@ -618,7 +628,7 @@ export class AccountService {
   /** Signs in for real: sync mode on (queueing this computer's records for upload), engine started. */
   private async start(session: StoredSession) {
     this.adopt(session)
-    this.deps.db.enableSync(session.user.id)
+    this.deps.db.enableSync(session.user.id, session.user.email)
     // Everything enableSync queued is the first upload: its size drives the progress bar. Measured
     // before the engine starts pushing.
     const total = await this.deps.storage.outboxSize()
@@ -685,4 +695,9 @@ export class AccountService {
   private emit() {
     this.deps.onStatus(this.getStatus())
   }
+}
+
+/** Whether two emails name the same mailbox, as accounts compare them (case and spaces aside). */
+function sameEmail(a: string | null | undefined, b: string): boolean {
+  return !!a && a.trim().toLowerCase() === b.trim().toLowerCase()
 }

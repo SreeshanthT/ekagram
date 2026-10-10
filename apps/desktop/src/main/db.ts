@@ -260,6 +260,9 @@ export function getDatabase(): DatabaseSync {
 const SYNC_ENABLED_KEY = 'sync.enabled'
 /** The account this device's synced data belongs to. Kept after sign-out, with the data itself. */
 const SYNC_ACCOUNT_KEY = 'sync.accountId'
+/** That account's email, kept with it: an account created again with the same email (#239) gets a
+ *  new id, and is told apart from someone else's account by this. */
+const SYNC_ACCOUNT_EMAIL_KEY = 'sync.accountEmail'
 /** Where the sync adapter keeps its pull position (sync/storage.ts). */
 export const SYNC_CURSOR_KEY = 'sync.cursor'
 
@@ -287,16 +290,30 @@ export function getSyncAccountId(): string | null {
   return row?.value ?? null
 }
 
+/** The email of the account whose data this device holds, if known (devices that synced before #239
+ *  didn't keep it). */
+export function getSyncAccountEmail(): string | null {
+  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(SYNC_ACCOUNT_EMAIL_KEY) as
+    { value: string } | undefined
+  return row?.value ?? null
+}
+
+export function setSyncAccountEmail(email: string): void {
+  db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SYNC_ACCOUNT_EMAIL_KEY, email)
+}
+
 /**
  * Starts remote mode (on sign-in). Every record on this device is queued for upload, deletions as
  * tombstones, so the account gets everything made in local mode. The server keeps whichever copy of
  * each record is newer, so this merges with what the account already has. Until it's pushed, a
  * queued record also wins locally over older pulled copies and survives a resync.
  */
-export function enableSync(accountId: string): void {
+export function enableSync(accountId: string, email?: string): void {
   write(() => {
     db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SYNC_ENABLED_KEY, 'true')
     db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SYNC_ACCOUNT_KEY, accountId)
+    if (email) db.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(SYNC_ACCOUNT_EMAIL_KEY, email)
+    else db.prepare('DELETE FROM kv WHERE key = ?').run(SYNC_ACCOUNT_EMAIL_KEY)
     syncEnabled = true
     queue(...everyRecord())
   })
@@ -340,7 +357,7 @@ export function setUploadTotal(total: number | null): void {
  *  (local mode, no owner), so a later sign-in can merge it into any account. */
 export function releaseSyncAccount(): void {
   disableSync()
-  db.prepare('DELETE FROM kv WHERE key = ?').run(SYNC_ACCOUNT_KEY)
+  db.prepare('DELETE FROM kv WHERE key IN (?, ?)').run(SYNC_ACCOUNT_KEY, SYNC_ACCOUNT_EMAIL_KEY)
 }
 
 /** Live records on this device (what a user would lose). */

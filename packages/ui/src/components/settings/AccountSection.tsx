@@ -200,7 +200,7 @@ export function AccountSection() {
               {t(`account.choice.${choice.kind}.message`, { count: choice.localRecords })}
             </p>
             <div className="settings-data-actions">
-              {choice.kind === 'existing_data' ? (
+              {choice.kind !== 'other_account' ? (
                 <>
                   <Button variant="primary" onClick={() => void choose('merge')} disabled={busy}>
                     {t('account.choice.merge')}

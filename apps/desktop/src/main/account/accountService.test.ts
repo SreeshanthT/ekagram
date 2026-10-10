@@ -8,8 +8,10 @@ import type { StoredSession } from './tokenStore'
 
 const alice = { id: 'alice', email: 'alice@example.com', name: 'Alice' }
 const bob = { id: 'bob', email: 'bob@example.com', name: 'Bob' }
+/** Alice's account, deleted and created again: the same email (written differently), a new id. */
+const aliceAgain = { id: 'alice-2', email: 'Alice@Example.com', name: 'Alice' }
 
-function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?: string } = {}) {
+function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?: string; ownerEmail?: string } = {}) {
   const server = new FakeServer()
   const network = new FakeNetwork(server)
   const storage = new MemoryStorage()
@@ -17,6 +19,7 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
   let stored = options.stored ?? null
   let syncEnabled = options.syncEnabled ?? false
   let owner: string | null = options.owner ?? null
+  let ownerEmail: string | null = options.ownerEmail ?? null
   let uploadTotal: number | null = null
   let changeListener: (() => void) | null = null
   /** Records held back for a plan limit, as `entity:id`. */
@@ -37,9 +40,14 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
   const db = {
     isSyncEnabled: () => syncEnabled,
     getSyncAccountId: () => owner,
-    enableSync: vi.fn((accountId: string) => {
+    getSyncAccountEmail: () => ownerEmail,
+    setSyncAccountEmail: vi.fn((email: string) => {
+      ownerEmail = email
+    }),
+    enableSync: vi.fn((accountId: string, email?: string) => {
       syncEnabled = true
       owner = accountId
+      ownerEmail = email ?? null
     }),
     disableSync: vi.fn(() => {
       syncEnabled = false
@@ -55,6 +63,7 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
     releaseSyncAccount: vi.fn(() => {
       syncEnabled = false
       owner = null
+      ownerEmail = null
       storage.outbox = []
       storage.cursor = '0'
     }),
@@ -64,6 +73,7 @@ function setup(options: { stored?: StoredSession; syncEnabled?: boolean; owner?:
       storage.cursor = '0'
       syncEnabled = false
       owner = null
+      ownerEmail = null
     }),
     setLocalChangeListener: (listener: (() => void) | null) => {
       changeListener = listener
@@ -321,7 +331,7 @@ describe('AccountService', () => {
       expect(await t.service.providers()).toEqual({ google: true })
       expect(await t.service.signInWithGoogle()).toEqual({ ok: true })
       expect(t.stored()).toEqual({ token: 'google-token', user: alice })
-      expect(t.db.enableSync).toHaveBeenCalledWith(alice.id)
+      expect(t.db.enableSync).toHaveBeenCalledWith(alice.id, alice.email)
       t.service.shutdown()
     })
 
@@ -583,6 +593,54 @@ describe('AccountService', () => {
       // everyone, so the pull that follows isn't meaningful here; per-account isolation is the API's.)
       expect(t.storage.outbox).toEqual([])
       expect(t.storage.records.size).toBe(0)
+      t.service.shutdown()
+    })
+
+    it('lets an account created again with the same email merge its earlier data (#239)', async () => {
+      const t = setup()
+      t.service.init()
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      t.storage.write(task('alices', 'Alice’s task'))
+      await t.service.syncNow()
+
+      // Alice's account is gone and set up again; her session here has stopped working.
+      vi.mocked(t.auth.signIn).mockResolvedValueOnce({ ok: true, value: { token: 'again-token', user: aliceAgain } })
+      const result = await t.service.signIn({ email: aliceAgain.email, password: 'pw' })
+      expect(result).toEqual({ ok: 'choose', choice: { kind: 'same_email', localRecords: 1 } })
+      expect(t.stored()?.user).toEqual(alice) // nothing changes until the choice
+
+      expect(await t.service.completeSignIn('merge')).toMatchObject({ ok: true })
+      expect(t.deps.backup).toHaveBeenCalledOnce()
+      expect(t.auth.signOut).toHaveBeenCalledWith('alice-token-1')
+      expect(t.db.resetLocalData).not.toHaveBeenCalled()
+      expect(t.db.enableSync).toHaveBeenLastCalledWith(aliceAgain.id, aliceAgain.email)
+      expect(t.stored()?.user).toEqual(aliceAgain)
+      // Her task stays, and enableSync queues it for the new account (db.ts; tested in storage.test).
+      expect(t.storage.live('task').has('alices')).toBe(true)
+      t.service.shutdown()
+    })
+
+    it('knows the earlier account by its kept email after signing out, and backfills it', async () => {
+      // A computer that synced before the email was kept: resuming keeps it.
+      const resumed = setup({ stored: { token: 'alice-token', user: alice }, syncEnabled: true, owner: alice.id })
+      resumed.service.init()
+      expect(resumed.db.setSyncAccountEmail).toHaveBeenCalledWith(alice.email)
+      resumed.service.shutdown()
+
+      const t = setup({ owner: alice.id, ownerEmail: alice.email })
+      t.service.init()
+      t.storage.write(task('alices', 'Alice’s task'))
+      vi.mocked(t.auth.signIn).mockResolvedValueOnce({ ok: true, value: { token: 'again-token', user: aliceAgain } })
+      expect(await t.service.signIn({ email: aliceAgain.email, password: 'pw' })).toEqual({
+        ok: 'choose',
+        choice: { kind: 'same_email', localRecords: 1 }
+      })
+      // Someone else's email is still another account.
+      t.service.cancelSignIn()
+      expect(await t.service.signIn({ email: bob.email, password: 'pw' })).toEqual({
+        ok: 'choose',
+        choice: { kind: 'other_account', localRecords: 1 }
+      })
       t.service.shutdown()
     })
 

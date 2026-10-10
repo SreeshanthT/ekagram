@@ -81,10 +81,12 @@ export type DevicesResult = { ok: true; devices: DeviceSession[] } | { ok: false
  *   with the account's data.
  * - `other_account`: records that belong to a different account. They can only be replaced (merging
  *   would mix two people's data).
- * Either way, this computer's data is backed up first.
+ * - `same_email`: records of an earlier account with this account's email, since created again (a new
+ *   account, so a new id). Merge or replace, as for `existing_data`.
+ * Whichever is chosen, this computer's data is backed up first.
  */
 export interface SignInChoice {
-  kind: 'existing_data' | 'other_account'
+  kind: 'existing_data' | 'other_account' | 'same_email'
   /** Tasks, projects, focus sessions and saved filters on this computer (0 if it only has settings). */
   localRecords: number
 }
