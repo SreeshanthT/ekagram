@@ -57,7 +57,7 @@ describe('queueing local writes', () => {
   })
 
   it('queues every kind of write once sync is on, in order', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const notified = vi.fn()
     db.setLocalChangeListener(notified)
 
@@ -96,7 +96,7 @@ describe('queueing local writes', () => {
   })
 
   it('queues both tasks of a recurring completion, and nothing for no-op writes', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const task = await db.createTask({ title: 'Water plants', dueDate: '2026-01-01', recurrence: { type: 'daily' } })
     const result = await db.completeRecurringTask(task.id, '2026-01-01T10:00:00.000Z', {
       title: 'Water plants',
@@ -118,7 +118,7 @@ describe('queueing local writes', () => {
     const live = await db.createTask({ title: 'Live', dueDate: '2026-01-01', projectId: project.id })
     const gone = await db.createTask({ title: 'Gone', dueDate: '2026-01-01', projectId: project.id })
     await db.deleteTask(gone.id)
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     await drainOutbox() // the initial upload of everything (tested separately)
     await db.deleteProject(project.id)
     const queued = await outbox()
@@ -127,7 +127,7 @@ describe('queueing local writes', () => {
   })
 
   it('returns to local mode on sign-out, keeping every record', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     await db.createTask({ title: 'Kept', dueDate: '2026-01-01' })
     await storage().applyChanges([], '42')
     db.disableSync()
@@ -183,7 +183,7 @@ describe('signing in and out', () => {
     const notified = vi.fn()
     db.setLocalChangeListener(notified)
 
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
 
     expect(summary(await outbox()).sort()).toEqual(
       [
@@ -199,13 +199,13 @@ describe('signing in and out', () => {
   })
 
   it('keeps edits made while signed out when signing in again, even against older server copies', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const task = await db.createTask({ title: 'Synced', dueDate: '2026-01-01' })
     await drainOutbox()
     db.disableSync()
     await db.updateTask(task.id, { title: 'Edited while signed out' })
 
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     // The full pull after signing in brings the server's older copy.
     await storage().applyChanges(
       [change({ ...db.getTasks()[0], title: 'Synced', updatedAt: '2026-01-01T00:00:00.000Z' })],
@@ -216,7 +216,7 @@ describe('signing in and out', () => {
   })
 
   it('ignores an engine that is still finishing after sign-out', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const s = storage()
     db.disableSync()
     await s.applyChanges([change(remoteTask('late', '2026-01-02T00:00:00.000Z'))], '77')
@@ -226,7 +226,7 @@ describe('signing in and out', () => {
   })
 
   it("doesn't fail a committed write when the change listener throws", async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     db.setLocalChangeListener(() => {
       throw new Error('engine not ready')
     })
@@ -237,7 +237,7 @@ describe('signing in and out', () => {
 
 describe('edit timestamps', () => {
   it('never gives two writes to a record the same time', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const task = await db.createTask({ title: 'Fast', dueDate: '2026-01-01' })
     const a = await db.updateTask(task.id, { completed: true })
     const b = await db.incrementCompletedPomodoro(task.id)
@@ -246,7 +246,7 @@ describe('edit timestamps', () => {
   })
 
   it('stamps a local edit after a pulled copy from a device whose clock runs ahead', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     await drainOutbox()
     const future = new Date(Date.now() + 60 * 60_000).toISOString()
     await storage().applyChanges([change(remoteTask('t1', future))], '1')
@@ -264,7 +264,7 @@ describe('edit timestamps', () => {
 
 describe('applying pulled changes', () => {
   it('writes every entity, tombstones deletions and stores the cursor, without queueing', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const t = remoteTask('t1', '2026-01-02T00:00:00.000Z')
     await storage().applyChanges(
       [
@@ -321,7 +321,7 @@ describe('applying pulled changes', () => {
   })
 
   it('keeps a newer local edit that is still queued, but not one already pushed', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const local = await db.createTask({ title: 'Local', dueDate: '2026-01-01' })
     const older = remoteTask(local.id, '2000-01-01T00:00:00.000Z', 'Older remote')
     await storage().applyChanges([change(older)], '1')
@@ -334,7 +334,7 @@ describe('applying pulled changes', () => {
   })
 
   it('removes what a resync did not confirm, except records with queued changes', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     await storage().applyChanges(
       [change(remoteTask('kept', '2026-01-02T00:00:00.000Z')), change(remoteTask('gone', '2026-01-02T00:00:00.000Z'))],
       '2'
@@ -354,7 +354,7 @@ describe('applying pulled changes', () => {
 
 describe('records held back for a plan limit', () => {
   it('keeps them through a resync, counts them, and queues them again on request', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const project = await db.createProject({ name: 'Sixth', color: '#4f46e5' })
     await drainOutbox()
     db.holdRecord('project', project.id)
@@ -376,7 +376,7 @@ describe('records held back for a plan limit', () => {
   })
 
   it('queues only as many as there is room for, oldest first', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const held: { id: string }[] = []
     for (const name of ['First', 'Second', 'Third']) {
       const p = await db.createProject({ name, color: '#4f46e5' })
@@ -391,7 +391,7 @@ describe('records held back for a plan limit', () => {
   })
 
   it('stops holding a record once the server has it, or once it is deleted here', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const project = await db.createProject({ name: 'Held', color: '#4f46e5' })
     const other = await db.createProject({ name: 'Also held', color: '#4f46e5' })
     db.holdRecord('project', project.id)
@@ -415,7 +415,7 @@ describe('records held back for a plan limit', () => {
   })
 
   it('forgets held records on sign-out (signing in again uploads everything anyway)', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const project = await db.createProject({ name: 'Held', color: '#4f46e5' })
     db.holdRecord('project', project.id)
     db.disableSync()
@@ -425,7 +425,7 @@ describe('records held back for a plan limit', () => {
 
 describe('syncing through the engine', () => {
   it('converges with another device through a server', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const server = new FakeServer()
     const desktop = new SyncEngine({ storage: storage(), transport: new FakeNetwork(server) })
     const phoneStorage = new MemoryStorage()
@@ -462,7 +462,7 @@ describe('events', () => {
   }
 
   it('queues event writes, a series delete with its overrides, and applies pulled events', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const series = await db.createEvent({ ...standup, rrule: 'FREQ=DAILY' })
     const override = await db.createEvent({
       ...standup,
@@ -497,7 +497,7 @@ describe('events', () => {
   })
 
   it('syncs events with another device, wall time and zone unchanged', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const server = new FakeServer()
     const desktop = new SyncEngine({ storage: storage(), transport: new FakeNetwork(server) })
     const webStorage = new MemoryStorage()
@@ -527,7 +527,7 @@ describe('events', () => {
 
 describe('notes', () => {
   it('queues note writes and applies pulled notes, deletions included', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const note = await db.createNote({ kind: 'note', title: 'Local', body: '' })
     await db.updateNote(note.id, { pinned: true })
     await db.deleteNote(note.id)
@@ -565,7 +565,7 @@ describe('notes', () => {
   })
 
   it("writes nothing for an edit that changes nothing, so a stale copy can't win", async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const note = await db.createNote({ kind: 'note', title: 'Same', body: 'Body' })
     await drainOutbox()
     expect(await db.updateNote(note.id, { title: 'Same', body: 'Body' })).toEqual(note)
@@ -581,7 +581,7 @@ describe('notes', () => {
   })
 
   it('syncs sticky notes with another device through a server', async () => {
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const server = new FakeServer()
     const desktop = new SyncEngine({ storage: storage(), transport: new FakeNetwork(server) })
     const webStorage = new MemoryStorage()
@@ -630,10 +630,8 @@ describe('first sign-in helpers', () => {
     db.disableSync()
     expect(db.getSyncAccountId()).toBe('alice')
     expect(db.getSyncAccountEmail()).toBe('alice@example.com')
-    // An owner without a known email doesn't inherit the last one's.
-    db.enableSync('bob')
-    expect(db.getSyncAccountEmail()).toBeNull()
-    db.setSyncAccountEmail('bob@example.com')
+    db.enableSync('bob', 'bob@example.com')
+    expect(db.getSyncAccountEmail()).toBe('bob@example.com')
     db.releaseSyncAccount()
     expect(db.getSyncAccountId()).toBeNull()
     expect(db.getSyncAccountEmail()).toBeNull()
@@ -648,7 +646,7 @@ describe('migrating a large local database', () => {
     })
     expect(db.countLocalRecords()).toBe(10_000)
     const started = Date.now()
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     const queueing = Date.now() - started
     expect(await storage().outboxSize()).toBe(10_000)
 

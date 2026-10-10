@@ -635,12 +635,22 @@ describe('AccountService', () => {
         ok: 'choose',
         choice: { kind: 'same_email', localRecords: 1 }
       })
-      // Someone else's email is still another account.
-      t.service.cancelSignIn()
+      expect(await t.service.completeSignIn('merge')).toMatchObject({ ok: true })
+      expect(t.db.resetLocalData).not.toHaveBeenCalled()
+      expect(t.db.enableSync).toHaveBeenCalledWith(aliceAgain.id, aliceAgain.email)
+      expect(t.storage.live('task').has('alices')).toBe(true)
+      t.service.shutdown()
+    })
+
+    it('still keeps someone else’s email from merging', async () => {
+      const t = setup({ owner: alice.id, ownerEmail: alice.email })
+      t.service.init()
+      t.storage.write(task('alices', 'Alice’s task'))
       expect(await t.service.signIn({ email: bob.email, password: 'pw' })).toEqual({
         ok: 'choose',
         choice: { kind: 'other_account', localRecords: 1 }
       })
+      expect(await t.service.completeSignIn('merge')).toEqual({ ok: false, reason: 'invalid_input' })
       t.service.shutdown()
     })
 
