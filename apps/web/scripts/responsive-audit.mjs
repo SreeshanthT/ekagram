@@ -236,27 +236,46 @@ await page('Emulation.setEmulatedMedia', {
     { name: 'hover', value: 'none' }
   ]
 })
+/** Waits until `selector` is on the page (up to 5 s). */
+const appears = async (selector) => {
+  for (let i = 0; i < 25; i++) {
+    if (await evaluate(`!!document.querySelector(${JSON.stringify(selector)})`)) return true
+    await sleep(200)
+  }
+  return false
+}
+const tap = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)})?.click()`)
 const INTERACTIONS = [
-  { name: 'tasks-lists', route: '/tasks', act: `document.querySelector('.todo-lists-button')?.click()` },
+  {
+    name: 'tasks-lists',
+    route: '/tasks',
+    opens: '.task-lists-sheet',
+    act: () => tap('.todo-lists-button')
+  },
   {
     name: 'task-form',
     route: '/tasks',
+    opens: '.task-form',
     // A task in this throwaway profile, then its form.
-    act: `(async () => {
-      const input = document.querySelector('.task-quick-add input')
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'A task with a title long enough to wrap on a phone')
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-      input.form.requestSubmit()
-      await new Promise((r) => setTimeout(r, 500))
-      document.querySelector('.task-item .task-body')?.click()
-    })()`
+    act: async () => {
+      await evaluate(`(() => {
+        const input = document.querySelector('.task-quick-add input')
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'A task with a title long enough to wrap on a phone')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        input.form.requestSubmit()
+      })()`)
+      if (await appears('.task-item .task-body')) await tap('.task-item .task-body')
+    }
   }
 ]
-for (const { name, route, act } of INTERACTIONS) {
+for (const { name, route, opens, act } of INTERACTIONS) {
   await open(route)
-  await evaluate(act)
-  await sleep(600)
-  const result = await evaluate(measure(true))
+  await act()
+  const opened = await appears(opens)
+  await sleep(300)
+  const result = opened
+    ? await evaluate(measure(true))
+    : { overflow: 0, pastRight: [`(${opens} did not open)`], scrollsSideways: [], smallTaps: [], tinyInputs: [] }
   writeFileSync(
     join(OUT, `phone_${name}.png`),
     Buffer.from((await page('Page.captureScreenshot', { format: 'png' })).data, 'base64')
@@ -265,7 +284,8 @@ for (const { name, route, act } of INTERACTIONS) {
   const broken = result.overflow > 0 || result.pastRight.length > 0
   failed ||= broken
   console.log(
-    `phone     ${name.padEnd(18)} ${broken ? `PAST THE EDGE ${result.pastRight.join(' ')}` : 'ok'}${result.smallTaps.length ? ` | small taps: ${result.smallTaps.join(' ')}` : ''}`
+    `phone     ${name.padEnd(18)} ${broken ? `PAST THE EDGE ${result.pastRight.join(' ')}` : 'ok'}` +
+      `${result.smallTaps.length ? ` | small taps: ${result.smallTaps.join(' ')}` : ''}`
   )
 }
 
