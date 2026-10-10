@@ -2,29 +2,30 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { AiRunResult } from '@ekagram/contract/ai-stream'
 import type {
   AccountResult,
+  AccountStatus,
   AiChatResult,
   AiChatSubject,
   AiStatusResult,
+  BackupResult,
   CalendarConnectionResult,
   CalendarConnectResult,
-  AccountStatus,
-  DevicesResult,
+  CalendarEvent,
   CompleteSignInResult,
-  FirstSyncChoice,
-  BackupResult,
+  DevicesResult,
+  EventUpdate,
   ExportFormat,
   ExportResult,
+  FirstSyncChoice,
   FocusSession,
-  NewProject,
-  CalendarEvent,
-  EventUpdate,
   NewEvent,
   NewNote,
+  NewProject,
   NewSavedFilter,
+  NewTask,
   Note,
   NoteUpdate,
-  NewTask,
   Project,
+  RemoteConfig,
   SavedFilter,
   SessionCompleteEvent,
   Settings,
@@ -147,6 +148,10 @@ const api = {
       ipcRenderer.on('account:status', listener)
       return () => ipcRenderer.removeListener('account:status', listener)
     }
+  },
+  app: {
+    info: (): Promise<{ platform: 'desktop'; version: string }> => ipcRenderer.invoke('app:info'),
+    remoteConfig: (): Promise<RemoteConfig | null> => ipcRenderer.invoke('app:remoteConfig')
   },
   ai: {
     status: (): Promise<AiStatusResult> => ipcRenderer.invoke('ai:status'),

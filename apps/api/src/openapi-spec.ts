@@ -198,6 +198,30 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'admin',
     signedIn: true
   },
+  'GET /config': {
+    operationId: 'getRemoteConfig',
+    summary: 'The remote config every app follows (public, cached 5 minutes)',
+    tag: 'config',
+    signedIn: false
+  },
+  'GET /admin/config': {
+    operationId: 'adminListConfig',
+    summary: 'Every remote config key with its value, default and last change',
+    tag: 'admin',
+    signedIn: true
+  },
+  'PUT /admin/config/:key': {
+    operationId: 'adminSetConfig',
+    summary: 'Sets a remote config key (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'DELETE /admin/config/:key': {
+    operationId: 'adminResetConfig',
+    summary: 'Returns a remote config key to its default (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
   'GET /admin/audit': {
     operationId: 'adminListAudit',
     summary: 'The audit log: every admin action, newest first (read-only)',
@@ -447,6 +471,7 @@ export async function registerOpenApi(app: FastifyInstance, config: Pick<Config,
           name: 'sync',
           description: 'Offline-first sync: push local changes, pull changes from other devices (ADR 0004)'
         },
+        { name: 'config', description: 'Remote config every app follows: flags and minimum versions (#159)' },
         { name: 'admin', description: 'Administration (admin accounts only): plans and limits' },
         { name: 'health', description: 'Liveness and readiness probes' }
       ],

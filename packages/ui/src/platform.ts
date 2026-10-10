@@ -1,29 +1,30 @@
 import type { AiRunResult } from '@ekagram/contract/ai-stream'
 import type {
   AccountResult,
+  AccountStatus,
   AiChatResult,
   AiChatSubject,
   AiStatusResult,
+  BackupResult,
   CalendarConnectionResult,
   CalendarConnectResult,
-  AccountStatus,
-  DevicesResult,
+  CalendarEvent,
   CompleteSignInResult,
-  FirstSyncChoice,
-  BackupResult,
+  DevicesResult,
+  EventUpdate,
   ExportFormat,
   ExportResult,
+  FirstSyncChoice,
   FocusSession,
-  NewProject,
-  CalendarEvent,
-  EventUpdate,
   NewEvent,
   NewNote,
+  NewProject,
   NewSavedFilter,
+  NewTask,
   Note,
   NoteUpdate,
-  NewTask,
   Project,
+  RemoteConfig,
   SavedFilter,
   SessionCompleteEvent,
   Settings,
@@ -67,6 +68,12 @@ export interface PlatformCapabilities {
  * an implementation once at startup via `configurePlatform` - Electron IPC on desktop, REST +
  * IndexedDB on web.
  */
+/** Which Ekagram app this is (#159). */
+export interface AppInfo {
+  platform: 'web' | 'desktop'
+  version: string
+}
+
 export interface AiRunOptions {
   onDelta?: (text: string) => void
   signal?: AbortSignal
@@ -205,6 +212,14 @@ export interface PlatformApi {
     clearChat(subject: AiChatSubject): Promise<AccountResult>
     /** Deletes every conversation, including those about tasks and notes since deleted. */
     clearAllChats(): Promise<AccountResult>
+  }
+  /** This app, and what the team set for it remotely (#159). */
+  app: {
+    /** Which app this is and its version: what the config's minimum versions are compared with. */
+    info(): Promise<AppInfo>
+    /** The server's remote config, or null when it can't be reached (the app then keeps what it had,
+     *  or the defaults). */
+    remoteConfig(): Promise<RemoteConfig | null>
   }
   data: {
     /** Records changed outside this window (e.g. pulled from the server): reload what's shown. */

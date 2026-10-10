@@ -18,6 +18,8 @@ import type { SyncEntitlements } from './sync/push'
 import { createActivityRecorder } from './admin/activity'
 import { adminInsightRoutes } from './admin/insightRoutes'
 import { adminRoutes } from './admin/routes'
+import { createRemoteConfigService } from './config/remoteConfig'
+import { remoteConfigRoutes } from './config/routes'
 import { adminUserRoutes } from './admin/userRoutes'
 import { adminEntitlementRoutes, meEntitlementRoutes } from './entitlements/routes'
 import { createEntitlementService, type EntitlementService } from './entitlements/service'
@@ -138,9 +140,13 @@ export async function buildApp({
       await app.register(routes, { db, entitlements: service })
     }
     await app.register(meEntitlementRoutes, { db, entitlements: service })
+    // Remote config (#159): GET /config for every app, the admin editor, and the AI kill switch.
+    const remoteConfigService = createRemoteConfigService(db)
+    await app.register(remoteConfigRoutes, { db, service: remoteConfigService })
     await app.register(aiRoutes, {
       db,
       entitlements: service,
+      isEnabled: async () => (await remoteConfigService.values())['ai.enabled'],
       gateway: ai ?? createAiGateway(config.ai ? providersFrom(config.ai) : []),
       features: aiFeatures ?? AI_FEATURES,
       burst: aiBurst

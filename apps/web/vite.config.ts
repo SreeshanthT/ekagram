@@ -11,6 +11,8 @@ export default defineConfig(({ command, mode }) => {
     console.warn('VITE_API_URL is not set: this build calls the local API (http://localhost:3000).')
   }
   return {
+    // This build's version, for the remote config's minimum (#159).
+    define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.0.0') },
     plugins: [
       react(),
       // Installable, and opens offline after the first visit (#128): a service worker precaches the

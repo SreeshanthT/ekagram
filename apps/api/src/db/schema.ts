@@ -470,6 +470,15 @@ export const userActivityDays = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.day] }), index('user_activity_days_day_idx').on(t.day)]
 )
 
+/** Remote config (#159): a value for each key the team changed (the rest have their defaults, in
+ *  @ekagram/contract's REMOTE_CONFIG). Its history is in the audit log. */
+export const remoteConfig = pgTable('remote_config', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: timestamptz('updated_at').notNull()
+})
+
 /** When a session's admin last confirmed their password (#153): sensitive admin actions need it to
  *  be recent. Goes with the session (a sign-out ends it). */
 export const adminStepUps = pgTable('admin_step_ups', {
