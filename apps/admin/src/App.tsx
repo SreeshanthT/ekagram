@@ -92,7 +92,14 @@ function Dashboard({ admin, onSignedOut }: { admin: Admin; onSignedOut: () => vo
 }
 
 function Overview({ admin, stepUpUntil }: { admin: Admin; stepUpUntil: string | null }) {
-  const confirmed = stepUpUntil && Date.parse(stepUpUntil) > Date.now()
+  const [now, setNow] = useState(() => Date.now())
+  const ends = stepUpUntil ? Date.parse(stepUpUntil) : 0
+  useEffect(() => {
+    if (ends <= Date.now()) return
+    const timer = setTimeout(() => setNow(Date.now()), ends - Date.now() + 50)
+    return () => clearTimeout(timer)
+  }, [ends])
+  const confirmed = stepUpUntil !== null && ends > now
   return (
     <section>
       <h1>Hello, {admin.name || admin.email}</h1>

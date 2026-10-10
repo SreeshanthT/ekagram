@@ -126,7 +126,10 @@ export async function createSignedInUser(
 /** Records a step-up for the session, as POST /admin/step-up does after a right password. */
 export async function stepUp(db: Db, token: string, at = new Date()): Promise<void> {
   const [session] = await db.select({ id: sessions.id }).from(sessions).where(eq(sessions.token, token))
-  await db.insert(adminStepUps).values({ sessionId: session!.id, at }).onConflictDoNothing()
+  await db
+    .insert(adminStepUps)
+    .values({ sessionId: session!.id, at })
+    .onConflictDoUpdate({ target: adminStepUps.sessionId, set: { at } })
 }
 
 /** One timestamp per entity, like the routes use. */

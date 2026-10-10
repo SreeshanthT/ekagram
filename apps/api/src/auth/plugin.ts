@@ -2,7 +2,7 @@ import { fromNodeHeaders } from 'better-auth/node'
 import type { FastifyRequest } from 'fastify'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import fp from 'fastify-plugin'
-import { AppError } from '../errors'
+import { AppError, notFound } from '../errors'
 import { AUTH_BASE_PATH, type Auth } from './auth'
 
 type Session = NonNullable<Awaited<ReturnType<Auth['api']['getSession']>>>
@@ -35,6 +35,23 @@ export function currentUser(request: FastifyRequest): AuthUser {
   return request.user
 }
 
+/** Whether a request URL names one of Better Auth's admin endpoints, however it's spelled
+ *  (percent-encoded, doubled slashes, any case). */
+export function isBetterAuthAdminPath(url: string): boolean {
+  let path = url.split('?')[0]!
+  try {
+    path = decodeURIComponent(path)
+  } catch {
+    // Malformed escapes: judge the path as written.
+  }
+  path = path
+    .replace(/\\/g, '/')
+    .replace(/\/{2,}/g, '/')
+    .toLowerCase()
+  const base = AUTH_BASE_PATH.toLowerCase()
+  return path === `${base}/admin` || path.startsWith(`${base}/admin/`)
+}
+
 const plugin: FastifyPluginAsyncZod<{ auth: Auth; publicUrl: string }> = async (app, { auth, publicUrl }) => {
   // Every Better Auth endpoint (sign-up/in/out, verification, password reset, OAuth callbacks,
   // sessions, admin). Its responses keep Better Auth's own shape, which its client libraries expect.
@@ -48,6 +65,10 @@ const plugin: FastifyPluginAsyncZod<{ auth: Auth; publicUrl: string }> = async (
     // inline data): far below the default, which leaves less to parse for requests nobody signed.
     bodyLimit: 64 * 1024,
     async handler(request, reply) {
+      // Better Auth's admin endpoints (ban, set role, impersonate, set password, remove user…) have
+      // no step-up and write no audit entry: none of it is reachable from outside (#153). The server
+      // calls them itself, behind /admin routes that do both (ADR 0009).
+      if (isBetterAuthAdminPath(request.url)) throw notFound('Not found')
       const headers = fromNodeHeaders(request.headers)
       // Rate limits key on this header: replace whatever the client sent with the IP Fastify
       // determined (which honours TRUST_PROXY), so it can't be spoofed.

@@ -46,8 +46,13 @@ export function StepUpDialog({ onConfirmed }: { onConfirmed: (until: string) => 
       onConfirmed(stepUpUntil)
       finish(true)
     } catch (err) {
+      const reason = err instanceof ApiError ? (err.details as { reason?: string } | undefined)?.reason : undefined
       setError(
-        err instanceof ApiError && err.status === 403 ? 'That password isn’t right.' : 'Couldn’t confirm. Try again.'
+        reason === 'wrong_password'
+          ? 'That password isn’t right.'
+          : err instanceof ApiError && err.code !== 'unavailable' && err.code !== 'offline'
+            ? err.message
+            : 'Couldn’t confirm. Try again.'
       )
     } finally {
       setBusy(false)

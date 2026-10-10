@@ -31,6 +31,29 @@ describe('the admin API client', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2)
   })
 
+  it('asks once for every request refused while the prompt is open', async () => {
+    const answers = [stepUpRequired(), stepUpRequired(), json(200, { a: 1 }), json(200, { b: 2 })]
+    const fetchImpl = vi.fn(async () => answers.shift()!)
+    const api = createAdminApi('http://api.test', fetchImpl as typeof fetch)
+    let confirm!: (ok: boolean) => void
+    const prompt = vi.fn(() => new Promise<boolean>((resolve) => (confirm = resolve)))
+    api.onStepUp(prompt)
+    const both = Promise.all([api.send('POST', '/admin/a'), api.send('POST', '/admin/b')])
+    await vi.waitFor(() => expect(prompt).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 0)) // the second refusal reaches the same prompt
+    confirm(true)
+    expect(await both).toEqual([{ a: 1 }, { b: 2 }])
+    expect(prompt).toHaveBeenCalledOnce()
+  })
+
+  it('reads an answer that isn’t the API’s (a proxy’s error page) as unavailable', async () => {
+    const api = createAdminApi(
+      'http://api.test',
+      (async () => new Response('<html>Bad gateway</html>', { status: 502 })) as typeof fetch
+    )
+    await expect(api.get('/admin/me')).rejects.toMatchObject({ status: 502, code: 'unavailable' })
+  })
+
   it('gives up with the refusal if the admin cancels the prompt', async () => {
     const fetchImpl = vi.fn(async () => stepUpRequired())
     const api = createAdminApi('http://api.test', fetchImpl as typeof fetch)

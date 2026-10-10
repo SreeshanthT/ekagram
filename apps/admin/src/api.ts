@@ -7,7 +7,9 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
-    message: string
+    message: string,
+    /** The error's code-specific details, if any (e.g. `{ reason }`). */
+    readonly details?: unknown
   ) {
     super(message)
   }
@@ -25,6 +27,14 @@ export interface AdminApi {
 
 export function createAdminApi(baseUrl: string, fetchImpl: typeof fetch = (...a) => fetch(...a)): AdminApi {
   let prompt: StepUpPrompt | null = null
+  /** The prompt being shown: every request refused meanwhile waits on the same answer. */
+  let asking: Promise<boolean> | null = null
+  const stepUp = () => {
+    asking ??= prompt!().finally(() => {
+      asking = null
+    })
+    return asking
+  }
 
   const request = async (method: string, path: string, body?: unknown): Promise<Response> => {
     try {
@@ -41,10 +51,21 @@ export function createAdminApi(baseUrl: string, fetchImpl: typeof fetch = (...a)
 
   const read = async <T>(res: Response): Promise<T> => {
     const text = await res.text()
-    const json = text ? (JSON.parse(text) as unknown) : null
+    let json: unknown = null
+    try {
+      json = text ? JSON.parse(text) : null
+    } catch {
+      // Not the API answering (a proxy's error page, say).
+      throw new ApiError(res.status, 'unavailable', `The API answered ${res.status} with something unexpected`)
+    }
     if (res.ok) return json as T
-    const error = (json as { error?: { code?: string; message?: string } } | null)?.error
-    throw new ApiError(res.status, error?.code ?? 'unavailable', error?.message ?? `The API answered ${res.status}`)
+    const error = (json as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error
+    throw new ApiError(
+      res.status,
+      error?.code ?? 'unavailable',
+      error?.message ?? `The API answered ${res.status}`,
+      error?.details
+    )
   }
 
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
@@ -52,7 +73,7 @@ export function createAdminApi(baseUrl: string, fetchImpl: typeof fetch = (...a)
     if (res.status === 403 && prompt) {
       const refusal = res.clone()
       const code = ((await refusal.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code
-      if (code === 'step_up_required' && (await prompt())) return read<T>(await request(method, path, body))
+      if (code === 'step_up_required' && (await stepUp())) return read<T>(await request(method, path, body))
     }
     return read<T>(res)
   }
