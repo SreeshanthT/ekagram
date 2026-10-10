@@ -7,8 +7,9 @@ import { formatRoute, parseRoute, type Route } from './routes'
 // where only the hash survives a reload.
 
 export interface Navigation {
-  /** The current path with its query, e.g. "/tasks/week?task=…". */
-  current(): string
+  /** The current path with its query, e.g. "/tasks/week?task=…"; null while the page is somewhere
+   *  that isn't the app (the web site's own pages: sign-in, privacy, …), which it leaves alone. */
+  current(): string | null
   /** Goes to `path`; a new entry remembers the path it was opened from (`from`), in its history entry
    *  so it survives a reload. */
   go(path: string, replace: boolean, from?: string): void
@@ -25,7 +26,8 @@ export const hashNavigation: Navigation = {
   current: () => window.location.hash.replace(/^#/, '') || '/',
   go(path, replace, from) {
     const url = `${window.location.pathname}${window.location.search}#${path}`
-    if (replace) window.history.replaceState(window.history.state, '', url)
+    // A replaced entry is a new place, not one opened from anywhere.
+    if (replace) window.history.replaceState(null, '', url)
     else window.history.pushState({ from }, '', url)
   },
   openedFrom: () => (window.history.state as { from?: string } | null)?.from ?? null,
@@ -68,7 +70,7 @@ export const useRoute = create<RouteStore>((set, get) => ({
     const from = navigation.current()
     if (path === formatRoute(get().route) && path === from) return
     set({ route })
-    navigation.go(path, replace, replace ? undefined : from)
+    navigation.go(path, replace, replace || from === null ? undefined : from)
   },
 
   closeTo: (route) => {
@@ -82,6 +84,8 @@ export const useRoute = create<RouteStore>((set, get) => ({
   start: () => {
     const follow = () => {
       const current = navigation.current()
+      // On a page of the site that isn't the app (it's leaving, say for sign-in): not the app's to fix.
+      if (current === null) return
       const route = parseRoute(current)
       const canonical = formatRoute(route)
       // An old, mistyped or partial link: the address shows where it actually landed.
@@ -92,6 +96,13 @@ export const useRoute = create<RouteStore>((set, get) => ({
     return navigation.subscribe(follow)
   }
 }))
+
+/** The place the URL names, read once: for the first render, so a link or a reload doesn't show
+ *  the timer first. `start` then follows it. */
+export function readRoute(): Route {
+  const current = navigation.current()
+  return current === null ? useRoute.getState().route : parseRoute(current)
+}
 
 /** Leaves an open item (outside React). */
 export const closeTo = (route: Route) => useRoute.getState().closeTo(route)

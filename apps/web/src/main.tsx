@@ -14,7 +14,12 @@ if (import.meta.env.DEV) void removeStaleServiceWorkers().catch(() => {})
 
 // The app's places are this site's paths (#235): /tasks/week, /notes?note=…, through the router.
 configureNavigation({
-  current: () => `${router.state.location.pathname}${router.state.location.search}`,
+  // Only while the router is on the app's route: the site's other pages (sign-in, privacy, …) aren't
+  // the app's places, and following a link to one must not be undone.
+  current: () =>
+    router.state.matches.at(-1)?.route.path === '*'
+      ? `${router.state.location.pathname}${router.state.location.search}`
+      : null,
   go: (path, replace, from) => void router.navigate(path, { replace, ...(from ? { state: { from } } : {}) }),
   openedFrom: () => (router.state.location.state as { from?: string } | null)?.from ?? null,
   back: () => void router.navigate(-1),

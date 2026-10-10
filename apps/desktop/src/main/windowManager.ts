@@ -36,6 +36,23 @@ function presentOnTaskbar(win: BrowserWindow): void {
 }
 
 /**
+ * The step a key asks for: Alt+←/→ on Windows and Linux, Cmd+[ / Cmd+] on a Mac (where Option+←/→
+ * moves the cursor by word, so it's left alone).
+ */
+export function historyKey(
+  input: { type: string; key: string; alt: boolean; control: boolean; meta: boolean; shift: boolean },
+  platform: string
+): -1 | 1 | null {
+  if (input.type !== 'keyDown' || input.shift) return null
+  if (platform === 'darwin') {
+    if (!input.meta || input.alt || input.control) return null
+    return input.key === '[' ? -1 : input.key === ']' ? 1 : null
+  }
+  if (!input.alt || input.control || input.meta) return null
+  return input.key === 'ArrowLeft' ? -1 : input.key === 'ArrowRight' ? 1 : null
+}
+
+/**
  * One step back or forward through a window's history: the app's places (#235), kept in the URL's
  * hash. Only within the page itself, never back to a page before it. Whether it moved.
  */
@@ -111,11 +128,9 @@ export function createMainWindow(): BrowserWindow {
   })
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (input.key === 'F12') mainWindow?.webContents.toggleDevTools()
-    // Back and Forward through the app's places (#235), as in a browser.
-    if (input.type === 'keyDown' && input.alt && !input.control && !input.meta && !input.shift) {
-      if (input.key === 'ArrowLeft' && historyStep(mainWindow, -1)) event.preventDefault()
-      if (input.key === 'ArrowRight' && historyStep(mainWindow, 1)) event.preventDefault()
-    }
+    // Back and Forward through the app's places (#235), with each system's own keys.
+    const step = historyKey(input, process.platform)
+    if (step && historyStep(mainWindow, step)) event.preventDefault()
   })
   // The mouse's back and forward buttons (Windows and Linux).
   mainWindow.on('app-command', (_event, command) => {
