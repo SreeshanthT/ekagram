@@ -390,6 +390,47 @@
   }
 }
 
+/* Back to the list from an open note: a phone's only (#249). */
+.notes-back {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .notes-screen {
+    padding: 0 16px;
+  }
+
+  .notes-screen.note-open .notes-sidebar,
+  .notes-screen.note-open .notes-list-pane {
+    display: none;
+  }
+
+  .notes-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 40px;
+    margin: 12px 0 4px;
+    padding: 0 8px 0 0;
+    border: none;
+    background: none;
+    color: var(--work);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .notes-back svg {
+    width: 18px;
+    height: 18px;
+    transform: rotate(90deg);
+  }
+
+  .notes-editor-pane {
+    padding-bottom: 72px;
+  }
+}
+
 /* Sticky board (#138) */
 
 .sticky-board-pane {
@@ -530,4 +571,11 @@
 
 .sticky-card-text::placeholder {
   color: rgba(29, 35, 43, 0.5);
+}
+
+/* Touch (#249): controls a fingertip can hit. */
+@media (pointer: coarse) {
+  .note-editor-mode {
+    min-height: 40px;
+  }
 }

@@ -4,7 +4,15 @@ import { closeTo, navigate, useRoute } from '../../routing/navigation'
 import { useNoteStore } from '../../state/noteStore'
 import { useTaskStore } from '../../state/taskStore'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
-import { ChecklistIcon, InboxIcon, PinIcon, PlusIcon, SearchIcon, StickyNoteIcon } from '../shared/icons'
+import {
+  ChecklistIcon,
+  ChevronDownIcon,
+  InboxIcon,
+  PinIcon,
+  PlusIcon,
+  SearchIcon,
+  StickyNoteIcon
+} from '../shared/icons'
 import { NoteEditor, type EditorMode } from './NoteEditor'
 import { StickyBoard } from './StickyBoard'
 import { linkedTask, noteHeading, noteSnippet, tasksById, viewCounts, visibleNotes, type NoteView } from './noteList'
@@ -124,7 +132,8 @@ export function NotesScreen() {
   }
 
   return (
-    <div className="notes-screen">
+    // On a phone an open note has the screen to itself, with a way back to the list (#249).
+    <div className={`notes-screen${selected ? ' note-open' : ''}`}>
       <aside className="task-sidebar notes-sidebar">
         <div className="task-sidebar-search">
           <SearchIcon />
@@ -226,6 +235,16 @@ export function NotesScreen() {
           </div>
 
           <div className="notes-editor-pane">
+            {selected && (
+              <button
+                type="button"
+                className="notes-back"
+                onClick={() => closeTo({ screen: 'notes', ...(view !== 'all' ? { view } : {}) })}
+              >
+                <ChevronDownIcon />
+                {t('notes.backToList')}
+              </button>
+            )}
             {selected ? (
               <NoteEditor
                 key={selected.id}

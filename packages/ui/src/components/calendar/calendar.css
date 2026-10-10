@@ -665,10 +665,42 @@
   margin: 0 0 14px;
 }
 
-/* Narrow screens: the toolbar wraps, the week scrolls sideways, month days show dots. */
+/* A tablet: the week's columns narrow, so seven days fit beside the rail. */
+@media (max-width: 1024px) {
+  .calendar-screen {
+    --time-grid-day-min: 64px;
+  }
+
+  /* The dates get a row of their own rather than being squeezed out ("Oc…"). */
+  .calendar-nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+
+/* A phone: the toolbar wraps, month days show dots, and the week's seven days fit the width as
+   narrow columns (#249), as phone calendars do: no sideways scrolling, and dragging still works. */
 @media (max-width: 700px) {
   .calendar-screen {
-    padding-top: 12px;
+    padding: 12px 16px 12px;
+    --time-grid-day-min: 0px;
+    --time-grid-gutter: 36px;
+  }
+
+  .time-grid-day {
+    padding: 0 0 6px;
+  }
+
+  .time-grid-day-name {
+    padding: 4px 0;
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .time-grid-hours span {
+    right: 4px;
+    font-size: 9px;
   }
 
   .calendar-nav {
@@ -698,6 +730,17 @@
 
 /* Touch (#247): controls a fingertip can hit. */
 @media (pointer: coarse) {
+  .event-form-field > select,
+  .event-form-row > select,
+  .event-form-chips > button {
+    min-height: 40px;
+  }
+
+  .event-swatch {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
   .calendar-views > button,
   .time-grid-day-name {
     min-height: 40px;

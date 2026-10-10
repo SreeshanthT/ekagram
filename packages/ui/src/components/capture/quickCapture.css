@@ -121,3 +121,10 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+/* Touch (#249): controls a fingertip can hit. */
+@media (pointer: coarse) {
+  .quick-capture-kind {
+    min-height: 40px;
+  }
+}

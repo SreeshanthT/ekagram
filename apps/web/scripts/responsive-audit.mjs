@@ -252,6 +252,14 @@ const INTERACTIONS = [
     opens: '.task-lists-sheet',
     act: () => tap('.todo-lists-button')
   },
+  { name: 'note-editor', route: '/notes', opens: '.note-editor', act: () => tap('.notes-new') },
+  {
+    name: 'event-form',
+    route: '/calendar/day',
+    opens: '.calendar-dialog-overlay [role=dialog]',
+    act: () => tap('.calendar-new')
+  },
+  { name: 'quick-capture', route: '/tasks', opens: '.quick-capture', act: () => tap('.app-rail-capture') },
   {
     name: 'task-form',
     route: '/tasks',

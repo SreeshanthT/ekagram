@@ -184,3 +184,10 @@
     min-height: 40px;
   }
 }
+
+/* A phone (#249): every other date under a chart, so the ones shown don't run together. */
+@media (max-width: 700px) {
+  .stats-chart-col:nth-child(even) .stats-chart-label {
+    visibility: hidden;
+  }
+}

@@ -347,7 +347,8 @@
       "textLabel": "Sticky note text",
       "placeholder": "Write something…",
       "loadFailed": "This note couldn’t be loaded."
-    }
+    },
+    "backToList": "Notes"
   },
   "capture": {
     "title": "Quick capture",
