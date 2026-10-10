@@ -52,9 +52,23 @@ export default tseslint.config(
               allowTypeImports: true,
               message:
                 'Only types may come from @ekagram/contract here; runtime values from @ekagram/contract/constants.'
-            },
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    // ADR 0009: the admin dashboard is its own app, in no other app's or package's bundle (tests included).
+    // The core rule, so it doesn't replace the TypeScript one above where both apply.
+    files: ['**/*.{ts,tsx,js,mjs}'],
+    ignores: ['apps/admin/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
             {
-              // ADR 0009: the admin dashboard is its own app, never in the web app's (or any package's) bundle.
               name: '@ekagram/admin',
               message: 'The admin dashboard is a separate app (apps/admin): nothing imports it.'
             }

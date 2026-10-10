@@ -50,6 +50,22 @@ describe('admin access (#153)', () => {
     }
   })
 
+  it('keeps Better Auth’s own admin endpoints out of reach, however they’re spelled', async () => {
+    const admin = await createSignedInUser(t.db, { admin: true })
+    for (const url of [
+      '/auth/admin/ban-user',
+      '/auth/admin/set-role',
+      '/auth/admin/impersonate-user',
+      '/auth/Admin/remove-user',
+      '/auth//admin/set-user-password',
+      '/auth/%61dmin/ban-user',
+      '/auth/admin'
+    ]) {
+      const res = await app.inject({ method: 'POST', url, headers: admin.headers, payload: { userId: admin.id } })
+      expect(res.statusCode, url).toBe(404)
+    }
+  })
+
   it('says who the admin is, and whether they’ve stepped up', async () => {
     const admin = await createSignedInUser(t.db, { admin: true, steppedUp: false })
     const me = await app.inject({ method: 'GET', url: '/admin/me', headers: admin.headers })
@@ -85,6 +101,31 @@ describe('step-up re-authentication (#153)', () => {
       (e) => e.action
     )
     expect(actions.sort()).toEqual(['admin.step_up', 'admin.step_up_failed'])
+  })
+
+  it('stops taking guesses after five wrong passwords', async () => {
+    const admin = await adminWithPassword()
+    const guess = (password: string) =>
+      app.inject({ method: 'POST', url: '/admin/step-up', headers: admin.headers, payload: { password } })
+    for (let i = 0; i < 5; i++) expect((await guess(`wrong-${i}`)).statusCode).toBe(403)
+    // Even the right one, for a while.
+    const locked = await guess(admin.password)
+    expect(locked.statusCode).toBe(429)
+    expect(locked.json().error.code).toBe('rate_limited')
+  })
+
+  it('tells an admin without a password why they can’t confirm, without counting it as a wrong one', async () => {
+    const admin = await createSignedInUser(t.db, { admin: true, steppedUp: false }) // no credential, as with Google
+    const res = await app.inject({
+      method: 'POST',
+      url: '/admin/step-up',
+      headers: admin.headers,
+      payload: { password: 'anything' }
+    })
+    expect(res.statusCode).toBe(403)
+    expect(res.json().error.details).toEqual({ reason: 'no_password' })
+    const failures = await t.db.select().from(adminAuditLog).where(eq(adminAuditLog.actorId, admin.id))
+    expect(failures).toEqual([])
   })
 
   it('lets sensitive changes through only within the window', async () => {
