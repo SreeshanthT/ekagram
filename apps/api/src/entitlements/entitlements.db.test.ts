@@ -3,7 +3,7 @@ import type { Entitlements, Project, SyncMutation, SyncMutationResult } from '@e
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { App } from '../app'
-import { adminAuditLog, entitlements, projects, sessions, users } from '../db/schema'
+import { adminAuditLog, entitlements, projects, sessions, syncDevices, users } from '../db/schema'
 import { createTestApp } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
 import {
@@ -258,6 +258,53 @@ describe('synced devices', () => {
     const other = await createSession(t.db, user.id)
     expect((await pull(user.headers)).statusCode).toBe(200)
     expect((await pull(other.headers)).statusCode).toBe(200)
+  })
+
+  /** Marks a device as last synced `days` ago. */
+  async function lastSynced(session: TestSession, days: number) {
+    const [row] = await t.db.select({ id: sessions.id }).from(sessions).where(eq(sessions.token, session.token))
+    await t.db
+      .update(syncDevices)
+      .set({ lastSyncedAt: new Date(Date.now() - days * 24 * 60 * 60 * 1000) })
+      .where(eq(syncDevices.sessionId, row!.id))
+  }
+
+  it('frees the place of a device unused for 7 days, and queues it behind the others when it returns (#243)', async () => {
+    const user = await createSignedInUser(t.db)
+    const forgotten = await createSession(t.db, user.id)
+    const third = await createSession(t.db, user.id)
+    expect((await pull(forgotten.headers)).statusCode).toBe(200)
+    expect((await pull(user.headers)).statusCode).toBe(200)
+    expect((await pull(third.headers)).statusCode).toBe(403)
+
+    // Signed in still, but unused for a week: it stops counting.
+    await lastSynced(forgotten, 8)
+    expect((await pull(third.headers)).statusCode).toBe(200)
+    const e = await entitlementsOf(user.headers)
+    expect(e.usage['devices.synced']).toBe(2)
+    expect(e.overLimit).not.toContain('devices.synced')
+
+    // Back again: behind the two in use, so it waits.
+    const back = await pull(forgotten.headers)
+    expect(back.statusCode).toBe(403)
+    expect(back.json().error).toMatchObject({ code: 'device_limit' })
+    expect((await pull(user.headers)).statusCode).toBe(200)
+    expect((await pull(third.headers)).statusCode).toBe(200)
+  })
+
+  it('keeps a device in use counted, writing its last sync at most hourly', async () => {
+    const user = await createSignedInUser(t.db)
+    expect((await pull(user.headers)).statusCode).toBe(200)
+    const [session] = await t.db.select({ id: sessions.id }).from(sessions).where(eq(sessions.token, user.token))
+    const read = async () =>
+      (await t.db.select().from(syncDevices).where(eq(syncDevices.sessionId, session!.id)))[0]!.lastSyncedAt
+    const first = await read()
+    expect((await pull(user.headers)).statusCode).toBe(200)
+    expect(await read()).toEqual(first) // within the hour: not written again
+
+    await lastSynced(user, 6) // nearly idle, still in use
+    expect((await pull(user.headers)).statusCode).toBe(200)
+    expect((await read()).getTime()).toBeGreaterThan(Date.now() - 60_000)
   })
 })
 

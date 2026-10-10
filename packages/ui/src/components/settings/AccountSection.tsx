@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AccountFailure, AccountStatus, DeviceSyncStatus, FirstSyncChoice } from '@ekagram/contract'
 import { PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
+import { DEVICE_IDLE_DAYS } from '@ekagram/contract/limits'
 import { platform } from '../../platform'
 import { useAccountStore } from '../../state/accountStore'
 import { Button } from '../shared/Button'
@@ -33,9 +34,11 @@ function syncSummary(
   if (sync.state === 'error') return t('account.status.error', { error: sync.error ?? '' })
   if (sync.state === 'unauthorized') return t('account.status.unauthorized')
   if (sync.state === 'deviceLimit') {
+    // A browser is "this browser", not "this computer".
+    const where = platform.capabilities.browser ? 'Browser' : ''
     return deviceLimit !== null
-      ? t('account.status.deviceLimit', { count: deviceLimit })
-      : t('account.status.deviceLimitUnknown')
+      ? t(`account.status.deviceLimit${where}`, { count: deviceLimit, days: DEVICE_IDLE_DAYS })
+      : t(`account.status.deviceLimitUnknown${where}`, { days: DEVICE_IDLE_DAYS })
   }
   if (sync.pending > 0) return t('account.status.pending', { count: sync.pending })
   if (!sync.lastSyncedAt) return t('account.status.notYet')

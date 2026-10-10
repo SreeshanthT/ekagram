@@ -481,9 +481,12 @@
       "unauthorized": "Your session expired. Sign in again to keep syncing.",
       "uploading": "Uploading this computer's data… {{done}} of {{total}}",
       "uploadLabel": "Upload progress",
-      "deviceLimit_one": "This computer isn't syncing: your plan syncs {{count}} device at a time. Sign out another device below to sync this one.",
-      "deviceLimit_other": "This computer isn't syncing: your plan syncs {{count}} devices at a time. Sign out another device below to sync this one.",
-      "deviceLimitUnknown": "This computer isn't syncing: your plan's device limit is reached. Sign out another device below to sync this one."
+      "deviceLimit_one": "This computer isn't syncing: your plan syncs {{count}} device at a time. Sign out another device below to sync this one. Devices unused for {{days}} days stop counting.",
+      "deviceLimit_other": "This computer isn't syncing: your plan syncs {{count}} devices at a time. Sign out another device below to sync this one. Devices unused for {{days}} days stop counting.",
+      "deviceLimitUnknown": "This computer isn't syncing: your plan's device limit is reached. Sign out another device below to sync this one. Devices unused for {{days}} days stop counting.",
+      "deviceLimitBrowser_one": "This browser isn't syncing: your plan syncs {{count}} device at a time. Sign out another device below to sync this one. Devices unused for {{days}} days stop counting.",
+      "deviceLimitBrowser_other": "This browser isn't syncing: your plan syncs {{count}} devices at a time. Sign out another device below to sync this one. Devices unused for {{days}} days stop counting.",
+      "deviceLimitUnknownBrowser": "This browser isn't syncing: your plan's device limit is reached. Sign out another device below to sync this one. Devices unused for {{days}} days stop counting."
     },
     "errors": {
       "invalid_credentials": "That email and password don't match.",

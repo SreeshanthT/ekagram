@@ -442,7 +442,9 @@ export const syncDevices = pgTable(
       .primaryKey()
       .references(() => sessions.id, { onDelete: 'cascade' }),
     userId: userIdColumn(),
-    firstSyncedAt: timestamptz('first_synced_at').notNull().defaultNow()
+    firstSyncedAt: timestamptz('first_synced_at').notNull().defaultNow(),
+    /** When it last synced (refreshed hourly at most): one unused for DEVICE_IDLE_DAYS gives up its place. */
+    lastSyncedAt: timestamptz('last_synced_at').notNull().defaultNow()
   },
   (t) => [index('sync_devices_user_idx').on(t.userId, t.firstSyncedAt)]
 )
