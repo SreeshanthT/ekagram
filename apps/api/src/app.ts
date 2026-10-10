@@ -15,6 +15,8 @@ import { syncRoutes, type SyncRoutesOptions } from './sync/routes'
 import { accountRoutes } from './account/routes'
 import { desktopSignInRoutes } from './auth/desktopSignIn'
 import type { SyncEntitlements } from './sync/push'
+import { createActivityRecorder } from './admin/activity'
+import { adminInsightRoutes } from './admin/insightRoutes'
 import { adminRoutes } from './admin/routes'
 import { adminEntitlementRoutes, meEntitlementRoutes } from './entitlements/routes'
 import { createEntitlementService, type EntitlementService } from './entitlements/service'
@@ -110,7 +112,16 @@ export async function buildApp({
   await registerSecurity(app, config, rateLimits)
   await registerOpenApi(app, config)
   await app.register(healthRoutes, { readinessChecks })
-  if (auth) await app.register(authPlugin, { auth, publicUrl: config.publicUrl })
+  if (auth) {
+    await app.register(authPlugin, {
+      auth,
+      publicUrl: config.publicUrl,
+      // Which days each account is used (#161): daily and monthly active counts.
+      ...(db
+        ? { onActive: createActivityRecorder(db, (err) => app.log.warn({ err }, 'Could not record account activity')) }
+        : {})
+    })
+  }
   if (auth && db) {
     const service = entitlements ?? createEntitlementService()
     await app.register(accountRoutes, { db })
@@ -134,6 +145,7 @@ export async function buildApp({
       burst: aiBurst
     })
     await app.register(adminRoutes, { db })
+    await app.register(adminInsightRoutes, { db })
     await app.register(adminEntitlementRoutes, { db, entitlements: service })
     await app.register(syncRoutes, { db, entitlements: syncEntitlements ?? service, devices: service, live })
     await app.register(desktopSignInRoutes, { auth, db, config })

@@ -52,7 +52,12 @@ export function isBetterAuthAdminPath(url: string): boolean {
   return path === `${base}/admin` || path.startsWith(`${base}/admin/`)
 }
 
-const plugin: FastifyPluginAsyncZod<{ auth: Auth; publicUrl: string }> = async (app, { auth, publicUrl }) => {
+const plugin: FastifyPluginAsyncZod<{
+  auth: Auth
+  publicUrl: string
+  /** Called with the account behind each signed-in request (not an admin acting as it): analytics. */
+  onActive?: (userId: string) => void
+}> = async (app, { auth, publicUrl, onActive }) => {
   // Every Better Auth endpoint (sign-up/in/out, verification, password reset, OAuth callbacks,
   // sessions, admin). Its responses keep Better Auth's own shape, which its client libraries expect.
   app.route({
@@ -101,6 +106,7 @@ const plugin: FastifyPluginAsyncZod<{ auth: Auth; publicUrl: string }> = async (
     request.sessionId = session.session.id
     request.sessionExpiresAt = new Date(session.session.expiresAt)
     request.impersonatedBy = (session.session as { impersonatedBy?: string | null }).impersonatedBy ?? null
+    if (!request.impersonatedBy) onActive?.(session.user.id)
   }
   app.decorate('requireUser', requireUser)
   app.decorate('requireAdmin', async (request: FastifyRequest) => {

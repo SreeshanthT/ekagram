@@ -127,6 +127,13 @@
       "when": 1791646285457,
       "tag": "0017_admin_step_ups",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1791647971376,
+      "tag": "0018_activity_and_audit_append_only",
+      "breakpoints": true
     }
   ]
 }
