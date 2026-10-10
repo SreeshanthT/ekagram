@@ -162,6 +162,42 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'admin',
     signedIn: true
   },
+  'GET /admin/users': {
+    operationId: 'adminSearchUsers',
+    summary: 'Accounts by email, name or id, newest first',
+    tag: 'admin',
+    signedIn: true
+  },
+  'GET /admin/users/:id': {
+    operationId: 'adminGetUser',
+    summary: 'One account: plan, usage, sign-ins and recent admin actions',
+    tag: 'admin',
+    signedIn: true
+  },
+  'POST /admin/users/:id/suspend': {
+    operationId: 'adminSuspendUser',
+    summary: 'Suspends an account: no sign-in, and every device signed out (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'POST /admin/users/:id/restore': {
+    operationId: 'adminRestoreUser',
+    summary: 'Lifts a suspension (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'POST /admin/users/:id/sign-out': {
+    operationId: 'adminSignOutUser',
+    summary: 'Signs an account out everywhere (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'POST /admin/users/:id/deletion': {
+    operationId: 'adminScheduleUserDeletion',
+    summary: 'Schedules an account’s erasure after the grace period (GDPR, step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
   'GET /admin/audit': {
     operationId: 'adminListAudit',
     summary: 'The audit log: every admin action, newest first (read-only)',

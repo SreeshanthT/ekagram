@@ -18,6 +18,7 @@ import type { SyncEntitlements } from './sync/push'
 import { createActivityRecorder } from './admin/activity'
 import { adminInsightRoutes } from './admin/insightRoutes'
 import { adminRoutes } from './admin/routes'
+import { adminUserRoutes } from './admin/userRoutes'
 import { adminEntitlementRoutes, meEntitlementRoutes } from './entitlements/routes'
 import { createEntitlementService, type EntitlementService } from './entitlements/service'
 import { errorHandler, notFoundHandler } from './errors'
@@ -146,6 +147,7 @@ export async function buildApp({
     })
     await app.register(adminRoutes, { db })
     await app.register(adminInsightRoutes, { db })
+    await app.register(adminUserRoutes, { db, entitlements: service })
     await app.register(adminEntitlementRoutes, { db, entitlements: service })
     await app.register(syncRoutes, { db, entitlements: syncEntitlements ?? service, devices: service, live })
     await app.register(desktopSignInRoutes, { auth, db, config })
