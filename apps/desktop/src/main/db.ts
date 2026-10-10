@@ -260,8 +260,8 @@ export function getDatabase(): DatabaseSync {
 const SYNC_ENABLED_KEY = 'sync.enabled'
 /** The account this device's synced data belongs to. Kept after sign-out, with the data itself. */
 const SYNC_ACCOUNT_KEY = 'sync.accountId'
-/** That account's email, kept with it: an account created again with the same email (#239) gets a
- *  new id, and is told apart from someone else's account by this. */
+/** That account's email, kept with it, so signing in with another account can say whose data this
+ *  is (#239, #241): another person's, or this account's own from before it was created again. */
 const SYNC_ACCOUNT_EMAIL_KEY = 'sync.accountEmail'
 /** Where the sync adapter keeps its pull position (sync/storage.ts). */
 export const SYNC_CURSOR_KEY = 'sync.cursor'

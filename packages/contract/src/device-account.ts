@@ -82,11 +82,13 @@ export type DevicesResult = { ok: true; devices: DeviceSession[] } | { ok: false
  * chosen, this computer's data is backed up first.
  */
 export interface SignInChoice {
-  /** Tasks, projects, focus sessions and saved filters on this computer (0 if it only has settings). */
+  /** Tasks, projects, notes, events, focus sessions and saved filters on this computer (0 if it only
+   *  has settings). */
   localRecords: number
   /** The account the data was synced with, when it isn't this one: its email (null if this computer
-   *  never kept it). Absent for data from before any sign-in. */
-  fromAccount?: { email: string | null }
+   *  never kept it), and whether that's this account's email (an account deleted and created again).
+   *  Absent for data from before any sign-in. */
+  fromAccount?: { email: string | null; sameEmail: boolean }
 }
 
 export type SignInResult = AccountResult | { ok: 'choose'; choice: SignInChoice }

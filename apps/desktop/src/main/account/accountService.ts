@@ -257,9 +257,7 @@ export class AccountService {
       // from this computer. Asked even if it's only settings (they'd overwrite the account's).
       const choice: SignInChoice = {
         localRecords: this.deps.db.countLocalRecords(),
-        ...(otherAccount
-          ? { fromAccount: { email: this.session?.user.email ?? this.deps.db.getSyncAccountEmail() } }
-          : {})
+        ...(otherAccount ? { fromAccount: this.fromAccount(session) } : {})
       }
       if (this.deps.db.hasLocalData() || this.session) {
         this.pending = { session, choice }
@@ -272,6 +270,13 @@ export class AccountService {
     // A returning account (edits made while signed out are uploaded) or an empty computer.
     await this.start(session)
     return { ok: true }
+  }
+
+  /** The account this computer's data was synced with, as the sign-in choice names it. */
+  private fromAccount(session: StoredSession): NonNullable<SignInChoice['fromAccount']> {
+    const email = this.session?.user.email ?? this.deps.db.getSyncAccountEmail()
+    const same = email !== null && email.trim().toLowerCase() === session.user.email.trim().toLowerCase()
+    return { email, sameEmail: same }
   }
 
   /** Applies the user's choice for this computer's data, then starts syncing. */

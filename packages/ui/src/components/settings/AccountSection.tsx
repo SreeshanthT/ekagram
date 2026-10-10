@@ -199,9 +199,11 @@ export function AccountSection() {
             <p className="settings-data-hint">{t('account.choice.message', { count: choice.localRecords })}</p>
             {choice.fromAccount && (
               <p className="settings-data-hint">
-                {choice.fromAccount.email
-                  ? t('account.choice.from', { email: choice.fromAccount.email })
-                  : t('account.choice.fromUnknown')}
+                {choice.fromAccount.sameEmail
+                  ? t('account.choice.fromEarlier', { email: choice.fromAccount.email })
+                  : choice.fromAccount.email
+                    ? t('account.choice.from', { email: choice.fromAccount.email })
+                    : t('account.choice.fromUnknown')}
               </p>
             )}
             {/* The person's decision: neither is suggested (#241). */}

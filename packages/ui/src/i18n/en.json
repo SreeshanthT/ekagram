@@ -505,15 +505,16 @@
     },
     "choice": {
       "title": "This computer has data that isn't in this account",
-      "message_zero": "This computer has settings that aren't in this account yet. Sync them to this account, or delete them from this computer?",
+      "message_zero": "This computer has settings that aren't in this account. Sync them to this account (they replace its settings), or delete them from this computer?",
       "message_one": "There is {{count}} item here (a task, project, note, event, session or filter) that isn't in this account yet. Sync it to this account, or delete it from this computer?",
-      "message_other": "There are {{count}} items here (tasks, projects, notes, events, sessions and filters) that aren't in this account yet. Sync them to this account, or delete them from this computer?",
+      "message_other": "There are {{count}} items here (tasks, projects, notes, events, sessions and filters) that aren't in this account yet. Sync them to this account, or delete them from this computer? Syncing brings everything here, calendar events included, into this account.",
       "from": "Last synced with {{email}}.",
       "fromUnknown": "Last synced with another Ekagram account.",
       "merge": "Sync it to this account",
       "replace": "Delete it from this computer",
       "backupNote": "Whichever you choose, a backup of this computer's data is saved first. You can restore it from Settings → Data.",
-      "backedUp": "Signed in. This computer's previous data was backed up to {{path}}"
+      "backedUp": "Signed in. This computer's previous data was backed up to {{path}}",
+      "fromEarlier": "Last synced with an earlier account that had this email ({{email}}), since deleted and created again."
     },
     "manage": {
       "yourData": "Your data",
