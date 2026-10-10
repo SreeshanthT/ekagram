@@ -13,7 +13,7 @@ import {
   type SyncEntity
 } from '@ekagram/contract'
 import { aiRequestsThisMonth } from '../ai/usage'
-import { and, count, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, count, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import type { Db, Tx } from '../db/client'
 import { entitlements, limitOverrides, planLimits, sessions, syncDevices } from '../db/schema'
 import { AppError } from '../errors'
@@ -148,8 +148,8 @@ export function createEntitlementService({ now = () => new Date() }: { now?: () 
     return row?.n ?? 0
   }
 
-  /** Sessions holding a device slot: ones that have synced and are still signed in, oldest first. */
-  /** Devices holding one of the account's sync places: signed in, and synced within the idle window. */
+  /** Devices holding one of the account's sync places: signed in, and let through to sync within the
+   *  idle window (#243). One waiting for a place holds none. */
   const slotHolders = (userId: string, at = now()) =>
     and(
       eq(syncDevices.userId, userId),
@@ -202,37 +202,33 @@ export function createEntitlementService({ now = () => new Date() }: { now?: () 
     },
 
     async checkDevice(db, userId, sessionId) {
-      // Recorded on its first sync, even while unlimited, so the order is known if a limit applies later.
+      // Recorded on its first attempt, even while unlimited, so the order is known if a limit applies
+      // later. A device holding no place (new, waiting, or back after the idle window, #243) joins the
+      // back of the line on every attempt: a place that frees goes to whichever device tries first,
+      // and one waiting never jumps ahead of the devices in use. Its last sync is written only once
+      // it's let through.
       const at = now()
       const [known] = await db
         .select({ last: syncDevices.lastSyncedAt })
         .from(syncDevices)
         .where(eq(syncDevices.sessionId, sessionId))
+      const holding = !!known?.last && known.last.getTime() > at.getTime() - DEVICE_IDLE_DAYS * DAY_MS
       if (!known) {
-        await db
-          .insert(syncDevices)
-          .values({ sessionId, userId, firstSyncedAt: at, lastSyncedAt: at })
-          .onConflictDoNothing()
-      } else if (known.last.getTime() <= at.getTime() - DEVICE_IDLE_DAYS * DAY_MS) {
-        // Back after giving its place up (#243): it queues again behind the devices in use.
+        await db.insert(syncDevices).values({ sessionId, userId, firstSyncedAt: at }).onConflictDoNothing()
+      } else if (!holding) {
         await db
           .update(syncDevices)
-          .set({ firstSyncedAt: at, lastSyncedAt: at })
+          .set({ firstSyncedAt: at, lastSyncedAt: null })
           .where(eq(syncDevices.sessionId, sessionId))
-      } else {
-        // Still in use: kept current, written at most hourly rather than on every sync.
-        await db
-          .update(syncDevices)
-          .set({ lastSyncedAt: at })
-          .where(
-            and(
-              eq(syncDevices.sessionId, sessionId),
-              lt(syncDevices.lastSyncedAt, new Date(at.getTime() - LAST_SYNCED_REFRESH_MS))
-            )
-          )
       }
+      const synced = async () => {
+        // Kept current, but written at most hourly rather than on every sync.
+        if (holding && known!.last!.getTime() > at.getTime() - LAST_SYNCED_REFRESH_MS) return
+        await db.update(syncDevices).set({ lastSyncedAt: at }).where(eq(syncDevices.sessionId, sessionId))
+      }
+
       const limit = (await resolve(db, userId)).limits['devices.synced']
-      if (typeof limit !== 'number') return
+      if (typeof limit !== 'number') return synced()
       const [row] = await db
         .select({ ahead: count() })
         .from(syncDevices)
@@ -248,10 +244,11 @@ export function createEntitlementService({ now = () => new Date() }: { now?: () 
         throw new AppError(
           403,
           'device_limit',
-          `Your plan syncs ${limit} ${limit === 1 ? 'device' : 'devices'} at a time. Sign out another device to sync this one.`,
+          `Your plan syncs ${limit} ${limit === 1 ? 'device' : 'devices'} at a time. Sign out another device, or wait for one unused for ${DEVICE_IDLE_DAYS} days to stop counting, to sync this one.`,
           { limit }
         )
       }
+      await synced()
     },
 
     async describe(db, userId) {

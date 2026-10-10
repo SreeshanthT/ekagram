@@ -14,7 +14,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
 import type { Db, Tx } from '../db/client'
-import { aiChatMessages, devices, sessions, users } from '../db/schema'
+import { aiChatMessages, devices, sessions, syncDevices, users } from '../db/schema'
 import { AppError, notFound } from '../errors'
 import { effectiveSettings } from '../resources/settings'
 import { RECORD_ENTITIES } from '../sync/registry'
@@ -88,8 +88,9 @@ export const accountRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
             .where(eq(aiChatMessages.userId, userId))
             .orderBy(asc(aiChatMessages.createdAt), asc(aiChatMessages.id))
           const sessionRows = await tx
-            .select()
+            .select({ session: sessions, lastSyncedAt: syncDevices.lastSyncedAt })
             .from(sessions)
+            .leftJoin(syncDevices, eq(syncDevices.sessionId, sessions.id))
             .where(eq(sessions.userId, userId))
             .orderBy(asc(sessions.createdAt))
           return {
@@ -109,10 +110,12 @@ export const accountRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
               createdAt: d.createdAt.toISOString(),
               lastSeenAt: d.lastSeenAt.toISOString()
             })),
-            signIns: sessionRows.map((s) => ({
+            signIns: sessionRows.map(({ session: s, lastSyncedAt }) => ({
               id: s.id,
               createdAt: s.createdAt.toISOString(),
               lastActiveAt: s.updatedAt.toISOString(),
+              // When it last synced (null if it never has): what decides whether it holds a sync place.
+              lastSyncedAt: lastSyncedAt?.toISOString() ?? null,
               expiresAt: s.expiresAt.toISOString(),
               userAgent: s.userAgent ?? null,
               ipAddress: s.ipAddress ?? null

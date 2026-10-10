@@ -35,10 +35,16 @@ function syncSummary(
   if (sync.state === 'unauthorized') return t('account.status.unauthorized')
   if (sync.state === 'deviceLimit') {
     // A browser is "this browser", not "this computer".
-    const where = platform.capabilities.browser ? 'Browser' : ''
-    return deviceLimit !== null
-      ? t(`account.status.deviceLimit${where}`, { count: deviceLimit, days: DEVICE_IDLE_DAYS })
-      : t(`account.status.deviceLimitUnknown${where}`, { days: DEVICE_IDLE_DAYS })
+    const browser = platform.capabilities.browser
+    if (deviceLimit === null) {
+      return t(browser ? 'account.status.deviceLimitUnknownBrowser' : 'account.status.deviceLimitUnknown', {
+        days: DEVICE_IDLE_DAYS
+      })
+    }
+    return t(browser ? 'account.status.deviceLimitBrowser' : 'account.status.deviceLimit', {
+      count: deviceLimit,
+      days: DEVICE_IDLE_DAYS
+    })
   }
   if (sync.pending > 0) return t('account.status.pending', { count: sync.pending })
   if (!sync.lastSyncedAt) return t('account.status.notYet')
