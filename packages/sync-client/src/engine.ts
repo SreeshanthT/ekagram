@@ -39,6 +39,9 @@ interface LiveOptions {
   debounceMs: number
   staleMs: number
   backoff: { initialMs: number; maxMs: number }
+  /** After the stream is refused (signed out, over the device limit, or off on this server): how
+   *  long until it's tried again. Polling carries on meanwhile. Default 15 min. */
+  refusedRetryMs: number
 }
 
 /** Tells the engine whether the device is online (navigator.onLine, Electron's net.isOnline). */
@@ -181,7 +184,8 @@ export class SyncEngine {
       pollIntervalMs: options.live?.pollIntervalMs ?? 5 * 60_000,
       debounceMs: options.live?.debounceMs ?? 250,
       staleMs: options.live?.staleMs ?? SYNC_LIVE_STALE_MS,
-      backoff: options.live?.backoff ?? { initialMs: 1000, maxMs: 60_000 }
+      backoff: options.live?.backoff ?? { initialMs: 1000, maxMs: 60_000 },
+      refusedRetryMs: options.live?.refusedRetryMs ?? 15 * 60_000
     }
   }
 
@@ -486,7 +490,7 @@ export class SyncEngine {
             this.liveFailures = 0
             this.setLiveConnected(true)
             // Whatever changed while it wasn't connected.
-            void this.syncNow()
+            this.noticed()
           } else if (event.type === 'changed') {
             this.noticed()
           } else if (event.type === 'reconnect') {
@@ -505,11 +509,12 @@ export class SyncEngine {
     this.live = null
     this.setLiveConnected(false)
     if (live.stopped || !this.started) return
-    // Refused: try again only after a long while (polling covers it meanwhile).
-    if (refused) this.liveFailures = Math.max(this.liveFailures, 6)
     let delay: number
     if (comeBackInMs !== null) {
       delay = comeBackInMs
+    } else if (refused) {
+      // Not something a quick retry fixes: polling covers it, and the stream is tried a while from now.
+      delay = Math.round(this.liveOptions.refusedRetryMs * (0.5 + this.random() / 2))
     } else {
       this.liveFailures++
       const { initialMs, maxMs } = this.liveOptions.backoff
@@ -524,9 +529,21 @@ export class SyncEngine {
 
   /** Another device changed something: sync shortly (a burst of notices is one sync). */
   private noticed() {
-    if (!this.started || this.status.state === 'unauthorized' || this.status.state === 'deviceLimit') return
+    // A failing engine keeps to its backoff (and the server's Retry-After); an offline one waits for
+    // the network; signed out or over the limit, a sync can't help. Their own retries pull it all.
+    const { state } = this.status
+    if (
+      !this.started ||
+      state === 'unauthorized' ||
+      state === 'deviceLimit' ||
+      state === 'error' ||
+      state === 'offline'
+    ) {
+      return
+    }
     if (this.running) {
-      this.rerunRequested = true
+      // Once more after this attempt, if it succeeds.
+      this.rerun = true
       return
     }
     this.schedule(this.liveOptions.debounceMs)

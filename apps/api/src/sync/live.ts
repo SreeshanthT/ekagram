@@ -25,10 +25,11 @@ export interface LiveStream {
 export interface SyncHub {
   /** Adds an open stream; returns its removal. */
   add(stream: LiveStream): () => void
-  /** The account's data changed: tell its streams. */
-  changed(userId: string): void
-  /** Notices may have been missed (the listener reconnected): every stream should sync. */
-  changedEverywhere(): void
+  /** The account's data changed: tell its streams, except the session that made the change. */
+  changed(userId: string, originSession?: string): void
+  /** Notices may have been missed (the listener reconnected): every stream should sync, spread over
+   *  `spreadMs` so a replica's devices don't all pull in the same moment. */
+  changedEverywhere(spreadMs: number): void
   /** The session ended (signed out): its stream closes. */
   endSession(sessionId: string): void
   /** Closes every stream, asking each device to reconnect after a jittered delay (shutdown). */
@@ -36,7 +37,7 @@ export interface SyncHub {
   size(): number
 }
 
-export function createSyncHub(): SyncHub {
+export function createSyncHub({ random = Math.random }: { random?: () => number } = {}): SyncHub {
   const byUser = new Map<string, Set<LiveStream>>()
   const bySession = new Map<string, Set<LiveStream>>()
   const index = (map: Map<string, Set<LiveStream>>, key: string, stream: LiveStream) => {
@@ -64,11 +65,13 @@ export function createSyncHub(): SyncHub {
         count--
       }
     },
-    changed(userId) {
-      for (const stream of byUser.get(userId) ?? []) stream.changed()
+    changed(userId, originSession) {
+      for (const stream of byUser.get(userId) ?? []) if (stream.sessionId !== originSession) stream.changed()
     },
-    changedEverywhere() {
-      for (const streams of byUser.values()) for (const stream of streams) stream.changed()
+    changedEverywhere(spreadMs) {
+      for (const streams of byUser.values()) {
+        for (const stream of streams) setTimeout(() => stream.changed(), Math.round(random() * spreadMs)).unref?.()
+      }
     },
     endSession(sessionId) {
       for (const stream of [...(bySession.get(sessionId) ?? [])]) stream.end()
@@ -94,25 +97,56 @@ export function createSyncListener({
   databaseUrl,
   hub,
   log,
-  random = Math.random
+  random = Math.random,
+  healthCheckMs = 30_000,
+  catchUpSpreadMs = LIVE_DEFAULTS.reconnectSpreadMs
 }: {
   databaseUrl: string
   hub: SyncHub
   log: FastifyBaseLogger
   random?: () => number
+  /** How often the idle connection is checked (a dropped one may never say so). */
+  healthCheckMs?: number
+  /** After reconnecting, every stream is told to sync, spread over this long. */
+  catchUpSpreadMs?: number
 }): SyncListener {
   let client: pg.Client | null = null
   let closed = false
   let failures = 0
   let connectedBefore = false
   let retry: ReturnType<typeof setTimeout> | null = null
+  let connecting = false
+
+  // A LISTEN connection is idle: a NAT or a failover can drop it without an error ever arriving. A
+  // query now and then (and TCP keepalive) finds out, and reconnects.
+  const health = setInterval(() => {
+    const current = client
+    if (!current) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    void Promise.race([
+      current.query('SELECT 1'),
+      new Promise((_, reject) => (timer = setTimeout(() => reject(new Error('Health check timed out')), 10_000)))
+    ])
+      .catch((err) => {
+        log.warn({ err }, 'Sync listener connection stopped answering')
+        reconnect(current)
+      })
+      .finally(() => clearTimeout(timer))
+  }, healthCheckMs)
+  health.unref?.()
 
   const connect = async () => {
-    const next = new pg.Client({ connectionString: databaseUrl })
+    if (connecting || closed) return
+    connecting = true
+    const next = new pg.Client({ connectionString: databaseUrl, keepAlive: true })
     next.on('notification', ({ channel, payload }) => {
       if (!payload) return
-      if (channel === SYNC_CHANNEL) hub.changed(payload)
-      else if (channel === SESSION_END_CHANNEL) hub.endSession(payload)
+      if (channel === SYNC_CHANNEL) {
+        const space = payload.indexOf(' ')
+        const userId = space < 0 ? payload : payload.slice(0, space)
+        const origin = space < 0 ? '' : payload.slice(space + 1)
+        hub.changed(userId, origin || undefined)
+      } else if (channel === SESSION_END_CHANNEL) hub.endSession(payload)
     })
     next.on('error', (err) => {
       log.warn({ err }, 'Sync listener connection failed')
@@ -125,23 +159,28 @@ export function createSyncListener({
       await next.query(`LISTEN ${SESSION_END_CHANNEL}`)
     } catch (err) {
       log.warn({ err }, 'Sync listener could not connect')
+      connecting = false
       reconnect(next)
       return
     }
+    connecting = false
     if (closed) {
       await next.end().catch(() => {})
       return
     }
     client = next
     failures = 0
-    if (connectedBefore) hub.changedEverywhere()
+    if (connectedBefore) hub.changedEverywhere(catchUpSpreadMs)
     connectedBefore = true
   }
 
   const reconnect = (from: pg.Client) => {
-    if (closed || retry || (client && client !== from)) return
+    if (closed || retry || connecting || (client && client !== from)) return
     client = null
-    from.removeAllListeners('end')
+    // A finished connection says nothing more: a late error or end from it must not start another
+    // connect alongside the retry (it'd leak a connection and double every notice).
+    from.removeAllListeners()
+    from.on('error', () => {})
     void from.end().catch(() => {})
     failures++
     // 0.5 s doubling to 30 s, with jitter: replicas that lost the database at once don't all return at once.
@@ -156,6 +195,7 @@ export function createSyncListener({
     start: connect,
     async close() {
       closed = true
+      clearInterval(health)
       if (retry) clearTimeout(retry)
       const current = client
       client = null
@@ -198,8 +238,16 @@ export function openLiveStream(
     userId,
     sessionId,
     sessionExpiresAt,
-    options = {}
-  }: { userId: string; sessionId: string; sessionExpiresAt: Date; options?: LiveStreamOptions }
+    options = {},
+    onDispose
+  }: {
+    userId: string
+    sessionId: string
+    sessionExpiresAt: Date
+    options?: LiveStreamOptions
+    /** Called once, however the stream ends. */
+    onDispose?: () => void
+  }
 ): LiveStream & { dispose(): void } {
   const o = { ...LIVE_DEFAULTS, ...options }
   const random = options.random ?? Math.random
@@ -209,6 +257,7 @@ export function openLiveStream(
   let cooling: ReturnType<typeof setTimeout> | null = null
   let owed = false
   let ended = false
+  let disposed = false
   const send = () => write('event: changed\ndata: {}\n\n')
 
   const heartbeat = setInterval(() => write(': ping\n\n'), o.heartbeatMs)
@@ -246,10 +295,13 @@ export function openLiveStream(
       if (!out.writableEnded) out.end()
     },
     dispose() {
+      if (disposed) return
+      disposed = true
       ended = true
       clearInterval(heartbeat)
       clearTimeout(closing)
       if (cooling) clearTimeout(cooling)
+      onDispose?.()
     }
   }
   write('event: ready\ndata: {}\n\n')

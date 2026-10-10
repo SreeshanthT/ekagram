@@ -86,6 +86,14 @@ describe('readLiveEvents', () => {
     ])
   })
 
+  it('keeps a CRLF split across two chunks as one line break', async () => {
+    const events = []
+    for await (const event of readLiveEvents(body('event: reconnect\r', '\ndata: {"inMs":2500}\r\n\r', '\n'))) {
+      events.push(event)
+    }
+    expect(events).toEqual([{ type: 'reconnect', inMs: 2500 }])
+  })
+
   it('comes back at once for a malformed delay, and skips events it does not know', async () => {
     const events = []
     for await (const event of readLiveEvents(body('event: news\ndata: {}\n\nevent: reconnect\ndata: nope\n\n'))) {

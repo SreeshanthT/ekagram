@@ -30,7 +30,11 @@ export async function* readLiveEvents(body: ReadableStream<Uint8Array>): AsyncGe
     for (;;) {
       const { done, value } = await reader.read()
       if (done) return
-      buffer += decoder.decode(value, { stream: true }).replace(/\r\n?/g, '\n')
+      buffer += decoder.decode(value, { stream: true })
+      // A CR at the end may be half of a CRLF still to come: it waits for the next read.
+      const held = buffer.endsWith('\r')
+      if (held) buffer = buffer.slice(0, -1)
+      buffer = buffer.replace(/\r\n?/g, '\n') + (held ? '\r' : '')
       let end: number
       while ((end = buffer.indexOf('\n\n')) >= 0) {
         const block = buffer.slice(0, end)
