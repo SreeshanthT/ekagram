@@ -65,6 +65,15 @@ const chrome = spawn(
   ],
   { stdio: 'ignore' }
 )
+// However the run ends (an error included), the browser and its profile go.
+process.on('exit', () => {
+  chrome.kill()
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  } catch {
+    // Still held by the closing browser: the temp folder is cleaned up by the system.
+  }
+})
 
 let version
 for (let i = 0; i < 50 && !version; i++) {
@@ -98,9 +107,23 @@ const evaluate = async (expression) => {
   if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails).slice(0, 300))
   return result.result.value
 }
+/** Opens a path and waits until it has loaded and the app (or a site page) has rendered. */
 const open = async (path) => {
   await page('Page.navigate', { url: APP + path })
-  await sleep(1500)
+  const deadline = Date.now() + 10_000
+  while (Date.now() < deadline) {
+    await sleep(150)
+    const ready = await evaluate(
+      `document.readyState === 'complete' && !!document.querySelector('.app-shell .screen, .app-shell [class$="-screen"], .site-page, .auth-page')`
+    ).catch(() => false)
+    // A build error (Vite's overlay) is a page that didn't load, not a layout to measure.
+    if (await evaluate(`!!document.querySelector('vite-error-overlay')`).catch(() => false)) return false
+    if (ready) {
+      await sleep(400) // lazy parts and fonts settle
+      return true
+    }
+  }
+  return false
 }
 
 // What's wrong with the page as it is now.
@@ -119,7 +142,17 @@ const measure = (touch) => `(() => {
     return r.width > 0 && r.height > 0 && style.visibility !== 'hidden'
   }
   const all = [...document.querySelectorAll('body *')].filter(shown)
-  const past = all.filter((el) => el.getBoundingClientRect().right > vw + 1)
+  // Past the right edge: cut off (a failure), unless it's inside something made to scroll sideways.
+  const scroller = (el) => {
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      const x = getComputedStyle(a).overflowX
+      if ((x === 'auto' || x === 'scroll') && a.getBoundingClientRect().right <= vw + 1) return a
+    }
+    return null
+  }
+  const beyond = all.filter((el) => el.getBoundingClientRect().right > vw + 1)
+  const scrolls = [...new Set(beyond.map(scroller).filter(Boolean))]
+  const past = beyond.filter((el) => !scroller(el))
   const outermost = past.filter((el) => !past.includes(el.parentElement))
   const taps = all.filter((el) => el.matches('button, a[href], [role=button], [role=tab], select'))
   // Links inside a sentence are exempt (WCAG 2.5.8): there's no room to grow them. A link is in one
@@ -137,6 +170,7 @@ const measure = (touch) => `(() => {
   return {
     overflow: Math.max(0, document.documentElement.scrollWidth - vw),
     pastRight: unique(outermost),
+    scrollsSideways: unique(scrolls),
     smallTaps: ${touch} ? unique(small) : [],
     tinyInputs: ${touch} ? unique(tinyInputs) : []
   }
@@ -170,8 +204,10 @@ for (const viewport of VIEWPORTS) {
     ]
   })
   for (const route of ROUTES) {
-    await open(route)
-    const result = await evaluate(measure(viewport.touch))
+    const loaded = await open(route)
+    const result = loaded
+      ? await evaluate(measure(viewport.touch))
+      : { overflow: 0, pastRight: ['(the page did not load)'], scrollsSideways: [], smallTaps: [], tinyInputs: [] }
     const shot = await page('Page.captureScreenshot', { format: 'png' })
     writeFileSync(join(OUT, `${viewport.name}${route.replaceAll('/', '_')}.png`), Buffer.from(shot.data, 'base64'))
     report.push({ viewport: viewport.name, route, ...result })
@@ -179,6 +215,9 @@ for (const viewport of VIEWPORTS) {
     failed ||= broken
     const notes = [
       broken && `PAST THE EDGE ${result.pastRight.join(' ')}${result.overflow ? ` (page +${result.overflow}px)` : ''}`,
+      // Not a failure: a scroller can't be told from a squeezed column (overflow-y: auto implies
+      // overflow-x: auto), so a person checks it's meant to.
+      result.scrollsSideways.length && `scrolls sideways (check it's meant to): ${result.scrollsSideways.join(' ')}`,
       result.smallTaps.length && `small taps: ${result.smallTaps.join(' ')}`,
       result.tinyInputs.length && `inputs < 16px: ${result.tinyInputs.join(' ')}`
     ].filter(Boolean)
@@ -189,7 +228,4 @@ for (const viewport of VIEWPORTS) {
 writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2))
 console.log(`\nScreenshots and report.json: ${OUT}`)
 ws.close()
-chrome.kill()
-await sleep(500)
-rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
 process.exit(failed ? 1 : 0)

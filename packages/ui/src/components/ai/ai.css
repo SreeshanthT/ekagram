@@ -288,7 +288,7 @@
 /* The assistant (#229): a floating button (above the mini timer) and its panel. */
 .ai-assistant-fab {
   position: fixed;
-  right: 20px;
+  right: calc(20px + env(safe-area-inset-right));
   bottom: calc(88px + var(--app-bottom-inset));
   z-index: 31;
   display: flex;
@@ -316,7 +316,7 @@
 
 .ai-assistant-panel {
   position: fixed;
-  right: 20px;
+  right: calc(20px + env(safe-area-inset-right));
   bottom: calc(148px + var(--app-bottom-inset));
   z-index: 32;
   display: flex;
@@ -485,7 +485,7 @@
     left: 8px;
     right: 8px;
     width: auto;
-    bottom: calc(80px + var(--app-bottom-inset));
-    max-height: calc(100dvh - var(--app-bottom-inset) - 120px);
+    bottom: calc(148px + var(--app-bottom-inset));
+    max-height: calc(100dvh - var(--app-bottom-inset) - env(safe-area-inset-top) - 164px);
   }
 }

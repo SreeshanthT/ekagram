@@ -80,9 +80,9 @@ button:focus-visible {
 #root {
   display: flex;
   flex-direction: column;
-  /* Inside a notch's or rounded corner's safe area (viewport-fit=cover); the bottom one is the
-     bottom bar's, on phones. */
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  /* Inside a notch's or rounded corner's safe area (viewport-fit=cover). On a phone the bottom bar
+     pads for the home indicator instead (global.css). */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 /* The visible viewport, not the one behind a phone browser's toolbars. */

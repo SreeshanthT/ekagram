@@ -1,6 +1,6 @@
 .toast-container {
   position: fixed;
-  bottom: 20px;
+  bottom: calc(20px + var(--app-bottom-inset));
   right: 20px;
   z-index: 40;
   display: flex;

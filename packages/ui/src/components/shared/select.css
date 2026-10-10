@@ -88,7 +88,7 @@
   color: var(--work);
 }
 
-/* Touch (#247): controls a fingertip can hit, and inputs of 16 px so iPhones don't zoom into them. */
+/* Touch (#247): controls a fingertip can hit. */
 @media (pointer: coarse) {
   .select-trigger {
     min-height: 40px;

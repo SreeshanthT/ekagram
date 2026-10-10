@@ -1,7 +1,7 @@
 .mini-timer-bar {
   position: fixed;
   bottom: calc(20px + var(--app-bottom-inset));
-  right: 20px;
+  right: calc(20px + env(safe-area-inset-right));
   z-index: 30;
   display: flex;
   align-items: center;
