@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../api'
 
 interface Entry {
@@ -12,8 +12,12 @@ interface Entry {
   after: unknown
 }
 
-/** Every area's actions start with one of these (e.g. "user.suspend"). */
-const AREAS = ['admin.', 'user.', 'plan.', 'config.', 'announcement.', 'catalog.']
+/** The areas actions are written under (e.g. "entitlement.grant"): each area adds its own as it's built. */
+const AREAS = [
+  { prefix: 'admin.', label: 'Admin sign-in (step-up)' },
+  { prefix: 'entitlement.', label: 'Pro grants' },
+  { prefix: 'limit.', label: 'Limit overrides' }
+]
 
 /** The audit log (#161): every admin action, newest first. Read-only: entries can't be changed. */
 export function AuditLog() {
@@ -21,7 +25,15 @@ export function AuditLog() {
   const [subject, setSubject] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  // The account box asks once typing pauses, not on every keystroke.
+  const [subjectQuery, setSubjectQuery] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setSubjectQuery(subject.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [subject])
   const [entries, setEntries] = useState<Entry[]>([])
+  /** The latest request: an older one's answer, arriving later, is dropped. */
+  const latest = useRef(0)
   const [cursor, setCursor] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -30,29 +42,31 @@ export function AuditLog() {
     (before?: number) => {
       const params = new URLSearchParams({ limit: '50' })
       if (area) params.set('action', area)
-      if (subject.trim()) params.set('subject', subject.trim())
+      if (subjectQuery) params.set('subject', subjectQuery)
       if (from) params.set('from', from)
       if (to) params.set('to', to)
       if (before) params.set('before', String(before))
       return `/admin/audit?${params}`
     },
-    [area, subject, from, to]
+    [area, subjectQuery, from, to]
   )
 
   const load = useCallback(
     async (more: boolean) => {
+      const id = ++latest.current
       setLoading(true)
       setError(null)
       try {
         const page = await api.get<{ entries: Entry[]; nextCursor: number | null }>(
           query(more ? (cursor ?? undefined) : undefined)
         )
+        if (id !== latest.current) return
         setEntries((prev) => (more ? [...prev, ...page.entries] : page.entries))
         setCursor(page.nextCursor)
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Couldn’t load the audit log.')
+        if (id === latest.current) setError(err instanceof ApiError ? err.message : 'Couldn’t load the audit log.')
       } finally {
-        setLoading(false)
+        if (id === latest.current) setLoading(false)
       }
     },
     [query, cursor]
@@ -62,20 +76,23 @@ export function AuditLog() {
   useEffect(() => {
     void load(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [area, subject, from, to])
+  }, [area, subjectQuery, from, to])
 
   return (
     <section>
       <h1>Audit log</h1>
-      <p className="admin-muted">Every admin action, with what it changed. Entries can’t be edited or deleted.</p>
+      <p className="admin-muted">
+        Every admin action, with what it changed. Entries can’t be edited or deleted. Times are yours; date filters are
+        UTC days.
+      </p>
       <div className="admin-filters">
         <label className="admin-field">
           <span>Area</span>
           <select value={area} onChange={(e) => setArea(e.target.value)}>
             <option value="">All</option>
             {AREAS.map((a) => (
-              <option key={a} value={a}>
-                {a.slice(0, -1)}
+              <option key={a.prefix} value={a.prefix}>
+                {a.label}
               </option>
             ))}
           </select>
@@ -85,11 +102,11 @@ export function AuditLog() {
           <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Any" />
         </label>
         <label className="admin-field">
-          <span>From</span>
+          <span>From (UTC)</span>
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         </label>
         <label className="admin-field">
-          <span>To</span>
+          <span>To (UTC)</span>
           <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </label>
       </div>

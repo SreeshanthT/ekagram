@@ -1,12 +1,15 @@
 import { and, desc, eq, gte, like, lt, type SQL } from 'drizzle-orm'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
+import { isIsoDate } from '@ekagram/contract'
+import { addDaysToIso } from '@ekagram/core'
 import { z } from 'zod'
 import type { Db } from '../db/client'
 import { adminAuditLog, users } from '../db/schema'
 import { AppError } from '../errors'
 import { analytics } from './analytics'
 
-const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date (YYYY-MM-DD)')
+/** A real calendar day (YYYY-MM-DD): not 2026-02-30 or 2026-13-01. */
+const isoDay = z.string().refine(isIsoDate, 'a real date (YYYY-MM-DD)')
 
 const auditQuerySchema = z.object({
   /** The acting admin's account id. */
@@ -55,12 +58,13 @@ const analyticsSchema = z.object({
     focusMinutes: z.number(),
     aiRequests: z.number(),
     aiCostMicros: z.number(),
-    proStarts: z.record(z.string(), z.number())
+    proAccounts: z.record(z.string(), z.number())
   })
 })
 
 const MAX_RANGE_DAYS = 366
-const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000)
+/** The start (UTC) of the day after `day`: where a range that includes `day` ends. */
+const endOf = (day: string) => new Date(`${addDaysToIso(day, 1)}T00:00:00Z`)
 
 /**
  * What admins did, and how the product is used (#161). The audit log is read-only here (no route
@@ -90,7 +94,7 @@ export const adminInsightRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app,
       }
       if (q.subject) where.push(eq(adminAuditLog.subjectUserId, q.subject))
       if (q.from) where.push(gte(adminAuditLog.createdAt, new Date(`${q.from}T00:00:00Z`)))
-      if (q.to) where.push(lt(adminAuditLog.createdAt, nextDay(q.to)))
+      if (q.to) where.push(lt(adminAuditLog.createdAt, endOf(q.to)))
       if (q.before) where.push(lt(adminAuditLog.id, q.before))
       const rows = await db
         .select({ entry: adminAuditLog, actorEmail: users.email })
@@ -127,9 +131,10 @@ export const adminInsightRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app,
     },
     async (request) => {
       const { from, to } = request.query
-      const span = (Date.parse(to) - Date.parse(from)) / 86_400_000
-      if (Number.isNaN(span) || span < 0) throw new AppError(400, 'bad_request', '`to` must be on or after `from`')
-      if (span >= MAX_RANGE_DAYS) throw new AppError(400, 'bad_request', `At most ${MAX_RANGE_DAYS} days at a time`)
+      if (to < from) throw new AppError(400, 'bad_request', '`to` must be on or after `from`')
+      if (addDaysToIso(from, MAX_RANGE_DAYS) <= to) {
+        throw new AppError(400, 'bad_request', `At most ${MAX_RANGE_DAYS} days at a time`)
+      }
       return analytics(db, from, to)
     }
   )

@@ -1,3 +1,4 @@
+import { addDaysToIso } from '@ekagram/core'
 import { sql } from 'drizzle-orm'
 import type { Db } from '../db/client'
 
@@ -28,21 +29,19 @@ export interface Analytics {
     focusMinutes: number
     aiRequests: number
     aiCostMicros: number
-    /** New Pro entitlements in the range, by where they came from (razorpay, play, comp). */
-    proStarts: Record<string, number>
+    /** Accounts on Pro now, by where it comes from (razorpay, play, comp). Not a count of when
+     *  each began: an account's entitlement is one row, updated in place, so its history isn't
+     *  kept there (billing events, with v0.12.0, will give conversions over time). */
+    proAccounts: Record<string, number>
   }
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000
-const addDays = (day: string, n: number) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10)
 
 type Rows<T> = { rows: T[] }
 
 export async function analytics(db: Db, from: string, to: string): Promise<Analytics> {
   const start = new Date(`${from}T00:00:00Z`)
-  const end = new Date(`${addDays(to, 1)}T00:00:00Z`)
-  const monthStart = addDays(to, -29)
+  const end = new Date(`${addDaysToIso(to, 1)}T00:00:00Z`)
+  const monthStart = addDaysToIso(to, -29)
 
   // Each one an indexed range scan, grouped by day; they're independent, so all at once.
   const [active, signUps, focus, ai, pro, totals] = await Promise.all([
@@ -68,9 +67,8 @@ export async function analytics(db: Db, from: string, to: string): Promise<Analy
     >,
     db.execute(sql`
       SELECT source, count(*)::int AS n FROM entitlements
-      WHERE plan = 'pro' AND created_at >= ${start} AND created_at < ${end} GROUP BY source`) as Promise<
-      Rows<{ source: string; n: number }>
-    >,
+      WHERE plan = 'pro' AND status = 'active' AND (period_end IS NULL OR period_end > now())
+      GROUP BY source`) as Promise<Rows<{ source: string; n: number }>>,
     db.execute(sql`
       SELECT
         (SELECT count(DISTINCT user_id)::int FROM user_activity_days WHERE day >= ${from}::date AND day <= ${to}::date) AS active,
@@ -86,7 +84,7 @@ export async function analytics(db: Db, from: string, to: string): Promise<Analy
   const aiBy = byDay(ai.rows)
 
   const days: AnalyticsDay[] = []
-  for (let day = from; day <= to; day = addDays(day, 1)) {
+  for (let day = from; day <= to; day = addDaysToIso(day, 1)) {
     const f = focusBy.get(day)
     const a = aiBy.get(day)
     days.push({
@@ -112,7 +110,7 @@ export async function analytics(db: Db, from: string, to: string): Promise<Analy
       focusMinutes: Math.round(focus.rows.reduce((total, r) => total + Number(r.seconds), 0) / 60),
       aiRequests: sum('aiRequests'),
       aiCostMicros: sum('aiCostMicros'),
-      proStarts: Object.fromEntries(pro.rows.map((r) => [r.source, r.n]))
+      proAccounts: Object.fromEntries(pro.rows.map((r) => [r.source, r.n]))
     }
   }
 }
