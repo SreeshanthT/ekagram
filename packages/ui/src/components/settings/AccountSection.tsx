@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AccountFailure, AccountStatus, DeviceSyncStatus, FirstSyncChoice } from '@ekagram/contract'
-import { choiceAllowsMerge, PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
+import { PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
 import { platform } from '../../platform'
 import { useAccountStore } from '../../state/accountStore'
 import { Button } from '../shared/Button'
@@ -195,25 +195,23 @@ export function AccountSection() {
 
         {choice && (
           <div className="account-choice" role="group" aria-labelledby="account-choice-title">
-            <h3 id="account-choice-title">{t(`account.choice.${choice.kind}.title`)}</h3>
-            <p className="settings-data-hint">
-              {t(`account.choice.${choice.kind}.message`, { count: choice.localRecords })}
-            </p>
+            <h3 id="account-choice-title">{t('account.choice.title')}</h3>
+            <p className="settings-data-hint">{t('account.choice.message', { count: choice.localRecords })}</p>
+            {choice.fromAccount && (
+              <p className="settings-data-hint">
+                {choice.fromAccount.email
+                  ? t('account.choice.from', { email: choice.fromAccount.email })
+                  : t('account.choice.fromUnknown')}
+              </p>
+            )}
+            {/* The person's decision: neither is suggested (#241). */}
             <div className="settings-data-actions">
-              {choiceAllowsMerge(choice) ? (
-                <>
-                  <Button variant="primary" onClick={() => void choose('merge')} disabled={busy}>
-                    {t('account.choice.merge')}
-                  </Button>
-                  <Button variant="secondary" onClick={() => void choose('replace')} disabled={busy}>
-                    {t('account.choice.replace')}
-                  </Button>
-                </>
-              ) : (
-                <Button variant="primary" onClick={() => void choose('replace')} disabled={busy}>
-                  {t('account.choice.startFresh')}
-                </Button>
-              )}
+              <Button variant="secondary" onClick={() => void choose('merge')} disabled={busy}>
+                {t('account.choice.merge')}
+              </Button>
+              <Button variant="secondary" onClick={() => void choose('replace')} disabled={busy}>
+                {t('account.choice.replace')}
+              </Button>
               <Button variant="ghost" onClick={cancelChoice} disabled={busy}>
                 {t('common.cancel')}
               </Button>

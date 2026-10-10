@@ -510,7 +510,7 @@ describe('AccountService', () => {
       // Any account can now take this data, merging it.
       expect(await t.service.signIn({ email: bob.email, password: 'pw' })).toMatchObject({
         ok: 'choose',
-        choice: { kind: 'existing_data' }
+        choice: { localRecords: 1 }
       })
       t.service.cancelSignIn()
     })
@@ -523,14 +523,14 @@ describe('AccountService', () => {
       t.storage.write(task('mine', 'Made before signing in'))
       expect(await t.service.signIn({ email: alice.email, password: 'pw' })).toEqual({
         ok: 'choose',
-        choice: { kind: 'existing_data', localRecords: 1 }
+        choice: { localRecords: 1 }
       })
       expect(t.db.enableSync).not.toHaveBeenCalled()
       // Every window (and a reopened Settings) can see the open question.
       expect(t.statuses.at(-1)).toEqual({
         user: null,
         sync: null,
-        choice: { kind: 'existing_data', localRecords: 1 },
+        choice: { localRecords: 1 },
         plan: null
       })
 
@@ -572,7 +572,7 @@ describe('AccountService', () => {
       t.service.shutdown()
     })
 
-    it("only lets another account start fresh, never merge, and ends the first account's session", async () => {
+    it("leaves another account's data to the person: sync it here, or delete it (#241)", async () => {
       const t = setup()
       t.service.init()
       await t.service.signIn({ email: alice.email, password: 'pw' })
@@ -580,12 +580,33 @@ describe('AccountService', () => {
       await t.service.syncNow()
 
       const result = await t.service.signIn({ email: bob.email, password: 'pw' })
-      expect(result).toEqual({ ok: 'choose', choice: { kind: 'other_account', localRecords: 1 } })
+      expect(result).toEqual({
+        ok: 'choose',
+        choice: { localRecords: 1, fromAccount: { email: alice.email } }
+      })
       expect(t.stored()?.user).toEqual(alice) // nothing changes until the choice
-      expect(await t.service.completeSignIn('merge')).toEqual({ ok: false, reason: 'invalid_input' })
+
+      expect(await t.service.completeSignIn('merge')).toMatchObject({ ok: true })
+      expect(t.deps.backup).toHaveBeenCalledOnce()
+      expect(t.auth.signOut).toHaveBeenCalledWith('alice-token-1')
+      expect(t.db.resetLocalData).not.toHaveBeenCalled()
+      expect(t.db.enableSync).toHaveBeenLastCalledWith(bob.id, bob.email)
+      expect(t.stored()?.user).toEqual(bob)
+      // The task stays, and enableSync queues it for Bob's account (db.ts; tested in storage.test).
+      expect(t.storage.live('task').has('alices')).toBe(true)
+      t.service.shutdown()
+    })
+
+    it("deletes another account's data from this computer when that's the choice", async () => {
+      const t = setup()
+      t.service.init()
+      await t.service.signIn({ email: alice.email, password: 'pw' })
+      t.storage.write(task('alices', 'Alice’s task'))
+      await t.service.syncNow()
 
       await t.service.signIn({ email: bob.email, password: 'pw' })
       await t.service.completeSignIn('replace')
+      expect(t.deps.backup).toHaveBeenCalledOnce()
       expect(t.auth.signOut).toHaveBeenCalledWith('alice-token-1')
       expect(t.db.resetLocalData).toHaveBeenCalledOnce()
       expect(t.stored()?.user).toEqual(bob)
@@ -596,44 +617,21 @@ describe('AccountService', () => {
       t.service.shutdown()
     })
 
-    it('lets an account created again with the same email merge its earlier data (#239)', async () => {
-      const t = setup()
-      t.service.init()
-      await t.service.signIn({ email: alice.email, password: 'pw' })
-      t.storage.write(task('alices', 'Alice’s task'))
-      await t.service.syncNow()
-
-      // Alice's account is gone and set up again; her session here has stopped working.
-      vi.mocked(t.auth.signIn).mockResolvedValueOnce({ ok: true, value: { token: 'again-token', user: aliceAgain } })
-      const result = await t.service.signIn({ email: aliceAgain.email, password: 'pw' })
-      expect(result).toEqual({ ok: 'choose', choice: { kind: 'same_email', localRecords: 1 } })
-      expect(t.stored()?.user).toEqual(alice) // nothing changes until the choice
-
-      expect(await t.service.completeSignIn('merge')).toMatchObject({ ok: true })
-      expect(t.deps.backup).toHaveBeenCalledOnce()
-      expect(t.auth.signOut).toHaveBeenCalledWith('alice-token-1')
-      expect(t.db.resetLocalData).not.toHaveBeenCalled()
-      expect(t.db.enableSync).toHaveBeenLastCalledWith(aliceAgain.id, aliceAgain.email)
-      expect(t.stored()?.user).toEqual(aliceAgain)
-      // Her task stays, and enableSync queues it for the new account (db.ts; tested in storage.test).
-      expect(t.storage.live('task').has('alices')).toBe(true)
-      t.service.shutdown()
-    })
-
-    it('knows the earlier account by its kept email after signing out, and backfills it', async () => {
+    it('names the earlier account by its kept email after signing out, and backfills it', async () => {
       // A computer that synced before the email was kept: resuming keeps it.
       const resumed = setup({ stored: { token: 'alice-token', user: alice }, syncEnabled: true, owner: alice.id })
       resumed.service.init()
       expect(resumed.db.setSyncAccountEmail).toHaveBeenCalledWith(alice.email)
       resumed.service.shutdown()
 
+      // An account created again with the same email is a new id: the same question (#239).
       const t = setup({ owner: alice.id, ownerEmail: alice.email })
       t.service.init()
       t.storage.write(task('alices', 'Alice’s task'))
       vi.mocked(t.auth.signIn).mockResolvedValueOnce({ ok: true, value: { token: 'again-token', user: aliceAgain } })
       expect(await t.service.signIn({ email: aliceAgain.email, password: 'pw' })).toEqual({
         ok: 'choose',
-        choice: { kind: 'same_email', localRecords: 1 }
+        choice: { localRecords: 1, fromAccount: { email: alice.email } }
       })
       expect(await t.service.completeSignIn('merge')).toMatchObject({ ok: true })
       expect(t.db.resetLocalData).not.toHaveBeenCalled()
@@ -642,15 +640,14 @@ describe('AccountService', () => {
       t.service.shutdown()
     })
 
-    it('still keeps someone else’s email from merging', async () => {
-      const t = setup({ owner: alice.id, ownerEmail: alice.email })
+    it('still asks when the earlier account’s email was never kept', async () => {
+      const t = setup({ owner: alice.id })
       t.service.init()
       t.storage.write(task('alices', 'Alice’s task'))
       expect(await t.service.signIn({ email: bob.email, password: 'pw' })).toEqual({
         ok: 'choose',
-        choice: { kind: 'other_account', localRecords: 1 }
+        choice: { localRecords: 1, fromAccount: { email: null } }
       })
-      expect(await t.service.completeSignIn('merge')).toEqual({ ok: false, reason: 'invalid_input' })
       t.service.shutdown()
     })
 
@@ -674,7 +671,7 @@ describe('AccountService', () => {
       expect(await t.service.completeSignIn('replace')).toEqual({ ok: false, reason: 'backup_failed' })
       expect(t.db.resetLocalData).not.toHaveBeenCalled()
       expect(t.storage.live('task').has('mine')).toBe(true)
-      expect(t.service.getStatus().choice).toEqual({ kind: 'existing_data', localRecords: 1 })
+      expect(t.service.getStatus().choice).toEqual({ localRecords: 1 })
       // Retrying works once the backup can be written.
       expect(await t.service.completeSignIn('merge')).toMatchObject({ ok: true })
       t.service.shutdown()
@@ -691,7 +688,7 @@ describe('AccountService', () => {
       })
       expect(await t.service.signIn({ email: alice.email, password: 'pw' })).toEqual({
         ok: 'choose',
-        choice: { kind: 'existing_data', localRecords: 0 }
+        choice: { localRecords: 0 }
       })
       t.service.cancelSignIn()
     })

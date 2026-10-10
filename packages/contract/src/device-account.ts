@@ -76,19 +76,17 @@ export interface SignInProviders {
 export type DevicesResult = { ok: true; devices: DeviceSession[] } | { ok: false; reason: AccountFailure }
 
 /**
- * Signing in found data on this computer that needs a decision before syncing starts:
- * - `existing_data`: records made before ever signing in. Merge them into the account, or replace them
- *   with the account's data.
- * - `other_account`: records that belong to a different account. They can only be replaced (merging
- *   would mix two people's data).
- * - `same_email`: records of an earlier account with this account's email, since created again (a new
- *   account, so a new id). Merge or replace, as for `existing_data`.
- * Whichever is chosen, this computer's data is backed up first.
+ * Signing in found data on this computer that isn't in the account (#241): made before ever signing
+ * in, or synced with another account. The person decides, either way: sync it to this account
+ * (`merge`), or delete it from this computer and take the account's data (`replace`). Whichever is
+ * chosen, this computer's data is backed up first.
  */
 export interface SignInChoice {
-  kind: 'existing_data' | 'other_account' | 'same_email'
   /** Tasks, projects, focus sessions and saved filters on this computer (0 if it only has settings). */
   localRecords: number
+  /** The account the data was synced with, when it isn't this one: its email (null if this computer
+   *  never kept it). Absent for data from before any sign-in. */
+  fromAccount?: { email: string | null }
 }
 
 export type SignInResult = AccountResult | { ok: 'choose'; choice: SignInChoice }
