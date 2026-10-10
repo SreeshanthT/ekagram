@@ -1,4 +1,5 @@
 import { AI_CONSENT_VERSION } from '@ekagram/contract/constants'
+import { webApp } from '../webApp'
 import type {
   AiChat,
   AiStatus,
@@ -318,6 +319,7 @@ export async function createAccountPlatform(user: {
 
   return {
     capabilities: { ...webCapabilities, accounts: true },
+    app: webApp,
     // One window per tab: other tabs' changes arrive through data.onChanged.
     tasks: { ...store.tasks, onChanged: () => () => {} },
     settings,

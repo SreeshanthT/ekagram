@@ -9,6 +9,7 @@ type Entry = Answer<'/admin/audit'>['entries'][number]
 const AREAS = [
   { prefix: 'admin.', label: 'Admin sign-in (step-up)' },
   { prefix: 'user.', label: 'Accounts (suspend, sign-out, erasure)' },
+  { prefix: 'config.', label: 'Remote config' },
   { prefix: 'entitlement.', label: 'Pro grants' },
   { prefix: 'limit.', label: 'Limit overrides' }
 ]

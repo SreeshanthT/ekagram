@@ -347,6 +347,22 @@ h2 {
   color: var(--work);
 }
 
+.admin-inline {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.admin-inline input {
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
 @media (max-width: 700px) {
   .admin-shell {
     flex-direction: column;

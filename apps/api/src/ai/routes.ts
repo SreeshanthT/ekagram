@@ -37,7 +37,14 @@ export const aiRoutes: FastifyPluginAsyncZod<{
   gateway: AiGateway
   features: AiFeature[]
   burst?: BurstLimit
-}> = async (app, { db, entitlements, gateway, features, burst = AI_BURST }) => {
+  /** The remote kill switch (#159): false makes AI unavailable for everyone, as if it were off here. */
+  isEnabled?: () => Promise<boolean>
+}> = async (app, { db, entitlements, gateway, features, burst = AI_BURST, isEnabled = async () => true }) => {
+  /** The gateway's status, with the kill switch applied. */
+  const serving = async () => {
+    const status = gateway.status()
+    return (await isEnabled()) ? status : { ...status, available: false }
+  }
   const byId = new Map(features.map((f) => [f.id, f]))
   const allowBurst = createBurstLimiter(burst)
 
@@ -45,7 +52,7 @@ export const aiRoutes: FastifyPluginAsyncZod<{
     '/ai/status',
     { onRequest: app.requireUser, schema: { tags: ['ai'], response: { 200: aiStatusSchema } } },
     async (request) => {
-      const status = gateway.status()
+      const status = await serving()
       const userId = currentUser(request).id
       const [consented, quota] = await Promise.all([
         hasAiConsent(db, userId, status.processors),
@@ -71,7 +78,7 @@ export const aiRoutes: FastifyPluginAsyncZod<{
       }
     },
     async (request, reply) => {
-      const status = gateway.status()
+      const status = await serving()
       if (!status.available) throw new AppError(503, 'unavailable', 'AI is turned off on this server')
       // Only for what was shown: if the services changed since, the person must see the new ones first.
       if (request.body.providers.join(',') !== status.processors.map((p) => p.id).join(',')) {
@@ -134,8 +141,8 @@ export const aiRoutes: FastifyPluginAsyncZod<{
       const input = feature.input.safeParse(request.body ?? {})
       if (!input.success)
         throw new AppError(400, 'bad_request', 'This request doesn’t fit the AI feature', input.error.issues)
-      const serving = gateway.status()
-      if (!serving.available) throw new AppError(503, 'unavailable', 'AI is turned off on this server')
+      const servingNow = await serving()
+      if (!servingNow.available) throw new AppError(503, 'unavailable', 'AI is turned off on this server')
       const caller = currentUser(request).id
       const allowed = allowBurst(caller)
       if (!allowed.ok) {
@@ -143,7 +150,7 @@ export const aiRoutes: FastifyPluginAsyncZod<{
         reply.header('retry-after', String(seconds))
         throw new AppError(429, 'rate_limited', `Too many AI requests at once. Try again in ${seconds}s.`)
       }
-      if (!(await hasAiConsent(db, caller, serving.processors))) {
+      if (!(await hasAiConsent(db, caller, servingNow.processors))) {
         throw new AppError(403, 'consent_required', 'Agree to how AI uses your content first')
       }
 

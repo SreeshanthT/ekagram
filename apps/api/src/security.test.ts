@@ -257,6 +257,9 @@ describe('authorization', () => {
     /^(GET|HEAD) \/calendar\/google\/callback$/,
     // Google's push notifications (#146); each carries a channel token only the server can make.
     /^POST \/calendar\/google\/webhook$/,
+    // Remote config (#159): every app reads it, signed in or not (an app too old to use must learn it
+    // even signed out). It holds only flags and minimum versions, nothing about anyone.
+    /^(GET|HEAD) \/config$/,
     // The API reference and its assets (off in production unless DOCS_ENABLED=true).
     /^(GET|HEAD) \/docs(\/.*)?$/,
     // CORS preflights, answered by @fastify/cors without running any handler.

@@ -174,6 +174,25 @@ body {
   height: 18px;
 }
 
+/* The app is too old to keep using (#159): across the top, above everything. */
+.update-required {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 32px);
+  padding: 10px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(20, 24, 32, 0.96);
+  box-shadow: var(--shadow-md);
+  font-size: 14px;
+}
+
 /* Touch: a fingertip needs room. */
 @media (pointer: coarse) {
   .icon-btn {

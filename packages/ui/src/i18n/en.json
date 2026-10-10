@@ -17,6 +17,11 @@
       "stats": "Stats",
       "settings": "Settings",
       "capture": "Capture"
+    },
+    "updateRequired": {
+      "web": "This version of Ekagram is out of date. Reload to get the latest.",
+      "desktop": "This version of Ekagram is out of date and needs updating to keep working. Download the latest version from the Ekagram website.",
+      "reload": "Reload"
     }
   },
   "timer": {

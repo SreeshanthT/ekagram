@@ -73,6 +73,7 @@ describe('migrations', () => {
       'projects',
       'rate_limits',
       'reminder_deliveries',
+      'remote_config',
       'saved_filters',
       'sessions',
       'sync_devices',

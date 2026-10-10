@@ -115,3 +115,79 @@ export const AI_ACTION_TYPES = [
   'update_note',
   'delete_note'
 ] as const
+
+/**
+ * Remote config (#159): what the team can change without a release. Clients read it from GET /config
+ * (cached for 5 minutes); admins change it in the dashboard (step-up, audited). A key with no stored
+ * value has its default. Version keys are "major.minor.patch".
+ */
+export const REMOTE_CONFIG = {
+  'ads.enabled': {
+    kind: 'flag',
+    default: false,
+    description: 'Show ads to Free users (once ads exist, v0.12.0).'
+  },
+  'ai.enabled': {
+    kind: 'flag',
+    default: true,
+    description: 'AI features, for everyone: off is the kill switch (the apps hide AI within minutes).'
+  },
+  'client.minVersion.desktop': {
+    kind: 'version',
+    default: '0.0.0',
+    description: 'The oldest desktop app that may keep working; older ones are asked to update.'
+  },
+  'client.minVersion.web': {
+    kind: 'version',
+    default: '0.0.0',
+    description: 'The oldest web app that may keep working; an older open tab is asked to reload.'
+  },
+  'client.minVersion.android': {
+    kind: 'version',
+    default: '0.0.0',
+    description: 'The oldest Android app that may keep working; older ones are asked to update.'
+  }
+} as const satisfies Record<string, { kind: 'flag' | 'version'; default: boolean | string; description: string }>
+
+export type RemoteConfigKey = keyof typeof REMOTE_CONFIG
+export const REMOTE_CONFIG_KEYS = Object.keys(REMOTE_CONFIG) as RemoteConfigKey[]
+/** Every key's value: a flag is a boolean, a version a string. */
+export type RemoteConfig = {
+  [K in RemoteConfigKey]: (typeof REMOTE_CONFIG)[K]['default'] extends boolean ? boolean : string
+}
+
+/** Every key at its default. */
+export const REMOTE_CONFIG_DEFAULTS = Object.fromEntries(
+  REMOTE_CONFIG_KEYS.map((key) => [key, REMOTE_CONFIG[key].default])
+) as RemoteConfig
+
+export const VERSION_PATTERN = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/
+
+/** Orders "major.minor.patch" versions: negative if a is older than b, 0 if the same, positive if newer.
+ *  Anything after the patch number (a "-beta" suffix) is ignored. */
+export function compareVersions(a: string, b: string): number {
+  const parts = (v: string) =>
+    v
+      .split(/[.-]/)
+      .slice(0, 3)
+      .map((n) => Number.parseInt(n, 10) || 0)
+  const [x, y] = [parts(a), parts(b)]
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0)
+  return 0
+}
+
+/** The remote config from an answer that may be old, partial or wrong: each key that's present and of
+ *  the right kind, the default for the rest (an app never trusts a stranger's shape). */
+export function readRemoteConfig(value: unknown): RemoteConfig {
+  const source = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+  const out: Record<string, boolean | string> = { ...REMOTE_CONFIG_DEFAULTS }
+  for (const key of REMOTE_CONFIG_KEYS) {
+    const v = source[key]
+    if (
+      REMOTE_CONFIG[key].kind === 'flag' ? typeof v === 'boolean' : typeof v === 'string' && VERSION_PATTERN.test(v)
+    ) {
+      out[key] = v as boolean | string
+    }
+  }
+  return out as RemoteConfig
+}

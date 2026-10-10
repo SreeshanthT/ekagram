@@ -1,4 +1,5 @@
 import type { PlatformApi } from '@ekagram/ui'
+import { webApp } from '../webApp'
 import { createTimer, unavailable, webCapabilities, webFiles, webWindows } from './common'
 import { openLocalDatabase } from './db'
 import { createLocalStore } from './store'
@@ -54,6 +55,7 @@ async function createLocalPlatform(): Promise<PlatformApi> {
       }
     },
     windows: webWindows,
+    app: webApp,
     ...webFiles(db, store, false, () => channel?.postMessage('reload')),
     // AI needs an account (ADR 0008).
     ai: {

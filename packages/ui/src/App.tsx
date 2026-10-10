@@ -24,6 +24,8 @@ import { useNoteStore } from './state/noteStore'
 import { useEventStore } from './state/eventStore'
 import { useSettingsStore } from './state/settingsStore'
 import { useAccountStore } from './state/accountStore'
+import { useRemoteConfig } from './state/remoteConfigStore'
+import { UpdateRequired } from './components/shared/UpdateRequired'
 import { platform } from './platform'
 import { takeCalendarReturn } from './components/settings/calendarReturn'
 import { navigate, readRoute, useRoute } from './routing/navigation'
@@ -49,6 +51,8 @@ export function App() {
   useState(() => useRoute.setState({ route: readRoute() }))
   const route = useRoute((s) => s.route)
   const screen = route.screen
+  // What the team set remotely (#159): read now and every 5 minutes.
+  useEffect(() => useRemoteConfig.getState().start(), [])
   useEffect(() => {
     const stop = useRoute.getState().start()
     if (openedFromCalendarConsent) navigate({ screen: 'settings', category: 'account' }, { replace: true })
@@ -151,6 +155,7 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <UpdateRequired />
       {showRail && (
         <nav className="app-rail">
           {RAIL_ITEMS.map(({ key, labelKey, Icon }) => (

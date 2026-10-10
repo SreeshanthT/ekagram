@@ -18,6 +18,7 @@ import { registerBackupHandlers } from './ipc/backupHandlers'
 import { registerExportHandlers } from './ipc/exportHandlers'
 import { registerOnboardingHandlers } from './ipc/onboardingHandlers'
 import { registerAccountHandlers } from './ipc/accountHandlers'
+import { registerAppHandlers } from './ipc/appHandlers'
 import { accountService } from './account'
 import { createTray } from './tray'
 import { registerGlobalShortcuts, unregisterGlobalShortcuts } from './globalShortcuts'
@@ -54,6 +55,7 @@ app.whenReady().then(async () => {
     registerExportHandlers()
     registerOnboardingHandlers()
     registerAccountHandlers()
+    registerAppHandlers()
 
     createMainWindow()
     // After the window exists, so its first status broadcast has somewhere to go.
