@@ -26,14 +26,16 @@ import { useSettingsStore } from './state/settingsStore'
 import { useAccountStore } from './state/accountStore'
 import { platform } from './platform'
 import { takeCalendarReturn } from './components/settings/calendarReturn'
+import { navigate, useRoute } from './routing/navigation'
+import { routeTitle } from './routing/title'
+import { SCREEN_HOME, type Route, type Screen } from './routing/routes'
 
-/** Back from Google's calendar consent page (the web app, #146): open on Settings, where it shows. */
+/** Back from Google's calendar consent page (the web app, #146): open on Settings → Account, where it
+ *  shows. */
 const openedFromCalendarConsent = takeCalendarReturn() !== null
 
-type Screen = 'timer' | 'todo' | 'calendar' | 'notes' | 'stats' | 'settings'
-
-const RAIL_ITEMS: { key: Screen; labelKey: string; Icon: typeof ChecklistIcon }[] = [
-  { key: 'todo', labelKey: 'app.rail.tasks', Icon: ChecklistIcon },
+const RAIL_ITEMS: { key: Exclude<Screen, 'timer'>; labelKey: string; Icon: typeof ChecklistIcon }[] = [
+  { key: 'tasks', labelKey: 'app.rail.tasks', Icon: ChecklistIcon },
   { key: 'calendar', labelKey: 'app.rail.calendar', Icon: CalendarIcon },
   { key: 'notes', labelKey: 'app.rail.notes', Icon: NoteIcon },
   { key: 'stats', labelKey: 'app.rail.stats', Icon: BarChartIcon },
@@ -42,9 +44,25 @@ const RAIL_ITEMS: { key: Screen; labelKey: string; Icon: typeof ChecklistIcon }[
 
 export function App() {
   const { t } = useTranslation()
-  const [screen, setScreen] = useState<Screen>(openedFromCalendarConsent ? 'settings' : 'timer')
+  // Where the app is: the URL (#235), so a refresh, Back and Forward and links land there.
+  const route = useRoute((s) => s.route)
+  const screen = route.screen
+  useEffect(() => {
+    const stop = useRoute.getState().start()
+    if (openedFromCalendarConsent) navigate({ screen: 'settings', category: 'account' }, { replace: true })
+    return stop
+  }, [])
   const [timerMinimized, setTimerMinimized] = useState(false)
-  const [previousScreen, setPreviousScreen] = useState<Screen>('todo')
+  /** Where the timer was opened from: minimizing it goes back there. */
+  const [previousRoute, setPreviousRoute] = useState<Route>(SCREEN_HOME.tasks)
+  // Going to the timer (Back, a link) shows it full again.
+  useEffect(() => {
+    if (screen === 'timer') setTimerMinimized(false)
+  }, [screen])
+  // The tab's title says where it is.
+  useEffect(() => {
+    document.title = routeTitle(route, t)
+  }, [route, t])
 
   useTimerSounds()
 
@@ -124,14 +142,14 @@ export function App() {
   const accountId = useAccountStore((s) => s.status.user?.id ?? null)
 
   const minimizeTimer = () => {
+    if (screen === 'timer') navigate(previousRoute)
     setTimerMinimized(true)
-    if (screen === 'timer') setScreen(previousScreen)
   }
 
   const restoreTimer = () => {
-    setPreviousScreen(screen)
+    if (screen !== 'timer') setPreviousRoute(route)
     setTimerMinimized(false)
-    setScreen('timer')
+    navigate({ screen: 'timer' })
   }
 
   return (
@@ -142,7 +160,8 @@ export function App() {
             <button
               key={key}
               className={`app-rail-item${screen === key ? ' active' : ''}`}
-              onClick={() => setScreen(key)}
+              aria-current={screen === key ? 'page' : undefined}
+              onClick={() => navigate(SCREEN_HOME[key])}
               title={t(labelKey)}
             >
               <Icon />
@@ -163,7 +182,7 @@ export function App() {
 
       <div className="app-content">
         {screen === 'timer' && <TimerScreen onMinimize={minimizeTimer} />}
-        {screen === 'todo' && <TodoScreen />}
+        {screen === 'tasks' && <TodoScreen />}
         {screen === 'calendar' && <CalendarScreen onFocusStarted={restoreTimer} />}
         {screen === 'notes' && <NotesScreen />}
         {screen === 'stats' && <StatisticsScreen />}

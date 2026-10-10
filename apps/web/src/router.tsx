@@ -91,8 +91,10 @@ export const router = createBrowserRouter([
       {
         element: <SessionGate />,
         children: [
-          // Signed out: the app on this browser's storage. Signed in: the account's (#124).
-          { index: true, lazy: () => import('./pages/StartPage').then((m) => ({ Component: m.StartPage })) },
+          // Signed out: the app on this browser's storage. Signed in: the account's (#124). Every other
+          // path is a place in it (#235: /tasks/week, /calendar/…): one route, so moving between
+          // places never remounts the app, and an unknown path opens the app where it fits best.
+          { path: '*', lazy: () => import('./pages/StartPage').then((m) => ({ Component: m.StartPage })) },
           {
             element: <SignedOut />,
             children: [
@@ -109,8 +111,7 @@ export const router = createBrowserRouter([
           {
             path: 'reset-password',
             lazy: () => import('./pages/PasswordPages').then((m) => ({ Component: m.ResetPasswordPage }))
-          },
-          { path: '*', loader: () => Promise.reject(new Response('Not found', { status: 404 })) }
+          }
         ]
       }
     ]

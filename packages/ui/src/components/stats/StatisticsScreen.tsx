@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { navigate, useRoute } from '../../routing/navigation'
 import { useTasks } from '../../hooks/useTasks'
 import { useSessionStore } from '../../state/sessionStore'
 import { useProjectStore } from '../../state/projectStore'
@@ -60,7 +61,11 @@ export function StatisticsScreen() {
     if (!eventsLoaded) void loadEvents()
   }, [sessionsLoaded, loadSessions, projectsLoaded, loadProjects, eventsLoaded, loadEvents])
 
-  const [granularity, setGranularity] = useState<StatsGranularity>('day')
+  // The granularity is in the URL (#235): day without one.
+  const granularity: StatsGranularity =
+    useRoute((s) => (s.route.screen === 'stats' ? s.route.granularity : undefined)) ?? 'day'
+  const setGranularity = (next: StatsGranularity) =>
+    navigate({ screen: 'stats', ...(next !== 'day' ? { granularity: next } : {}) }, { replace: true })
 
   const focusBuckets = useMemo(() => bucketTotals(sessions, granularity), [sessions, granularity])
   const completionBuckets = useMemo(() => taskCompletionRate(tasks, granularity), [tasks, granularity])
