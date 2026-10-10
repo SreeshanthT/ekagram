@@ -695,3 +695,16 @@
     min-width: 90px;
   }
 }
+
+/* Touch (#247): controls a fingertip can hit, and inputs of 16 px so iPhones don't zoom into them. */
+@media (pointer: coarse) {
+  .calendar-views > button,
+  .time-grid-day-name {
+    min-height: 40px;
+  }
+
+  .month-view-date {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}

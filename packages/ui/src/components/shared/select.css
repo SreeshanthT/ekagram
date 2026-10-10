@@ -87,3 +87,10 @@
   flex-shrink: 0;
   color: var(--work);
 }
+
+/* Touch (#247): controls a fingertip can hit, and inputs of 16 px so iPhones don't zoom into them. */
+@media (pointer: coarse) {
+  .select-trigger {
+    min-height: 40px;
+  }
+}

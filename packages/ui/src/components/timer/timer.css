@@ -533,3 +533,10 @@
   border: none;
   color: #fff;
 }
+
+/* Touch (#247): controls a fingertip can hit, and inputs of 16 px so iPhones don't zoom into them. */
+@media (pointer: coarse) {
+  .task-search-bar input {
+    font-size: 16px;
+  }
+}

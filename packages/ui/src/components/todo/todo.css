@@ -1037,3 +1037,21 @@
   font-size: 13px;
   cursor: pointer;
 }
+
+/* Touch (#247): controls a fingertip can hit, and inputs of 16 px so iPhones don't zoom into them. */
+@media (pointer: coarse) {
+  .task-sidebar-item,
+  .task-sidebar-add-project {
+    min-height: 40px;
+  }
+
+  .todo-select-toggle {
+    width: 40px;
+    height: 40px;
+  }
+
+  .task-sidebar-search input,
+  .task-quick-add input {
+    font-size: 16px;
+  }
+}
