@@ -1,17 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ApiError, api } from '../api'
+import type { Answer } from '../apiTypes'
 
-interface Entry {
-  id: number
-  at: string
-  actor: { id: string; email: string } | null
-  action: string
-  target: string
-  subjectUserId: string | null
-  before: unknown
-  after: unknown
-}
+type Entry = Answer<'/admin/audit'>['entries'][number]
 
 /** The areas actions are written under (e.g. "entitlement.grant"): each area adds its own as it's built. */
 const AREAS = [

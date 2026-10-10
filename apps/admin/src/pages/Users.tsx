@@ -1,16 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError, api } from '../api'
+import type { Answer } from '../apiTypes'
 
-interface UserSummary {
-  id: string
-  email: string
-  name: string
-  role: string
-  suspended: boolean
-  plan: string
-  createdAt: string
-}
+type UserSummary = Answer<'/admin/users'>['users'][number]
 
 /** Finding an account (#157): by email, name or id, newest first. */
 export function Users() {

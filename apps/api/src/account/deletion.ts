@@ -1,6 +1,7 @@
 import { ACCOUNT_DELETION_GRACE_DAYS } from '@ekagram/contract/constants'
-import { sql } from 'drizzle-orm'
-import type { Db } from '../db/client'
+import { eq, sql } from 'drizzle-orm'
+import type { Db, Tx } from '../db/client'
+import { users } from '../db/schema'
 import { tryMaintenanceLock } from '../maintenance'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -30,4 +31,19 @@ export async function purgeDeletedAccounts(db: Db, now = new Date()): Promise<nu
       DELETE FROM users WHERE id IN (SELECT id FROM due)`)
     return result.rowCount ?? 0
   })
+}
+
+/**
+ * Schedules an account's erasure (#122): after the grace period, purgeDeletedAccounts erases it.
+ * Asking again keeps the first date (it can't postpone it), in one statement, so a concurrent cancel
+ * can't be overwritten by a stale read. Used by the person (POST /me/deletion) and by admins (#157).
+ * Returns when it was first asked, or null if there's no such account.
+ */
+export async function scheduleDeletion(db: Db | Tx, userId: string): Promise<Date | null> {
+  const [row] = await db
+    .update(users)
+    .set({ deletionRequestedAt: sql`COALESCE(${users.deletionRequestedAt}, now())` })
+    .where(eq(users.id, userId))
+    .returning({ requestedAt: users.deletionRequestedAt })
+  return row?.requestedAt ?? null
 }

@@ -1,31 +1,10 @@
 import { useEffect, useState } from 'react'
 import { ApiError, api } from '../api'
+import type { Answer } from '../apiTypes'
 
-interface Day {
-  day: string
-  activeUsers: number
-  signUps: number
-  focusSessions: number
-  focusMinutes: number
-  aiRequests: number
-  aiCostMicros: number
-}
+type Day = Analytics['days'][number]
 
-interface Analytics {
-  from: string
-  to: string
-  days: Day[]
-  totals: {
-    activeUsers: number
-    monthlyActiveUsers: number
-    signUps: number
-    focusSessions: number
-    focusMinutes: number
-    aiRequests: number
-    aiCostMicros: number
-    proAccounts: Record<string, number>
-  }
-}
+type Analytics = Answer<'/admin/analytics'>
 
 const RANGES = [7, 30, 90]
 const isoDay = (date: Date) => date.toISOString().slice(0, 10)
