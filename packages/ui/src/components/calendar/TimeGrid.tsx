@@ -50,6 +50,11 @@ interface TimeGridProps {
 
 /** Week and day views (#143): all-day items on top, then a 24-hour grid per day. Drag on a day to
  *  make an event, drag an event to move it (across days too), drag its bottom edge to resize it. */
+/** The hours' gutter, then a column per day. Their sizes are calendar.css's: narrower on a tablet,
+ *  and on a phone every day fits the width, no sideways scrolling (#249). */
+const columnsFor = (days: number) =>
+  `var(--time-grid-gutter, 56px) repeat(${days}, minmax(var(--time-grid-day-min, 96px), 1fr))`
+
 export function TimeGrid(props: TimeGridProps) {
   const {
     days,
@@ -189,7 +194,7 @@ export function TimeGrid(props: TimeGridProps) {
       onPointerUp={onPointerUp}
       onPointerCancel={() => setDrag(null)}
     >
-      <div className="time-grid-head" style={{ gridTemplateColumns: `56px repeat(${days.length}, minmax(96px, 1fr))` }}>
+      <div className="time-grid-head" style={{ gridTemplateColumns: columnsFor(days.length) }}>
         <div className="time-grid-corner" />
         {perDay.map(({ date, allDay, tasks: due }) => (
           <div key={date} className={`time-grid-day${date === today ? ' today' : ''}`}>
@@ -224,7 +229,7 @@ export function TimeGrid(props: TimeGridProps) {
           className="time-grid-body"
           ref={columnsRef}
           style={{
-            gridTemplateColumns: `56px repeat(${days.length}, minmax(96px, 1fr))`,
+            gridTemplateColumns: columnsFor(days.length),
             height: 24 * 60 * PX_PER_MIN
           }}
         >
