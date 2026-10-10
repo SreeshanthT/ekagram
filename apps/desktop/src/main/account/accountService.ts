@@ -1,10 +1,4 @@
-import {
-  AI_CONSENT_VERSION,
-  choiceAllowsMerge,
-  ENTITY_LIMITS,
-  type DeletableSyncEntity,
-  type Entitlements
-} from '@ekagram/contract'
+import { AI_CONSENT_VERSION, ENTITY_LIMITS, type DeletableSyncEntity, type Entitlements } from '@ekagram/contract'
 import { createRefusalRecheck } from '@ekagram/core'
 import type { AiRunResult } from '@ekagram/contract/ai-stream'
 import type {
@@ -259,17 +253,13 @@ export class AccountService {
     const owner = this.session?.user.id ?? this.deps.db.getSyncAccountId()
     const otherAccount = owner !== null && owner !== session.user.id
     if (otherAccount || (!owner && this.deps.db.hasLocalData())) {
-      // Another account's data must never be uploaded, and data from before the first sign-in is the
-      // user's call: ask, even if it's only settings (they'd overwrite the account's). An account
-      // with the owner's email is that account created again (#239): its data may be merged.
-      const ownerEmail = this.session?.user.email ?? this.deps.db.getSyncAccountEmail()
+      // Data this account doesn't have yet is the person's call (#241): sync it here, or delete it
+      // from this computer. Asked even if it's only settings (they'd overwrite the account's).
       const choice: SignInChoice = {
-        kind: !otherAccount
-          ? 'existing_data'
-          : sameEmail(ownerEmail, session.user.email)
-            ? 'same_email'
-            : 'other_account',
-        localRecords: this.deps.db.countLocalRecords()
+        localRecords: this.deps.db.countLocalRecords(),
+        ...(otherAccount
+          ? { fromAccount: { email: this.session?.user.email ?? this.deps.db.getSyncAccountEmail() } }
+          : {})
       }
       if (this.deps.db.hasLocalData() || this.session) {
         this.pending = { session, choice }
@@ -288,7 +278,6 @@ export class AccountService {
   async completeSignIn(choice: FirstSyncChoice): Promise<CompleteSignInResult> {
     const pending = this.pending
     if (!pending) return { ok: false, reason: 'invalid_input' }
-    if (choice === 'merge' && !choiceAllowsMerge(pending.choice)) return { ok: false, reason: 'invalid_input' }
 
     // The backup comes first; if it can't be written, nothing changes and the choice stays open.
     let backupPath: string
@@ -703,9 +692,4 @@ export class AccountService {
   private emit() {
     this.deps.onStatus(this.getStatus())
   }
-}
-
-/** Whether two emails name the same mailbox, as accounts compare them (case and spaces aside). */
-function sameEmail(a: string | null | undefined, b: string): boolean {
-  return !!a && a.trim().toLowerCase() === b.trim().toLowerCase()
 }

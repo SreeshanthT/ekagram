@@ -1,4 +1,3 @@
-import type { SignInChoice } from './device-account'
 import type { Settings } from './settings'
 
 // Plain constants with no zod import, exposed as `@ekagram/contract/constants` so UI bundles can
@@ -112,7 +111,3 @@ export const AI_ACTION_TYPES = [
   'update_note',
   'delete_note'
 ] as const
-
-/** Whether a sign-in choice's data may be merged into the account (never another person's, #239). */
-export const choiceAllowsMerge = (choice: SignInChoice): boolean =>
-  choice.kind === 'existing_data' || choice.kind === 'same_email'
