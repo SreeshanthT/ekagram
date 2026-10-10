@@ -8,6 +8,9 @@ import pg from 'pg'
 // no data. One listener connection per replica, however many streams: a stream never holds a
 // database connection.
 
+/** How the listening connection shows in pg_stat_activity. */
+export const LISTENER_APPLICATION_NAME = 'ekagram-sync-listener'
+
 /** The Postgres channels written by the triggers. */
 export const SYNC_CHANNEL = 'ekagram_sync'
 export const SESSION_END_CHANNEL = 'ekagram_session_end'
@@ -138,7 +141,11 @@ export function createSyncListener({
   const connect = async () => {
     if (connecting || closed) return
     connecting = true
-    const next = new pg.Client({ connectionString: databaseUrl, keepAlive: true })
+    const next = new pg.Client({
+      connectionString: databaseUrl,
+      keepAlive: true,
+      application_name: LISTENER_APPLICATION_NAME
+    })
     next.on('notification', ({ channel, payload }) => {
       if (!payload) return
       if (channel === SYNC_CHANNEL) {

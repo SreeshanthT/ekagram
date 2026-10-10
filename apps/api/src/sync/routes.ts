@@ -81,7 +81,10 @@ export const syncRoutes: FastifyPluginAsyncZod<SyncRoutesOptions> = async (
         'x-request-id': request.id,
         'content-type': 'text/event-stream; charset=utf-8',
         'cache-control': 'no-cache, no-transform',
-        'x-accel-buffering': 'no'
+        'x-accel-buffering': 'no',
+        // Never reused for another request: when the stream ends, so does the connection (a kept-alive
+        // one would hold a shutdown open).
+        connection: 'close'
       })
       let remove = () => {}
       // However it ends (the device leaves, its lifetime, a sign-out, shutdown), it leaves the hub.
