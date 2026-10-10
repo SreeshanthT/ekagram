@@ -8,7 +8,14 @@ import { sessions } from '../db/schema'
 import { createTestApp } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
 import { createSession, createSignedInUser } from '../test/factories'
-import { createSyncHub, createSyncListener, type LiveStreamOptions, type SyncListener } from './live'
+import {
+  LISTENER_APPLICATION_NAME,
+  createSyncHub,
+  createSyncListener,
+  type LiveStreamOptions,
+  type SyncListener
+} from './live'
+import { sql } from 'drizzle-orm'
 
 // Real-time sync (#245) over real HTTP: streams opened with fetch against listening apps. Two apps on
 // one database stand for two API replicas; every notice goes through Postgres.
@@ -16,10 +23,13 @@ import { createSyncHub, createSyncListener, type LiveStreamOptions, type SyncLis
 let t: TestDatabase
 const running: { app: App; listener: SyncListener }[] = []
 
-async function startApp(options?: LiveStreamOptions) {
+async function startApp(
+  options?: LiveStreamOptions,
+  listenerOptions: Partial<Parameters<typeof createSyncListener>[0]> = {}
+) {
   const hub = createSyncHub()
   const { app } = await createTestApp(t, { live: { hub, options } })
-  const listener = createSyncListener({ databaseUrl: t.url, hub, log: app.log })
+  const listener = createSyncListener({ databaseUrl: t.url, hub, log: app.log, ...listenerOptions })
   await listener.start()
   await app.listen({ host: '127.0.0.1', port: 0 })
   running.push({ app, listener })
@@ -230,6 +240,26 @@ describe('GET /sync/events', () => {
     expect(Date.now() - started).toBeLessThan(2000) // open streams don't hold the shutdown
     await stream.until(() => stream.closed())
     expect(stream.raw()).toContain('event: reconnect\ndata: {"inMs":2500}')
+  })
+
+  it('reconnects when the database drops its listening connection, and has every device catch up', async () => {
+    const failover = await startApp(undefined, { catchUpSpreadMs: 0 })
+    const user = await createSignedInUser(t.db)
+    const phone = await createSession(t.db, user.id)
+    const stream = await listen(failover.base, user.headers)
+    await stream.until(() => stream.count('ready') === 1)
+
+    // As in a database failover: every listening connection goes.
+    await t.db.execute(
+      sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+          WHERE application_name = ${LISTENER_APPLICATION_NAME} AND datname = current_database()`
+    )
+    // Back within the backoff, it tells every stream to sync (notices may have been missed)...
+    await stream.until(() => stream.count('changed') === 1, 5000)
+    // ...and notices flow again.
+    await push(failover.app, phone.headers, [upsert(project())])
+    await stream.until(() => stream.count('changed') >= 2, 5000)
+    stream.close()
   })
 
   it('is not there when real-time sync is off: devices keep polling', async () => {
