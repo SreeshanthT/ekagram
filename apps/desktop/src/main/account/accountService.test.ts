@@ -582,7 +582,7 @@ describe('AccountService', () => {
       const result = await t.service.signIn({ email: bob.email, password: 'pw' })
       expect(result).toEqual({
         ok: 'choose',
-        choice: { localRecords: 1, fromAccount: { email: alice.email } }
+        choice: { localRecords: 1, fromAccount: { email: alice.email, sameEmail: false } }
       })
       expect(t.stored()?.user).toEqual(alice) // nothing changes until the choice
 
@@ -631,7 +631,7 @@ describe('AccountService', () => {
       vi.mocked(t.auth.signIn).mockResolvedValueOnce({ ok: true, value: { token: 'again-token', user: aliceAgain } })
       expect(await t.service.signIn({ email: aliceAgain.email, password: 'pw' })).toEqual({
         ok: 'choose',
-        choice: { localRecords: 1, fromAccount: { email: alice.email } }
+        choice: { localRecords: 1, fromAccount: { email: alice.email, sameEmail: true } }
       })
       expect(await t.service.completeSignIn('merge')).toMatchObject({ ok: true })
       expect(t.db.resetLocalData).not.toHaveBeenCalled()
@@ -646,7 +646,7 @@ describe('AccountService', () => {
       t.storage.write(task('alices', 'Alice’s task'))
       expect(await t.service.signIn({ email: bob.email, password: 'pw' })).toEqual({
         ok: 'choose',
-        choice: { localRecords: 1, fromAccount: { email: null } }
+        choice: { localRecords: 1, fromAccount: { email: null, sameEmail: false } }
       })
       t.service.shutdown()
     })
