@@ -566,13 +566,18 @@
   .timer-sidebar {
     width: auto;
     overflow: visible;
-    padding: 0 0 calc(24px + var(--app-bottom-inset));
+    padding: 0 0 24px;
   }
 }
 
 /* A phone on its side: too short for the dial above its controls, so they sit side by side (the dial
    a little smaller) and the cards wait for portrait. */
 @media (max-height: 500px) and (orientation: landscape) {
+  /* A phone this short may also be under 700 px wide: these win over the stacked layout. */
+  .timer-screen {
+    height: 100%;
+  }
+
   .timer-layout {
     flex-direction: row;
     height: 100%;
@@ -585,7 +590,8 @@
     align-content: center;
     justify-content: center;
     justify-items: center;
-    padding: 8px 0;
+    /* Clear of the minimize button in the corner. */
+    padding: 8px 48px;
   }
 
   .timer-main > .timer-dial {

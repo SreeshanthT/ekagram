@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Project, Task, TaskGroup, TaskUpdate } from '@ekagram/contract'
 import { useTasks } from '../../hooks/useTasks'
@@ -12,6 +12,7 @@ import { useSettingsStore } from '../../state/settingsStore'
 import { useTimerStore } from '../../state/timerStore'
 import { todayIso, tomorrowIso, thisWeekDefaultIso, plannedDefaultIso } from '@ekagram/core'
 import { TaskSidebar } from './TaskSidebar'
+import { TaskListsSheet } from './TaskListsSheet'
 import { TaskQuickAdd } from './TaskQuickAdd'
 import { TaskList } from './TaskList'
 import { TaskForm } from './TaskForm'
@@ -99,14 +100,16 @@ export function TodoScreen() {
   const activeFilterId = 'filter' in list ? list.filter : null
 
   // On a phone the lists (groups, projects, filters, search) are a sheet opened from the title
-  // (#248); choosing one closes it. Elsewhere they're the sidebar, always shown.
+  // (#248), closed by choosing one. Elsewhere they're the sidebar, always shown.
   const [listsOpen, setListsOpen] = useState(false)
-  const listsButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => setListsOpen(false), [activeGroup, activeProjectId, activeFilterId])
-  const closeLists = () => {
-    setListsOpen(false)
-    listsButton.current?.focus()
-  }
+  const closeLists = useCallback(() => setListsOpen(false), [])
+  /** A choice made in the lists: it closes the sheet (if it's open) as well. */
+  const chosen =
+    <A extends unknown[]>(choose: (...args: A) => void) =>
+    (...args: A) => {
+      setListsOpen(false)
+      choose(...args)
+    }
   const goTo = (next: ListRoute) => navigate({ screen: 'tasks', list: next })
   const [searchQuery, setSearchQuery] = useState('')
   const [selectMode, setSelectMode] = useState(false)
@@ -292,38 +295,40 @@ export function TodoScreen() {
     setDeletingProject(null)
   }
 
-  return (
-    <div
-      className={`screen screen-wide todo-screen${listsOpen ? ' lists-open' : ''}`}
-      onKeyDown={(e) => {
-        if (listsOpen && e.key === 'Escape') {
-          e.stopPropagation()
-          closeLists()
-        }
+  // One set of lists: the sidebar, and on a phone the same inside the sheet.
+  const sidebar = (
+    <TaskSidebar
+      active={activeGroup}
+      counts={counts}
+      onChangeView={chosen(handleChangeView)}
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      projects={projects}
+      activeProjectId={activeProjectId}
+      // Choosing one list clears the others first: only choosing one goes anywhere.
+      onSelectProject={chosen((id: string | null) => id && goTo({ project: id }))}
+      onAddProject={(name, color) => addProject({ name, color })}
+      // The confirmation is a dialog of its own: the sheet makes way for it.
+      onDeleteProject={chosen((id: string) => setDeletingProject(projects.find((p) => p.id === id) ?? null))}
+      filters={filters}
+      activeFilterId={activeFilterId}
+      onSelectFilter={chosen((id: string | null) => id && goTo({ filter: id }))}
+      onAddFilter={(name, tags) => addFilter({ name, tags })}
+      onDeleteFilter={(id) => {
+        if (activeFilterId === id) navigate({ screen: 'tasks', list: { group: 'today' } }, { replace: true })
+        removeFilter(id)
       }}
-    >
-      {listsOpen && <div className="task-sidebar-backdrop" onClick={closeLists} aria-hidden="true" />}
-      <TaskSidebar
-        active={activeGroup}
-        counts={counts}
-        onChangeView={handleChangeView}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        projects={projects}
-        activeProjectId={activeProjectId}
-        // Choosing one list clears the others first: only choosing one goes anywhere.
-        onSelectProject={(id) => id && goTo({ project: id })}
-        onAddProject={(name, color) => addProject({ name, color })}
-        onDeleteProject={(id) => setDeletingProject(projects.find((p) => p.id === id) ?? null)}
-        filters={filters}
-        activeFilterId={activeFilterId}
-        onSelectFilter={(id) => id && goTo({ filter: id })}
-        onAddFilter={(name, tags) => addFilter({ name, tags })}
-        onDeleteFilter={(id) => {
-          if (activeFilterId === id) navigate({ screen: 'tasks', list: { group: 'today' } }, { replace: true })
-          removeFilter(id)
-        }}
-      />
+    />
+  )
+
+  return (
+    <div className="screen screen-wide todo-screen">
+      {sidebar}
+      {listsOpen && (
+        <TaskListsSheet label={t('todo.lists')} onClose={closeLists}>
+          {sidebar}
+        </TaskListsSheet>
+      )}
 
       <div className="todo-main">
         <div className="todo-header">
@@ -331,14 +336,14 @@ export function TodoScreen() {
             <span className="todo-title-text">{title}</span>
             {/* A phone's way to the lists (hidden elsewhere, where the sidebar shows them). */}
             <button
-              ref={listsButton}
               type="button"
               className="todo-lists-button"
+              aria-haspopup="dialog"
               aria-expanded={listsOpen}
               aria-label={t('todo.chooseList', { list: title })}
-              onClick={() => setListsOpen((open) => !open)}
+              onClick={() => setListsOpen(true)}
             >
-              {title}
+              <span>{title}</span>
               <ChevronDownIcon />
             </button>
           </h1>
