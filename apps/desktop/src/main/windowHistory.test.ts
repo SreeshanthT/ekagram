@@ -5,7 +5,7 @@ vi.mock('@electron-toolkit/utils', () => ({ is: { dev: false } }))
 vi.mock('../../resources/icon.png?asset', () => ({ default: '' }))
 vi.mock('./db', () => ({ getNote: vi.fn() }))
 
-const { historyStep } = await import('./windowManager')
+const { historyKey, historyStep } = await import('./windowManager')
 
 /** A window whose history is these URLs, at `index`. */
 function windowWith(urls: string[], index: number) {
@@ -28,6 +28,26 @@ describe('Back and Forward in the desktop app (#235)', () => {
     expect(history.goBack).toHaveBeenCalledOnce()
     expect(historyStep(win, 1)).toBe(true)
     expect(history.goForward).toHaveBeenCalledOnce()
+  })
+
+  it('takes each system’s own keys: Alt+arrows, or on a Mac Cmd+[ and Cmd+]', () => {
+    const key = (k: string, mods: Partial<Record<'alt' | 'control' | 'meta' | 'shift', boolean>>) => ({
+      type: 'keyDown',
+      key: k,
+      alt: false,
+      control: false,
+      meta: false,
+      shift: false,
+      ...mods
+    })
+    expect(historyKey(key('ArrowLeft', { alt: true }), 'win32')).toBe(-1)
+    expect(historyKey(key('ArrowRight', { alt: true }), 'linux')).toBe(1)
+    // On a Mac, Option+← moves the cursor by a word: left alone.
+    expect(historyKey(key('ArrowLeft', { alt: true }), 'darwin')).toBeNull()
+    expect(historyKey(key('[', { meta: true }), 'darwin')).toBe(-1)
+    expect(historyKey(key(']', { meta: true }), 'darwin')).toBe(1)
+    expect(historyKey(key('ArrowLeft', { alt: true, shift: true }), 'win32')).toBeNull()
+    expect(historyKey({ ...key('ArrowLeft', { alt: true }), type: 'keyUp' }, 'win32')).toBeNull()
   })
 
   it('stops at either end, and never leaves the page', () => {

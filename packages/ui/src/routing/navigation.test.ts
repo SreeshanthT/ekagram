@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closeTo, configureNavigation, hashNavigation, navigate, useRoute, type Navigation } from './navigation'
+import {
+  closeTo,
+  configureNavigation,
+  hashNavigation,
+  navigate,
+  readRoute,
+  useRoute,
+  type Navigation
+} from './navigation'
 
 /** A history in memory, standing in for a browser's. */
 function memoryNavigation(start = '/') {
@@ -85,6 +93,18 @@ describe('moving around the app', () => {
     closeTo({ screen: 'tasks', list: { group: 'thisWeek' } })
     expect(nav.current()).toBe('/tasks/week')
     expect(useRoute.getState().route).toEqual({ screen: 'tasks', list: { group: 'thisWeek' } })
+  })
+
+  it('leaves pages that aren’t the app alone (a link out to sign-in, say)', () => {
+    stop = useRoute.getState().start()
+    const outside = { ...nav, current: () => null }
+    configureNavigation(outside)
+    nav.visit('/sign-in')
+    expect(nav.current()).toBe('/sign-in')
+  })
+
+  it('reads the URL for the first render, before following it', () => {
+    expect(readRoute()).toEqual({ screen: 'tasks', list: { group: 'thisWeek' }, task: 't1' })
   })
 
   it('writes a partial or mistyped URL back as where it landed', () => {

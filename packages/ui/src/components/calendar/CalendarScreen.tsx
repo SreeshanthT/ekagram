@@ -95,9 +95,11 @@ export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
     const date = next.date ?? anchor
     const event = next.event === undefined ? here.event : (next.event ?? undefined)
     const occurrence = next.occurrence === undefined ? here.at : (next.occurrence ?? undefined)
+    // The view only when it's chosen (or already in the URL): /calendar stays /calendar.
+    const chosen = next.view ?? here.view
     return {
       screen: 'calendar' as const,
-      view: next.view ?? view,
+      ...(chosen ? { view: chosen } : {}),
       ...(date !== today ? { date } : {}),
       ...(event ? { event, ...(occurrence ? { at: occurrence } : {}) } : {})
     }
@@ -126,13 +128,21 @@ export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
   // "Start focus" needs to know whether a session is already running.
   useEffect(() => subscribeTimer(), [subscribeTimer])
 
-  const setView = (v: CalendarView) => {
-    navigate(at({ view: v }))
+  /** The view last chosen, for when the calendar opens without one. */
+  const rememberView = (v: CalendarView) => {
     try {
       localStorage.setItem(VIEW_KEY, v)
     } catch {
       // Not remembered; nothing else depends on it.
     }
+  }
+  const setView = (v: CalendarView) => {
+    navigate(at({ view: v }))
+    rememberView(v)
+  }
+  const openDay = (date: string) => {
+    navigate(at({ view: 'day', date }))
+    rememberView('day')
   }
 
   const days = useMemo(() => viewDays(view, anchor), [view, anchor])
@@ -179,7 +189,9 @@ export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
   }, [sessions, tasks, byId, range, t])
 
   const startFocus = async (occurrence: Occurrence) => {
-    setDialog(null)
+    // Closed in place (not by going Back): the timer opens next, and Back from it returns here.
+    setDialogState(null)
+    if (here.event) navigate(at({ event: null }), { replace: true })
     // A repeating event's focus is linked to the series, which outlives any one changed occurrence.
     if (await useTimerStore.getState().startForEvent(occurrence.seriesId ?? occurrence.event.id)) onFocusStarted?.()
   }
@@ -345,7 +357,7 @@ export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
           label={label}
           timeLabel={timeLabel}
           onOpen={open}
-          onOpenDay={(date) => navigate(at({ view: 'day', date }))}
+          onOpenDay={openDay}
           onCreateOn={(date) => create(`${date}T09:00`, `${date}T10:00`, false)}
           onMoveDays={moveDays}
           onToggleTask={(id) => void toggleTask(id)}
@@ -375,7 +387,7 @@ export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
           onOpen={open}
           onCreate={create}
           onMove={(o, minutes, length) => move(o, movedTimes(o, minutes, length))}
-          onOpenDay={(date) => navigate(at({ view: 'day', date }))}
+          onOpenDay={openDay}
           onToggleTask={(id) => void toggleTask(id)}
         />
       )}

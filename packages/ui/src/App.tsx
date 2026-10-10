@@ -26,7 +26,7 @@ import { useSettingsStore } from './state/settingsStore'
 import { useAccountStore } from './state/accountStore'
 import { platform } from './platform'
 import { takeCalendarReturn } from './components/settings/calendarReturn'
-import { navigate, useRoute } from './routing/navigation'
+import { navigate, readRoute, useRoute } from './routing/navigation'
 import { routeTitle } from './routing/title'
 import { SCREEN_HOME, type Route, type Screen } from './routing/routes'
 
@@ -44,7 +44,9 @@ const RAIL_ITEMS: { key: Exclude<Screen, 'timer'>; labelKey: string; Icon: typeo
 
 export function App() {
   const { t } = useTranslation()
-  // Where the app is: the URL (#235), so a refresh, Back and Forward and links land there.
+  // Where the app is: the URL (#235), so a refresh, Back and Forward and links land there. Read before
+  // the first render, so a link doesn't show the timer first.
+  useState(() => useRoute.setState({ route: readRoute() }))
   const route = useRoute((s) => s.route)
   const screen = route.screen
   useEffect(() => {
@@ -147,7 +149,9 @@ export function App() {
   }
 
   const restoreTimer = () => {
-    if (screen !== 'timer') setPreviousRoute(route)
+    // As it is now (called after a screen's own changes, e.g. the calendar closing an event).
+    const current = useRoute.getState().route
+    if (current.screen !== 'timer') setPreviousRoute(current)
     setTimerMinimized(false)
     navigate({ screen: 'timer' })
   }

@@ -41,5 +41,9 @@ describe('routes', () => {
     expect(parseRoute('/calendar/week?at=2026-10-12T09:00')).toEqual({ screen: 'calendar', view: 'week' })
     expect(parseRoute('/calendar?event=e1&at=tomorrow')).toEqual({ screen: 'calendar', event: 'e1' })
     expect(parseRoute('/tasks/%E0%A4%A')).toEqual({ screen: 'tasks', list: { group: 'today' } })
+    // Names every object has aren't task groups.
+    for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(parseRoute(`/tasks/${name}`)).toEqual({ screen: 'tasks', list: { group: 'today' } })
+    }
   })
 })

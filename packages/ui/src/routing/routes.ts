@@ -33,10 +33,7 @@ const GROUP_SLUGS: Record<TaskGroup, string> = {
   completed: 'completed',
   all: 'all'
 }
-const GROUP_OF_SLUG = Object.fromEntries(Object.entries(GROUP_SLUGS).map(([g, s]) => [s, g])) as Record<
-  string,
-  TaskGroup
->
+const GROUP_OF_SLUG = new Map(Object.entries(GROUP_SLUGS).map(([g, s]) => [s, g as TaskGroup]))
 
 export type TaskList = { group: TaskGroup } | { project: string } | { filter: string }
 
@@ -135,7 +132,7 @@ export function parseRoute(pathWithQuery: string): Route {
       let list: TaskList = { group: 'today' }
       if (a === 'project' && id(b)) list = { project: b! }
       else if (a === 'filter' && id(b)) list = { filter: b! }
-      else if (a && GROUP_OF_SLUG[a]) list = { group: GROUP_OF_SLUG[a] }
+      else if (a && GROUP_OF_SLUG.has(a)) list = { group: GROUP_OF_SLUG.get(a)! }
       return { screen: 'tasks', list, ...(task ? { task } : {}) }
     }
     case 'calendar': {
@@ -164,6 +161,3 @@ export function parseRoute(pathWithQuery: string): Route {
       return { screen: 'timer' }
   }
 }
-
-/** Whether two routes are the same place. */
-export const sameRoute = (a: Route, b: Route) => formatRoute(a) === formatRoute(b)

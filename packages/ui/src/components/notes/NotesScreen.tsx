@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { navigate, useRoute } from '../../routing/navigation'
+import { closeTo, navigate, useRoute } from '../../routing/navigation'
 import { useNoteStore } from '../../state/noteStore'
 import { useTaskStore } from '../../state/taskStore'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
@@ -120,7 +120,7 @@ export function NotesScreen() {
     if (!id) return
     if (fresh.current === id) fresh.current = null
     await removeNote(id)
-    if (selectedId === id) setSelectedId(null, true)
+    if (selectedId === id) closeTo({ screen: 'notes', ...(view !== 'all' ? { view } : {}) })
   }
 
   return (
