@@ -614,14 +614,29 @@ describe('first sign-in helpers', () => {
     await db.setOnboardingCompleted()
     expect(db.countLocalRecords()).toBe(2)
 
-    db.enableSync('alice')
+    db.enableSync('alice', 'alice@example.com')
     db.resetLocalData()
     expect(db.countLocalRecords()).toBe(0)
     expect(db.getSettings()).toEqual(DEFAULT_SETTINGS)
     expect(db.isSyncEnabled()).toBe(false)
     expect(db.getSyncAccountId()).toBeNull()
+    expect(db.getSyncAccountEmail()).toBeNull()
     expect(await outbox()).toEqual([])
     expect(db.getOnboardingCompleted()).toBe(true)
+  })
+
+  it('keeps the owning account’s email with its id, past sign-out, and lets it go with it (#239)', () => {
+    db.enableSync('alice', 'alice@example.com')
+    db.disableSync()
+    expect(db.getSyncAccountId()).toBe('alice')
+    expect(db.getSyncAccountEmail()).toBe('alice@example.com')
+    // An owner without a known email doesn't inherit the last one's.
+    db.enableSync('bob')
+    expect(db.getSyncAccountEmail()).toBeNull()
+    db.setSyncAccountEmail('bob@example.com')
+    db.releaseSyncAccount()
+    expect(db.getSyncAccountId()).toBeNull()
+    expect(db.getSyncAccountEmail()).toBeNull()
   })
 })
 
