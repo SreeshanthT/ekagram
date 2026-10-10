@@ -616,6 +616,7 @@
 
 .event-form-colors {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding-bottom: 8px;
 }
@@ -703,11 +704,6 @@
     font-size: 9px;
   }
 
-  .calendar-nav {
-    order: 3;
-    flex-basis: 100%;
-  }
-
   .month-view-grid {
     grid-auto-rows: minmax(64px, 1fr);
   }
@@ -732,7 +728,8 @@
 @media (pointer: coarse) {
   .event-form-field > select,
   .event-form-row > select,
-  .event-form-chips > button {
+  .event-form-chips > button,
+  .event-form-weekdays > button {
     min-height: 40px;
   }
 

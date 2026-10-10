@@ -133,7 +133,7 @@ export function NotesScreen() {
 
   return (
     // On a phone an open note has the screen to itself, with a way back to the list (#249).
-    <div className={`notes-screen${selected ? ' note-open' : ''}`}>
+    <div className={`notes-screen${selected && view !== 'sticky' ? ' note-open' : ''}`}>
       <aside className="task-sidebar notes-sidebar">
         <div className="task-sidebar-search">
           <SearchIcon />
@@ -239,7 +239,11 @@ export function NotesScreen() {
               <button
                 type="button"
                 className="notes-back"
-                onClick={() => closeTo({ screen: 'notes', ...(view !== 'all' ? { view } : {}) })}
+                onClick={() => {
+                  // A new note left empty goes, as it does leaving it any other way.
+                  leaveFresh()
+                  closeTo({ screen: 'notes', ...(view !== 'all' ? { view } : {}) })
+                }}
               >
                 <ChevronDownIcon />
                 {t('notes.backToList')}

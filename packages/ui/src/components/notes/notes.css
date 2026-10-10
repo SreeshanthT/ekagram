@@ -426,8 +426,17 @@
     transform: rotate(90deg);
   }
 
+  [dir='rtl'] .notes-back svg {
+    transform: rotate(-90deg);
+  }
+
   .notes-editor-pane {
     padding-bottom: 72px;
+  }
+
+  /* The list or a note, not both: no "pick a note" below the list. */
+  .notes-screen:not(.note-open) .notes-editor-pane {
+    display: none;
   }
 }
 
