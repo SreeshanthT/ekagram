@@ -185,9 +185,10 @@
   }
 }
 
-/* A phone (#249): every other date under a chart, so the ones shown don't run together. */
+/* A phone (#249): every other date under a chart, so the ones shown don't run together: counted
+   from the newest, which keeps its own. The others are still there for screen readers. */
 @media (max-width: 700px) {
-  .stats-chart-col:nth-child(even) .stats-chart-label {
-    visibility: hidden;
+  .stats-chart-col:nth-last-child(even) .stats-chart-label {
+    color: transparent;
   }
 }

@@ -48,13 +48,13 @@ interface TimeGridProps {
   onToggleTask: (id: string) => void
 }
 
-/** Week and day views (#143): all-day items on top, then a 24-hour grid per day. Drag on a day to
- *  make an event, drag an event to move it (across days too), drag its bottom edge to resize it. */
 /** The hours' gutter, then a column per day. Their sizes are calendar.css's: narrower on a tablet,
  *  and on a phone every day fits the width, no sideways scrolling (#249). */
 const columnsFor = (days: number) =>
   `var(--time-grid-gutter, 56px) repeat(${days}, minmax(var(--time-grid-day-min, 96px), 1fr))`
 
+/** Week and day views (#143): all-day items on top, then a 24-hour grid per day. Drag on a day to
+ *  make an event, drag an event to move it (across days too), drag its bottom edge to resize it. */
 export function TimeGrid(props: TimeGridProps) {
   const {
     days,
