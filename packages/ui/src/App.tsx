@@ -54,13 +54,8 @@ export function App() {
     if (openedFromCalendarConsent) navigate({ screen: 'settings', category: 'account' }, { replace: true })
     return stop
   }, [])
-  const [timerMinimized, setTimerMinimized] = useState(false)
   /** Where the timer was opened from: minimizing it goes back there. */
   const [previousRoute, setPreviousRoute] = useState<Route>(SCREEN_HOME.tasks)
-  // Going to the timer (Back, a link) shows it full again.
-  useEffect(() => {
-    if (screen === 'timer') setTimerMinimized(false)
-  }, [screen])
   // The tab's title says where it is.
   useEffect(() => {
     document.title = routeTitle(route, t)
@@ -138,21 +133,19 @@ export function App() {
     []
   )
 
-  const showingFullTimer = screen === 'timer' && !timerMinimized
+  // The timer is either the whole screen, or (on every other screen) the bar in the corner: however
+  // the screen was reached (the rail, a link, a reload, Back).
+  const showingFullTimer = screen === 'timer'
   const showRail = !showingFullTimer
   // One assistant per account: another account starts with its own conversation.
   const accountId = useAccountStore((s) => s.status.user?.id ?? null)
 
-  const minimizeTimer = () => {
-    if (screen === 'timer') navigate(previousRoute)
-    setTimerMinimized(true)
-  }
+  const minimizeTimer = () => navigate(previousRoute)
 
   const restoreTimer = () => {
     // As it is now (called after a screen's own changes, e.g. the calendar closing an event).
     const current = useRoute.getState().route
     if (current.screen !== 'timer') setPreviousRoute(current)
-    setTimerMinimized(false)
     navigate({ screen: 'timer' })
   }
 
@@ -193,7 +186,7 @@ export function App() {
         {screen === 'settings' && <SettingsScreen />}
       </div>
 
-      {timerMinimized && <MiniTimerBar onExpand={restoreTimer} />}
+      {!showingFullTimer && <MiniTimerBar onExpand={restoreTimer} />}
       <AiConsentHost />
       <AssistantWidget key={accountId ?? 'none'} hidden={!showRail} />
 
