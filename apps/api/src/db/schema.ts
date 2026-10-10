@@ -114,6 +114,8 @@ export const focusSessions = pgTable(
     primaryKey({ columns: [t.userId, t.id] }),
     index('focus_sessions_sync_idx').on(t.userId, t.serverVersion),
     index('focus_sessions_started_idx').on(t.userId, t.startedAt),
+    // Analytics (#161) count sessions by day, across everyone.
+    index('focus_sessions_started_at_idx').on(t.startedAt),
     tombstones('focus_sessions', t)
   ]
 )
@@ -313,7 +315,11 @@ export const aiUsage = pgTable(
     latencyMs: integer('latency_ms'),
     createdAt: timestamptz('created_at').notNull()
   },
-  (t) => [index('ai_usage_user_month_idx').on(t.userId, t.createdAt)]
+  (t) => [
+    index('ai_usage_user_month_idx').on(t.userId, t.createdAt),
+    // Analytics (#161): requests and cost by day, across everyone.
+    index('ai_usage_created_idx').on(t.createdAt)
+  ]
 )
 
 /** "Ask doubts" (#150): the conversation about one task or note, kept so it carries across devices, and
@@ -448,6 +454,20 @@ export const syncDevices = pgTable(
     lastSyncedAt: timestamptz('last_synced_at')
   },
   (t) => [index('sync_devices_user_idx').on(t.userId, t.firstSyncedAt)]
+)
+
+/**
+ * Which days each account was used (#161): one row per account per day it made a signed-in request,
+ * for daily and monthly active counts. Only the day, nothing about what was done; it goes with the
+ * account.
+ */
+export const userActivityDays = pgTable(
+  'user_activity_days',
+  {
+    userId: userIdColumn(),
+    day: date('day', { mode: 'string' }).notNull()
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] }), index('user_activity_days_day_idx').on(t.day)]
 )
 
 /** When a session's admin last confirmed their password (#153): sensitive admin actions need it to

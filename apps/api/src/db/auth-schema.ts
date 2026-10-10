@@ -6,23 +6,28 @@ import { bigint, boolean, index, integer, pgTable, text, timestamp } from 'drizz
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' })
 
-export const users = pgTable('users', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  email: text('email').notNull().unique(),
-  emailVerified: boolean('email_verified').notNull().default(false),
-  image: text('image'),
-  createdAt: timestamptz('created_at').notNull().defaultNow(),
-  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
-  // admin plugin
-  role: text('role').notNull().default('user'),
-  banned: boolean('banned').notNull().default(false),
-  banReason: text('ban_reason'),
-  banExpires: timestamptz('ban_expires'),
-  // Ours, not Better Auth's: when the user asked for the account to be deleted (#122). The account
-  // and everything in it are erased once the grace period has passed (src/account/deletion.ts).
-  deletionRequestedAt: timestamptz('deletion_requested_at')
-})
+export const users = pgTable(
+  'users',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+    emailVerified: boolean('email_verified').notNull().default(false),
+    image: text('image'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+    // admin plugin
+    role: text('role').notNull().default('user'),
+    banned: boolean('banned').notNull().default(false),
+    banReason: text('ban_reason'),
+    banExpires: timestamptz('ban_expires'),
+    // Ours, not Better Auth's: when the user asked for the account to be deleted (#122). The account
+    // and everything in it are erased once the grace period has passed (src/account/deletion.ts).
+    deletionRequestedAt: timestamptz('deletion_requested_at')
+  },
+  // Analytics (#161) count sign-ups by day.
+  (t) => [index('users_created_idx').on(t.createdAt)]
+)
 
 export const sessions = pgTable(
   'sessions',

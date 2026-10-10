@@ -162,6 +162,18 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'admin',
     signedIn: true
   },
+  'GET /admin/audit': {
+    operationId: 'adminListAudit',
+    summary: 'The audit log: every admin action, newest first (read-only)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'GET /admin/analytics': {
+    operationId: 'adminAnalytics',
+    summary: 'Usage counts by day for a date range (aggregates only)',
+    tag: 'admin',
+    signedIn: true
+  },
   'GET /admin/plans': {
     operationId: 'adminListPlanLimits',
     summary: "Every limit with each plan's value and default",

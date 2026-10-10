@@ -79,6 +79,7 @@ describe('migrations', () => {
       'sync_mutations',
       'sync_watermarks',
       'tasks',
+      'user_activity_days',
       'user_settings',
       'users',
       'verifications'
