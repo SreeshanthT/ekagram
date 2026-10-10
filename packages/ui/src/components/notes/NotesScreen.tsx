@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { navigate, useRoute } from '../../routing/navigation'
 import { useNoteStore } from '../../state/noteStore'
 import { useTaskStore } from '../../state/taskStore'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
@@ -30,9 +31,18 @@ export function NotesScreen() {
   const tasksLoaded = useTaskStore((s) => s.loaded)
   const loadTasks = useTaskStore((s) => s.load)
 
-  const [view, setView] = useState<NoteView>('all')
+  // The view and the note open in it: the URL (#235).
+  const route = useRoute((s) => s.route)
+  const view: NoteView = (route.screen === 'notes' && route.view) || 'all'
+  const selectedId = route.screen === 'notes' ? (route.note ?? null) : null
+  const go = (next: { view?: NoteView; note?: string | null }, replace = false) => {
+    const v = next.view ?? view
+    const note = next.note === undefined ? selectedId : next.note
+    navigate({ screen: 'notes', ...(v !== 'all' ? { view: v } : {}), ...(note ? { note } : {}) }, { replace })
+  }
+  const setView = (v: NoteView) => go({ view: v })
+  const setSelectedId = (id: string | null, replace = false) => go({ note: id }, replace)
   const [query, setQuery] = useState('')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [createdId, setCreatedId] = useState<string | null>(null)
   const [mode, setMode] = useState<EditorMode>('split')
   const [deleting, setDeleting] = useState<string | null>(null)
@@ -65,6 +75,10 @@ export function NotesScreen() {
   const shown = useMemo(() => visibleNotes(notes, taskMap, view, query), [notes, taskMap, view, query])
   const counts = useMemo(() => viewCounts(notes, taskMap), [notes, taskMap])
   const selected = notes.find((n) => n.id === selectedId) ?? null
+  useEffect(() => {
+    if (selectedId && loaded && !selected) go({ note: null }, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, loaded, selected])
 
   const select = (id: string) => {
     if (id === selectedId) return
@@ -83,10 +97,10 @@ export function NotesScreen() {
       pinned: view === 'pinned'
     })
     if (!note) return
-    if (view === 'linked') setView('all')
     setQuery('')
     fresh.current = note.id
-    setSelectedId(note.id)
+    // A new note isn't linked to a task, so it's shown under All.
+    go({ view: view === 'linked' ? 'all' : view, note: note.id })
     setCreatedId(note.id)
   }
 
@@ -106,7 +120,7 @@ export function NotesScreen() {
     if (!id) return
     if (fresh.current === id) fresh.current = null
     await removeNote(id)
-    if (selectedId === id) setSelectedId(null)
+    if (selectedId === id) setSelectedId(null, true)
   }
 
   return (

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import type { Project, Task, TaskGroup, TaskUpdate } from '@ekagram/contract'
 import { useTasks } from '../../hooks/useTasks'
 import { useTaskStore } from '../../state/taskStore'
+import { closeTo, navigate, useRoute } from '../../routing/navigation'
+import type { TaskList as ListRoute } from '../../routing/routes'
 import { useProjectStore } from '../../state/projectStore'
 import { useFilterStore } from '../../state/filterStore'
 import { useSessionStore } from '../../state/sessionStore'
@@ -88,11 +90,15 @@ export function TodoScreen() {
     if (!sessionsLoaded) loadSessions()
   }, [projectsLoaded, loadProjects, filtersLoaded, loadFilters, sessionsLoaded, loadSessions])
 
-  const [activeGroup, setActiveGroup] = useState<TaskGroup>('today')
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
-  const [activeFilterId, setActiveFilterId] = useState<string | null>(null)
+  // Which list is shown, and the task open in it: the URL (#235).
+  const route = useRoute((s) => s.route)
+  const list: ListRoute = route.screen === 'tasks' ? route.list : { group: 'today' }
+  const openTaskId = route.screen === 'tasks' ? route.task : undefined
+  const activeGroup: TaskGroup = 'group' in list ? list.group : 'today'
+  const activeProjectId = 'project' in list ? list.project : null
+  const activeFilterId = 'filter' in list ? list.filter : null
+  const goTo = (next: ListRoute) => navigate({ screen: 'tasks', list: next })
   const [searchQuery, setSearchQuery] = useState('')
-  const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [selectMode, setSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [undoTasks, setUndoTasks] = useState<Task[]>([])
@@ -163,15 +169,31 @@ export function TodoScreen() {
   const ai = useAiAccess()
   /** The form opened with the assistant (the task item's AI button). */
   const [askingAi, setAskingAi] = useState(false)
+  const tasksLoaded = useTaskStore((s) => s.loaded)
+  const editingTask = openTaskId ? (tasks.find((t) => t.id === openTaskId) ?? null) : null
+  useEffect(() => {
+    if (openTaskId && tasksLoaded && !editingTask) navigate({ screen: 'tasks', list }, { replace: true })
+  }, [openTaskId, tasksLoaded, editingTask, list])
+  // A project or saved filter that's gone (deleted on another device, a stale link): back to Today.
+  useEffect(() => {
+    const gone =
+      (activeProjectId && projectsLoaded && !projects.some((p) => p.id === activeProjectId)) ||
+      (activeFilterId && filtersLoaded && !filters.some((f) => f.id === activeFilterId))
+    if (gone)
+      navigate(
+        { screen: 'tasks', list: { group: 'today' }, ...(openTaskId ? { task: openTaskId } : {}) },
+        { replace: true }
+      )
+  }, [activeProjectId, activeFilterId, projectsLoaded, filtersLoaded, projects, filters, openTaskId])
   const openEditForm = (task: Task) => {
     setAskingAi(false)
-    setEditingTask(task)
+    navigate({ screen: 'tasks', list, task: task.id })
   }
   const openWithAi = (task: Task) => {
     setAskingAi(true)
-    setEditingTask(task)
+    navigate({ screen: 'tasks', list, task: task.id })
   }
-  const closeForm = () => setEditingTask(null)
+  const closeForm = () => closeTo({ screen: 'tasks', list })
 
   const handleQuickAdd = (title: string) =>
     addTask({
@@ -187,7 +209,7 @@ export function TodoScreen() {
   }
 
   const handleChangeView = (group: TaskGroup) => {
-    setActiveGroup(group)
+    goTo({ group })
     setSearchQuery('')
   }
 
@@ -254,7 +276,8 @@ export function TodoScreen() {
 
   const confirmDeleteProject = () => {
     if (!deletingProject) return
-    if (activeProjectId === deletingProject.id) setActiveProjectId(null)
+    if (activeProjectId === deletingProject.id)
+      navigate({ screen: 'tasks', list: { group: 'today' } }, { replace: true })
     removeProject(deletingProject.id)
     setDeletingProject(null)
   }
@@ -269,15 +292,16 @@ export function TodoScreen() {
         onSearchChange={setSearchQuery}
         projects={projects}
         activeProjectId={activeProjectId}
-        onSelectProject={setActiveProjectId}
+        // Choosing one list clears the others first: only choosing one goes anywhere.
+        onSelectProject={(id) => id && goTo({ project: id })}
         onAddProject={(name, color) => addProject({ name, color })}
         onDeleteProject={(id) => setDeletingProject(projects.find((p) => p.id === id) ?? null)}
         filters={filters}
         activeFilterId={activeFilterId}
-        onSelectFilter={setActiveFilterId}
+        onSelectFilter={(id) => id && goTo({ filter: id })}
         onAddFilter={(name, tags) => addFilter({ name, tags })}
         onDeleteFilter={(id) => {
-          if (activeFilterId === id) setActiveFilterId(null)
+          if (activeFilterId === id) navigate({ screen: 'tasks', list: { group: 'today' } }, { replace: true })
           removeFilter(id)
         }}
       />

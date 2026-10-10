@@ -35,6 +35,23 @@ function presentOnTaskbar(win: BrowserWindow): void {
   if (is.dev && process.platform === 'win32') win.setAppDetails({ appId: DEV_WINDOW_APP_ID })
 }
 
+/**
+ * One step back or forward through a window's history: the app's places (#235), kept in the URL's
+ * hash. Only within the page itself, never back to a page before it. Whether it moved.
+ */
+export function historyStep(win: BrowserWindow | null, step: -1 | 1): boolean {
+  const history = win?.webContents.navigationHistory
+  if (!history) return false
+  const target = history.getActiveIndex() + step
+  const current = history.getEntryAtIndex(history.getActiveIndex())
+  const next = history.getEntryAtIndex(target)
+  const page = (url: string | undefined) => url?.split('#')[0]
+  if (!next || page(next.url) !== page(current?.url)) return false
+  if (step < 0) history.goBack()
+  else history.goForward()
+  return true
+}
+
 function loadPage(win: BrowserWindow, page: string, query: Record<string, string> = {}): void {
   guardNavigation(win)
   presentOnTaskbar(win)
@@ -92,8 +109,18 @@ export function createMainWindow(): BrowserWindow {
     // The capture window is kept hidden between uses; it mustn't keep the app running on its own.
     if (captureWindow && !captureWindow.isDestroyed()) captureWindow.destroy()
   })
-  mainWindow.webContents.on('before-input-event', (_event, input) => {
+  mainWindow.webContents.on('before-input-event', (event, input) => {
     if (input.key === 'F12') mainWindow?.webContents.toggleDevTools()
+    // Back and Forward through the app's places (#235), as in a browser.
+    if (input.type === 'keyDown' && input.alt && !input.control && !input.meta && !input.shift) {
+      if (input.key === 'ArrowLeft' && historyStep(mainWindow, -1)) event.preventDefault()
+      if (input.key === 'ArrowRight' && historyStep(mainWindow, 1)) event.preventDefault()
+    }
+  })
+  // The mouse's back and forward buttons (Windows and Linux).
+  mainWindow.on('app-command', (_event, command) => {
+    if (command === 'browser-backward') historyStep(mainWindow, -1)
+    if (command === 'browser-forward') historyStep(mainWindow, 1)
   })
 
   loadPage(mainWindow, 'index.html')

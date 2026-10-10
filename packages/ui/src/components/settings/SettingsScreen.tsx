@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { navigate, useRoute } from '../../routing/navigation'
 import type { DialBackground, ExportFormat, Settings } from '@ekagram/contract'
 import { SETTINGS_LIMITS } from '@ekagram/contract/constants'
 import { useSettingsStore } from '../../state/settingsStore'
@@ -98,14 +99,17 @@ export function SettingsScreen() {
     ],
     []
   )
-  // Back from Google's calendar page (once), the Account category says how connecting went.
-  const [category, setCategory] = useState<Category>(() => {
+  // The category is in the URL (#235); without one, the one last used. Back from Google's calendar
+  // page (once), the Account category says how connecting went.
+  const routeCategory = useRoute((s) => (s.route.screen === 'settings' ? s.route.category : undefined))
+  const [fallback] = useState<Category>(() => {
     if (claimAccountFocus() && categories.includes('account')) return 'account'
     const saved = savedCategory()
     return saved && categories.includes(saved) ? saved : categories[0]
   })
+  const category: Category = routeCategory && categories.includes(routeCategory) ? routeCategory : fallback
   const chooseCategory = (next: Category) => {
-    setCategory(next)
+    navigate({ screen: 'settings', category: next })
     try {
       localStorage.setItem(CATEGORY_KEY, next)
     } catch {

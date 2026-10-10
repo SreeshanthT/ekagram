@@ -13,6 +13,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./i18n": "./src/i18n/index.ts",
+    "./navigation": "./src/routing/navigation.ts",
     "./styles/*": "./src/styles/*"
   },
   "scripts": {

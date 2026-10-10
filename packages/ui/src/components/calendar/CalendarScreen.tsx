@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { closeTo, navigate, useRoute } from '../../routing/navigation'
 import type { CalendarEvent, EventUpdate, NewEvent } from '@ekagram/contract'
 import { expandEvents, formatFocusDuration, instantToWallTime, type Occurrence } from '@ekagram/core'
 import { platform } from '../../platform'
@@ -83,9 +84,32 @@ export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
   const timerStatus = useTimerStore((s) => s.state.status)
   const subscribeTimer = useTimerStore((s) => s.subscribe)
 
-  const [view, setViewState] = useState<CalendarView>(initialView)
-  const [anchor, setAnchor] = useState(today)
-  const [dialog, setDialog] = useState<Dialog | null>(null)
+  // The view, its date and the event open in it: the URL (#235). Without a view, the one last used.
+  const route = useRoute((s) => s.route)
+  const here = route.screen === 'calendar' ? route : { screen: 'calendar' as const }
+  const [defaultView] = useState<CalendarView>(initialView)
+  const view: CalendarView = here.view ?? defaultView
+  const anchor = here.date ?? today
+  /** The place with these changes (the date only when it isn't today). */
+  const at = (next: { view?: CalendarView; date?: string; event?: string | null; occurrence?: string | null }) => {
+    const date = next.date ?? anchor
+    const event = next.event === undefined ? here.event : (next.event ?? undefined)
+    const occurrence = next.occurrence === undefined ? here.at : (next.occurrence ?? undefined)
+    return {
+      screen: 'calendar' as const,
+      view: next.view ?? view,
+      ...(date !== today ? { date } : {}),
+      ...(event ? { event, ...(occurrence ? { at: occurrence } : {}) } : {})
+    }
+  }
+  // Stepping through dates replaces; a new view is a new place.
+  const setAnchor = (date: string) => navigate(at({ date }), { replace: true })
+  const [dialog, setDialogState] = useState<Dialog | null>(null)
+  /** Closes (or replaces) the dialog; an event that was open leaves the URL too. */
+  const setDialog = (next: Dialog | null) => {
+    setDialogState(next)
+    if (next === null && here.event) closeTo(at({ event: null }))
+  }
 
   useEffect(() => {
     if (!loaded) void load()
@@ -103,7 +127,7 @@ export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
   useEffect(() => subscribeTimer(), [subscribeTimer])
 
   const setView = (v: CalendarView) => {
-    setViewState(v)
+    navigate(at({ view: v }))
     try {
       localStorage.setItem(VIEW_KEY, v)
     } catch {
@@ -177,8 +201,26 @@ export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
     }
   }
 
-  const open = (occurrence: Occurrence) =>
-    setDialog({ kind: 'form', draft: draftFor(occurrence, seriesOf(occurrence)), occurrence })
+  const open = (occurrence: Occurrence) => {
+    setDialogState({ kind: 'form', draft: draftFor(occurrence, seriesOf(occurrence)), occurrence })
+    navigate(at({ event: occurrence.event.id, occurrence: occurrence.occurrenceKey }))
+  }
+  // An event the URL names (a refresh, a link, Forward): open it, once its occurrence is in view; one
+  // that isn't there (deleted, or a stale link) leaves the URL. Back past it closes it.
+  useEffect(() => {
+    if (!here.event) {
+      if (dialog?.kind === 'form' && dialog.occurrence) setDialogState(null)
+      return
+    }
+    if (dialog?.kind === 'form' && dialog.occurrence?.event.id === here.event) return
+    if (!loaded) return
+    const found = occurrences.find(
+      (o) => o.event.id === here.event && (!here.at || o.occurrenceKey === here.at || o.occurrenceKey === null)
+    )
+    if (found) setDialogState({ kind: 'form', draft: draftFor(found, seriesOf(found)), occurrence: found })
+    else navigate(at({ event: null }), { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here.event, here.at, loaded, occurrences])
   const create = (start: string, end: string, allDay: boolean) =>
     setDialog({ kind: 'form', draft: newDraft(start, end, allDay), occurrence: null })
   const move = (occurrence: Occurrence, changes: { start: string; end: string }) => {
@@ -303,10 +345,7 @@ export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
           label={label}
           timeLabel={timeLabel}
           onOpen={open}
-          onOpenDay={(date) => {
-            setAnchor(date)
-            setView('day')
-          }}
+          onOpenDay={(date) => navigate(at({ view: 'day', date }))}
           onCreateOn={(date) => create(`${date}T09:00`, `${date}T10:00`, false)}
           onMoveDays={moveDays}
           onToggleTask={(id) => void toggleTask(id)}
@@ -336,10 +375,7 @@ export function CalendarScreen({ onFocusStarted }: CalendarScreenProps = {}) {
           onOpen={open}
           onCreate={create}
           onMove={(o, minutes, length) => move(o, movedTimes(o, minutes, length))}
-          onOpenDay={(date) => {
-            setAnchor(date)
-            setView('day')
-          }}
+          onOpenDay={(date) => navigate(at({ view: 'day', date }))}
           onToggleTask={(id) => void toggleTask(id)}
         />
       )}
