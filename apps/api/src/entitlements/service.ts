@@ -1,4 +1,5 @@
 import {
+  DEVICE_IDLE_DAYS,
   ENTITY_LIMITS,
   entitlementSourceSchema,
   type EntitlementSource,
@@ -12,7 +13,7 @@ import {
   type SyncEntity
 } from '@ekagram/contract'
 import { aiRequestsThisMonth } from '../ai/usage'
-import { and, count, eq, gt, isNull, or, sql } from 'drizzle-orm'
+import { and, count, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Db, Tx } from '../db/client'
 import { entitlements, limitOverrides, planLimits, sessions, syncDevices } from '../db/schema'
 import { AppError } from '../errors'
@@ -82,6 +83,10 @@ export const limitReached = (key: LimitKey, limit: number) =>
   })
 const isLimitKey = (key: string): key is LimitKey => Object.hasOwn(LIMIT_CATALOG, key)
 
+const DAY_MS = 24 * 60 * 60 * 1000
+/** How often a device in use has its last sync written down (any shorter than the idle window works). */
+const LAST_SYNCED_REFRESH_MS = 60 * 60 * 1000
+
 export function createEntitlementService({ now = () => new Date() }: { now?: () => Date } = {}): EntitlementService {
   let cached: { at: number; values: Record<Plan, Limits> } | null = null
   /** Bumped by invalidate(): a read that started before it must not refill the cache with old values. */
@@ -144,7 +149,13 @@ export function createEntitlementService({ now = () => new Date() }: { now?: () 
   }
 
   /** Sessions holding a device slot: ones that have synced and are still signed in, oldest first. */
-  const slotHolders = (userId: string) => and(eq(syncDevices.userId, userId), gt(sessions.expiresAt, now()))
+  /** Devices holding one of the account's sync places: signed in, and synced within the idle window. */
+  const slotHolders = (userId: string, at = now()) =>
+    and(
+      eq(syncDevices.userId, userId),
+      gt(sessions.expiresAt, at),
+      gt(syncDevices.lastSyncedAt, new Date(at.getTime() - DEVICE_IDLE_DAYS * DAY_MS))
+    )
 
   async function deviceCount(db: Handle, userId: string): Promise<number> {
     const [row] = await db
@@ -192,12 +203,33 @@ export function createEntitlementService({ now = () => new Date() }: { now?: () 
 
     async checkDevice(db, userId, sessionId) {
       // Recorded on its first sync, even while unlimited, so the order is known if a limit applies later.
+      const at = now()
       const [known] = await db
-        .select({ at: syncDevices.firstSyncedAt })
+        .select({ last: syncDevices.lastSyncedAt })
         .from(syncDevices)
         .where(eq(syncDevices.sessionId, sessionId))
       if (!known) {
-        await db.insert(syncDevices).values({ sessionId, userId, firstSyncedAt: now() }).onConflictDoNothing()
+        await db
+          .insert(syncDevices)
+          .values({ sessionId, userId, firstSyncedAt: at, lastSyncedAt: at })
+          .onConflictDoNothing()
+      } else if (known.last.getTime() <= at.getTime() - DEVICE_IDLE_DAYS * DAY_MS) {
+        // Back after giving its place up (#243): it queues again behind the devices in use.
+        await db
+          .update(syncDevices)
+          .set({ firstSyncedAt: at, lastSyncedAt: at })
+          .where(eq(syncDevices.sessionId, sessionId))
+      } else {
+        // Still in use: kept current, written at most hourly rather than on every sync.
+        await db
+          .update(syncDevices)
+          .set({ lastSyncedAt: at })
+          .where(
+            and(
+              eq(syncDevices.sessionId, sessionId),
+              lt(syncDevices.lastSyncedAt, new Date(at.getTime() - LAST_SYNCED_REFRESH_MS))
+            )
+          )
       }
       const limit = (await resolve(db, userId)).limits['devices.synced']
       if (typeof limit !== 'number') return
@@ -207,7 +239,7 @@ export function createEntitlementService({ now = () => new Date() }: { now?: () 
         .innerJoin(sessions, eq(sessions.id, syncDevices.sessionId))
         .where(
           and(
-            slotHolders(userId),
+            slotHolders(userId, at),
             sql`(${syncDevices.firstSyncedAt}, ${syncDevices.sessionId}) <
               (SELECT first_synced_at, session_id FROM sync_devices WHERE session_id = ${sessionId})`
           )

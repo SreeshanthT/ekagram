@@ -1,0 +1,1 @@
+ALTER TABLE "sync_devices" ADD COLUMN "last_synced_at" timestamp with time zone DEFAULT now() NOT NULL;

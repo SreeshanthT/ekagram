@@ -17,11 +17,14 @@ interface LimitDefinition {
   defaults: Record<Plan, number | boolean | null>
 }
 
+/** A device that hasn't synced for this long stops holding one of the plan's sync places (#243). */
+export const DEVICE_IDLE_DAYS = 7
+
 export const LIMIT_CATALOG = {
   'devices.synced': {
     kind: 'count',
     enforced: true,
-    description: 'Devices that can sync at once. Further devices sign in but do not sync.',
+    description: `Devices that can sync at once (those that synced in the last ${DEVICE_IDLE_DAYS} days). Further devices sign in but do not sync.`,
     defaults: { free: 2, pro: null }
   },
   'projects.active': {
