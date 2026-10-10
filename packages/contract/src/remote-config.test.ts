@@ -6,7 +6,9 @@ describe('remote config (#159)', () => {
   it('orders versions by number, not as text', () => {
     expect(compareVersions('0.10.0', '0.9.0')).toBeGreaterThan(0)
     expect(compareVersions('1.2.3', '1.2.3')).toBe(0)
-    expect(compareVersions('1.2.3-beta', '1.2.3')).toBe(0)
+    expect(compareVersions('1.2.0-beta.1', '1.2.0')).toBeLessThan(0)
+    expect(compareVersions('1.2.0-beta.2', '1.2.0-beta.10')).toBeLessThan(0)
+    expect(compareVersions('1.2.1-beta.1', '1.2.0')).toBeGreaterThan(0)
     expect(compareVersions('0.1.0', '0.1.1')).toBeLessThan(0)
     expect(compareVersions('2.0.0', '10.0.0')).toBeLessThan(0)
   })

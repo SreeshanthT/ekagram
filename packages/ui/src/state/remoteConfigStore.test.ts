@@ -4,14 +4,19 @@ import { configurePlatform, type PlatformApi } from '../platform'
 import { REMOTE_CONFIG_POLL_MS, useRemoteConfig } from './remoteConfigStore'
 
 let answer: RemoteConfig | null
+let version = '1.2.0'
 const remoteConfig = vi.fn(async () => answer)
+const aiStatus = vi.fn(async () => ({ ok: true, status: { available: true } }))
 
 beforeEach(() => {
   vi.useFakeTimers()
   answer = { ...REMOTE_CONFIG_DEFAULTS }
   remoteConfig.mockClear()
+  version = '1.2.0'
+  aiStatus.mockClear()
   configurePlatform({
-    app: { info: async () => ({ platform: 'web', version: '1.2.0' }), remoteConfig }
+    app: { info: async () => ({ platform: 'web', version }), remoteConfig },
+    ai: { status: aiStatus }
   } as unknown as PlatformApi)
   useRemoteConfig.setState({ config: REMOTE_CONFIG_DEFAULTS, app: null, updateRequired: false })
 })
@@ -44,6 +49,28 @@ describe('remote config in the apps (#159)', () => {
     answer = { ...REMOTE_CONFIG_DEFAULTS, 'client.minVersion.web': '1.2.0' }
     await vi.advanceTimersByTimeAsync(REMOTE_CONFIG_POLL_MS)
     expect(useRemoteConfig.getState().updateRequired).toBe(false)
+    stop()
+  })
+
+  it('never asks an unversioned build (local development) to update', async () => {
+    version = '0.0.0'
+    answer = { ...REMOTE_CONFIG_DEFAULTS, 'client.minVersion.web': '9.0.0' }
+    const stop = useRemoteConfig.getState().start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(useRemoteConfig.getState().updateRequired).toBe(false)
+    stop()
+  })
+
+  it('reads the AI status again when the kill switch changes, so AI is shown or hidden at once', async () => {
+    const stop = useRemoteConfig.getState().start()
+    await vi.advanceTimersByTimeAsync(0)
+    const before = aiStatus.mock.calls.length
+    answer = { ...REMOTE_CONFIG_DEFAULTS, 'ai.enabled': false }
+    await vi.advanceTimersByTimeAsync(REMOTE_CONFIG_POLL_MS)
+    expect(aiStatus.mock.calls.length).toBe(before + 1)
+    // No change, no extra read.
+    await vi.advanceTimersByTimeAsync(REMOTE_CONFIG_POLL_MS)
+    expect(aiStatus.mock.calls.length).toBe(before + 1)
     stop()
   })
 

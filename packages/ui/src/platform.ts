@@ -220,6 +220,8 @@ export interface PlatformApi {
     /** The server's remote config, or null when it can't be reached (the app then keeps what it had,
      *  or the defaults). */
     remoteConfig(): Promise<RemoteConfig | null>
+    /** Gets the newest version of the app, where the app can do that itself (the web reloads into it). */
+    update?(): Promise<void>
   }
   data: {
     /** Records changed outside this window (e.g. pulled from the server): reload what's shown. */

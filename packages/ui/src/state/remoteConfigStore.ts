@@ -6,9 +6,13 @@ import {
   type RemoteConfigKey
 } from '@ekagram/contract/constants'
 import { platform, type AppInfo } from '../platform'
+import { useAiStore } from './aiStore'
 
-/** How often the config is asked for again (#159: a change reaches every app within 5 minutes). */
-export const REMOTE_CONFIG_POLL_MS = 5 * 60_000
+/** How often the config is asked for again (#159: a change reaches every app within 5 minutes, with the
+ *  server's and any proxy's caches; GET /config says max-age 45 s, the server keeps 15 s). */
+export const REMOTE_CONFIG_POLL_MS = 4 * 60_000
+/** A build with no version (local development): never told it's out of date. */
+const UNVERSIONED = '0.0.0'
 
 interface RemoteConfigState {
   config: RemoteConfig
@@ -34,11 +38,14 @@ export const useRemoteConfig = create<RemoteConfigState>((set, get) => ({
   async refresh() {
     const config = await platform.app.remoteConfig().catch(() => null)
     if (!config) return
-    const app = get().app
+    const { app, config: before } = get()
     set({
       config,
-      updateRequired: app ? compareVersions(app.version, String(config[minimumFor(app)])) < 0 : false
+      updateRequired:
+        !!app && app.version !== UNVERSIONED && compareVersions(app.version, String(config[minimumFor(app)])) < 0
     })
+    // The AI kill switch changed: the AI status says what's possible now, so the apps show or hide AI.
+    if (before['ai.enabled'] !== config['ai.enabled']) void useAiStore.getState().load()
   },
 
   start() {

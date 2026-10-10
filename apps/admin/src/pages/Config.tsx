@@ -16,17 +16,27 @@ export function Config() {
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
+  /** Reads the keys. A version field shows the stored value only where it isn't being edited: the one
+   *  just saved, or (`all`) every one, at first. */
+  const load = useCallback(async (fresh: string | 'all' = 'all') => {
     try {
       const { entries: next } = await api.get<{ entries: Entry[] }>('/admin/config')
       setEntries(next)
-      setDrafts(Object.fromEntries(next.filter((e) => e.kind === 'version').map((e) => [e.key, String(e.value)])))
+      setDrafts((prev) => {
+        const out = { ...prev }
+        for (const e of next) {
+          if (e.kind === 'version' && (fresh === 'all' || fresh === e.key || out[e.key] === undefined)) {
+            out[e.key] = String(e.value)
+          }
+        }
+        return out
+      })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Couldn’t load the config.')
     }
   }, [])
   useEffect(() => {
-    void load()
+    void load('all')
   }, [load])
 
   const change = async (key: string, done: string, run: () => Promise<unknown>) => {
@@ -36,7 +46,7 @@ export function Config() {
     try {
       await run()
       setNotice(done)
-      await load()
+      await load(key)
     } catch (err) {
       if (!(err instanceof ApiError && err.code === 'step_up_required')) {
         setError(err instanceof ApiError ? err.message : 'That didn’t work. Try again.')

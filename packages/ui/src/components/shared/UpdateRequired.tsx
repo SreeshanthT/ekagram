@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { platform } from '../../platform'
 import { useRemoteConfig } from '../../state/remoteConfigStore'
 
 /**
@@ -13,8 +14,8 @@ export function UpdateRequired() {
   return (
     <div className="update-required" role="alert">
       <span>{t(app.platform === 'web' ? 'app.updateRequired.web' : 'app.updateRequired.desktop')}</span>
-      {app.platform === 'web' && (
-        <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+      {platform.app.update && (
+        <button type="button" className="btn btn-primary" onClick={() => void platform.app.update?.()}>
           {t('app.updateRequired.reload')}
         </button>
       )}
