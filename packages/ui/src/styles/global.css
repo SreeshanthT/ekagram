@@ -81,6 +81,8 @@ body {
   background: var(--work-soft);
 }
 
+/* Every screen's spacing from the edges (#253): the columns inside a screen (tasks, notes) add none
+   of their own, so every title sits at the same height. */
 .screen {
   padding: 24px 20px 20px;
   max-width: 480px;
