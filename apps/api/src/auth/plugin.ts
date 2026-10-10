@@ -17,6 +17,8 @@ declare module 'fastify' {
     sessionId?: string
     /** Set when an admin is acting as this user (admin plugin impersonation). */
     impersonatedBy?: string | null
+    /** When that session expires (set with `user`). */
+    sessionExpiresAt?: Date
   }
   interface FastifyInstance {
     /** Hook (use as onRequest, so it runs before body parsing and validation): 401 unless the request
@@ -76,6 +78,7 @@ const plugin: FastifyPluginAsyncZod<{ auth: Auth; publicUrl: string }> = async (
     if (!session) throw new AppError(401, 'unauthorized', 'Authentication required')
     request.user = session.user
     request.sessionId = session.session.id
+    request.sessionExpiresAt = new Date(session.session.expiresAt)
     request.impersonatedBy = (session.session as { impersonatedBy?: string | null }).impersonatedBy ?? null
   }
   app.decorate('requireUser', requireUser)

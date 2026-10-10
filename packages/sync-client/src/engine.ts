@@ -1,4 +1,9 @@
-import { SYNC_PULL_DEFAULT_LIMIT, SYNC_PUSH_MAX_BYTES, SYNC_PUSH_MAX_MUTATIONS } from '@ekagram/contract/constants'
+import {
+  SYNC_LIVE_STALE_MS,
+  SYNC_PULL_DEFAULT_LIMIT,
+  SYNC_PUSH_MAX_BYTES,
+  SYNC_PUSH_MAX_MUTATIONS
+} from '@ekagram/contract/constants'
 import type { SyncChange, SyncMutation, SyncRejectionReason } from '@ekagram/contract'
 import type { SyncStorage } from './storage'
 import type { SyncTransport, TransportResult } from './transport'
@@ -29,6 +34,13 @@ export interface SyncStatus {
   retryAt: string | null
 }
 
+interface LiveOptions {
+  pollIntervalMs: number
+  debounceMs: number
+  staleMs: number
+  backoff: { initialMs: number; maxMs: number }
+}
+
 /** Tells the engine whether the device is online (navigator.onLine, Electron's net.isOnline). */
 export interface OnlineMonitor {
   isOnline(): boolean
@@ -41,6 +53,11 @@ export interface SyncEngineOptions {
   online?: OnlineMonitor
   /** How often to pull when nothing happens locally. Default 60 s. */
   pollIntervalMs?: number
+  /** Real-time sync (#245), with a transport that can `listen`: how often to pull while the live
+   *  stream is open (default 5 min: the stream says when to sync), how long to wait after a notice
+   *  so a burst is one sync (250 ms), how long a silent stream is trusted (SYNC_LIVE_STALE_MS), and
+   *  the reconnect backoff (1 s doubling to 60 s, with jitter). */
+  live?: Partial<LiveOptions>
   /** Wait this long after a local change before pushing, to batch bursts of edits. Default 1 s. */
   debounceMs?: number
   /** First and largest delay between retries after failures. Default 1 s and 5 min. */
@@ -141,6 +158,12 @@ export class SyncEngine {
   private failures = 0
   private timer: ReturnType<typeof setTimeout> | null = null
   private unsubscribeOnline: (() => void) | null = null
+  private readonly liveOptions: LiveOptions
+  /** The open (or opening) live stream; `stopped` once the engine closed it on purpose. */
+  private live: { abort: AbortController; stopped: boolean } | null = null
+  private liveTimer: ReturnType<typeof setTimeout> | null = null
+  private liveFailures = 0
+  private liveConnected = false
 
   constructor(options: SyncEngineOptions) {
     this.storage = options.storage
@@ -154,6 +177,17 @@ export class SyncEngine {
     this.maxBatch = options.maxBatch ?? { mutations: SYNC_PUSH_MAX_MUTATIONS, bytes: SYNC_PUSH_MAX_BYTES }
     this.now = options.now ?? (() => new Date())
     this.random = options.random ?? Math.random
+    this.liveOptions = {
+      pollIntervalMs: options.live?.pollIntervalMs ?? 5 * 60_000,
+      debounceMs: options.live?.debounceMs ?? 250,
+      staleMs: options.live?.staleMs ?? SYNC_LIVE_STALE_MS,
+      backoff: options.live?.backoff ?? { initialMs: 1000, maxMs: 60_000 }
+    }
+  }
+
+  /** Whether the live stream is open: changes made elsewhere arrive within moments. */
+  isLive(): boolean {
+    return this.liveConnected
   }
 
   getStatus(): SyncStatus {
@@ -192,6 +226,7 @@ export class SyncEngine {
     this.started = false
     this.stopRequested = this.running !== null
     this.clearTimer()
+    this.stopLive()
     this.unsubscribeOnline?.()
     this.unsubscribeOnline = null
     this.update({ state: 'stopped', retryAt: null })
@@ -250,7 +285,10 @@ export class SyncEngine {
         error: null,
         retryAt: null
       })
-      if (this.started) this.schedule(this.pollIntervalMs)
+      if (this.started) {
+        this.schedule(this.liveConnected ? this.liveOptions.pollIntervalMs : this.pollIntervalMs)
+        this.startLive()
+      }
     } catch (err) {
       // Anything unexpected (a storage error, a malformed answer) is retried like a server error:
       // the engine must never stop without saying so.
@@ -266,6 +304,9 @@ export class SyncEngine {
 
   private async fail(failure: Failure) {
     const pending = await this.storage.outboxSize()
+    // Signed out or over the device limit: the stream would be refused too. It opens again after the
+    // next successful sync.
+    if (failure.kind === 'unauthorized' || failure.kind === 'deviceLimit') this.stopLive()
     if (failure.kind === 'unauthorized') {
       this.update({ state: 'unauthorized', pending, error: 'Sign in again to keep syncing', retryAt: null })
       return
@@ -397,6 +438,107 @@ export class SyncEngine {
   private async refreshPending() {
     const pending = await this.storage.outboxSize()
     if (pending !== this.status.pending) this.update({ pending })
+  }
+
+  // ---- real-time sync (#245): the live stream says when another device changed something
+
+  /** Opens the live stream, unless it's open, opening, or waiting to reconnect. */
+  private startLive() {
+    if (!this.transport.listen || !this.started || this.live || this.liveTimer) return
+    void this.runLive()
+  }
+
+  private stopLive() {
+    if (this.live) {
+      this.live.stopped = true
+      this.live.abort.abort()
+    }
+    this.live = null
+    if (this.liveTimer) clearTimeout(this.liveTimer)
+    this.liveTimer = null
+    this.liveFailures = 0
+    this.setLiveConnected(false)
+  }
+
+  private async runLive() {
+    const live = { abort: new AbortController(), stopped: false }
+    this.live = live
+    let comeBackInMs: number | null = null
+    let refused = false
+    let stale: ReturnType<typeof setTimeout> | undefined
+    const trust = () => {
+      clearTimeout(stale)
+      // Not even a ping for this long: the connection is gone without saying so (a laptop that slept,
+      // a proxy that dropped it). Close it and reconnect.
+      stale = setTimeout(() => live.abort.abort(), this.liveOptions.staleMs)
+    }
+    try {
+      trust()
+      const result = await this.transport.listen!(live.abort.signal)
+      if (!result.ok) {
+        // Signed out, over the device limit, or no live stream on this server: syncing says which,
+        // and polling carries on meanwhile.
+        refused = result.kind === 'http' && [401, 403, 404].includes(result.status)
+      } else {
+        for await (const event of result.data) {
+          trust()
+          if (event.type === 'ready') {
+            this.liveFailures = 0
+            this.setLiveConnected(true)
+            // Whatever changed while it wasn't connected.
+            void this.syncNow()
+          } else if (event.type === 'changed') {
+            this.noticed()
+          } else if (event.type === 'reconnect') {
+            comeBackInMs = event.inMs
+            break
+          }
+        }
+      }
+    } catch {
+      // The connection dropped, or went stale: reconnect below.
+    } finally {
+      clearTimeout(stale)
+      live.abort.abort()
+    }
+    if (this.live !== live) return
+    this.live = null
+    this.setLiveConnected(false)
+    if (live.stopped || !this.started) return
+    // Refused: try again only after a long while (polling covers it meanwhile).
+    if (refused) this.liveFailures = Math.max(this.liveFailures, 6)
+    let delay: number
+    if (comeBackInMs !== null) {
+      delay = comeBackInMs
+    } else {
+      this.liveFailures++
+      const { initialMs, maxMs } = this.liveOptions.backoff
+      // Jitter, so devices that lost a server together don't all come back in the same second.
+      delay = Math.round(Math.min(maxMs, initialMs * 2 ** (this.liveFailures - 1)) * (0.5 + this.random() / 2))
+    }
+    this.liveTimer = setTimeout(() => {
+      this.liveTimer = null
+      if (this.started && !this.live) void this.runLive()
+    }, delay)
+  }
+
+  /** Another device changed something: sync shortly (a burst of notices is one sync). */
+  private noticed() {
+    if (!this.started || this.status.state === 'unauthorized' || this.status.state === 'deviceLimit') return
+    if (this.running) {
+      this.rerunRequested = true
+      return
+    }
+    this.schedule(this.liveOptions.debounceMs)
+  }
+
+  private setLiveConnected(connected: boolean) {
+    if (this.liveConnected === connected) return
+    this.liveConnected = connected
+    // Polling relaxes while the stream is open, and returns to its usual pace when it closes.
+    if (!connected && this.started && !this.running && this.status.state === 'idle') {
+      this.schedule(this.pollIntervalMs)
+    }
   }
 
   private schedule(delayMs: number) {

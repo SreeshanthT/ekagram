@@ -93,6 +93,8 @@ const envSchema = z
 
     /** Serve the interactive API reference at /docs. Defaults to on, except in production. */
     DOCS_ENABLED: z.enum(['true', 'false']).optional(),
+    /** Real-time sync (#245): GET /sync/events. On unless set to false; off, devices keep polling. */
+    SYNC_LIVE: z.enum(['true', 'false']).default('true'),
 
     /** Google sign-in and Google Calendar sync; enabled only when both are set. */
     GOOGLE_CLIENT_ID: optionalSetting,
@@ -218,6 +220,7 @@ export interface Config {
   /** The AI provider and its fallbacks, in order; null when AI is off. Keys stay server-side. */
   ai: AiConfig | null
   docsEnabled: boolean
+  syncLive: boolean
 }
 
 export interface GoogleEndpoints {
@@ -334,6 +337,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     googleEndpoints: googleEndpoints(e.GOOGLE_ENDPOINTS_URL),
     calendarTokenKey: calendarTokenKey(e.CALENDAR_TOKEN_KEY, e.BETTER_AUTH_SECRET),
     ai: aiConfig(e),
-    docsEnabled: e.DOCS_ENABLED ? e.DOCS_ENABLED === 'true' : e.NODE_ENV !== 'production'
+    docsEnabled: e.DOCS_ENABLED ? e.DOCS_ENABLED === 'true' : e.NODE_ENV !== 'production',
+    syncLive: e.SYNC_LIVE === 'true'
   }
 }

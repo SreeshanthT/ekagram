@@ -11,7 +11,7 @@ import { projectRoutes, savedFilterRoutes } from './resources/projects'
 import { focusSessionRoutes } from './resources/sessions'
 import { settingsRoutes } from './resources/settings'
 import { taskRoutes } from './resources/tasks'
-import { syncRoutes } from './sync/routes'
+import { syncRoutes, type SyncRoutesOptions } from './sync/routes'
 import { accountRoutes } from './account/routes'
 import { desktopSignInRoutes } from './auth/desktopSignIn'
 import type { SyncEntitlements } from './sync/push'
@@ -50,6 +50,8 @@ export interface AppOptions {
   aiFeatures?: AiFeature[]
   /** The per-account burst limit on AI requests (tests that make many). */
   aiBurst?: BurstLimit
+  /** Real-time sync (#245): the hub GET /sync/events registers streams with (none: no route). */
+  live?: SyncRoutesOptions['live']
 }
 
 /** Incoming request ids are reused only if they're short and plain, so they can't inject into logs. */
@@ -76,7 +78,8 @@ export async function buildApp({
   syncEntitlements,
   ai,
   aiFeatures,
-  aiBurst
+  aiBurst,
+  live
 }: AppOptions) {
   const app = Fastify({
     logger: loggerOptions(config),
@@ -130,7 +133,7 @@ export async function buildApp({
       burst: aiBurst
     })
     await app.register(adminEntitlementRoutes, { db, entitlements: service })
-    await app.register(syncRoutes, { db, entitlements: syncEntitlements ?? service, devices: service })
+    await app.register(syncRoutes, { db, entitlements: syncEntitlements ?? service, devices: service, live })
     await app.register(desktopSignInRoutes, { auth, db, config })
     await app.register(calendarRoutes, { db, config })
   }

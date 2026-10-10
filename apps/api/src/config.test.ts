@@ -49,7 +49,8 @@ describe('loadConfig', () => {
       },
       calendarTokenKey: expect.any(Buffer),
       ai: null,
-      docsEnabled: false
+      docsEnabled: false,
+      syncLive: true
     })
   })
 
@@ -109,6 +110,11 @@ describe('loadConfig', () => {
     expect(loadConfig(base).docsEnabled).toBe(true)
     expect(loadConfig(production).docsEnabled).toBe(false)
     expect(loadConfig({ ...production, DOCS_ENABLED: 'true' }).docsEnabled).toBe(true)
+  })
+
+  it('streams real-time sync notices unless turned off', () => {
+    expect(loadConfig(production).syncLive).toBe(true)
+    expect(loadConfig({ ...production, SYNC_LIVE: 'false' }).syncLive).toBe(false)
   })
 
   it('defaults SMTP to the local Mailpit outside production', () => {

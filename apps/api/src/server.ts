@@ -3,6 +3,7 @@ import { buildApp } from './app'
 import { ConfigError, loadConfig } from './config'
 import { createAuth } from './auth/auth'
 import { createDatabase, databaseReadinessCheck } from './db/client'
+import { createSyncHub, createSyncListener } from './sync/live'
 import { createSmtpMailer } from './mail/mailer'
 import { purgeExpiredSyncData } from './sync/retention'
 import { purgeDeletedAccounts } from './account/deletion'
@@ -25,12 +26,17 @@ async function main() {
     mailer,
     onMailError: (err, subject) => app.log.error({ err, subject }, 'Failed to send email')
   })
+  // Real-time sync (#245): one listening connection per instance feeds every open stream.
+  const hub = config.syncLive ? createSyncHub() : null
   const app = await buildApp({
     config,
     auth,
     db: database.db,
-    readinessChecks: [databaseReadinessCheck(database.pool)]
+    readinessChecks: [databaseReadinessCheck(database.pool)],
+    ...(hub ? { live: { hub } } : {})
   })
+  const listener = hub ? createSyncListener({ databaseUrl: config.databaseUrl, hub, log: app.log }) : null
+  await listener?.start()
   database.pool.on('error', (err) => app.log.error({ err }, 'Idle database connection failed'))
 
   // Sync retention (ADR 0004), then erasing accounts past their deletion grace period (#122): one
@@ -93,6 +99,7 @@ async function main() {
     clearInterval(reminderTimer)
     clearInterval(calendarTimer)
     await app.close()
+    await listener?.close()
     await database.close()
   })
 

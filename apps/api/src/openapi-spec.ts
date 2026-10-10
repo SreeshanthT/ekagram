@@ -300,6 +300,12 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     summary: 'Changes since a cursor, in order',
     tag: 'sync',
     signedIn: true
+  },
+  'GET /sync/events': {
+    operationId: 'syncEvents',
+    summary: 'Live notices that the account changed (Server-Sent Events: ready, changed, reconnect)',
+    tag: 'sync',
+    signedIn: true
   }
 }
 

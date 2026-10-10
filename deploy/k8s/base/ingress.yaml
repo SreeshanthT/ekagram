@@ -7,6 +7,8 @@ metadata:
     cert-manager.io/cluster-issuer: letsencrypt
     # A little above the API's own 512 KiB limit, so oversized bodies get the API's 413 envelope.
     nginx.ingress.kubernetes.io/proxy-body-size: 1m
+    # Real-time sync streams (GET /sync/events, #245) ping every 25 s; this is headroom over that.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '120'
 spec:
   ingressClassName: nginx
   tls:

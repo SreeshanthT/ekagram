@@ -18,6 +18,11 @@ Every client keeps a local store (SQLite, IndexedDB, Room) and must keep working
 - **Pull:** `GET /sync/pull?since=<cursor>` returns changed records and tombstones in `server_version` order, plus the next cursor.
 - Entity types (tasks, projects, sessions, filters, settings, notes, events) register with a **sync registry**, so adding one needs no protocol change.
 - Clients use `packages/sync-client` (TS) or its Kotlin equivalent: an outbox of pending mutations, a pull loop with backoff, and pluggable storage adapters.
+- **Live notices (#245):** `GET /sync/events` is a Server-Sent Events stream.
+  - **What it sends:** `ready` when it opens, then a bare `changed` whenever the account's data changes, a ping every 25 s, and `reconnect` (with a jittered delay) before the server closes it. Notices carry no data; a device that hears one runs its normal push and pull.
+  - **Where notices come from:** the trigger that assigns `server_version` also calls `pg_notify`. Each API replica holds one `LISTEN` connection and passes notices on to its open streams; a stream never holds a database connection.
+  - **Polling:** stays as the fallback. It runs every 60 s, or every 5 min while the stream is open.
+  - **Turning it off:** `SYNC_LIVE=false` removes the route, and devices go back to polling.
 - The running timer is not synced live in v1. Completed focus sessions are.
 - Tombstones are purged after a retention window, and a client whose cursor is older than that window does a full resync.
 

@@ -8,6 +8,7 @@ import {
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { currentUser } from '../auth/plugin'
 import type { Db } from '../db/client'
+import { LIVE_DEFAULTS, openLiveStream, type LiveStreamOptions, type SyncHub } from './live'
 import { pullChanges } from './pull'
 import type { EntitlementService } from '../entitlements/service'
 import { pushMutations, type SyncEntitlements } from './push'
@@ -19,10 +20,16 @@ export interface SyncRoutesOptions {
    *  keep an offline copy, which is what sync is for; online use through the REST routes (the web app)
    *  isn't a synced device and isn't counted. */
   devices?: Pick<EntitlementService, 'checkDevice'>
+  /** Real-time sync (#245): with a hub, GET /sync/events streams "changed" notices. Without one
+   *  (SYNC_LIVE=false), the route isn't there and devices keep polling. */
+  live?: { hub: SyncHub; options?: LiveStreamOptions }
 }
 
 /** The sync protocol (ADR 0004): POST /sync/push and GET /sync/pull. */
-export const syncRoutes: FastifyPluginAsyncZod<SyncRoutesOptions> = async (app, { db, entitlements, devices }) => {
+export const syncRoutes: FastifyPluginAsyncZod<SyncRoutesOptions> = async (
+  app,
+  { db, entitlements, devices, live }
+) => {
   // onRequest, not preHandler: reject anonymous requests before their body is parsed or validated.
   app.addHook('onRequest', app.requireUser)
   // Before the body is parsed too. An admin acting as the user (support) never takes a device slot.
@@ -49,4 +56,37 @@ export const syncRoutes: FastifyPluginAsyncZod<SyncRoutesOptions> = async (app, 
     { schema: { tags: ['sync'], querystring: syncPullQuerySchema, response: { 200: syncPullResultSchema } } },
     async (request) => pullChanges(db, currentUser(request).id, request.query.since, request.query.limit)
   )
+
+  if (live) {
+    const { hub, options } = live
+    // Shutdown (a deploy): every device is asked to come back after a jittered delay, so they spread
+    // over the replicas still running instead of all reconnecting in the same second.
+    app.addHook('preClose', async () => {
+      const spread = options?.reconnectSpreadMs ?? LIVE_DEFAULTS.reconnectSpreadMs
+      const random = options?.random ?? Math.random
+      hub.closeAll(() => Math.round(random() * spread))
+    })
+
+    app.get('/sync/events', { schema: { tags: ['sync'] } }, async (request, reply) => {
+      // Only devices holding a sync place get here (the hooks above); it holds no database handle.
+      reply.hijack()
+      reply.raw.writeHead(200, {
+        ...(reply.getHeaders() as Record<string, string>),
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-cache, no-transform',
+        'x-accel-buffering': 'no'
+      })
+      const stream = openLiveStream(reply.raw, {
+        userId: currentUser(request).id,
+        sessionId: request.sessionId!,
+        sessionExpiresAt: request.sessionExpiresAt!,
+        options
+      })
+      const remove = hub.add(stream)
+      reply.raw.on('close', () => {
+        stream.dispose()
+        remove()
+      })
+    })
+  }
 }
