@@ -16,7 +16,9 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUser } from '../auth/plugin'
 import { excluded, type Db, type Tx } from '../db/client'
-import { adminAuditLog, entitlements, limitOverrides, planLimits, users } from '../db/schema'
+import { audit } from '../admin/audit'
+import { requireStepUp } from '../admin/stepUp'
+import { entitlements, limitOverrides, planLimits, users } from '../db/schema'
 import { AppError, notFound } from '../errors'
 import { RequestValidationError } from '../validation'
 import { hasPro, type EntitlementService } from './service'
@@ -41,15 +43,6 @@ const userParams = z.object({ id: z.string().min(1).max(200) })
 const userLimitParams = userParams.extend({ key: limitKeySchema })
 const planListSchema = z.object({ limits: z.array(planLimitEntrySchema) })
 
-/** Records an admin change. Targets are `plan:<plan>` or `user:<id>[:<key>]`; entries about an account
- *  are tied to it, so they're erased with it. */
-async function audit(tx: Tx, actorId: string, action: string, target: string, before: unknown, after: unknown) {
-  const subjectUserId = target.startsWith('user:') ? target.split(':')[1] : null
-  await tx
-    .insert(adminAuditLog)
-    .values({ actorId, action, target, subjectUserId, before: before ?? null, after: after ?? null })
-}
-
 async function requireAccount(tx: Db | Tx, userId: string) {
   const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId))
   if (!user) throw notFound('Account not found')
@@ -61,6 +54,11 @@ async function requireAccount(tx: Db | Tx, userId: string) {
  */
 export const adminEntitlementRoutes: FastifyPluginAsyncZod<Options> = async (app, { db, entitlements: service }) => {
   app.addHook('onRequest', app.requireAdmin)
+  // Changing what a plan or an account gets is sensitive: a recent password confirmation (#153).
+  const stepUp = requireStepUp(db)
+  app.addHook('onRequest', async (request) => {
+    if (request.method !== 'GET') await stepUp(request)
+  })
 
   const planList = async () => {
     const values = await service.planValues(db)

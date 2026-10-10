@@ -150,6 +150,18 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'account',
     signedIn: true
   },
+  'GET /admin/me': {
+    operationId: 'adminMe',
+    summary: 'The signed-in admin, and until when sensitive changes need no password',
+    tag: 'admin',
+    signedIn: true
+  },
+  'POST /admin/step-up': {
+    operationId: 'adminStepUp',
+    summary: 'Confirms the admin’s password for sensitive changes (10 minutes)',
+    tag: 'admin',
+    signedIn: true
+  },
   'GET /admin/plans': {
     operationId: 'adminListPlanLimits',
     summary: "Every limit with each plan's value and default",

@@ -36,6 +36,7 @@ import {
 } from '../db/mappers'
 import {
   accounts,
+  adminStepUps,
   events,
   focusSessions,
   notes,
@@ -112,11 +113,20 @@ export async function createSession(
 /** A new user with a live session: the usual starting point for testing an authenticated route. */
 export async function createSignedInUser(
   db: Db,
-  { admin = false }: { admin?: boolean } = {}
+  { admin = false, steppedUp = admin }: { admin?: boolean; steppedUp?: boolean } = {}
 ): Promise<TestSession & { id: string }> {
   const id = await createUser(db)
   if (admin) await makeAdmin(db, id)
-  return { id, ...(await createSession(db, id)) }
+  const session = await createSession(db, id)
+  // An admin who just confirmed their password (#153), unless a test says otherwise.
+  if (admin && steppedUp) await stepUp(db, session.token)
+  return { id, ...session }
+}
+
+/** Records a step-up for the session, as POST /admin/step-up does after a right password. */
+export async function stepUp(db: Db, token: string, at = new Date()): Promise<void> {
+  const [session] = await db.select({ id: sessions.id }).from(sessions).where(eq(sessions.token, token))
+  await db.insert(adminStepUps).values({ sessionId: session!.id, at }).onConflictDoNothing()
 }
 
 /** One timestamp per entity, like the routes use. */

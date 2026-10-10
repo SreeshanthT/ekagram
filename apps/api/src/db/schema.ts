@@ -450,6 +450,15 @@ export const syncDevices = pgTable(
   (t) => [index('sync_devices_user_idx').on(t.userId, t.firstSyncedAt)]
 )
 
+/** When a session's admin last confirmed their password (#153): sensitive admin actions need it to
+ *  be recent. Goes with the session (a sign-out ends it). */
+export const adminStepUps = pgTable('admin_step_ups', {
+  sessionId: text('session_id')
+    .primaryKey()
+    .references(() => sessions.id, { onDelete: 'cascade' }),
+  at: timestamptz('at').notNull()
+})
+
 /** What admins changed, and what it was before. Kept when the acting admin's account is deleted. */
 export const adminAuditLog = pgTable(
   'admin_audit_log',

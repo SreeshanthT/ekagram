@@ -1,0 +1,119 @@
+import { useCallback, useEffect, useState } from 'react'
+import { NavLink, Route, Routes } from 'react-router'
+import { loadSession, signOut, type Admin, type Session } from './session'
+import { SignIn } from './SignIn'
+import { StepUpDialog } from './StepUpDialog'
+
+/** The dashboard's sections (ADR 0009), and the issue that builds each one. */
+const SECTIONS = [
+  { path: '/users', label: 'Users', issue: 157 },
+  { path: '/content', label: 'Content', issue: 155 },
+  { path: '/config', label: 'Config', issue: 159 },
+  { path: '/announcements', label: 'Announcements', issue: 160 },
+  { path: '/audit', label: 'Audit log', issue: 161 },
+  { path: '/analytics', label: 'Analytics', issue: 161 }
+]
+
+export function App() {
+  const [session, setSession] = useState<Session | 'loading' | 'unreachable'>('loading')
+  const refresh = useCallback(() => {
+    loadSession()
+      .then(async (next) => {
+        // Signed in, but not an admin: nothing here is theirs, so the session goes.
+        if (next.kind === 'not_admin') await signOut()
+        setSession(next)
+      })
+      .catch(() => setSession('unreachable'))
+  }, [])
+  useEffect(refresh, [refresh])
+
+  if (session === 'loading') return <main className="admin-center admin-muted">Loading…</main>
+  if (session === 'unreachable') {
+    return (
+      <main className="admin-center">
+        <div className="admin-card">
+          <p>Can’t reach the Ekagram API.</p>
+          <button className="admin-btn" onClick={refresh}>
+            Try again
+          </button>
+        </div>
+      </main>
+    )
+  }
+  if (session.kind !== 'admin') {
+    return (
+      <SignIn
+        notice={session.kind === 'not_admin' ? 'That account isn’t an admin. You’ve been signed out.' : undefined}
+        onSignedIn={refresh}
+      />
+    )
+  }
+  return <Dashboard admin={session.admin} onSignedOut={refresh} />
+}
+
+function Dashboard({ admin, onSignedOut }: { admin: Admin; onSignedOut: () => void }) {
+  const [stepUpUntil, setStepUpUntil] = useState(admin.stepUpUntil)
+  return (
+    <div className="admin-shell">
+      <nav className="admin-nav" aria-label="Sections">
+        <NavLink to="/" end className="admin-brand">
+          Ekagram Admin
+        </NavLink>
+        {SECTIONS.map((s) => (
+          <NavLink key={s.path} to={s.path} className="admin-nav-item">
+            {s.label}
+          </NavLink>
+        ))}
+        <div className="admin-nav-foot">
+          <span className="admin-muted">{admin.email}</span>
+          <button
+            className="admin-btn"
+            onClick={async () => {
+              await signOut()
+              onSignedOut()
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+      </nav>
+      <main className="admin-main">
+        <Routes>
+          <Route path="/" element={<Overview admin={admin} stepUpUntil={stepUpUntil} />} />
+          {SECTIONS.map((s) => (
+            <Route key={s.path} path={s.path} element={<NotYet label={s.label} issue={s.issue} />} />
+          ))}
+          <Route path="*" element={<NotYet label="This page" />} />
+        </Routes>
+      </main>
+      <StepUpDialog onConfirmed={setStepUpUntil} />
+    </div>
+  )
+}
+
+function Overview({ admin, stepUpUntil }: { admin: Admin; stepUpUntil: string | null }) {
+  const confirmed = stepUpUntil && Date.parse(stepUpUntil) > Date.now()
+  return (
+    <section>
+      <h1>Hello, {admin.name || admin.email}</h1>
+      <p className="admin-muted">
+        Every change you make here is written to the audit log. Sensitive ones ask for your password first, at most
+        every 10 minutes.
+      </p>
+      <p>
+        {confirmed
+          ? `Password confirmed until ${new Date(stepUpUntil).toLocaleTimeString()}.`
+          : 'Password not confirmed yet: you’ll be asked when a change needs it.'}
+      </p>
+    </section>
+  )
+}
+
+function NotYet({ label, issue }: { label: string; issue?: number }) {
+  return (
+    <section>
+      <h1>{label}</h1>
+      <p className="admin-muted">{issue ? `Coming with #${issue}.` : 'Not found.'}</p>
+    </section>
+  )
+}

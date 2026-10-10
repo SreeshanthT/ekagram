@@ -15,6 +15,7 @@ import { syncRoutes, type SyncRoutesOptions } from './sync/routes'
 import { accountRoutes } from './account/routes'
 import { desktopSignInRoutes } from './auth/desktopSignIn'
 import type { SyncEntitlements } from './sync/push'
+import { adminRoutes } from './admin/routes'
 import { adminEntitlementRoutes, meEntitlementRoutes } from './entitlements/routes'
 import { createEntitlementService, type EntitlementService } from './entitlements/service'
 import { errorHandler, notFoundHandler } from './errors'
@@ -132,6 +133,7 @@ export async function buildApp({
       features: aiFeatures ?? AI_FEATURES,
       burst: aiBurst
     })
+    await app.register(adminRoutes, { db })
     await app.register(adminEntitlementRoutes, { db, entitlements: service })
     await app.register(syncRoutes, { db, entitlements: syncEntitlements ?? service, devices: service, live })
     await app.register(desktopSignInRoutes, { auth, db, config })

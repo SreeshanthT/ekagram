@@ -18,6 +18,8 @@ export const apiErrorCodeSchema = z.enum([
   'device_limit',
   /** AI needs the account's consent first (#151), or again (what it agreed to changed). */
   'consent_required',
+  /** A sensitive admin action needs the admin's password confirmed recently (#153): POST /admin/step-up. */
+  'step_up_required',
   'unavailable',
   'internal'
 ])
