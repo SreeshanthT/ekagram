@@ -1,4 +1,10 @@
-import { AI_CONSENT_VERSION, ENTITY_LIMITS, type DeletableSyncEntity, type Entitlements } from '@ekagram/contract'
+import {
+  AI_CONSENT_VERSION,
+  choiceAllowsMerge,
+  ENTITY_LIMITS,
+  type DeletableSyncEntity,
+  type Entitlements
+} from '@ekagram/contract'
 import { createRefusalRecheck } from '@ekagram/core'
 import type { AiRunResult } from '@ekagram/contract/ai-stream'
 import type {
@@ -66,7 +72,7 @@ export interface AccountDeps {
   db: {
     isSyncEnabled(): boolean
     /** Starts sync mode for an account, queueing every local record for upload. */
-    enableSync(accountId: string, email?: string): void
+    enableSync(accountId: string, email: string): void
     disableSync(): void
     /** The account this device's data belongs to, or null if it never synced. */
     getSyncAccountId(): string | null
@@ -176,7 +182,8 @@ export class AccountService {
         this.session = null
       } else {
         if (!this.deps.db.isSyncEnabled()) this.deps.db.enableSync(this.session.user.id, this.session.user.email)
-        else if (!this.deps.db.getSyncAccountEmail()) this.deps.db.setSyncAccountEmail(this.session.user.email)
+        // Kept up to date (computers that synced before #239 never stored it).
+        else this.deps.db.setSyncAccountEmail(this.session.user.email)
         this.startEngine()
         void this.refreshAccount()
       }
@@ -242,6 +249,7 @@ export class AccountService {
     if (this.session?.user.id === session.user.id && this.engine) {
       // Signed in again after the session expired: carry on where sync stopped, with the new token.
       this.adopt(session)
+      this.deps.db.setSyncAccountEmail(session.user.email)
       void this.engine.syncNow()
       this.emit()
       void this.refreshAccount()
@@ -280,7 +288,7 @@ export class AccountService {
   async completeSignIn(choice: FirstSyncChoice): Promise<CompleteSignInResult> {
     const pending = this.pending
     if (!pending) return { ok: false, reason: 'invalid_input' }
-    if (pending.choice.kind === 'other_account' && choice === 'merge') return { ok: false, reason: 'invalid_input' }
+    if (choice === 'merge' && !choiceAllowsMerge(pending.choice)) return { ok: false, reason: 'invalid_input' }
 
     // The backup comes first; if it can't be written, nothing changes and the choice stays open.
     let backupPath: string

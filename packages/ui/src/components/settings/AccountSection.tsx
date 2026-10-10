@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AccountFailure, AccountStatus, DeviceSyncStatus, FirstSyncChoice } from '@ekagram/contract'
-import { PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
+import { choiceAllowsMerge, PASSWORD_MIN_LENGTH } from '@ekagram/contract/constants'
 import { platform } from '../../platform'
 import { useAccountStore } from '../../state/accountStore'
 import { Button } from '../shared/Button'
@@ -200,7 +200,7 @@ export function AccountSection() {
               {t(`account.choice.${choice.kind}.message`, { count: choice.localRecords })}
             </p>
             <div className="settings-data-actions">
-              {choice.kind !== 'other_account' ? (
+              {choiceAllowsMerge(choice) ? (
                 <>
                   <Button variant="primary" onClick={() => void choose('merge')} disabled={busy}>
                     {t('account.choice.merge')}

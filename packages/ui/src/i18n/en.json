@@ -518,7 +518,7 @@
       },
       "same_email": {
         "title": "This computer has data from an earlier account with this email",
-        "message_zero": "This computer has settings or unsynced changes from an earlier Ekagram account with this email, which has since been set up again. Merge them into this account, or use its settings?",
+        "message_zero": "This computer has settings from an earlier Ekagram account with this email, which has since been set up again. Merge them into this account, or use its settings?",
         "message_one": "The {{count}} item here was synced with an earlier Ekagram account with this email, which has since been set up again. Merge it into this account, or replace it with this account's data?",
         "message_other": "The {{count}} items here were synced with an earlier Ekagram account with this email, which has since been set up again. Merge them into this account, or replace them with this account's data?"
       },
