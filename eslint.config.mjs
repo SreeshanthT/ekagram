@@ -23,7 +23,7 @@ export default tseslint.config(
     rules: { '@typescript-eslint/explicit-function-return-type': 'off' }
   },
   {
-    files: ['packages/ui/src/**/*.{ts,tsx}', 'apps/web/src/**/*.{ts,tsx}'],
+    files: ['packages/ui/src/**/*.{ts,tsx}', 'apps/web/src/**/*.{ts,tsx}', 'apps/admin/src/**/*.{ts,tsx}'],
     plugins: { react, 'react-hooks': reactHooks },
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     rules: {
@@ -52,7 +52,15 @@ export default tseslint.config(
               allowTypeImports: true,
               message:
                 'Only types may come from @ekagram/contract here; runtime values from @ekagram/contract/constants.'
+            },
+            {
+              // ADR 0009: the admin dashboard is its own app, never in the web app's (or any package's) bundle.
+              name: '@ekagram/admin',
+              message: 'The admin dashboard is a separate app (apps/admin): nothing imports it.'
             }
+          ],
+          patterns: [
+            { group: ['@ekagram/admin/*'], message: 'The admin dashboard is a separate app: nothing imports it.' }
           ]
         }
       ]
