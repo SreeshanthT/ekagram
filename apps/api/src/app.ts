@@ -141,7 +141,9 @@ export async function buildApp({
     }
     await app.register(meEntitlementRoutes, { db, entitlements: service })
     // Remote config (#159): GET /config for every app, the admin editor, and the AI kill switch.
-    const remoteConfigService = createRemoteConfigService(db)
+    const remoteConfigService = createRemoteConfigService(db, {
+      onError: (err) => app.log.warn({ err }, 'Could not read the remote config; using the last copy')
+    })
     await app.register(remoteConfigRoutes, { db, service: remoteConfigService })
     await app.register(aiRoutes, {
       db,

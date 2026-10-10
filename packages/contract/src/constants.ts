@@ -163,17 +163,20 @@ export const REMOTE_CONFIG_DEFAULTS = Object.fromEntries(
 
 export const VERSION_PATTERN = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/
 
-/** Orders "major.minor.patch" versions: negative if a is older than b, 0 if the same, positive if newer.
- *  Anything after the patch number (a "-beta" suffix) is ignored. */
+/** Orders "major.minor.patch[-pre-release]" versions: negative if a is older than b, 0 if the same,
+ *  positive if newer. A pre-release comes before its release (1.2.0-beta.1 < 1.2.0), as in semver. */
 export function compareVersions(a: string, b: string): number {
-  const parts = (v: string) =>
-    v
-      .split(/[.-]/)
-      .slice(0, 3)
-      .map((n) => Number.parseInt(n, 10) || 0)
-  const [x, y] = [parts(a), parts(b)]
-  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0)
-  return 0
+  const split = (v: string) => {
+    const dash = v.indexOf('-')
+    const core = (dash < 0 ? v : v.slice(0, dash)).split('.').map((n) => Number.parseInt(n, 10) || 0)
+    return { core, pre: dash < 0 ? null : v.slice(dash + 1) }
+  }
+  const [x, y] = [split(a), split(b)]
+  for (let i = 0; i < 3; i++) if ((x.core[i] ?? 0) !== (y.core[i] ?? 0)) return (x.core[i] ?? 0) - (y.core[i] ?? 0)
+  if (x.pre === y.pre) return 0
+  if (x.pre === null) return 1
+  if (y.pre === null) return -1
+  return x.pre.localeCompare(y.pre, 'en', { numeric: true })
 }
 
 /** The remote config from an answer that may be old, partial or wrong: each key that's present and of

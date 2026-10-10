@@ -49,7 +49,9 @@ jobs:
 
       - name: Set package version from tag
         shell: bash
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version -w apps/desktop
+        # The web app carries the same version (#159: the remote config's minimum versions compare
+        # against it).
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version -w apps/desktop -w apps/web
 
       - name: Type check
         run: npm run typecheck
