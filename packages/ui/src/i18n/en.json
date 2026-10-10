@@ -131,7 +131,12 @@
       "tags": "Tags",
       "subtasks": "Subtasks",
       "addSubtaskPlaceholder": "Add a subtask",
-      "focusSessions": "Focus sessions"
+      "focusSessions": "Focus sessions",
+      "subtasksDone": "{{done}} of {{total}} done",
+      "subtaskDone": "Done: {{title}}",
+      "subtaskTitle": "Subtask",
+      "removeSubtask": "Remove “{{title}}”",
+      "addSubtask": "Add"
     },
     "item": {
       "overdue": "Overdue",

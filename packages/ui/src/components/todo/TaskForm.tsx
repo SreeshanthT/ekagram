@@ -6,6 +6,7 @@ import { formatFocusDuration, todayIso, tomorrowIso } from '@ekagram/core'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { useProjectStore } from '../../state/projectStore'
 import { AiBreakdown } from '../ai/AiBreakdown'
+import { SubtaskList } from './SubtaskList'
 import { AskPanel } from '../ai/AskPanel'
 import { taskContext } from '../ai/askContext'
 import { useAiAccess } from '../../hooks/useAiRun'
@@ -13,7 +14,7 @@ import { useSessionStore } from '../../state/sessionStore'
 import { Button } from '../shared/Button'
 import { Select } from '../shared/Select'
 import { TagInput } from '../shared/TagInput'
-import { CheckIcon, PlusIcon, StarIcon, TrashIcon } from '../shared/icons'
+import { StarIcon } from '../shared/icons'
 
 interface TaskFormProps {
   task: Task
@@ -50,29 +51,12 @@ export function TaskForm({ task, onSave, onClose, startAsking = false }: TaskFor
   const [projectId, setProjectId] = useState(task.projectId ?? 'none')
   const [tags, setTags] = useState<string[]>(task.tags)
   const [subtasks, setSubtasks] = useState<Subtask[]>(task.subtasks)
-  const [subtaskInput, setSubtaskInput] = useState('')
   const ai = useAiAccess()
   const [asking, setAsking] = useState(startAsking)
 
   const panelRef = useModalDialog<HTMLFormElement>(onClose)
 
   const taskSessions = sessions.filter((s) => s.taskId === task.id)
-
-  const addSubtask = (e: React.FormEvent) => {
-    e.preventDefault()
-    const trimmed = subtaskInput.trim()
-    if (!trimmed) return
-    setSubtasks((prev) => [...prev, { id: crypto.randomUUID(), title: trimmed, completed: false }])
-    setSubtaskInput('')
-  }
-
-  const toggleSubtask = (id: string) => {
-    setSubtasks((prev) => prev.map((s) => (s.id === id ? { ...s, completed: !s.completed } : s)))
-  }
-
-  const removeSubtask = (id: string) => {
-    setSubtasks((prev) => prev.filter((s) => s.id !== id))
-  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -170,9 +154,22 @@ export function TaskForm({ task, onSave, onClose, startAsking = false }: TaskFor
           />
         </label>
 
-        <div className="task-form-inline-select">
-          <span>{t('todo.form.repeat')}</span>
-          <Select value={recurrenceType} options={RECURRENCE_OPTIONS} onChange={setRecurrenceType} />
+        <div className="task-form-pair">
+          <div className="task-form-inline-select">
+            <span>{t('todo.form.repeat')}</span>
+            <Select value={recurrenceType} options={RECURRENCE_OPTIONS} onChange={setRecurrenceType} />
+          </div>
+          <div className="task-form-inline-select">
+            <span>{t('todo.form.project')}</span>
+            <Select
+              value={projectId}
+              options={[
+                { value: 'none', label: t('todo.form.noProject') },
+                ...projects.map((p) => ({ value: p.id, label: p.name }))
+              ]}
+              onChange={setProjectId}
+            />
+          </div>
         </div>
 
         {recurrenceType === 'custom' && (
@@ -201,40 +198,12 @@ export function TaskForm({ task, onSave, onClose, startAsking = false }: TaskFor
           </div>
         )}
 
-        <div className="task-form-inline-select">
-          <span>{t('todo.form.project')}</span>
-          <Select
-            value={projectId}
-            options={[
-              { value: 'none', label: t('todo.form.noProject') },
-              ...projects.map((p) => ({ value: p.id, label: p.name }))
-            ]}
-            onChange={setProjectId}
-          />
-        </div>
-
         <div className="task-form-tags">
           <span className="task-form-subtasks-label">{t('todo.form.tags')}</span>
           <TagInput tags={tags} onChange={setTags} />
         </div>
 
-        <div className="task-form-subtasks">
-          <span className="task-form-subtasks-label">{t('todo.form.subtasks')}</span>
-          {subtasks.map((subtask) => (
-            <div key={subtask.id} className="task-form-subtask-row">
-              <button
-                type="button"
-                className={`task-form-subtask-checkbox${subtask.completed ? ' completed' : ''}`}
-                onClick={() => toggleSubtask(subtask.id)}
-              >
-                {subtask.completed && <CheckIcon />}
-              </button>
-              <span className={subtask.completed ? 'completed' : ''}>{subtask.title}</span>
-              <button type="button" className="task-form-subtask-remove" onClick={() => removeSubtask(subtask.id)}>
-                <TrashIcon />
-              </button>
-            </div>
-          ))}
+        <SubtaskList subtasks={subtasks} onChange={setSubtasks}>
           <AiBreakdown
             title={title}
             notes={notes}
@@ -250,19 +219,7 @@ export function TaskForm({ task, onSave, onClose, startAsking = false }: TaskFor
               if (estimate !== null) setEstimatedPomodoros(estimate)
             }}
           />
-          <div className="task-form-subtask-add">
-            <PlusIcon />
-            <input
-              type="text"
-              placeholder={t('todo.form.addSubtaskPlaceholder')}
-              value={subtaskInput}
-              onChange={(e) => setSubtaskInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') addSubtask(e)
-              }}
-            />
-          </div>
-        </div>
+        </SubtaskList>
 
         {ai.available &&
           (asking ? (
