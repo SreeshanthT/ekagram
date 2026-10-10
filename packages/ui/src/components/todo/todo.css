@@ -9,7 +9,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 24px 0;
+  padding: 0;
   overflow-y: auto;
 }
 
@@ -56,7 +56,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 24px 0;
+  padding: 0;
   overflow-y: auto;
 }
 
@@ -1127,7 +1127,7 @@
 
   /* Room at the end for the floating timer (the bottom bar is below the content already). */
   .todo-main {
-    padding: 16px 0 72px;
+    padding: 0 0 72px;
   }
 
   .todo-header {
