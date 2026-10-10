@@ -237,10 +237,10 @@ describe('synced devices', () => {
     expect(pushed.statusCode).toBe(403)
     // The first two keep their slots whatever the third does.
     expect((await pull(user.headers)).statusCode).toBe(200)
-    // Use counts every device trying to sync, so the app can say one of them isn't.
+    // Use counts the devices syncing; the one waiting learns it from its own refusal (#243).
     const e = await entitlementsOf(user.headers)
-    expect(e.usage['devices.synced']).toBe(3)
-    expect(e.overLimit).toContain('devices.synced')
+    expect(e.usage['devices.synced']).toBe(2)
+    expect(e.overLimit).not.toContain('devices.synced')
 
     // Signing the second device out frees its slot.
     await t.db.delete(sessions).where(eq(sessions.token, second.token))
@@ -292,12 +292,36 @@ describe('synced devices', () => {
     expect((await pull(third.headers)).statusCode).toBe(200)
   })
 
+  it('never lets a refused device that keeps retrying hold a place, or jump the line', async () => {
+    const user = await createSignedInUser(t.db)
+    const second = await createSession(t.db, user.id)
+    const waiting = await createSession(t.db, user.id)
+    expect((await pull(user.headers)).statusCode).toBe(200)
+    expect((await pull(second.headers)).statusCode).toBe(200)
+    expect((await pull(waiting.headers)).statusCode).toBe(403)
+    expect((await pull(waiting.headers)).statusCode).toBe(403) // retrying doesn't make it "in use"
+
+    // Both in use go quiet for a week and come back before the waiting one tries again: they take the
+    // places, and it still waits. Never three on a plan of two.
+    await lastSynced(user, 8)
+    await lastSynced(second, 8)
+    expect((await pull(user.headers)).statusCode).toBe(200)
+    expect((await pull(second.headers)).statusCode).toBe(200)
+    expect((await pull(waiting.headers)).statusCode).toBe(403)
+    expect((await entitlementsOf(user.headers)).usage['devices.synced']).toBe(2)
+
+    // Had it tried first, a freed place would have been its.
+    await lastSynced(second, 8)
+    expect((await pull(waiting.headers)).statusCode).toBe(200)
+    expect((await pull(second.headers)).statusCode).toBe(403)
+  })
+
   it('keeps a device in use counted, writing its last sync at most hourly', async () => {
     const user = await createSignedInUser(t.db)
     expect((await pull(user.headers)).statusCode).toBe(200)
     const [session] = await t.db.select({ id: sessions.id }).from(sessions).where(eq(sessions.token, user.token))
     const read = async () =>
-      (await t.db.select().from(syncDevices).where(eq(syncDevices.sessionId, session!.id)))[0]!.lastSyncedAt
+      (await t.db.select().from(syncDevices).where(eq(syncDevices.sessionId, session!.id)))[0]!.lastSyncedAt!
     const first = await read()
     expect((await pull(user.headers)).statusCode).toBe(200)
     expect(await read()).toEqual(first) // within the hour: not written again

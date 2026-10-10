@@ -1,5 +1,5 @@
 {
-  "id": "785e4964-9e0d-4b9c-b96b-8dcecc93e3e7",
+  "id": "c0ebba55-67ac-4914-9205-43cd88436afc",
   "prevId": "31a9c43a-0eae-40c9-8046-99582523f189",
   "version": "7",
   "dialect": "postgresql",
@@ -1832,8 +1832,7 @@
           "name": "last_synced_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": false
         }
       },
       "indexes": {
