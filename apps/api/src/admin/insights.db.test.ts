@@ -40,6 +40,13 @@ describe('the audit log (#161)', () => {
       t.db.update(adminAuditLog).set({ actorId: null, action: 'other' }).where(eq(adminAuditLog.id, entry!.id))
     ).rejects.toMatchObject({ cause: { message: 'admin_audit_log is append-only' } })
 
+    await expect(t.db.delete(adminAuditLog).where(eq(adminAuditLog.id, entry!.id))).rejects.toMatchObject({
+      cause: { message: 'admin_audit_log is append-only' }
+    })
+    await expect(t.db.execute(sql`TRUNCATE admin_audit_log`)).rejects.toMatchObject({
+      cause: { message: 'admin_audit_log is append-only' }
+    })
+
     for (const method of ['PUT', 'PATCH', 'DELETE'] as const) {
       const res = await app.inject({ method, url: `/admin/audit/${entry!.id}`, headers: admin.headers, payload: {} })
       expect(res.statusCode, method).toBe(404)
@@ -179,12 +186,15 @@ describe('analytics (#161)', () => {
         aiCostMicros: 0
       }
     ])
-    expect(body.totals).toMatchObject({ activeUsers: 2, focusMinutes: 50, aiRequests: 2, proStarts: { comp: 1 } })
+    expect(body.totals).toMatchObject({ activeUsers: 2, focusMinutes: 50, aiRequests: 2, proAccounts: { comp: 1 } })
   })
 
-  it('refuses a backwards or too-long range', async () => {
+  it('refuses a backwards, too-long or impossible range', async () => {
     expect((await asAdmin('/admin/analytics?from=2026-02-01&to=2026-01-01')).statusCode).toBe(400)
     expect((await asAdmin('/admin/analytics?from=2024-01-01&to=2026-01-01')).statusCode).toBe(400)
+    expect((await asAdmin('/admin/analytics?from=2025-01-01&to=2025-12-31')).statusCode).toBe(200) // 365 days
+    expect((await asAdmin('/admin/analytics?from=2026-02-30&to=2026-03-05')).statusCode).toBe(400)
+    expect((await asAdmin('/admin/audit?from=2026-13-01')).statusCode).toBe(400)
   })
 
   it('answers in under 2 seconds at a realistic size', async () => {

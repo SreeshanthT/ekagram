@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Route, Routes } from 'react-router'
 import { loadSession, signOut, type Admin, type Session } from './session'
 import { SignIn } from './SignIn'
@@ -6,18 +6,15 @@ import { StepUpDialog } from './StepUpDialog'
 import { Analytics } from './pages/Analytics'
 import { AuditLog } from './pages/AuditLog'
 
-/** The dashboard's sections (ADR 0009), and the issue that builds each one. */
-const SECTIONS = [
+/** The dashboard's sections (ADR 0009): each one's page, or the issue that builds it. */
+const SECTIONS: { path: string; label: string; issue: number; page?: ReactNode }[] = [
   { path: '/users', label: 'Users', issue: 157 },
   { path: '/content', label: 'Content', issue: 155 },
   { path: '/config', label: 'Config', issue: 159 },
   { path: '/announcements', label: 'Announcements', issue: 160 },
-  { path: '/audit', label: 'Audit log', issue: 161 },
-  { path: '/analytics', label: 'Analytics', issue: 161 }
+  { path: '/audit', label: 'Audit log', issue: 161, page: <AuditLog /> },
+  { path: '/analytics', label: 'Analytics', issue: 161, page: <Analytics /> }
 ]
-
-/** The sections built so far (the rest say which issue builds them). */
-const BUILT = new Set(['/audit', '/analytics'])
 
 export function App() {
   const [session, setSession] = useState<Session | 'loading' | 'unreachable'>('loading')
@@ -85,10 +82,8 @@ function Dashboard({ admin, onSignedOut }: { admin: Admin; onSignedOut: () => vo
       <main className="admin-main">
         <Routes>
           <Route path="/" element={<Overview admin={admin} stepUpUntil={stepUpUntil} />} />
-          <Route path="/audit" element={<AuditLog />} />
-          <Route path="/analytics" element={<Analytics />} />
-          {SECTIONS.filter((s) => !BUILT.has(s.path)).map((s) => (
-            <Route key={s.path} path={s.path} element={<NotYet label={s.label} issue={s.issue} />} />
+          {SECTIONS.map((s) => (
+            <Route key={s.path} path={s.path} element={s.page ?? <NotYet label={s.label} issue={s.issue} />} />
           ))}
           <Route path="*" element={<NotYet label="This page" />} />
         </Routes>

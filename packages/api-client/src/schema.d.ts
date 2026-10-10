@@ -4355,7 +4355,7 @@ export interface operations {
                             focusMinutes: number;
                             aiRequests: number;
                             aiCostMicros: number;
-                            proStarts: {
+                            proAccounts: {
                                 [key: string]: number;
                             };
                         };

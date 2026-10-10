@@ -23,7 +23,7 @@ interface Analytics {
     focusMinutes: number
     aiRequests: number
     aiCostMicros: number
-    proStarts: Record<string, number>
+    proAccounts: Record<string, number>
   }
 }
 
@@ -42,6 +42,8 @@ export function Analytics() {
     const to = new Date()
     const from = new Date(to.getTime() - (days - 1) * 86_400_000)
     setError(null)
+    // The previous range's figures go: they'd read as the new range's.
+    setData(null)
     api
       .get<Analytics>(`/admin/analytics?from=${isoDay(from)}&to=${isoDay(to)}`)
       .then((next) => current && setData(next))
@@ -52,11 +54,14 @@ export function Analytics() {
   }, [days])
 
   const t = data?.totals
-  const proStarts = t ? Object.entries(t.proStarts) : []
+  const pro = t ? Object.entries(t.proAccounts) : []
   return (
     <section>
       <div className="admin-row">
-        <h1>Analytics</h1>
+        <div>
+          <h1>Analytics</h1>
+          <p className="admin-muted">Counts by UTC day, never anything about one person.</p>
+        </div>
         <div className="admin-segmented" role="group" aria-label="Range">
           {RANGES.map((n) => (
             <button key={n} className={n === days ? 'active' : ''} onClick={() => setDays(n)}>
@@ -79,9 +84,9 @@ export function Analytics() {
             <Tile label="Focus minutes" value={t.focusMinutes} hint={`${t.focusSessions} sessions`} />
             <Tile label="AI requests" value={t.aiRequests} hint={`${usd(t.aiCostMicros)} cost`} />
             <Tile
-              label="New Pro"
-              value={proStarts.reduce((sum, [, n]) => sum + n, 0)}
-              hint={proStarts.map(([source, n]) => `${source} ${n}`).join(' · ') || 'none'}
+              label="On Pro now"
+              value={pro.reduce((sum, [, n]) => sum + n, 0)}
+              hint={pro.map(([source, n]) => `${source} ${n}`).join(' · ') || 'none'}
             />
           </div>
           <Chart title="Active accounts by day" days={data.days} value={(d) => d.activeUsers} />
