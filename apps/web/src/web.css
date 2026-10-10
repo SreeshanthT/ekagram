@@ -281,6 +281,15 @@ body.has-storage-notice .auth-page {
   }
 }
 
+/* The public pages' links under the account cards (sign-in, the server-unreachable card). */
+.auth-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  margin-top: 16px;
+}
+
 /* The public site: landing page and legal documents (#129). */
 .site-page {
   min-height: 100%;
@@ -436,4 +445,18 @@ body.has-storage-notice .auth-page {
 
 .site-footer a {
   color: var(--text-muted);
+}
+
+/* Touch (#247): controls a fingertip can hit, and inputs of 16 px so iPhones don't zoom into them. */
+@media (pointer: coarse) {
+  .site-brand,
+  .site-cta,
+  .site-header li > a,
+  .site-footer a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+  }
 }

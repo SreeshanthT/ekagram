@@ -1,5 +1,16 @@
 @import './theme.css';
 
+/* Breakpoints (#247), the same everywhere (plain CSS can't share them as variables):
+   - phone:           (max-width: 700px)   the rail is a bottom tab bar, screens stack
+   - tablet:          (max-width: 1024px)  side panels narrow
+   - touch:           (pointer: coarse)    tap targets of at least 40 px, inputs of at least 16 px
+   - short landscape: (max-height: 500px) and (orientation: landscape)
+   Fixed things near the bottom (the mini timer, the assistant) sit above the bottom bar by adding
+   var(--app-bottom-inset), which is 0 where there's no bar. */
+:root {
+  --app-bottom-inset: 0px;
+}
+
 body {
   background:
     radial-gradient(circle at 12% 8%, rgba(53, 85, 219, 0.28), transparent 42%),
@@ -66,6 +77,50 @@ body {
 .app-rail-item.active {
   color: var(--work);
   background: var(--work-soft);
+}
+
+/* A phone: the rail is a tab bar along the bottom (the shell's column is reversed, so it stays in
+   the flow below the content), clear of the home indicator. */
+@media (max-width: 700px) {
+  /* Only with the bar there (the floating timer and the assistant are inside the shell). */
+  .app-shell:has(> .app-rail) {
+    --app-bottom-inset: calc(60px + env(safe-area-inset-bottom));
+  }
+
+  .app-shell {
+    flex-direction: column-reverse;
+  }
+
+  .app-rail {
+    flex-direction: row;
+    justify-content: space-around;
+    width: auto;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    gap: 0;
+    border-right: none;
+    border-top: 1px solid var(--border);
+  }
+
+  .app-rail-item {
+    flex: 1;
+    min-width: 0;
+    min-height: 52px;
+    margin: 0;
+    padding: 6px 0;
+    gap: 3px;
+    font-size: 10px;
+  }
+
+  .app-rail-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .screen {
+    padding: 16px 16px 20px;
+  }
 }
 
 .screen {
@@ -157,6 +212,18 @@ body {
 .icon-btn svg {
   width: 18px;
   height: 18px;
+}
+
+/* Touch: a fingertip needs room. */
+@media (pointer: coarse) {
+  .icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .btn {
+    min-height: 40px;
+  }
 }
 
 /* Visually hidden but still announced by screen readers - for live-region status updates and
