@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { buildApp } from './app'
+import { createSyncHub } from './sync/live'
 import { createAuth } from './auth/auth'
 import { loadConfig } from './config'
 import { createDatabase } from './db/client'
@@ -25,7 +26,8 @@ async function main() {
   })
   const database = createDatabase(config.databaseUrl)
   const auth = createAuth({ config, db: database.db, mailer: createMemoryMailer() })
-  const app = await buildApp({ config, auth, db: database.db })
+  // With a hub, so GET /sync/events is in the spec (#245).
+  const app = await buildApp({ config, auth, db: database.db, live: { hub: createSyncHub() } })
   try {
     await app.ready()
     writeFileSync(OUTPUT, `${JSON.stringify(app.swagger(), null, 2)}\n`)

@@ -36,6 +36,10 @@ export const SYNC_PUSH_MAX_MUTATIONS = 500
 export const SYNC_PUSH_MAX_BYTES = 4 * 1024 * 1024
 
 export const SYNC_PULL_DEFAULT_LIMIT = 500
+/** Real-time sync (#245): GET /sync/events sends a comment this often, so proxies keep it open... */
+export const SYNC_LIVE_HEARTBEAT_MS = 25_000
+/** ...and a device hearing nothing for this long takes the stream for dead and reconnects. */
+export const SYNC_LIVE_STALE_MS = 60_000
 export const SYNC_PULL_MAX_LIMIT = 1000
 /** A pull page also stops once its changes reach this many bytes (always at least one change), so a
  *  page of large records, such as long notes, stays a reasonable response. */

@@ -1,6 +1,6 @@
 import { createApiClient } from '@ekagram/api-client'
 import { describe, expect, it } from 'vitest'
-import { createHttpTransport, parseRetryAfter } from './transport'
+import { createHttpTransport, parseRetryAfter, readLiveEvents } from './transport'
 
 function transportAnswering(status: number, body: unknown, headers: Record<string, string> = {}) {
   const requests: Request[] = []
@@ -54,5 +54,43 @@ describe('parseRetryAfter', () => {
     expect(parseRetryAfter('Wed, 30 Sep 2026 10:00:10 GMT', Date.parse('2026-09-30T10:00:00Z'))).toBe(10_000)
     expect(parseRetryAfter(null)).toBeUndefined()
     expect(parseRetryAfter('soon')).toBeUndefined()
+  })
+})
+
+describe('readLiveEvents', () => {
+  const body = (...chunks: string[]) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk))
+        controller.close()
+      }
+    })
+
+  it('reads notices, pings and a reconnect, however the chunks fall', async () => {
+    const events = []
+    for await (const event of readLiveEvents(
+      body(
+        'event: ready\ndata: {}\n\n: pi',
+        'ng\n\nevent: chan',
+        'ged\r\ndata: {}\r\n\r\n',
+        'event: reconnect\ndata: {"inMs":2500}\n\n'
+      )
+    )) {
+      events.push(event)
+    }
+    expect(events).toEqual([
+      { type: 'ready' },
+      { type: 'ping' },
+      { type: 'changed' },
+      { type: 'reconnect', inMs: 2500 }
+    ])
+  })
+
+  it('comes back at once for a malformed delay, and skips events it does not know', async () => {
+    const events = []
+    for await (const event of readLiveEvents(body('event: news\ndata: {}\n\nevent: reconnect\ndata: nope\n\n'))) {
+      events.push(event)
+    }
+    expect(events).toEqual([{ type: 'reconnect', inMs: 0 }])
   })
 })

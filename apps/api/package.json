@@ -23,6 +23,7 @@
     "db:studio": "drizzle-kit studio",
     "openapi": "tsx src/openapi.ts",
     "load:sync": "tsx --env-file-if-exists=.env src/load-sync.ts",
+    "load:live": "tsx --env-file-if-exists=.env src/load-live.ts",
     "openapi:lint": "redocly lint openapi.json"
   },
   "dependencies": {

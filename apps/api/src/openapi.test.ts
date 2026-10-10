@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp, type App } from './app'
+import { createSyncHub } from './sync/live'
 import { createAuth } from './auth/auth'
 import { createDatabase } from './db/client'
 import { createMemoryMailer } from './mail/mailer'
@@ -17,7 +18,8 @@ async function fullApp(extra: NodeJS.ProcessEnv = {}) {
   const app = await buildApp({
     config,
     db: database.db,
-    auth: createAuth({ config, db: database.db, mailer: createMemoryMailer() })
+    auth: createAuth({ config, db: database.db, mailer: createMemoryMailer() }),
+    live: { hub: createSyncHub() }
   })
   return { app, close: async () => (await app.close(), await database.close()) }
 }
