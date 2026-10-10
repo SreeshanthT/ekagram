@@ -39,15 +39,17 @@ class FakeStream {
 class LiveNetwork implements SyncTransport {
   streams: FakeStream[] = []
   pulls = 0
+  listens = 0
   /** The answer to the next listen calls, instead of a stream (a refusal, say). */
   refuse: TransportResult<never> | null = null
-  constructor(private readonly network: FakeNetwork) {}
+  constructor(readonly network: FakeNetwork) {}
   push: SyncTransport['push'] = (mutations) => this.network.push(mutations)
   pull: SyncTransport['pull'] = (since, limit) => {
     this.pulls++
     return this.network.pull(since, limit)
   }
   listen = async (signal: AbortSignal) => {
+    this.listens++
     if (this.refuse) return this.refuse
     const stream = new FakeStream(signal)
     this.streams.push(stream)
@@ -84,7 +86,7 @@ describe('the live stream', () => {
     const before = live.pulls
 
     live.current.send({ type: 'ready' })
-    await advance()
+    await advance(300)
     expect(engine.isLive()).toBe(true)
     expect(live.pulls).toBe(before + 1) // catch-up for what changed while it wasn't connected
 
@@ -99,7 +101,7 @@ describe('the live stream', () => {
     engine.start()
     await advance()
     live.current.send({ type: 'ready' })
-    await advance()
+    await advance(300)
     const before = live.pulls
     for (let i = 0; i < 10; i++) live.current.send({ type: 'changed' })
     await advance(300)
@@ -112,7 +114,7 @@ describe('the live stream', () => {
     engine.start()
     await advance()
     live.current.send({ type: 'ready' })
-    await advance()
+    await advance(300)
     const before = live.pulls
     await advance(4 * 60_000)
     expect(live.pulls).toBe(before) // the stream says when to sync
@@ -175,17 +177,40 @@ describe('the live stream', () => {
     await advance()
     live.current.send({ type: 'ready' })
     await advance()
-    // A refused stream (the session ended, say) waits a long while; polling carries on.
-    live.refuse = { ok: false, kind: 'http', status: 401 }
+    // A refused stream (turned off on the server, say) is tried again only after 15 minutes.
+    live.refuse = { ok: false, kind: 'http', status: 404 }
     live.current.end()
-    await advance(10 * 60_000)
-    expect(live.streams).toHaveLength(1)
+    await advance(1000)
+    const refusedAt = live.listens
+    await advance(14 * 60_000)
+    expect(live.listens).toBe(refusedAt)
+    await advance(60_000)
+    expect(live.listens).toBe(refusedAt + 1)
 
     engine.stop()
     live.refuse = null
     await advance(60 * 60_000)
-    expect(live.streams).toHaveLength(1)
+    expect(live.listens).toBe(refusedAt + 1)
     expect(engine.isLive()).toBe(false)
+  })
+
+  it('keeps to its backoff after a failure, however many notices arrive', async () => {
+    const { live, engine } = setup({ live: { staleMs: 60 * 60_000 } })
+    engine.start()
+    await advance()
+    live.current.send({ type: 'ready' })
+    await advance(300)
+    live.network.failNext(...Array.from({ length: 5 }, () => ({ kind: 'status' as const, status: 503 })))
+    live.current.send({ type: 'changed' })
+    await advance(300) // the sync fails: backing off for 1 s
+    expect(engine.getStatus().state).toBe('error')
+    const failedAt = live.pulls
+    for (let i = 0; i < 5; i++) {
+      live.current.send({ type: 'changed' })
+      await advance(100)
+    }
+    expect(live.pulls).toBe(failedAt)
+    engine.stop()
   })
 
   it('keeps polling as before with a transport that has no live stream', async () => {

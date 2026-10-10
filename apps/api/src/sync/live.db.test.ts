@@ -73,6 +73,7 @@ async function listen(base: string, headers: Record<string, string>) {
   const count = (name: string) => events().filter((e) => e === name).length
   return {
     status: res.status,
+    requestId: res.headers.get('x-request-id'),
     body: (res.ok ? null : await res.json()) as { error?: unknown } | null,
     raw: () => raw,
     count,
@@ -108,6 +109,7 @@ describe('GET /sync/events', () => {
     const laptop = await createSession(t.db, user.id)
     const stream = await listen(two.base, user.headers)
     expect(stream.status).toBe(200)
+    expect(stream.requestId).toBeTruthy()
     await stream.until(() => stream.count('ready') === 1)
 
     // Pushed through the other replica: the notice reaches this one through Postgres.
@@ -148,6 +150,28 @@ describe('GET /sync/events', () => {
     stream.close()
   })
 
+  it('doesn’t tell a device about its own push, or about a push that changed nothing', async () => {
+    const user = await createSignedInUser(t.db)
+    const other = await createSession(t.db, user.id)
+    const stream = await listen(one.base, user.headers)
+    await stream.until(() => stream.count('ready') === 1)
+
+    const mine = project()
+    await push(one.app, user.headers, [upsert(mine)])
+    await sleep(600)
+    expect(stream.count('changed')).toBe(0)
+
+    // The other device sends a copy older than the server's: nothing is written, nothing to tell.
+    const stale = { ...mine, name: 'Older', updatedAt: new Date(Date.parse(mine.updatedAt) - 60_000).toISOString() }
+    await push(one.app, other.headers, [upsert(stale)])
+    await sleep(600)
+    expect(stream.count('changed')).toBe(0)
+
+    await push(one.app, other.headers, [upsert(project())])
+    await stream.until(() => stream.count('changed') === 1)
+    stream.close()
+  })
+
   it('refuses a request without a session, and a device past the plan’s limit', async () => {
     const anonymous = await listen(one.base, {})
     expect(anonymous.status).toBe(401)
@@ -172,9 +196,11 @@ describe('GET /sync/events', () => {
     expect(one.hub.size()).toBeGreaterThan(0)
 
     // Signed out (or signed out from Settings on another device): the session row goes.
+    const before = one.hub.size()
     await t.db.delete(sessions).where(eq(sessions.token, user.token))
     await stream.until(() => stream.closed())
     expect(stream.count('reconnect')).toBe(0) // not asked back: it's signed out
+    await stream.until(() => one.hub.size() === before - 1)
   })
 
   it('pings to stay open, and asks the device back when the stream reaches its lifetime', async () => {
@@ -189,6 +215,8 @@ describe('GET /sync/events', () => {
     await stream.until(() => stream.raw().includes(': ping'))
     await stream.until(() => stream.closed())
     expect(stream.raw()).toContain('event: reconnect\ndata: {"inMs":0}')
+    // Ended by the server, it's gone from the hub too.
+    await stream.until(() => short.hub.size() === 0)
   })
 
   it('asks every device back, after a spread-out delay, when the server shuts down', async () => {

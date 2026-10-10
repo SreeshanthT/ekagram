@@ -47,7 +47,10 @@ export const syncRoutes: FastifyPluginAsyncZod<SyncRoutesOptions> = async (
       schema: { tags: ['sync'], body: syncPushBodySchema, response: { 200: syncPushResultSchema } }
     },
     async (request) => ({
-      results: await pushMutations(db, currentUser(request).id, request.body.mutations, { entitlements })
+      results: await pushMutations(db, currentUser(request).id, request.body.mutations, {
+        entitlements,
+        originSession: request.sessionId
+      })
     })
   )
 
@@ -70,23 +73,27 @@ export const syncRoutes: FastifyPluginAsyncZod<SyncRoutesOptions> = async (
     app.get('/sync/events', { schema: { tags: ['sync'] } }, async (request, reply) => {
       // Only devices holding a sync place get here (the hooks above); it holds no database handle.
       reply.hijack()
+      // Gone while it was being checked: its 'close' has passed, so nothing would ever remove it.
+      if (request.raw.destroyed || reply.raw.destroyed) return
       reply.raw.writeHead(200, {
         ...(reply.getHeaders() as Record<string, string>),
+        // Hijacked replies skip onSend, which sets it everywhere else.
+        'x-request-id': request.id,
         'content-type': 'text/event-stream; charset=utf-8',
         'cache-control': 'no-cache, no-transform',
         'x-accel-buffering': 'no'
       })
+      let remove = () => {}
+      // However it ends (the device leaves, its lifetime, a sign-out, shutdown), it leaves the hub.
       const stream = openLiveStream(reply.raw, {
         userId: currentUser(request).id,
         sessionId: request.sessionId!,
         sessionExpiresAt: request.sessionExpiresAt!,
-        options
+        options,
+        onDispose: () => remove()
       })
-      const remove = hub.add(stream)
-      reply.raw.on('close', () => {
-        stream.dispose()
-        remove()
-      })
+      remove = hub.add(stream)
+      reply.raw.on('close', () => stream.dispose())
     })
   }
 }

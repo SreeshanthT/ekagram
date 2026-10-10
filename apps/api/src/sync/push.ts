@@ -28,6 +28,8 @@ export interface PushOptions {
   entitlements?: SyncEntitlements
   /** The server's clock (tests pass their own). */
   now?: () => Date
+  /** The session pushing: real-time notices of this change skip its own stream (#245). */
+  originSession?: string
 }
 
 interface Outcome {
@@ -59,10 +61,12 @@ export async function pushMutations(
   db: Db | Tx,
   userId: string,
   mutations: SyncMutation[],
-  { entitlements, now = () => new Date() }: PushOptions = {}
+  { entitlements, now = () => new Date(), originSession }: PushOptions = {}
 ): Promise<SyncMutationResult[]> {
   return db.transaction(async (tx) => {
     await lockUser(tx, userId)
+    // Read by the notify trigger (drizzle/0016_sync_notify.sql), for this transaction only.
+    if (originSession) await tx.execute(sql`SELECT set_config('ekagram.origin_session', ${originSession}, true)`)
 
     const seen = new Map<string, Outcome>()
     const previous = await tx
