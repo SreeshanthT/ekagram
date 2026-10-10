@@ -1049,4 +1049,117 @@
     width: 40px;
     height: 40px;
   }
+
+  .task-body,
+  .task-form-quick-dates > button {
+    min-height: 40px;
+  }
+
+  .task-form-priority-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  /* 32 px: past the 24 px minimum (WCAG 2.5.8) and clear of its neighbours; a 40 px circle crowds a row. */
+  .task-checkbox {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* Dragging needs a mouse (HTML drag and drop doesn't work on touchscreens): no handle that does nothing. */
+  .task-drag-handle {
+    display: none;
+  }
+}
+
+/* The title's list chooser: a phone's only (#248). */
+.todo-lists-button {
+  display: none;
+}
+
+/* A tablet: the lists take less room. */
+@media (max-width: 1024px) {
+  .todo-screen {
+    gap: 20px;
+  }
+
+  .task-sidebar {
+    width: 200px;
+  }
+}
+
+/* A phone: the list fills the screen; the lists are a sheet from the bottom, opened from the title. */
+@media (max-width: 700px) {
+  .todo-screen {
+    gap: 0;
+  }
+
+  .todo-main {
+    padding: 16px 0 calc(72px + var(--app-bottom-inset));
+  }
+
+  .todo-title-text {
+    display: none;
+  }
+
+  .todo-lists-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    max-width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .todo-lists-button svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: var(--text-muted);
+    transition: transform 0.15s ease;
+  }
+
+  .todo-lists-button[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  .task-sidebar {
+    display: none;
+  }
+
+  .todo-screen.lists-open .task-sidebar {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    width: auto;
+    max-height: min(80dvh, 640px);
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background: rgba(20, 24, 32, 0.96);
+    backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+    box-shadow: var(--shadow-md);
+  }
+
+  .stats-bar {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .task-sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    background: rgba(4, 6, 12, 0.55);
+  }
 }

@@ -158,7 +158,8 @@
       "tasksToComplete": "Tasks to be Completed",
       "elapsedTime": "Elapsed Time",
       "completedTasks": "Completed Tasks"
-    }
+    },
+    "chooseList": "{{list}}: choose a list"
   },
   "calendar": {
     "title": "Calendar",
