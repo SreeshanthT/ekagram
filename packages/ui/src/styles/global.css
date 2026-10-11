@@ -193,6 +193,40 @@ body {
   font-size: 14px;
 }
 
+/* An announcement from the team (#160): at the top, under any update notice, until dismissed. */
+.announcement-banner {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 1900;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(560px, calc(100% - 32px));
+  padding: 10px 8px 10px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(20, 24, 32, 0.96);
+  box-shadow: var(--shadow-md);
+  font-size: 14px;
+}
+
+.announcement-banner-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.announcement-modal p {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 /* Touch: a fingertip needs room. */
 @media (pointer: coarse) {
   .icon-btn {

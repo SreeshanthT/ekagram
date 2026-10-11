@@ -4,6 +4,7 @@ import { loadSession, signOut, type Admin, type Session } from './session'
 import { SignIn } from './SignIn'
 import { StepUpDialog } from './StepUpDialog'
 import { Analytics } from './pages/Analytics'
+import { Announcements } from './pages/Announcements'
 import { AuditLog } from './pages/AuditLog'
 import { Config } from './pages/Config'
 import { UserDetail } from './pages/UserDetail'
@@ -14,7 +15,7 @@ const SECTIONS: { path: string; label: string; issue: number; page?: ReactNode }
   { path: '/users', label: 'Users', issue: 157, page: <Users /> },
   { path: '/content', label: 'Content', issue: 155 },
   { path: '/config', label: 'Config', issue: 159, page: <Config /> },
-  { path: '/announcements', label: 'Announcements', issue: 160 },
+  { path: '/announcements', label: 'Announcements', issue: 160, page: <Announcements /> },
   { path: '/audit', label: 'Audit log', issue: 161, page: <AuditLog /> },
   { path: '/analytics', label: 'Analytics', issue: 161, page: <Analytics /> }
 ]

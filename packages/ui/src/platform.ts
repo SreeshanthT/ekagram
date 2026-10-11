@@ -25,6 +25,7 @@ import type {
   NoteUpdate,
   Project,
   RemoteConfig,
+  ShownAnnouncement,
   SavedFilter,
   SessionCompleteEvent,
   Settings,
@@ -220,6 +221,9 @@ export interface PlatformApi {
     /** The server's remote config, or null when it can't be reached (the app then keeps what it had,
      *  or the defaults). */
     remoteConfig(): Promise<RemoteConfig | null>
+    /** The announcements meant for this app and account now (#160), or null when the server can't be
+     *  reached. */
+    announcements(): Promise<ShownAnnouncement[] | null>
     /** Gets the newest version of the app, where the app can do that itself (the web reloads into it). */
     update?(): Promise<void>
   }

@@ -470,6 +470,32 @@ export const userActivityDays = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.day] }), index('user_activity_days_day_idx').on(t.day)]
 )
 
+/** Announcements (#160): what the team tells the apps. Empty platforms or plans means everyone. */
+export const announcements = pgTable(
+  'announcements',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    kind: text('kind', { enum: ['banner', 'modal'] }).notNull(),
+    platforms: text('platforms')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    plans: text('plans')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    startsAt: timestamptz('starts_at').notNull(),
+    endsAt: timestamptz('ends_at'),
+    published: boolean('published').notNull().default(false),
+    createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow()
+  },
+  (t) => [index('announcements_live_idx').on(t.published, t.startsAt)]
+)
+
 /** Remote config (#159): a value for each key the team changed (the rest have their defaults, in
  *  @ekagram/contract's REMOTE_CONFIG). Its history is in the audit log. */
 export const remoteConfig = pgTable('remote_config', {

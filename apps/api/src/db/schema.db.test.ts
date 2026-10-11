@@ -59,6 +59,7 @@ describe('migrations', () => {
       'ai_chat_messages',
       'ai_consents',
       'ai_usage',
+      'announcements',
       'calendar_connections',
       'calendar_links',
       'calendar_oauth_states',

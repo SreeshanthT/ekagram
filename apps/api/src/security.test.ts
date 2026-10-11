@@ -260,6 +260,9 @@ describe('authorization', () => {
     // Remote config (#159): every app reads it, signed in or not (an app too old to use must learn it
     // even signed out). It holds only flags and minimum versions, nothing about anyone.
     /^(GET|HEAD) \/config$/,
+    // Announcements (#160): signed out too (maintenance notices reach everyone); a session, if any,
+    // only narrows them to the account's plan.
+    /^(GET|HEAD) \/announcements$/,
     // The API reference and its assets (off in production unless DOCS_ENABLED=true).
     /^(GET|HEAD) \/docs(\/.*)?$/,
     // CORS preflights, answered by @fastify/cors without running any handler.

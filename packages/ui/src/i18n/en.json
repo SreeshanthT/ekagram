@@ -24,6 +24,10 @@
       "reload": "Reload"
     }
   },
+  "announcements": {
+    "dismiss": "Dismiss",
+    "ok": "OK"
+  },
   "timer": {
     "minimize": "Minimize",
     "reset": "Reset",
