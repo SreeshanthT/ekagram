@@ -331,6 +331,26 @@ describe('catalog uploads (#155)', () => {
     expect(await t.db.select().from(catalogUploads).where(eq(catalogUploads.id, unused))).toEqual([])
   })
 
+  it('says file handling is unavailable when no storage is configured', async () => {
+    const { app: bare } = await createTestApp(t, { storage: null })
+    try {
+      const id = await createItem()
+      await t.db.update(catalogItems).set({ assetKey: 'catalog/x.mp3' }).where(eq(catalogItems.id, id))
+      const ask = (method: 'GET' | 'POST', url: string, payload?: object) =>
+        bare.inject({ method, url, headers: admin.headers, payload })
+      for (const res of [
+        await ask('POST', `/admin/catalog/${id}/uploads`, { mime: 'audio/wav', sizeBytes: 10 }),
+        await ask('POST', `/admin/catalog/${id}/uploads/u1/complete`),
+        await ask('GET', `/admin/catalog/${id}/file`)
+      ]) {
+        expect(res.statusCode).toBe(503)
+        expect(res.json().error.code).toBe('unavailable')
+      }
+    } finally {
+      await bare.close()
+    }
+  })
+
   it('gives admins a link to any item’s file, published or not', async () => {
     const id = await createItem()
     expect(

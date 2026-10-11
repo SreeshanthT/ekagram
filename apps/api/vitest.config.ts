@@ -19,7 +19,8 @@ export default defineConfig({
         'src/seed.ts',
         'src/openapi.ts',
         'src/load-sync.ts',
-        'src/load-live.ts'
+        'src/load-live.ts',
+        'src/storage/setup.ts'
       ],
       reporter: ['text-summary', 'json-summary', 'html', 'lcov'],
       // A floor a little under current coverage (~96% lines, ~92% branches) so it can't quietly erode.
