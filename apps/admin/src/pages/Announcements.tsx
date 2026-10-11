@@ -294,7 +294,8 @@ export function Announcements() {
                 <div className="admin-inline">
                   <button
                     className="admin-btn"
-                    disabled={busy}
+                    disabled={busy || !!editing}
+                    title={editing ? 'Save or cancel the one open first' : undefined}
                     onClick={() => {
                       setNotice(null)
                       setEditing({ id: a.id, draft: fromItem(a) })

@@ -10,6 +10,8 @@ export const announcementPlanSchema = z.enum(ANNOUNCEMENT_PLANS)
 /** What an app gets: only what it shows. */
 export const announcementSchema = z.object({
   id: z.string(),
+  /** Changes when it's edited: a dismissal is of one version, so a correction shows again. */
+  version: z.string(),
   title: z.string(),
   body: z.string(),
   kind: announcementKindSchema

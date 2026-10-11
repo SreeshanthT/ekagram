@@ -26,6 +26,9 @@ declare module 'fastify' {
     requireUser: (request: FastifyRequest) => Promise<void>
     /** Hook (onRequest): like requireUser, and 403 unless the user's role is admin. */
     requireAdmin: (request: FastifyRequest) => Promise<void>
+    /** The signed-in user's id, or null (no session, or an expired one), for a public route that a
+     *  session only narrows. Not counted as activity: apps call these in the background. */
+    optionalUser: (request: FastifyRequest) => Promise<string | null>
   }
 }
 
@@ -109,6 +112,10 @@ const plugin: FastifyPluginAsyncZod<{
     if (!request.impersonatedBy) onActive?.(session.user.id)
   }
   app.decorate('requireUser', requireUser)
+  app.decorate('optionalUser', async (request: FastifyRequest) => {
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) })
+    return session?.user.id ?? null
+  })
   app.decorate('requireAdmin', async (request: FastifyRequest) => {
     await requireUser(request)
     if (currentUser(request).role !== 'admin') throw new AppError(403, 'forbidden', 'Admin access required')

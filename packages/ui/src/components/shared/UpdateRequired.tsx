@@ -12,7 +12,7 @@ export function UpdateRequired() {
   const app = useRemoteConfig((s) => s.app)
   if (!required || !app) return null
   return (
-    <div className="update-required" role="alert">
+    <div className="top-notice update-required" role="alert">
       <span>{t(app.platform === 'web' ? 'app.updateRequired.web' : 'app.updateRequired.desktop')}</span>
       {platform.app.update && (
         <button type="button" className="btn btn-primary" onClick={() => void platform.app.update?.()}>

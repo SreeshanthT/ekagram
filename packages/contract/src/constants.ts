@@ -202,6 +202,8 @@ export const ANNOUNCEMENT_PLANS = ['free', 'pro'] as const
 /** An announcement as an app shows it (#160): a banner over the app, or a modal it opens once. */
 export interface ShownAnnouncement {
   id: string
+  /** Changes when it's edited (a dismissal is of one version). */
+  version: string
   title: string
   body: string
   kind: 'banner' | 'modal'
@@ -217,6 +219,7 @@ export function readAnnouncements(value: unknown): ShownAnnouncement[] | null {
       !!a &&
       typeof a === 'object' &&
       typeof a.id === 'string' &&
+      typeof a.version === 'string' &&
       typeof a.title === 'string' &&
       typeof a.body === 'string' &&
       (a.kind === 'banner' || a.kind === 'modal')

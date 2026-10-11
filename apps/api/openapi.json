@@ -11065,6 +11065,9 @@
                           "id": {
                             "type": "string"
                           },
+                          "version": {
+                            "type": "string"
+                          },
                           "title": {
                             "type": "string"
                           },
@@ -11081,6 +11084,7 @@
                         },
                         "required": [
                           "id",
+                          "version",
                           "title",
                           "body",
                           "kind"
