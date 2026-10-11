@@ -1492,6 +1492,9 @@ export interface operations {
                             /** @enum {string} */
                             quickCaptureKind: "note" | "task";
                             reminderEmails: boolean;
+                            ambientCatalogItem: string | null;
+                            chimeCatalogItem: string | null;
+                            themeCatalogItem: string | null;
                         };
                         aiConversations: {
                             /** @enum {string} */
@@ -3872,6 +3875,9 @@ export interface operations {
                         /** @enum {string} */
                         quickCaptureKind: "note" | "task";
                         reminderEmails: boolean;
+                        ambientCatalogItem: string | null;
+                        chimeCatalogItem: string | null;
+                        themeCatalogItem: string | null;
                     };
                 };
             };
@@ -3939,6 +3945,9 @@ export interface operations {
                     /** @enum {string} */
                     quickCaptureKind?: "note" | "task";
                     reminderEmails?: boolean;
+                    ambientCatalogItem?: string | null;
+                    chimeCatalogItem?: string | null;
+                    themeCatalogItem?: string | null;
                 };
             };
         };
@@ -3968,6 +3977,9 @@ export interface operations {
                         /** @enum {string} */
                         quickCaptureKind: "note" | "task";
                         reminderEmails: boolean;
+                        ambientCatalogItem: string | null;
+                        chimeCatalogItem: string | null;
+                        themeCatalogItem: string | null;
                     };
                 };
             };
@@ -7223,7 +7235,7 @@ export interface operations {
                         entity: "setting";
                         data: {
                             /** @enum {string} */
-                            key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind" | "reminderEmails";
+                            key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind" | "reminderEmails" | "ambientCatalogItem" | "chimeCatalogItem" | "themeCatalogItem";
                             value: unknown;
                             /** Format: date-time */
                             updatedAt: string;
@@ -7388,7 +7400,7 @@ export interface operations {
                                 deleted: boolean;
                                 data: {
                                     /** @enum {string} */
-                                    key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind" | "reminderEmails";
+                                    key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind" | "reminderEmails" | "ambientCatalogItem" | "chimeCatalogItem" | "themeCatalogItem";
                                     value: unknown;
                                     updatedAt: string;
                                 } | null;
@@ -7584,7 +7596,7 @@ export interface operations {
                             deleted: boolean;
                             data: {
                                 /** @enum {string} */
-                                key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind" | "reminderEmails";
+                                key: "workDurationMin" | "shortBreakDurationMin" | "longBreakDurationMin" | "sessionsBeforeLongBreak" | "ambientSound" | "chimeSound" | "ambientVolume" | "chimeVolume" | "dialBackground" | "countMode" | "autoOpenFocusWindow" | "quickCaptureKind" | "reminderEmails" | "ambientCatalogItem" | "chimeCatalogItem" | "themeCatalogItem";
                                 value: unknown;
                                 updatedAt: string;
                             } | null;

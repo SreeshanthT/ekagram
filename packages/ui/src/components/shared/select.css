@@ -81,6 +81,21 @@
   color: var(--work);
 }
 
+.select-dropdown li button.disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.select-badge {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--work-soft);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 18px;
+}
+
 .select-check {
   width: 14px;
   height: 14px;

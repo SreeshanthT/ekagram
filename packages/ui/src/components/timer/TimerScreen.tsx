@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTimerStore } from '../../state/timerStore'
 import { useSettingsStore } from '../../state/settingsStore'
+import { useCatalogFile } from '../../state/catalogStore'
 import { useTaskStore } from '../../state/taskStore'
 import { useSessionStore } from '../../state/sessionStore'
 import { useEventStore } from '../../state/eventStore'
@@ -50,6 +51,8 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
 
   const settings = useSettingsStore((s) => s.settings)
   const loadSettings = useSettingsStore((s) => s.load)
+  // A catalog background (#156) once its image is ready; the bundled one until then, or without it.
+  const catalogTheme = useCatalogFile(settings.themeCatalogItem, 'theme')
   const settingsLoaded = useSettingsStore((s) => s.loaded)
   const saveSettings = useSettingsStore((s) => s.save)
 
@@ -111,7 +114,7 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
     >
       <div
         className="timer-dial-bg"
-        style={{ backgroundImage: `url("${DIAL_BACKGROUND_URLS[settings.dialBackground]}")` }}
+        style={{ backgroundImage: `url("${catalogTheme ?? DIAL_BACKGROUND_URLS[settings.dialBackground]}")` }}
       />
       <div className="timer-dial-vignette" />
 
@@ -152,11 +155,14 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
           <QuickActionsRow
             onFullscreen={platform.capabilities.focusMode ? () => platform.windows.openFocus() : undefined}
             onTimerMode={() => setTimerModeOpen(true)}
-            whiteNoiseOn={settings.ambientSound === 'white-noise'}
+            whiteNoiseOn={settings.ambientSound === 'white-noise' && !settings.ambientCatalogItem}
             onToggleWhiteNoise={() =>
               saveSettings({
                 ...settings,
-                ambientSound: settings.ambientSound === 'white-noise' ? 'none' : 'white-noise'
+                // White noise, or nothing: either way not a catalog sound (#156), which would play instead.
+                ambientSound:
+                  settings.ambientSound === 'white-noise' && !settings.ambientCatalogItem ? 'none' : 'white-noise',
+                ambientCatalogItem: null
               })
             }
           />

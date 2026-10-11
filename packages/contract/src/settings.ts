@@ -14,6 +14,11 @@ export type DialBackground = z.infer<typeof dialBackgroundSchema>
 const bounded = (limits: { min: number; max: number }) => z.number().int().min(limits.min).max(limits.max)
 const volume = z.number().min(SETTINGS_LIMITS.volume.min).max(SETTINGS_LIMITS.volume.max)
 
+/** A catalog item chosen instead of a bundled sound or background (#156); null for the bundled one.
+ *  The bundled choice beside it stays, for when the item can't be had (offline before it was saved,
+ *  unpublished, a Pro item without Pro) and for apps that don't know the catalog. */
+export const catalogChoiceSchema = z.string().min(1).max(200).nullable()
+
 /** What quick capture makes (#139). */
 export const quickCaptureKindSchema = z.enum(['note', 'task'])
 export type QuickCaptureKind = z.infer<typeof quickCaptureKindSchema>
@@ -34,6 +39,10 @@ export const settingsSchema = z.object({
   /** What quick capture makes unless switched (#139). */
   quickCaptureKind: quickCaptureKindSchema,
   /** Event reminders by email too, from the server (#144): for when no app is open. Signed in only. */
-  reminderEmails: z.boolean()
+  reminderEmails: z.boolean(),
+  /** Catalog items chosen over the bundled ambient sound, chime and dial background (#156). */
+  ambientCatalogItem: catalogChoiceSchema,
+  chimeCatalogItem: catalogChoiceSchema,
+  themeCatalogItem: catalogChoiceSchema
 })
 export type Settings = z.infer<typeof settingsSchema>

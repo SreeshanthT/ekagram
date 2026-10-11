@@ -1,0 +1,126 @@
+import { createHash } from 'node:crypto'
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createCatalog } from './catalog'
+
+const API = 'http://api.test'
+const bytes = Buffer.from('an mp3 file')
+const item = {
+  id: '3f2b9c1e-1111-4222-8333-444455556666',
+  type: 'sound',
+  name: 'Rain',
+  category: 'Nature',
+  tier: 'pro',
+  version: 2,
+  sortOrder: 10,
+  mime: 'audio/mpeg',
+  sizeBytes: bytes.length,
+  durationMs: 60_000,
+  checksum: createHash('sha256').update(bytes).digest('hex')
+}
+
+let dir: string
+let token: string | null
+const fetchMock = vi.fn()
+const respond = (routes: Record<string, () => Response>) =>
+  fetchMock.mockImplementation(async (url: string) => {
+    const route = Object.entries(routes).find(([prefix]) => String(url).startsWith(prefix))
+    if (!route) throw new TypeError('fetch failed')
+    return route[1]()
+  })
+const catalog = () => createCatalog({ dir, apiUrl: API, token: () => token, fetch: fetchMock as typeof fetch })
+const files = () => (existsSync(join(dir, 'files')) ? readdirSync(join(dir, 'files')) : [])
+const listed = () =>
+  respond({ [`${API}/catalog`]: () => Response.json({ items: [item] }, { headers: { etag: '"v1"' } }) })
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'ekagram-catalog-'))
+  token = null
+  fetchMock.mockReset()
+})
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true })
+})
+
+describe('the catalog on the desktop (#156)', () => {
+  it('reads the catalog, asks again with its ETag, and keeps it on disk for offline use', async () => {
+    listed()
+    expect(await catalog().list()).toEqual([item])
+    respond({ [`${API}/catalog`]: () => new Response(null, { status: 304 }) })
+    expect(await catalog().list()).toEqual([item])
+    expect(fetchMock.mock.calls.at(-1)![1].headers).toEqual({ 'if-none-match': '"v1"' })
+    respond({})
+    expect(await catalog().list()).toEqual([item])
+  })
+
+  it('has nothing to offer before it was ever read, offline', async () => {
+    respond({})
+    expect(await catalog().list()).toBeNull()
+  })
+
+  it('fetches a file as the account, checks it, keeps it, and plays it offline after', async () => {
+    listed()
+    await catalog().list()
+    token = 'session-token'
+    respond({
+      [`${API}/catalog/${item.id}/asset`]: () => Response.json({ url: 'https://files.test/rain.mp3' }),
+      'https://files.test/': () => new Response(bytes)
+    })
+    const first = await catalog().file(item.id)
+    expect(first.ok && Buffer.from(first.data)).toEqual(bytes)
+    const asked = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/asset'))!
+    expect(asked[1].headers).toEqual({ authorization: 'Bearer session-token' })
+    expect(files()).toEqual([`${item.id}-2`])
+
+    respond({})
+    const offline = await catalog().file(item.id)
+    expect(offline.ok && Buffer.from(offline.data)).toEqual(bytes)
+  })
+
+  it('keeps only the newest version of an item', async () => {
+    listed()
+    await catalog().list()
+    mkdirSync(join(dir, 'files'), { recursive: true })
+    writeFileSync(join(dir, 'files', `${item.id}-1`), 'old')
+    respond({
+      [`${API}/catalog/${item.id}/asset`]: () => Response.json({ url: 'https://files.test/rain.mp3' }),
+      'https://files.test/': () => new Response(bytes)
+    })
+    await catalog().file(item.id)
+    expect(files()).toEqual([`${item.id}-2`])
+  })
+
+  it('takes only an item it listed itself, by a safe id', async () => {
+    listed()
+    await catalog().list()
+    expect(await catalog().file('../../etc/passwd')).toEqual({ ok: false, reason: 'stale' })
+    expect(await catalog().file('not-listed')).toEqual({ ok: false, reason: 'stale' })
+  })
+
+  it('says why a file can’t be had', async () => {
+    listed()
+    await catalog().list()
+    const answer = (status: number) =>
+      respond({ [`${API}/catalog/${item.id}/asset`]: () => new Response('{}', { status }) })
+    answer(401)
+    expect(await catalog().file(item.id)).toEqual({ ok: false, reason: 'sign_in' })
+    answer(403)
+    expect(await catalog().file(item.id)).toEqual({ ok: false, reason: 'pro_required' })
+    answer(404)
+    expect(await catalog().file(item.id)).toEqual({ ok: false, reason: 'stale' })
+    answer(500)
+    expect(await catalog().file(item.id)).toEqual({ ok: false, reason: 'unavailable' })
+    respond({})
+    expect(await catalog().file(item.id)).toEqual({ ok: false, reason: 'offline' })
+
+    respond({
+      [`${API}/catalog/${item.id}/asset`]: () => Response.json({ url: 'https://files.test/rain.mp3' }),
+      'https://files.test/': () => new Response('another file')
+    })
+    expect(await catalog().file(item.id)).toEqual({ ok: false, reason: 'stale' })
+    expect(files()).toEqual([])
+  })
+})

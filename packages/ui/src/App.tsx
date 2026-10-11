@@ -25,6 +25,7 @@ import { useEventStore } from './state/eventStore'
 import { useSettingsStore } from './state/settingsStore'
 import { useAccountStore } from './state/accountStore'
 import { useAnnouncements } from './state/announcementStore'
+import { useCatalogStore } from './state/catalogStore'
 import { useRemoteConfig } from './state/remoteConfigStore'
 import { Announcements } from './components/shared/Announcements'
 import { UpdateRequired } from './components/shared/UpdateRequired'
@@ -58,6 +59,8 @@ export function App() {
   // The team's announcements (#160): now and every 10 minutes, and again when the account or its plan
   // changes (they're targeted by plan).
   useEffect(() => useAnnouncements.getState().start(), [])
+  // The content catalog (#156): its sounds and backgrounds, beside the bundled ones.
+  useEffect(() => useCatalogStore.getState().start(), [])
   const audience = useAccountStore((s) => `${s.status.user?.id ?? ''}:${s.status.plan?.entitlements?.plan ?? ''}`)
   const firstAudience = useRef(true)
   useEffect(() => {

@@ -8,8 +8,10 @@ const CSP_META_TAG = /<meta\s+http-equiv="Content-Security-Policy"\s+content="[^
 // unsafe-eval and the ws:/localhost connect-src exist only for the Vite dev server's HMR/React
 // Fast Refresh; a production build loads static files with no dev server involved, so it can (and
 // should) run under a strictly tighter policy.
+// blob: in img, media and connect: catalog backgrounds and sounds (#156), whose bytes come from the main
+// process and are shown or played through URLs the page makes itself.
 const PRODUCTION_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'"
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:"
 
 /** Swaps the dev-mode CSP baked into each page (index, focus, mini, sticky, capture) for a stricter one, production builds only. */
 function productionCsp(): Plugin {

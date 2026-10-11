@@ -26,7 +26,10 @@ export const DEFAULT_SETTINGS: Settings = {
   countMode: 'countdown',
   autoOpenFocusWindow: false,
   quickCaptureKind: 'note',
-  reminderEmails: false
+  reminderEmails: false,
+  ambientCatalogItem: null,
+  chimeCatalogItem: null,
+  themeCatalogItem: null
 }
 
 /** Largest batch one sync push may carry; clients split bigger outboxes by count and by size. */
@@ -295,3 +298,48 @@ export const CATALOG_UPLOAD_RULES = {
     maxHeight: 8192
   }
 } as const
+
+/** A published catalog item as the apps hold it (#156): GET /catalog's items, read without zod. */
+export interface CatalogEntry {
+  id: string
+  type: (typeof CATALOG_TYPES)[number]
+  name: string
+  category: string
+  tier: (typeof CATALOG_TIERS)[number]
+  version: number
+  sortOrder: number
+  mime: string
+  sizeBytes: number
+  durationMs: number | null
+  checksum: string | null
+}
+
+/** The items in a GET /catalog answer, keeping only well-formed ones; null when it isn't one. */
+export function readCatalog(value: unknown): CatalogEntry[] | null {
+  const items = value && typeof value === 'object' ? (value as { items?: unknown }).items : undefined
+  if (!Array.isArray(items)) return null
+  const types: readonly string[] = CATALOG_TYPES
+  const tiers: readonly string[] = CATALOG_TIERS
+  return items.filter(
+    (i): i is CatalogEntry =>
+      !!i &&
+      typeof i === 'object' &&
+      typeof i.id === 'string' &&
+      types.includes(i.type) &&
+      typeof i.name === 'string' &&
+      typeof i.category === 'string' &&
+      tiers.includes(i.tier) &&
+      Number.isInteger(i.version) &&
+      Number.isInteger(i.sortOrder) &&
+      typeof i.mime === 'string' &&
+      Number.isInteger(i.sizeBytes) &&
+      (i.durationMs === null || Number.isInteger(i.durationMs)) &&
+      (i.checksum === null || typeof i.checksum === 'string')
+  )
+}
+
+/** What getting a catalog item's file came to: its bytes, or why not. `stale`: the item changed or
+ *  went (the catalog is out of date); `sign_in` / `pro_required`: a Pro item this account can't have. */
+export type CatalogFileResult =
+  | { ok: true; data: ArrayBuffer; mime: string }
+  | { ok: false; reason: 'offline' | 'sign_in' | 'pro_required' | 'stale' | 'unavailable' }

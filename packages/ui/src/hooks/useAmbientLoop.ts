@@ -60,6 +60,26 @@ function getAudioContext(): AudioContext {
   return sharedCtx
 }
 
+/** Near-silence (-60 dBFS) at a buffer's very start or end, at most this long, is trimmed: MP3
+ *  encoders pad the edges (catalog sounds are MP3, #156), and a silent edge is a dip at the loop point. */
+const EDGE_TRIM_MAX_SECONDS = 0.1
+const SILENCE = 0.001
+
+/** The buffer without the near-silence an encoder left at its edges (a new buffer if there's any). */
+export function trimEdges(ctx: BaseAudioContext, buffer: AudioBuffer): AudioBuffer {
+  const limit = Math.min(Math.floor(buffer.sampleRate * EDGE_TRIM_MAX_SECONDS), Math.floor(buffer.length / 4))
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c))
+  const loud = (i: number) => channels.some((data) => Math.abs(data[i]!) > SILENCE)
+  let start = 0
+  while (start < limit && !loud(start)) start++
+  let end = buffer.length
+  while (buffer.length - end < limit && !loud(end - 1)) end--
+  if (start === 0 && end === buffer.length) return buffer
+  const trimmed = ctx.createBuffer(buffer.numberOfChannels, end - start, buffer.sampleRate)
+  channels.forEach((data, c) => trimmed.copyToChannel(data.subarray(start, end), c))
+  return trimmed
+}
+
 // Decoded buffers are tied to the context they were decoded with; safe to share
 // across hook instances/remounts since sharedCtx never changes once created.
 const decodeCache = new Map<string, Promise<AudioBuffer>>()
@@ -77,6 +97,7 @@ function loadBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer> {
       xhr.send()
     })
       .then((data) => ctx.decodeAudioData(data))
+      .then((decoded) => trimEdges(ctx, decoded))
       .catch((err) => {
         decodeCache.delete(url)
         throw err
