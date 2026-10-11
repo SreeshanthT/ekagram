@@ -7,13 +7,14 @@ import { Analytics } from './pages/Analytics'
 import { Announcements } from './pages/Announcements'
 import { AuditLog } from './pages/AuditLog'
 import { Config } from './pages/Config'
+import { Content } from './pages/Content'
 import { UserDetail } from './pages/UserDetail'
 import { Users } from './pages/Users'
 
 /** The dashboard's sections (ADR 0009): each one's page, or the issue that builds it. */
 const SECTIONS: { path: string; label: string; issue: number; page?: ReactNode }[] = [
   { path: '/users', label: 'Users', issue: 157, page: <Users /> },
-  { path: '/content', label: 'Content', issue: 155 },
+  { path: '/content', label: 'Content', issue: 155, page: <Content /> },
   { path: '/config', label: 'Config', issue: 159, page: <Config /> },
   { path: '/announcements', label: 'Announcements', issue: 160, page: <Announcements /> },
   { path: '/audit', label: 'Audit log', issue: 161, page: <AuditLog /> },

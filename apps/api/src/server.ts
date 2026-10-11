@@ -10,6 +10,9 @@ import { purgeDeletedAccounts } from './account/deletion'
 import { sendReminderEmails } from './reminders/emails'
 import { REMINDER_CHECK_MS } from '@ekagram/core'
 import { runCalendarSync } from './calendar/sync'
+import { createFfmpegTools } from './catalog/media'
+import { processCatalogUploads } from './catalog/processing'
+import { createStorage } from './storage/storage'
 
 /** How often expired sync data and accounts past their deletion grace period are purged. */
 const RETENTION_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -28,11 +31,14 @@ async function main() {
   })
   // Real-time sync (#245): one listening connection per instance feeds every open stream.
   const hub = config.syncLive ? createSyncHub() : null
+  const storage = config.storage ? createStorage(config.storage) : null
   const app = await buildApp({
     config,
     auth,
     db: database.db,
     readinessChecks: [databaseReadinessCheck(database.pool)],
+    storage,
+    onCatalogQueued: () => void processUploads(),
     ...(hub ? { live: { hub } } : {})
   })
   const listener = hub ? createSyncListener({ databaseUrl: config.databaseUrl, hub, log: app.log }) : null
@@ -86,6 +92,38 @@ async function main() {
     }
   }
   const calendarTimer = setInterval(syncCalendars, 30_000).unref()
+  // Catalog uploads (#155): checked and prepared (ffmpeg) as soon as one is queued on this instance,
+  // and every 30 s for those queued elsewhere or left by a stopped worker. Every instance may run it:
+  // an upload is claimed before it's processed (src/catalog/processing.ts). One round at a time here.
+  const media = createFfmpegTools({ ffmpeg: config.ffmpegPath, ffprobe: config.ffprobePath })
+  let processing: Promise<void> | null = null
+  let again = false
+  function processUploads(): Promise<void> {
+    if (!storage) return Promise.resolve()
+    if (processing) {
+      again = true
+      return processing
+    }
+    processing = (async () => {
+      do {
+        again = false
+        try {
+          const finished = await processCatalogUploads({
+            db: database.db,
+            storage,
+            media,
+            onError: (err, uploadId) => app.log.error({ err, uploadId }, 'Catalog upload processing failed')
+          })
+          if (finished) app.log.info({ finished }, 'Processed catalog uploads')
+        } catch (err) {
+          app.log.error({ err }, 'Catalog upload processing failed')
+        }
+      } while (again)
+      processing = null
+    })()
+    return processing
+  }
+  const uploadTimer = setInterval(() => void processUploads(), 30_000).unref()
   const firstPurge = setTimeout(purge, 60_000).unref()
   const purgeTimer = setInterval(purge, RETENTION_INTERVAL_MS).unref()
 
@@ -98,7 +136,9 @@ async function main() {
     clearInterval(purgeTimer)
     clearInterval(reminderTimer)
     clearInterval(calendarTimer)
+    clearInterval(uploadTimer)
     await app.close()
+    await processing
     await listener?.close()
     await database.close()
   })

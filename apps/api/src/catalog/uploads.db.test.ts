@@ -1,0 +1,288 @@
+import { and, eq } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { App } from '../app'
+import { adminAuditLog, catalogItems, catalogUploads } from '../db/schema'
+import { createTestApp } from '../test/app'
+import { createTestDatabase, type TestDatabase } from '../test/db'
+import { createSignedInUser } from '../test/factories'
+import { createFakeMediaTools, createMemoryStorage, fakeMedia } from '../test/memoryStorage'
+import type { Probe } from './media'
+import { processCatalogUploads } from './processing'
+
+let t: TestDatabase
+let app: App
+let admin: Awaited<ReturnType<typeof createSignedInUser>>
+const storage = createMemoryStorage()
+const media = createFakeMediaTools()
+const queued = vi.fn()
+
+beforeAll(async () => {
+  t = await createTestDatabase()
+  ;({ app } = await createTestApp(t, { storage, onCatalogQueued: queued }))
+  admin = await createSignedInUser(t.db, { admin: true })
+})
+
+afterAll(async () => {
+  await app?.close()
+  await t?.destroy()
+})
+
+beforeEach(async () => {
+  await t.db.delete(catalogItems)
+  storage.objects.clear()
+  queued.mockClear()
+})
+
+const process = () => processCatalogUploads({ db: t.db, storage, media })
+const audio = (durationMs = 60_000) => fakeMedia({ kind: 'audio', durationMs })
+
+const createItem = async (type = 'sound') =>
+  (
+    await app.inject({
+      method: 'POST',
+      url: '/admin/catalog',
+      headers: admin.headers,
+      payload: { type, name: 'Rain', category: 'Nature', tier: 'free', sortOrder: 0 }
+    })
+  ).json().id as string
+const requestUpload = (id: string, mime: string, sizeBytes: number, who = admin) =>
+  app.inject({
+    method: 'POST',
+    url: `/admin/catalog/${id}/uploads`,
+    headers: who.headers,
+    payload: { mime, sizeBytes }
+  })
+const complete = (id: string, uploadId: string, who = admin) =>
+  app.inject({ method: 'POST', url: `/admin/catalog/${id}/uploads/${uploadId}/complete`, headers: who.headers })
+/** The whole upload, as the dashboard does it: ask, PUT the file, say it's done. */
+const upload = async (id: string, body: string, mime = 'audio/wav') => {
+  const res = await requestUpload(id, mime, Buffer.byteLength(body))
+  expect(res.statusCode, res.body).toBe(200)
+  const { uploadId, url } = res.json()
+  storage.put(new URL(url).pathname.slice(1), body, mime)
+  const done = await complete(id, uploadId)
+  expect(done.statusCode, done.body).toBe(200)
+  return uploadId as string
+}
+const item = async (id: string) => (await t.db.select().from(catalogItems).where(eq(catalogItems.id, id)))[0]!
+const adminItem = async (id: string) =>
+  (await app.inject({ method: 'GET', url: '/admin/catalog', headers: admin.headers }))
+    .json()
+    .items.find((i: { id: string }) => i.id === id)
+
+describe('catalog uploads (#155)', () => {
+  it('takes a file from upload to the item’s file: checked, normalized, a new version', async () => {
+    const id = await createItem()
+    const res = await requestUpload(id, 'audio/wav', 1000)
+    const { uploadId, url, method, headers, expiresAt } = res.json()
+    expect(method).toBe('PUT')
+    expect(headers).toEqual({ 'content-type': 'audio/wav' })
+    expect(url).toContain(`uploads/${id}/${uploadId}`)
+    expect(Date.parse(expiresAt)).toBeGreaterThan(Date.now() + 25 * 60_000)
+    expect((await adminItem(id)).processing).toEqual({ uploadId, status: 'pending', error: null })
+
+    const body = audio(61_234)
+    storage.put(`uploads/${id}/${uploadId}`, body, 'audio/wav')
+    await t.db.update(catalogUploads).set({ sizeBytes: body.length }).where(eq(catalogUploads.id, uploadId))
+    const done = await complete(id, uploadId)
+    expect(done.json().processing).toEqual({ uploadId, status: 'queued', error: null })
+    expect(queued).toHaveBeenCalledTimes(1)
+
+    expect(await process()).toBe(1)
+    const row = await item(id)
+    expect(row).toMatchObject({ version: 1, mime: 'audio/mpeg', durationMs: 61_234, sizeBytes: body.length })
+    expect(row.assetKey).toMatch(new RegExp(`^catalog/${id}/[0-9a-f-]+\\.mp3$`))
+    expect(row.checksum).toMatch(/^[0-9a-f]{64}$/)
+    expect(storage.objects.get(row.assetKey!)?.contentType).toBe('audio/mpeg')
+    // The uploaded original is gone; only the item's file stays.
+    expect([...storage.objects.keys()]).toEqual([row.assetKey])
+    expect(media.normalized.length).toBeGreaterThan(0)
+    expect((await adminItem(id)).processing).toBeNull()
+
+    const [entry] = await t.db
+      .select()
+      .from(adminAuditLog)
+      .where(and(eq(adminAuditLog.target, `catalog:${id}`), eq(adminAuditLog.action, 'catalog.file')))
+    expect(entry).toMatchObject({
+      actorId: admin.id,
+      before: { version: 0 },
+      after: { version: 1, mime: 'audio/mpeg' }
+    })
+
+    // Now it can be published, and the apps get it.
+    await app.inject({
+      method: 'PUT',
+      url: `/admin/catalog/${id}/published`,
+      headers: admin.headers,
+      payload: { published: true }
+    })
+    const catalog = (await app.inject({ method: 'GET', url: '/catalog' })).json()
+    expect(catalog.items).toMatchObject([{ id, version: 1, mime: 'audio/mpeg', durationMs: 61_234 }])
+  })
+
+  it('replaces a file with a new version under a new key, removing the old one', async () => {
+    const id = await createItem()
+    await upload(id, audio(60_000))
+    await process()
+    const first = (await item(id)).assetKey!
+    await upload(id, audio(90_000))
+    await process()
+    const second = await item(id)
+    expect(second).toMatchObject({ version: 2, durationMs: 90_000 })
+    expect(second.assetKey).not.toBe(first)
+    expect([...storage.objects.keys()]).toEqual([second.assetKey])
+  })
+
+  it('refuses a file that isn’t what its item takes, saying why', async () => {
+    const id = await createItem()
+    await upload(id, 'not audio at all')
+    await process()
+    expect((await item(id)).assetKey).toBeNull()
+    expect((await adminItem(id)).processing).toMatchObject({ status: 'failed', error: 'This isn’t an audio file.' })
+    expect(storage.objects.size).toBe(0)
+
+    const chime = await createItem('chime')
+    await upload(chime, audio(60_000))
+    await process()
+    expect((await adminItem(chime)).processing.error).toBe('It plays for 60 s; a chime plays for 0.1 s to 15 s.')
+  })
+
+  it('takes theme images of a usable size, as they are', async () => {
+    const id = await createItem('theme')
+    const small: Probe = { kind: 'image', format: 'png', width: 800, height: 600 }
+    await upload(id, fakeMedia(small), 'image/png')
+    await process()
+    expect((await adminItem(id)).processing.error).toBe('The image is 800×600; a theme needs at least 1280×720.')
+
+    const good: Probe = { kind: 'image', format: 'jpeg', width: 1920, height: 1080 }
+    await upload(id, fakeMedia(good), 'image/jpeg')
+    await process()
+    const row = await item(id)
+    expect(row).toMatchObject({ version: 1, mime: 'image/jpeg', durationMs: null })
+    expect(row.assetKey).toMatch(/\.jpg$/)
+  })
+
+  it('checks the type and size before giving an upload link', async () => {
+    const id = await createItem('chime')
+    const wrong = await requestUpload(id, 'image/png', 1000)
+    expect(wrong.statusCode).toBe(400)
+    expect(wrong.json().error.code).toBe('unsupported_media_type')
+    const big = await requestUpload(id, 'audio/wav', 11 * 1024 * 1024)
+    expect(big.statusCode).toBe(413)
+    expect((await requestUpload('missing', 'audio/wav', 10)).statusCode).toBe(404)
+
+    const member = await createSignedInUser(t.db)
+    expect((await requestUpload(id, 'audio/wav', 10, member)).statusCode).toBe(403)
+    const fresh = await createSignedInUser(t.db, { admin: true, steppedUp: false })
+    expect((await requestUpload(id, 'audio/wav', 10, fresh)).json().error.code).toBe('step_up_required')
+  })
+
+  it('finishes an upload only once its file has arrived, as announced, for the admin who started it', async () => {
+    const id = await createItem()
+    const { uploadId } = (await requestUpload(id, 'audio/wav', 10)).json()
+    const early = await complete(id, uploadId)
+    expect(early.statusCode).toBe(409)
+    expect(early.json().error.details).toEqual({ reason: 'not_uploaded' })
+
+    const other = await createSignedInUser(t.db, { admin: true })
+    expect((await complete(id, uploadId, other)).statusCode).toBe(404)
+
+    storage.put(`uploads/${id}/${uploadId}`, 'a much longer file than announced', 'audio/wav')
+    const mismatch = await complete(id, uploadId)
+    expect(mismatch.statusCode).toBe(400)
+    expect(mismatch.json().error.details).toEqual({ reason: 'mismatch' })
+    expect(storage.objects.size).toBe(0)
+    expect((await complete(id, uploadId)).statusCode).toBe(409)
+    expect(queued).not.toHaveBeenCalled()
+  })
+
+  it('lets a newer upload replace one still on its way', async () => {
+    const id = await createItem()
+    const { uploadId: first, url } = (await requestUpload(id, 'audio/wav', 10)).json()
+    storage.put(new URL(url).pathname.slice(1), '0123456789', 'audio/wav')
+    await upload(id, audio(70_000))
+    const [old] = await t.db.select().from(catalogUploads).where(eq(catalogUploads.id, first))
+    expect(old).toMatchObject({ status: 'failed', error: 'Replaced by a newer upload.' })
+    expect(storage.objects.has(`uploads/${id}/${first}`)).toBe(false)
+    await process()
+    expect(await item(id)).toMatchObject({ version: 1, durationMs: 70_000 })
+  })
+
+  it('drops the result of one being processed when a newer upload replaces it', async () => {
+    const id = await createItem()
+    const uploadId = await upload(id, audio(70_000))
+    // A newer upload arrives while the worker has this one.
+    const slow = createFakeMediaTools()
+    const probe = slow.probe.bind(slow)
+    slow.probe = async (file) => {
+      if (!file.includes('normalized')) await requestUpload(id, 'audio/wav', 10)
+      return probe(file)
+    }
+    await processCatalogUploads({ db: t.db, storage, media: slow })
+    expect((await item(id)).assetKey).toBeNull()
+    expect([...storage.objects.keys()].filter((k) => k.startsWith('catalog/'))).toEqual([])
+    const [row] = await t.db.select().from(catalogUploads).where(eq(catalogUploads.id, uploadId))
+    expect(row!.status).toBe('failed')
+  })
+
+  it('tries again when the server is at fault, and gives up after a few tries', async () => {
+    const id = await createItem()
+    const uploadId = await upload(id, audio())
+    const download = vi.spyOn(storage, 'download').mockRejectedValue(new Error('storage is down'))
+    const onError = vi.fn()
+    for (let i = 0; i < 3; i++) await processCatalogUploads({ db: t.db, storage, media, onError })
+    expect(onError).toHaveBeenCalledTimes(3)
+    const [row] = await t.db.select().from(catalogUploads).where(eq(catalogUploads.id, uploadId))
+    expect(row).toMatchObject({ status: 'failed', attempts: 3 })
+    expect(row!.error).toContain('couldn’t process')
+    download.mockRestore()
+  })
+
+  it('takes back an upload a stopped worker left, and forgets unused upload links after a day', async () => {
+    const id = await createItem()
+    const uploadId = await upload(id, audio())
+    await t.db
+      .update(catalogUploads)
+      .set({ status: 'processing', lockedAt: new Date(Date.now() - 11 * 60_000) })
+      .where(eq(catalogUploads.id, uploadId))
+    expect(await process()).toBe(1)
+    expect((await item(id)).version).toBe(1)
+
+    const { uploadId: unused } = (await requestUpload(id, 'audio/wav', 10)).json()
+    await t.db
+      .update(catalogUploads)
+      .set({ updatedAt: new Date(Date.now() - 25 * 60 * 60_000) })
+      .where(eq(catalogUploads.id, unused))
+    await process()
+    expect(await t.db.select().from(catalogUploads).where(eq(catalogUploads.id, unused))).toEqual([])
+  })
+
+  it('gives admins a link to any item’s file, published or not', async () => {
+    const id = await createItem()
+    expect(
+      (await app.inject({ method: 'GET', url: `/admin/catalog/${id}/file`, headers: admin.headers })).statusCode
+    ).toBe(404)
+    await upload(id, audio())
+    await process()
+    const res = await app.inject({ method: 'GET', url: `/admin/catalog/${id}/file`, headers: admin.headers })
+    expect(res.json().url).toContain((await item(id)).assetKey)
+  })
+
+  it('reorders items, audited, and removes an item’s uploads with it', async () => {
+    const a = await createItem()
+    const b = await createItem()
+    const order = (ids: string[]) =>
+      app.inject({ method: 'PUT', url: '/admin/catalog/order', headers: admin.headers, payload: { ids } })
+    expect((await order([b, a])).statusCode).toBe(200)
+    expect((await item(b)).sortOrder).toBe(10)
+    expect((await item(a)).sortOrder).toBe(20)
+    const [entry] = await t.db.select().from(adminAuditLog).where(eq(adminAuditLog.action, 'catalog.reorder'))
+    expect(entry).toMatchObject({ before: { [a]: 0, [b]: 0 }, after: { [b]: 10, [a]: 20 } })
+    expect((await order([a, 'missing'])).statusCode).toBe(404)
+
+    const { url } = (await requestUpload(a, 'audio/wav', 10)).json()
+    storage.put(new URL(url).pathname.slice(1), '0123456789', 'audio/wav')
+    await app.inject({ method: 'DELETE', url: `/admin/catalog/${a}`, headers: admin.headers })
+    expect(storage.objects.size).toBe(0)
+  })
+})

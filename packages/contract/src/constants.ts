@@ -230,3 +230,48 @@ export function readAnnouncements(value: unknown): ShownAnnouncement[] | null {
 export const CATALOG_TYPES = ['sound', 'chime', 'theme'] as const
 /** Free items download for everyone; Pro items need Pro. */
 export const CATALOG_TIERS = ['free', 'pro'] as const
+
+const MB = 1024 * 1024
+
+/** What a catalog file (#155) may be, by item type: checked on upload (type, size) and again on the
+ *  file itself (what it really holds, its length or dimensions). Audio is stored as normalized MP3. */
+export const CATALOG_UPLOAD_RULES = {
+  sound: {
+    mimes: [
+      'audio/mpeg',
+      'audio/ogg',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/flac',
+      'audio/mp4',
+      'audio/aac',
+      'audio/webm'
+    ],
+    maxBytes: 80 * MB,
+    minDurationMs: 5_000,
+    maxDurationMs: 30 * 60_000
+  },
+  chime: {
+    mimes: [
+      'audio/mpeg',
+      'audio/ogg',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/flac',
+      'audio/mp4',
+      'audio/aac',
+      'audio/webm'
+    ],
+    maxBytes: 10 * MB,
+    minDurationMs: 100,
+    maxDurationMs: 15_000
+  },
+  theme: {
+    mimes: ['image/png', 'image/jpeg', 'image/webp'],
+    maxBytes: 10 * MB,
+    minWidth: 1280,
+    minHeight: 720,
+    maxWidth: 8192,
+    maxHeight: 8192
+  }
+} as const

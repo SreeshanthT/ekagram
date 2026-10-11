@@ -148,6 +148,10 @@ const envSchema = z
       ),
     ...storageShape,
 
+    /** ffmpeg and ffprobe for catalog uploads (#155), if not on the PATH (the API image has both). */
+    FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
+    FFPROBE_PATH: z.string().min(1).default('ffprobe'),
+
     GROQ_API_KEY: optionalSetting,
     GEMINI_API_KEY: optionalSetting,
     OPENROUTER_API_KEY: optionalSetting,
@@ -242,6 +246,9 @@ export interface Config {
   syncLive: boolean
   /** Object storage for catalog files (#154); null when not configured. */
   storage: StorageConfig | null
+  /** The commands catalog uploads are processed with (#155). */
+  ffmpegPath: string
+  ffprobePath: string
 }
 
 export interface StorageConfig {
@@ -417,6 +424,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ai: aiConfig(e),
     docsEnabled: e.DOCS_ENABLED ? e.DOCS_ENABLED === 'true' : e.NODE_ENV !== 'production',
     syncLive: e.SYNC_LIVE === 'true',
-    storage: storageConfig(e)
+    storage: storageConfig(e),
+    ffmpegPath: e.FFMPEG_PATH,
+    ffprobePath: e.FFPROBE_PATH
   }
 }

@@ -42,6 +42,8 @@ RUN npm ci --workspace=@ekagram/api --omit=dev --omit=optional --ignore-scripts 
 # syncs edits into the container, so the source is owned by the unprivileged user it runs as.
 # Dependencies were installed for Linux above; the host's node_modules is never used.
 FROM deps AS dev
+# ffmpeg and ffprobe check and prepare catalog uploads (#155).
+RUN apk add --no-cache ffmpeg
 ENV NODE_ENV=development     PATH=/app/node_modules/.bin:/app/apps/api/node_modules/.bin:$PATH
 COPY --chown=node:node tsconfig.base.json ./
 COPY --chown=node:node packages/contract packages/contract
@@ -59,6 +61,8 @@ ENV NODE_ENV=production \
 # running in production. (They live in the base layers, so this does not shrink the download.)
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
     /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
+# ffmpeg and ffprobe check and prepare catalog uploads (#155).
+RUN apk add --no-cache ffmpeg
 # Same layout as the monorepo so module resolution finds hoisted and workspace-local packages alike.
 WORKDIR /app/apps/api
 COPY --from=prod-deps --chown=node:node /app/node_modules /app/node_modules

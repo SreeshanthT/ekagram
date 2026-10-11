@@ -527,6 +527,35 @@ export const catalogItems = pgTable(
   ]
 )
 
+/** A file uploaded for a catalog item (#155): it goes to storage first (a presigned PUT), then a
+ *  worker checks and prepares it (loudness for audio) and makes it the item's file. */
+export const catalogUploads = pgTable(
+  'catalog_uploads',
+  {
+    id: text('id').primaryKey(),
+    itemId: text('item_id')
+      .notNull()
+      .references(() => catalogItems.id, { onDelete: 'cascade' }),
+    /** Where the upload lands, before it's checked. */
+    key: text('key').notNull(),
+    mime: text('mime').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    /** pending (waiting for the file), queued, processing, done, failed. */
+    status: text('status', { enum: ['pending', 'queued', 'processing', 'done', 'failed'] }).notNull(),
+    error: text('error'),
+    attempts: integer('attempts').notNull().default(0),
+    /** When a worker took it: a worker that stopped mid-way leaves it to be taken again later. */
+    lockedAt: timestamptz('locked_at'),
+    createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow()
+  },
+  (t) => [
+    index('catalog_uploads_item_idx').on(t.itemId, t.createdAt),
+    index('catalog_uploads_status_idx').on(t.status, t.createdAt)
+  ]
+)
+
 /** Remote config (#159): a value for each key the team changed (the rest have their defaults, in
  *  @ekagram/contract's REMOTE_CONFIG). Its history is in the audit log. */
 export const remoteConfig = pgTable('remote_config', {

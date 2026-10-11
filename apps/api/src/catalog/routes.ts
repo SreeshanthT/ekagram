@@ -6,63 +6,28 @@ import {
   catalogItemSchema,
   type CatalogItemInput
 } from '@ekagram/contract'
-import { and, asc, eq, isNotNull } from 'drizzle-orm'
+import { and, eq, isNotNull } from 'drizzle-orm'
 import type { FastifyPluginAsyncZod, ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { audit } from '../admin/audit'
 import { requireStepUp } from '../admin/stepUp'
 import { currentUser } from '../auth/plugin'
 import type { Db, Tx } from '../db/client'
-import { catalogItems } from '../db/schema'
+import { catalogItems, catalogUploads } from '../db/schema'
 import type { EntitlementService } from '../entitlements/service'
 import { AppError, notFound } from '../errors'
 import { etagOf, matchesEtag } from '../etag'
 import { DOWNLOAD_LINK_SECONDS, type Storage } from '../storage/storage'
+import { registerCatalogUploadRoutes } from './uploadRoutes'
+import { LISTING, adminView, forAdmin, forApps, processingOf, type CatalogRow } from './view'
 
-type Row = typeof catalogItems.$inferSelect
+type Row = CatalogRow
 
 /** How long a client or proxy may reuse the catalog: new items reach apps within minutes. */
 const CATALOG_CACHE_SECONDS = 300
 /** How long an instance reuses its own copy (every app polls GET /catalog; an admin's change on this
  *  instance clears it at once). */
 const SERVER_CACHE_MS = 15_000
-
-/** Apps and the dashboard list items in the same order: by type, the order set, then name. */
-const LISTING = [asc(catalogItems.type), asc(catalogItems.sortOrder), asc(catalogItems.name), asc(catalogItems.id)]
-
-/** A published item, as every app sees it (a published item always has a file, so its details too). */
-const forApps = (row: Row) => ({
-  id: row.id,
-  type: row.type,
-  name: row.name,
-  category: row.category,
-  tier: row.tier,
-  version: row.version,
-  sortOrder: row.sortOrder,
-  mime: row.mime ?? 'application/octet-stream',
-  sizeBytes: row.sizeBytes ?? 0,
-  durationMs: row.durationMs,
-  checksum: row.checksum
-})
-
-/** Any item, drafts and items without a file included. */
-const forAdmin = (row: Row) => ({
-  id: row.id,
-  type: row.type,
-  name: row.name,
-  category: row.category,
-  tier: row.tier,
-  version: row.version,
-  sortOrder: row.sortOrder,
-  mime: row.mime,
-  sizeBytes: row.sizeBytes,
-  durationMs: row.durationMs,
-  checksum: row.checksum,
-  published: row.published,
-  hasAsset: row.assetKey !== null,
-  createdAt: row.createdAt.toISOString(),
-  updatedAt: row.updatedAt.toISOString()
-})
 
 /** The audit's record of one: what an admin decides about it, and where its file is (so a deleted
  *  item's file can still be found). */
@@ -96,7 +61,9 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
   db: Db
   storage: Storage | null
   entitlements: EntitlementService
-}> = async (app, { db, storage, entitlements }) => {
+  /** An upload is ready to be processed (the server runs the worker at once). */
+  onQueued?: () => void
+}> = async (app, { db, storage, entitlements, onQueued }) => {
   const params = z.object({ id: z.string().min(1).max(200) })
 
   let cached: { at: number; body: { items: ReturnType<typeof forApps>[] }; etag: string } | null = null
@@ -177,14 +144,17 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
     admin.get(
       '/admin/catalog',
       { schema: { tags: ['admin'], response: { 200: z.object({ items: z.array(adminCatalogItemSchema) }) } } },
-      async () => ({
-        items: (
-          await db
-            .select()
-            .from(catalogItems)
-            .orderBy(...LISTING)
-        ).map(forAdmin)
-      })
+      async () => {
+        const rows = await db
+          .select()
+          .from(catalogItems)
+          .orderBy(...LISTING)
+        const processing = await processingOf(
+          db,
+          rows.map((r) => r.id)
+        )
+        return { items: rows.map((r) => forAdmin(r, processing.get(r.id) ?? null)) }
+      }
     )
 
     admin.post(
@@ -203,7 +173,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
           await audit(tx, actor, 'catalog.create', `catalog:${created!.id}`, null, recorded(created!))
           return created!
         })
-        return forAdmin(row)
+        return adminView(db, row)
       }
     )
 
@@ -241,7 +211,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
           await audit(tx, actor, 'catalog.update', `catalog:${before.id}`, recorded(before), recorded(updated!))
           return updated!
         })
-        return forAdmin(row)
+        return adminView(db, row)
       }
     )
 
@@ -280,7 +250,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
           )
           return updated!
         })
-        return forAdmin(row)
+        return adminView(db, row)
       }
     )
 
@@ -298,19 +268,29 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
           if (before.published) {
             throw new AppError(409, 'conflict', 'Unpublish it before deleting it.', { reason: 'published' })
           }
+          // Its uploads go with it (cascade): their files too, below.
+          const uploads = await tx
+            .select({ key: catalogUploads.key })
+            .from(catalogUploads)
+            .where(eq(catalogUploads.itemId, before.id))
           await tx.delete(catalogItems).where(eq(catalogItems.id, before.id))
           await audit(tx, actor, 'catalog.delete', `catalog:${before.id}`, recorded(before), null)
-          return before
+          return { ...before, uploadKeys: uploads.map((u) => u.key) }
         })
         // Its file goes too, once the item is gone for certain. If that fails the file is only
         // orphaned (no item points to it, and the audit entry records its key), so the delete stands.
-        if (deleted.assetKey && storage) {
-          await storage.deleteObject(deleted.assetKey).catch((err: unknown) => {
-            request.log.warn({ err, key: deleted.assetKey }, 'catalog file not deleted from storage')
-          })
+        if (storage) {
+          for (const key of [deleted.assetKey, ...deleted.uploadKeys]) {
+            if (!key) continue
+            await storage.deleteObject(key).catch((err: unknown) => {
+              request.log.warn({ err, key }, 'catalog file not deleted from storage')
+            })
+          }
         }
         return { ok: true as const }
       }
     )
+
+    registerCatalogUploadRoutes(admin, { db, storage, stepUp, onQueued })
   })
 }
