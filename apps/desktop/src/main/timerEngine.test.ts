@@ -27,7 +27,10 @@ const mockSettings: Settings = {
   countMode: 'countdown',
   autoOpenFocusWindow: false,
   quickCaptureKind: 'note',
-  reminderEmails: false
+  reminderEmails: false,
+  ambientCatalogItem: null,
+  chimeCatalogItem: null,
+  themeCatalogItem: null
 }
 
 const FIXED_NOW = new Date('2026-01-14T12:00:00.000Z')

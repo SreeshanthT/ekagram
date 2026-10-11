@@ -4,6 +4,7 @@ import { broadcast } from '../windowManager'
 import {
   DEFAULT_SETTINGS,
   SETTINGS_LIMITS,
+  catalogChoiceSchema,
   chimeChoiceSchema,
   dialBackgroundSchema,
   soundChoiceSchema,
@@ -35,6 +36,12 @@ function choice<S extends z.ZodEnum>(schema: S, value: unknown, fallback: z.infe
   return result.success ? result.data : fallback
 }
 
+/** A catalog item's id (#156), or null for the bundled choice. */
+const catalogChoice = (value: unknown): string | null => {
+  const result = catalogChoiceSchema.safeParse(value)
+  return result.success ? result.data : null
+}
+
 function sanitizeSettings(input: Settings): Settings {
   return {
     workDurationMin: clampInt(input.workDurationMin, SETTINGS_LIMITS.workDurationMin, DEFAULT_SETTINGS.workDurationMin),
@@ -61,7 +68,10 @@ function sanitizeSettings(input: Settings): Settings {
     countMode: choice(timerCountModeSchema, input.countMode, DEFAULT_SETTINGS.countMode),
     autoOpenFocusWindow: typeof input.autoOpenFocusWindow === 'boolean' ? input.autoOpenFocusWindow : false,
     quickCaptureKind: choice(quickCaptureKindSchema, input.quickCaptureKind, DEFAULT_SETTINGS.quickCaptureKind),
-    reminderEmails: typeof input.reminderEmails === 'boolean' ? input.reminderEmails : false
+    reminderEmails: typeof input.reminderEmails === 'boolean' ? input.reminderEmails : false,
+    ambientCatalogItem: catalogChoice(input.ambientCatalogItem),
+    chimeCatalogItem: catalogChoice(input.chimeCatalogItem),
+    themeCatalogItem: catalogChoice(input.themeCatalogItem)
   }
 }
 

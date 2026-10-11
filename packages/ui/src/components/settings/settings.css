@@ -296,6 +296,30 @@
   border-color: var(--work);
 }
 
+/* A catalog background (#156): a plain swatch until its image is here; a Pro one without Pro is
+   shown, marked, and can't be chosen. */
+.settings-bg-catalog {
+  position: relative;
+  background-color: var(--surface-hover);
+}
+
+.settings-bg-catalog.locked {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.settings-bg-lock {
+  position: absolute;
+  inset: auto -4px -4px auto;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--work);
+  color: var(--bg);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 14px;
+}
+
 .settings-data-hint {
   margin: 0 0 14px;
   font-size: 13px;

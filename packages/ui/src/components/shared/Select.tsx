@@ -6,6 +6,10 @@ import './select.css'
 interface SelectOption<T extends string> {
   value: T
   label: string
+  /** Shown but not choosable (a Pro item without Pro, say). */
+  disabled?: boolean
+  /** A short tag after the label ("Pro"). */
+  badge?: string
 }
 
 interface SelectProps<T extends string> {
@@ -35,6 +39,7 @@ export function Select<T extends string>({ value, options, onChange }: SelectPro
   }
 
   const handlePick = (v: T): void => {
+    if (options.find((o) => o.value === v)?.disabled) return
     onChange(v)
     close()
   }
@@ -91,12 +96,14 @@ export function Select<T extends string>({ value, options, onChange }: SelectPro
                 id={`${listboxId}-option-${i}`}
                 role="option"
                 aria-selected={o.value === value}
-                className={`${o.value === value ? 'active' : ''}${i === activeIndex ? ' highlighted' : ''}`}
+                aria-disabled={o.disabled || undefined}
+                className={`${o.value === value ? 'active' : ''}${i === activeIndex ? ' highlighted' : ''}${o.disabled ? ' disabled' : ''}`}
                 onMouseEnter={() => setActiveIndex(i)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handlePick(o.value)}
               >
                 <span>{o.label}</span>
+                {o.badge && <span className="select-badge">{o.badge}</span>}
                 {o.value === value && <CheckIcon className="select-check" />}
               </button>
             </li>

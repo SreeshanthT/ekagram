@@ -26,6 +26,8 @@ import type {
   Project,
   RemoteConfig,
   ShownAnnouncement,
+  CatalogEntry,
+  CatalogFileResult,
   SavedFilter,
   SessionCompleteEvent,
   Settings,
@@ -226,6 +228,14 @@ export interface PlatformApi {
     announcements(): Promise<ShownAnnouncement[] | null>
     /** Gets the newest version of the app, where the app can do that itself (the web reloads into it). */
     update?(): Promise<void>
+  }
+  /** The content catalog (#156): sounds, chimes and dial backgrounds the team publishes. */
+  catalog: {
+    /** The published items: from the server when it answers, else the copy kept on this device;
+     *  null when there's neither. */
+    list(): Promise<CatalogEntry[] | null>
+    /** An item's file, from this device's copy or fetched (and kept) now. */
+    file(item: CatalogEntry): Promise<CatalogFileResult>
   }
   data: {
     /** Records changed outside this window (e.g. pulled from the server): reload what's shown. */

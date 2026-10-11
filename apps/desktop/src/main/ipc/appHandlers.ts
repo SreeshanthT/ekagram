@@ -1,9 +1,21 @@
 import { readAnnouncements, readRemoteConfig } from '@ekagram/contract/constants'
+import { join } from 'node:path'
 import { app, ipcMain } from 'electron'
 import { API_URL, accountService } from '../account'
+import { createCatalog } from '../catalog'
 
-/** Which app this is, the server's remote config (#159) and announcements (#160), for the renderer. */
+/** Which app this is, the server's remote config (#159), announcements (#160) and content catalog
+ *  (#156), for the renderer. */
 export function registerAppHandlers(): void {
+  const catalog = createCatalog({
+    dir: join(app.getPath('userData'), 'catalog'),
+    apiUrl: API_URL,
+    token: () => accountService().sessionToken()
+  })
+  ipcMain.handle('catalog:list', () => catalog.list())
+  ipcMain.handle('catalog:file', (_event, id: unknown) =>
+    typeof id === 'string' ? catalog.file(id) : { ok: false, reason: 'stale' }
+  )
   ipcMain.handle('app:info', () => ({ platform: 'desktop' as const, version: app.getVersion() }))
   ipcMain.handle('app:remoteConfig', async () => {
     try {

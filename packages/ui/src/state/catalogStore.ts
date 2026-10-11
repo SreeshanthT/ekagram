@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react'
+import { create } from 'zustand'
+import type { CatalogEntry } from '@ekagram/contract/constants'
+import { platform } from '../platform'
+import { useAccountStore } from './accountStore'
+
+/** How often the catalog is asked for again: a newly published item reaches a running app soon. */
+export const CATALOG_POLL_MS = 30 * 60_000
+/** After an item's file turned out out of date, the catalog is read again, but not more often. */
+const STALE_REFRESH_MS = 60_000
+
+type CatalogType = CatalogEntry['type']
+
+interface CatalogState {
+  /** The published items, as last read (from the server, or the copy this device kept). */
+  items: CatalogEntry[]
+  /** Reads the catalog now and every CATALOG_POLL_MS; returns the stop. */
+  start(): () => void
+  refresh(): Promise<void>
+  /** A URL that plays or shows the item's file (blob:), or null if it can't be had now. */
+  urlFor(item: CatalogEntry): Promise<string | null>
+}
+
+const keyOf = (item: CatalogEntry) => `${item.id}@${item.version}`
+/** Files turned into URLs this run (the bytes live as long as the URL). */
+const urls = new Map<string, Promise<string | null>>()
+let lastStaleRefresh = 0
+
+/**
+ * The content catalog in the apps (#156): sounds, chimes and dial backgrounds the team publishes,
+ * listed beside the bundled ones. The platform keeps the list and each file on this device, so what
+ * was used once works offline; what can't be had falls back to the bundled choice.
+ */
+export const useCatalogStore = create<CatalogState>((set, get) => ({
+  items: [],
+
+  async refresh() {
+    const items = await platform.catalog.list().catch(() => null)
+    if (!items) return
+    // Versions no longer listed: their URLs (and bytes) can go.
+    const listed = new Set(items.map(keyOf))
+    for (const [key, url] of urls) {
+      if (listed.has(key)) continue
+      urls.delete(key)
+      void url.then((u) => u && URL.revokeObjectURL(u))
+    }
+    set({ items })
+  },
+
+  urlFor(item) {
+    const key = keyOf(item)
+    let pending = urls.get(key)
+    if (!pending) {
+      pending = platform.catalog
+        .file(item)
+        .catch(() => ({ ok: false as const, reason: 'unavailable' as const }))
+        .then((result) => {
+          if (result.ok) return URL.createObjectURL(new Blob([result.data], { type: result.mime }))
+          // Tried again next time (back online, signed in, a new version listed).
+          urls.delete(key)
+          if (result.reason === 'stale' && Date.now() - lastStaleRefresh > STALE_REFRESH_MS) {
+            lastStaleRefresh = Date.now()
+            void get().refresh()
+          }
+          return null
+        })
+      urls.set(key, pending)
+    }
+    return pending
+  },
+
+  start() {
+    void get().refresh()
+    const timer = setInterval(() => void get().refresh(), CATALOG_POLL_MS)
+    return () => clearInterval(timer)
+  }
+}))
+
+/** Whether this account has the Pro catalog (the `catalog.pro` limit: Pro has it; signed out doesn't). */
+export function useProCatalog(): boolean {
+  return useAccountStore((s) => s.status.plan?.entitlements?.limits['catalog.pro'] === true)
+}
+
+/** Whether an item can be used here: free, or Pro with the Pro catalog. */
+export const usable = (item: CatalogEntry, proCatalog: boolean) => item.tier === 'free' || proCatalog
+
+/**
+ * The URL of the chosen catalog item's file, once it's ready; null while it isn't (none chosen, not
+ * listed, Pro without Pro, or not to be had right now), for the bundled choice to stand in.
+ */
+export function useCatalogFile(id: string | null, type: CatalogType): string | null {
+  const proCatalog = useProCatalog()
+  const item = useCatalogStore((s) => (id ? s.items.find((i) => i.id === id && i.type === type) : undefined))
+  const chosen = item && usable(item, proCatalog) ? item : undefined
+  const [ready, setReady] = useState<{ key: string; url: string | null } | null>(null)
+  const key = chosen ? keyOf(chosen) : null
+  useEffect(() => {
+    if (!chosen) return
+    let live = true
+    void useCatalogStore
+      .getState()
+      .urlFor(chosen)
+      .then((url) => {
+        if (live) setReady({ key: keyOf(chosen), url })
+      })
+    return () => {
+      live = false
+    }
+    // The item's identity is its id and version.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return key && ready?.key === key ? ready.url : null
+}

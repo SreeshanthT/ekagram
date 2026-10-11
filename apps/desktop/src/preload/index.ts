@@ -27,6 +27,8 @@ import type {
   Project,
   RemoteConfig,
   ShownAnnouncement,
+  CatalogEntry,
+  CatalogFileResult,
   SavedFilter,
   SessionCompleteEvent,
   Settings,
@@ -154,6 +156,11 @@ const api = {
     info: (): Promise<{ platform: 'desktop'; version: string }> => ipcRenderer.invoke('app:info'),
     remoteConfig: (): Promise<RemoteConfig | null> => ipcRenderer.invoke('app:remoteConfig'),
     announcements: (): Promise<ShownAnnouncement[] | null> => ipcRenderer.invoke('app:announcements')
+  },
+  catalog: {
+    list: (): Promise<CatalogEntry[] | null> => ipcRenderer.invoke('catalog:list'),
+    // By id: the main process decides which file that is (and checks it).
+    file: (item: CatalogEntry): Promise<CatalogFileResult> => ipcRenderer.invoke('catalog:file', item.id)
   },
   ai: {
     status: (): Promise<AiStatusResult> => ipcRenderer.invoke('ai:status'),

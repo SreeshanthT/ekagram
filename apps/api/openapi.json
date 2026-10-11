@@ -1232,6 +1232,42 @@
                         },
                         "reminderEmails": {
                           "type": "boolean"
+                        },
+                        "ambientCatalogItem": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "chimeCatalogItem": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "themeCatalogItem": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -1247,7 +1283,10 @@
                         "countMode",
                         "autoOpenFocusWindow",
                         "quickCaptureKind",
-                        "reminderEmails"
+                        "reminderEmails",
+                        "ambientCatalogItem",
+                        "chimeCatalogItem",
+                        "themeCatalogItem"
                       ],
                       "additionalProperties": false
                     },
@@ -9703,6 +9742,42 @@
                     },
                     "reminderEmails": {
                       "type": "boolean"
+                    },
+                    "ambientCatalogItem": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "chimeCatalogItem": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "themeCatalogItem": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -9718,7 +9793,10 @@
                     "countMode",
                     "autoOpenFocusWindow",
                     "quickCaptureKind",
-                    "reminderEmails"
+                    "reminderEmails",
+                    "ambientCatalogItem",
+                    "chimeCatalogItem",
+                    "themeCatalogItem"
                   ],
                   "additionalProperties": false
                 }
@@ -9927,6 +10005,42 @@
                   },
                   "reminderEmails": {
                     "type": "boolean"
+                  },
+                  "ambientCatalogItem": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "chimeCatalogItem": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "themeCatalogItem": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }
@@ -10026,6 +10140,42 @@
                     },
                     "reminderEmails": {
                       "type": "boolean"
+                    },
+                    "ambientCatalogItem": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "chimeCatalogItem": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "themeCatalogItem": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -10041,7 +10191,10 @@
                     "countMode",
                     "autoOpenFocusWindow",
                     "quickCaptureKind",
-                    "reminderEmails"
+                    "reminderEmails",
+                    "ambientCatalogItem",
+                    "chimeCatalogItem",
+                    "themeCatalogItem"
                   ],
                   "additionalProperties": false
                 }
@@ -20604,7 +20757,10 @@
                                     "countMode",
                                     "autoOpenFocusWindow",
                                     "quickCaptureKind",
-                                    "reminderEmails"
+                                    "reminderEmails",
+                                    "ambientCatalogItem",
+                                    "chimeCatalogItem",
+                                    "themeCatalogItem"
                                   ]
                                 },
                                 "value": {},
@@ -21512,7 +21668,10 @@
                                                   "countMode",
                                                   "autoOpenFocusWindow",
                                                   "quickCaptureKind",
-                                                  "reminderEmails"
+                                                  "reminderEmails",
+                                                  "ambientCatalogItem",
+                                                  "chimeCatalogItem",
+                                                  "themeCatalogItem"
                                                 ]
                                               },
                                               "value": {},
@@ -22509,7 +22668,10 @@
                                           "countMode",
                                           "autoOpenFocusWindow",
                                           "quickCaptureKind",
-                                          "reminderEmails"
+                                          "reminderEmails",
+                                          "ambientCatalogItem",
+                                          "chimeCatalogItem",
+                                          "themeCatalogItem"
                                         ]
                                       },
                                       "value": {},
