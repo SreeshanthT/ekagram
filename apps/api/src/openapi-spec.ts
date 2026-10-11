@@ -264,6 +264,30 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'admin',
     signedIn: true
   },
+  'POST /admin/catalog/:id/uploads': {
+    operationId: 'adminStartCatalogUpload',
+    summary: 'A presigned upload for an item’s file, after checking its type and size (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'POST /admin/catalog/:id/uploads/:uploadId/complete': {
+    operationId: 'adminCompleteCatalogUpload',
+    summary: 'The file has been uploaded: checks it arrived as announced and queues it for processing',
+    tag: 'admin',
+    signedIn: true
+  },
+  'GET /admin/catalog/:id/file': {
+    operationId: 'adminCatalogFileLink',
+    summary: 'A short-lived link to an item’s file, published or not (for previews)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'PUT /admin/catalog/order': {
+    operationId: 'adminOrderCatalog',
+    summary: 'Puts items in this order (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
   'DELETE /admin/catalog/:id': {
     operationId: 'adminDeleteCatalogItem',
     summary: 'Deletes an unpublished item (step-up)',

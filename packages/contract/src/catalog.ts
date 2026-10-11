@@ -34,6 +34,14 @@ export const catalogItemInputSchema = z.object({
 })
 export type CatalogItemInput = z.infer<typeof catalogItemInputSchema>
 
+/** An item's latest upload, while it isn't its file yet (or when it couldn't become it). */
+export const catalogProcessingSchema = z.object({
+  uploadId: z.string(),
+  status: z.enum(['pending', 'queued', 'processing', 'failed']),
+  /** Why it failed, to show the admin. */
+  error: z.string().nullable()
+})
+
 /** An item as the dashboard shows it: drafts and items without a file too. */
 export const adminCatalogItemSchema = catalogItemSchema.omit({ mime: true, sizeBytes: true }).extend({
   mime: z.string().nullable(),
@@ -41,6 +49,8 @@ export const adminCatalogItemSchema = catalogItemSchema.omit({ mime: true, sizeB
   published: z.boolean(),
   /** Whether a file has been uploaded (an item can't be published without one). */
   hasAsset: z.boolean(),
+  /** Its latest upload, while that's on its way (or failed); null otherwise. */
+  processing: catalogProcessingSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string()
 })
@@ -48,3 +58,21 @@ export type AdminCatalogItem = z.infer<typeof adminCatalogItemSchema>
 
 /** A short-lived link to an item's file. */
 export const catalogAssetLinkSchema = z.object({ url: z.string(), expiresAt: z.string() })
+
+/** Asking to upload an item's file (#155): what it is and how big. */
+export const catalogUploadRequestSchema = z.object({
+  mime: z.string().min(3).max(100),
+  sizeBytes: z.number().int().min(1)
+})
+
+/** Where to upload it: a PUT to `url` with these headers, before `expiresAt`. */
+export const catalogUploadSchema = z.object({
+  uploadId: z.string(),
+  url: z.string(),
+  method: z.literal('PUT'),
+  headers: z.record(z.string(), z.string()),
+  expiresAt: z.string()
+})
+
+/** A new order for some items: theirs, first to last. */
+export const catalogOrderSchema = z.object({ ids: z.array(z.string().min(1).max(200)).min(1).max(1000) })

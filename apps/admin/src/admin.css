@@ -436,6 +436,47 @@ h2 {
   color: var(--bg);
 }
 
+/* The content catalog (#155). */
+.admin-catalog tr[draggable='true'] {
+  cursor: grab;
+}
+
+.admin-drag {
+  width: 1px;
+  color: var(--text-muted);
+  letter-spacing: -2px;
+  user-select: none;
+}
+
+.admin-wrap {
+  flex-wrap: wrap;
+}
+
+.admin-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+label.admin-btn {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.admin-thumb {
+  display: block;
+  width: 160px;
+  margin-top: 8px;
+  border-radius: var(--radius-sm);
+}
+
+.admin-catalog audio {
+  display: block;
+  max-width: 240px;
+  height: 32px;
+  margin-top: 8px;
+}
+
 @media (max-width: 700px) {
   .admin-shell {
     flex-direction: column;

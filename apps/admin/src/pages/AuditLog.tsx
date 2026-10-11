@@ -11,7 +11,7 @@ const AREAS = [
   { prefix: 'user.', label: 'Accounts (suspend, sign-out, erasure)' },
   { prefix: 'config.', label: 'Remote config' },
   { prefix: 'announcement.', label: 'Announcements' },
-  { prefix: 'catalog.', label: 'Content catalog' },
+  { prefix: 'catalog.', label: 'Content catalog (items, files, order)' },
   { prefix: 'entitlement.', label: 'Pro grants' },
   { prefix: 'limit.', label: 'Limit overrides' }
 ]

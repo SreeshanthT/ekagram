@@ -63,6 +63,8 @@ export interface AppOptions {
   live?: SyncRoutesOptions['live']
   /** Object storage for catalog files (#154); by default the one in the config (null: none). */
   storage?: Storage | null
+  /** A catalog upload is ready to be processed (#155): the server runs its worker at once. */
+  onCatalogQueued?: () => void
 }
 
 /** Incoming request ids are reused only if they're short and plain, so they can't inject into logs. */
@@ -91,7 +93,8 @@ export async function buildApp({
   aiFeatures,
   aiBurst,
   live,
-  storage
+  storage,
+  onCatalogQueued
 }: AppOptions) {
   const app = Fastify({
     logger: loggerOptions(config),
@@ -155,7 +158,8 @@ export async function buildApp({
     await app.register(catalogRoutes, {
       db,
       entitlements: service,
-      storage: storage !== undefined ? storage : config.storage ? createStorage(config.storage) : null
+      storage: storage !== undefined ? storage : config.storage ? createStorage(config.storage) : null,
+      onQueued: onCatalogQueued
     })
     await app.register(aiRoutes, {
       db,

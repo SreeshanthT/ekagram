@@ -9,7 +9,8 @@ import { adminAuditLog } from '../db/schema'
  */
 export async function audit(
   tx: Db | Tx,
-  actorId: string,
+  /** null: done by the system for an admin who has since been erased (or for no one). */
+  actorId: string | null,
   action: string,
   target: string,
   before: unknown = null,

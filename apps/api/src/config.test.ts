@@ -51,7 +51,9 @@ describe('loadConfig', () => {
       ai: null,
       docsEnabled: false,
       syncLive: true,
-      storage: null
+      storage: null,
+      ffmpegPath: 'ffmpeg',
+      ffprobePath: 'ffprobe'
     })
   })
 

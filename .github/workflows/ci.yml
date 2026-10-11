@@ -88,6 +88,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The catalog's media tests run the real ffmpeg and ffprobe (#155), as the API image has them.
+      - name: Install ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg)
+
       # Unit and db tests; the db ones start Postgres 18 with Testcontainers (Docker is on the runner).
       # Fails if coverage drops under the thresholds in apps/api/vitest.config.ts.
       - name: API tests with coverage
