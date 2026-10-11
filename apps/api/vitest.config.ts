@@ -20,7 +20,8 @@ export default defineConfig({
         'src/openapi.ts',
         'src/load-sync.ts',
         'src/load-live.ts',
-        'src/storage/setup.ts'
+        'src/storage/setup.ts',
+        'src/grantAdmin.ts'
       ],
       reporter: ['text-summary', 'json-summary', 'html', 'lcov'],
       // A floor a little under current coverage (~96% lines, ~92% branches) so it can't quietly erode.

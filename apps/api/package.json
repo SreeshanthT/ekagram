@@ -20,6 +20,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env src/seed.ts",
+    "admin:grant": "tsx --env-file-if-exists=.env src/grantAdmin.ts",
     "storage:setup": "tsx --env-file-if-exists=.env src/storage/setup.ts",
     "db:studio": "drizzle-kit studio",
     "openapi": "tsx src/openapi.ts",
