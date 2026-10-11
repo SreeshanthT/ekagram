@@ -128,7 +128,15 @@ export function AuditLog() {
           {entries.map((e) => (
             <tr key={e.id}>
               <td>{new Date(e.at).toLocaleString()}</td>
-              <td>{e.actor?.email ?? <span className="admin-muted">(account erased)</span>}</td>
+              <td>
+                {e.actor?.email ??
+                  // No admin: done from the command line (admin:grant), or by an admin since erased.
+                  ((e.after as { by?: unknown } | null)?.by === 'command line' ? (
+                    <span className="admin-muted">System (command line)</span>
+                  ) : (
+                    <span className="admin-muted">(account erased)</span>
+                  ))}
+              </td>
               <td>
                 <code>{e.action}</code>
               </td>

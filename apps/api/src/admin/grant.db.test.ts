@@ -20,37 +20,63 @@ afterAll(async () => {
   await t?.destroy()
 })
 
+/** A signed-in account, its email verified unless said otherwise. */
+const account = async (over: Partial<typeof users.$inferInsert> = {}, admin = false) => {
+  const user = await createSignedInUser(t.db, { admin })
+  await t.db
+    .update(users)
+    .set({ emailVerified: true, ...over })
+    .where(eq(users.id, user.id))
+  const [{ email }] = await t.db.select({ email: users.email }).from(users).where(eq(users.id, user.id))
+  return { ...user, email: email! }
+}
+const audits = (id: string) =>
+  t.db
+    .select()
+    .from(adminAuditLog)
+    .where(eq(adminAuditLog.target, `user:${id}`))
+const auditPage = (headers: Record<string, string>) => app.inject({ method: 'GET', url: '/admin/audit', headers })
+
 describe('making an admin from the command line (#263)', () => {
-  it('grants the role by email (any case), audited, and it works at once', async () => {
-    const user = await createSignedInUser(t.db)
-    const [{ email }] = await t.db.select({ email: users.email }).from(users).where(eq(users.id, user.id))
-    expect((await app.inject({ method: 'GET', url: '/admin/audit', headers: user.headers })).statusCode).toBe(403)
+  it('grants the role by email (any case), audited as the command line, and it works at once', async () => {
+    const user = await account()
+    expect((await auditPage(user.headers)).statusCode).toBe(403)
 
-    expect(await setAdminRole(t.db, `  ${email!.toUpperCase()} `, true)).toMatchObject({
+    expect(await setAdminRole(t.db, `  ${user.email.toUpperCase()} `, true)).toEqual({
       result: 'granted',
-      userId: user.id,
-      role: 'admin'
+      userId: user.id
     })
-    expect((await app.inject({ method: 'GET', url: '/admin/audit', headers: user.headers })).statusCode).toBe(200)
-    expect((await setAdminRole(t.db, email!, true)).result).toBe('unchanged')
+    expect((await auditPage(user.headers)).statusCode).toBe(200)
+    expect((await setAdminRole(t.db, user.email, true)).result).toBe('unchanged')
 
-    const [entry] = await t.db
-      .select()
-      .from(adminAuditLog)
-      .where(eq(adminAuditLog.target, `user:${user.id}`))
-    expect(entry).toMatchObject({
-      actorId: null,
-      action: 'user.role',
-      before: { role: 'user' },
-      after: { role: 'admin' }
-    })
+    // One entry: the second, unchanged, call recorded nothing.
+    expect(await audits(user.id)).toMatchObject([
+      { actorId: null, action: 'user.role', before: { role: 'user' }, after: { role: 'admin', by: 'command line' } }
+    ])
   })
 
-  it('revokes it', async () => {
-    const user = await createSignedInUser(t.db, { admin: true })
-    const [{ email }] = await t.db.select({ email: users.email }).from(users).where(eq(users.id, user.id))
-    expect((await setAdminRole(t.db, email!, false)).result).toBe('revoked')
-    expect((await app.inject({ method: 'GET', url: '/admin/audit', headers: user.headers })).statusCode).toBe(403)
+  it('grants only to an account that verified its email, isn’t suspended and isn’t being deleted', async () => {
+    const unverified = await account({ emailVerified: false })
+    expect((await setAdminRole(t.db, unverified.email, true)).result).toBe('not_verified')
+    const suspended = await account({ banned: true })
+    expect((await setAdminRole(t.db, suspended.email, true)).result).toBe('suspended')
+    const leaving = await account({ deletionRequestedAt: new Date() })
+    expect((await setAdminRole(t.db, leaving.email, true)).result).toBe('deleting')
+    for (const u of [unverified, suspended, leaving]) {
+      const [row] = await t.db.select({ role: users.role }).from(users).where(eq(users.id, u.id))
+      expect(row!.role).toBe('user')
+    }
+  })
+
+  it('revokes it, but never from the only admin', async () => {
+    // Only these two in this database are admins from here on.
+    await t.db.update(users).set({ role: 'user' })
+    const first = await account({}, true)
+    const second = await account({}, true)
+    expect((await setAdminRole(t.db, second.email, false)).result).toBe('revoked')
+    expect((await auditPage(second.headers)).statusCode).toBe(403)
+    expect((await setAdminRole(t.db, first.email, false)).result).toBe('last_admin')
+    expect((await auditPage(first.headers)).statusCode).toBe(200)
   })
 
   it('says so when there is no such account', async () => {

@@ -1,6 +1,7 @@
 // Bundles the server (dist/server.js), the migration runner (dist/migrate.js, the deploy's release
-// command) and the admin-role command (dist/grantAdmin.js, #263). Workspace packages (@ekagram/*) ship TypeScript source, so they are bundled in; every other
-// package stays external and is loaded from node_modules at runtime.
+// command) and the admin-role command (dist/grantAdmin.js, #263). Workspace packages (@ekagram/*)
+// ship TypeScript source, so they are bundled in; every other package stays external and is loaded
+// from node_modules at runtime.
 import { build } from 'esbuild'
 import { rm } from 'node:fs/promises'
 
