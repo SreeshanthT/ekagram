@@ -1492,9 +1492,18 @@ export interface operations {
                             /** @enum {string} */
                             quickCaptureKind: "note" | "task";
                             reminderEmails: boolean;
-                            ambientCatalogItem: string | null;
-                            chimeCatalogItem: string | null;
-                            themeCatalogItem: string | null;
+                            ambientCatalogItem: {
+                                id: string;
+                                over: string;
+                            } | null;
+                            chimeCatalogItem: {
+                                id: string;
+                                over: string;
+                            } | null;
+                            themeCatalogItem: {
+                                id: string;
+                                over: string;
+                            } | null;
                         };
                         aiConversations: {
                             /** @enum {string} */
@@ -3875,9 +3884,18 @@ export interface operations {
                         /** @enum {string} */
                         quickCaptureKind: "note" | "task";
                         reminderEmails: boolean;
-                        ambientCatalogItem: string | null;
-                        chimeCatalogItem: string | null;
-                        themeCatalogItem: string | null;
+                        ambientCatalogItem: {
+                            id: string;
+                            over: string;
+                        } | null;
+                        chimeCatalogItem: {
+                            id: string;
+                            over: string;
+                        } | null;
+                        themeCatalogItem: {
+                            id: string;
+                            over: string;
+                        } | null;
                     };
                 };
             };
@@ -3945,9 +3963,18 @@ export interface operations {
                     /** @enum {string} */
                     quickCaptureKind?: "note" | "task";
                     reminderEmails?: boolean;
-                    ambientCatalogItem?: string | null;
-                    chimeCatalogItem?: string | null;
-                    themeCatalogItem?: string | null;
+                    ambientCatalogItem?: {
+                        id: string;
+                        over: string;
+                    } | null;
+                    chimeCatalogItem?: {
+                        id: string;
+                        over: string;
+                    } | null;
+                    themeCatalogItem?: {
+                        id: string;
+                        over: string;
+                    } | null;
                 };
             };
         };
@@ -3977,9 +4004,18 @@ export interface operations {
                         /** @enum {string} */
                         quickCaptureKind: "note" | "task";
                         reminderEmails: boolean;
-                        ambientCatalogItem: string | null;
-                        chimeCatalogItem: string | null;
-                        themeCatalogItem: string | null;
+                        ambientCatalogItem: {
+                            id: string;
+                            over: string;
+                        } | null;
+                        chimeCatalogItem: {
+                            id: string;
+                            over: string;
+                        } | null;
+                        themeCatalogItem: {
+                            id: string;
+                            over: string;
+                        } | null;
                     };
                 };
             };

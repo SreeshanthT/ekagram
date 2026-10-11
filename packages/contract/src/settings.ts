@@ -16,8 +16,12 @@ const volume = z.number().min(SETTINGS_LIMITS.volume.min).max(SETTINGS_LIMITS.vo
 
 /** A catalog item chosen instead of a bundled sound or background (#156); null for the bundled one.
  *  The bundled choice beside it stays, for when the item can't be had (offline before it was saved,
- *  unpublished, a Pro item without Pro) and for apps that don't know the catalog. */
-export const catalogChoiceSchema = z.string().min(1).max(200).nullable()
+ *  unpublished, a Pro item without Pro) and for apps that don't know the catalog. `over` is that
+ *  bundled choice as it was when the item was chosen: an app that doesn't know the catalog changes
+ *  only the bundled setting, and then the two no longer match, so its (newer) choice wins. */
+export const catalogChoiceSchema = z
+  .object({ id: z.string().min(1).max(200), over: z.string().min(1).max(40) })
+  .nullable()
 
 /** What quick capture makes (#139). */
 export const quickCaptureKindSchema = z.enum(['note', 'task'])

@@ -308,6 +308,13 @@
   opacity: 0.6;
 }
 
+.settings-bg-name {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
 .settings-bg-lock {
   position: absolute;
   inset: auto -4px -4px auto;

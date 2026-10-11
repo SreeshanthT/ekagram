@@ -299,19 +299,13 @@ export const CATALOG_UPLOAD_RULES = {
   }
 } as const
 
-/** A published catalog item as the apps hold it (#156): GET /catalog's items, read without zod. */
-export interface CatalogEntry {
-  id: string
-  type: (typeof CATALOG_TYPES)[number]
-  name: string
-  category: string
-  tier: (typeof CATALOG_TIERS)[number]
-  version: number
-  sortOrder: number
-  mime: string
-  sizeBytes: number
-  durationMs: number | null
-  checksum: string | null
+/** A published catalog item as the apps hold it (#156): GET /catalog's items (the type only: no zod). */
+export type CatalogEntry = import('./catalog').CatalogItem
+
+/** The catalog item a choice (#156) picks, if it still stands: made over the bundled value that's set
+ *  now. Changed elsewhere since (by an app that doesn't know the catalog), the bundled value wins. */
+export function chosenCatalogItem(choice: { id: string; over: string } | null, bundled: string): string | null {
+  return choice && choice.over === bundled ? choice.id : null
 }
 
 /** The items in a GET /catalog answer, keeping only well-formed ones; null when it isn't one. */

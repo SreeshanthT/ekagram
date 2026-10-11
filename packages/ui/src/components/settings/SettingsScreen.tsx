@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { navigate, useRoute } from '../../routing/navigation'
 import type { DialBackground, ExportFormat, Settings } from '@ekagram/contract'
-import { SETTINGS_LIMITS, type CatalogEntry } from '@ekagram/contract/constants'
+import { SETTINGS_LIMITS, chosenCatalogItem, type CatalogEntry } from '@ekagram/contract/constants'
 import { useSettingsStore } from '../../state/settingsStore'
 import { DIAL_BACKGROUND_URLS } from '../../assets/backgrounds'
 import { platform } from '../../platform'
@@ -37,21 +37,24 @@ const DIAL_BACKGROUND_OPTIONS = Object.keys(DIAL_BACKGROUND_URLS) as DialBackgro
 /** A catalog item in a picker (#156): its value, so it can't be mistaken for a bundled one. */
 const CATALOG_PREFIX = 'catalog:'
 
-/** A catalog background's swatch: its image once loaded (only for one this account can use). */
+/** A catalog background's swatch: its name, and its image once it's the one chosen (a background is
+ *  a full-size image, fetched and kept only when it's used). */
 function CatalogSwatch({
   item,
   active,
   locked,
   lockedLabel,
+  proLabel,
   onPick
 }: {
   item: CatalogEntry
   active: boolean
   locked: boolean
   lockedLabel: string
+  proLabel: string
   onPick: () => void
 }) {
-  const url = useCatalogFile(locked ? null : item.id, 'theme')
+  const url = useCatalogFile(active && !locked ? item.id : null, 'theme')
   return (
     <button
       className={`settings-bg-swatch settings-bg-catalog${active ? ' active' : ''}${locked ? ' locked' : ''}`}
@@ -61,7 +64,8 @@ function CatalogSwatch({
       aria-label={locked ? `${item.name} (${lockedLabel})` : item.name}
       title={locked ? `${item.name} · ${lockedLabel}` : item.name}
     >
-      {locked && <span className="settings-bg-lock">Pro</span>}
+      {!url && <span className="settings-bg-name">{item.name.slice(0, 2)}</span>}
+      {locked && <span className="settings-bg-lock">{proLabel}</span>}
     </button>
   )
 }
@@ -119,9 +123,18 @@ export function SettingsScreen() {
         badge: i.tier === 'pro' ? t('settings.catalog.pro') : undefined,
         disabled: !usable(i, proCatalog)
       }))
-  /** What a picker shows: the catalog item chosen, if it's listed (else the bundled one that plays). */
-  const pickerValue = (catalogItem: string | null, bundled: string) =>
-    catalogItem && catalog.some((i) => i.id === catalogItem) ? `${CATALOG_PREFIX}${catalogItem}` : bundled
+  /** The catalog item that's in use for a setting: chosen over the bundled value set now, listed, and
+   *  usable here; null when the bundled one plays (or shows). */
+  const inUse = (choice: Settings['ambientCatalogItem'], bundled: string) => {
+    const id = chosenCatalogItem(choice, bundled)
+    const item = id ? catalog.find((i) => i.id === id) : undefined
+    return item && usable(item, proCatalog) ? item.id : null
+  }
+  /** What a picker shows: what plays. */
+  const pickerValue = (choice: Settings['ambientCatalogItem'], bundled: string) => {
+    const id = inUse(choice, bundled)
+    return id ? `${CATALOG_PREFIX}${id}` : bundled
+  }
 
   const stored = useSettingsStore((s) => s.settings)
   const loaded = useSettingsStore((s) => s.loaded)
@@ -199,6 +212,7 @@ export function SettingsScreen() {
     setDraft(stored)
   }, [stored])
 
+  const themeInUse = inUse(draft.themeCatalogItem, draft.dialBackground)
   const patch = (updates: Partial<Settings>) => {
     const next = { ...draft, ...updates }
     setDraft(next)
@@ -350,7 +364,7 @@ export function SettingsScreen() {
                   {DIAL_BACKGROUND_OPTIONS.map((bg) => (
                     <button
                       key={bg}
-                      className={`settings-bg-swatch${draft.dialBackground === bg && !pickerValue(draft.themeCatalogItem, '') ? ' active' : ''}`}
+                      className={`settings-bg-swatch${draft.dialBackground === bg && !themeInUse ? ' active' : ''}`}
                       style={{ backgroundImage: `url("${DIAL_BACKGROUND_URLS[bg]}")` }}
                       onClick={() => patch({ dialBackground: bg, themeCatalogItem: null })}
                       aria-label={DIAL_BACKGROUND_LABELS[bg]}
@@ -363,10 +377,11 @@ export function SettingsScreen() {
                       <CatalogSwatch
                         key={item.id}
                         item={item}
-                        active={draft.themeCatalogItem === item.id}
+                        active={themeInUse === item.id}
                         locked={!usable(item, proCatalog)}
                         lockedLabel={t('settings.catalog.locked')}
-                        onPick={() => patch({ themeCatalogItem: item.id })}
+                        proLabel={t('settings.catalog.pro')}
+                        onPick={() => patch({ themeCatalogItem: { id: item.id, over: draft.dialBackground } })}
                       />
                     ))}
                 </div>
@@ -506,11 +521,14 @@ export function SettingsScreen() {
                   options={[...AMBIENT_OPTIONS, ...catalogOptions('sound')]}
                   onChange={(v) =>
                     v.startsWith(CATALOG_PREFIX)
-                      ? patch({
-                          ambientCatalogItem: v.slice(CATALOG_PREFIX.length),
+                      ? (() => {
                           // A bundled sound to stand in (offline before it was kept, older apps).
-                          ambientSound: draft.ambientSound === 'none' ? 'rain' : draft.ambientSound
-                        })
+                          const over = draft.ambientSound === 'none' ? 'rain' : draft.ambientSound
+                          patch({
+                            ambientCatalogItem: { id: v.slice(CATALOG_PREFIX.length), over },
+                            ambientSound: over
+                          })
+                        })()
                       : patch({ ambientSound: v as Settings['ambientSound'], ambientCatalogItem: null })
                   }
                 />
@@ -536,7 +554,7 @@ export function SettingsScreen() {
                   options={[...CHIME_OPTIONS, ...catalogOptions('chime')]}
                   onChange={(v) =>
                     v.startsWith(CATALOG_PREFIX)
-                      ? patch({ chimeCatalogItem: v.slice(CATALOG_PREFIX.length) })
+                      ? patch({ chimeCatalogItem: { id: v.slice(CATALOG_PREFIX.length), over: draft.chimeSound } })
                       : patch({ chimeSound: v as Settings['chimeSound'], chimeCatalogItem: null })
                   }
                 />

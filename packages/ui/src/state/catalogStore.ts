@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import type { CatalogEntry } from '@ekagram/contract/constants'
 import { platform } from '../platform'
+import { forgetBuffer } from '../hooks/useAmbientLoop'
 import { useAccountStore } from './accountStore'
 
 /** How often the catalog is asked for again: a newly published item reaches a running app soon. */
@@ -14,6 +15,9 @@ type CatalogType = CatalogEntry['type']
 interface CatalogState {
   /** The published items, as last read (from the server, or the copy this device kept). */
   items: CatalogEntry[]
+  /** Goes up with each read of the catalog (and on coming back online): a file that couldn't be had is
+   *  tried again then. */
+  attempt: number
   /** Reads the catalog now and every CATALOG_POLL_MS; returns the stop. */
   start(): () => void
   refresh(): Promise<void>
@@ -33,6 +37,7 @@ let lastStaleRefresh = 0
  */
 export const useCatalogStore = create<CatalogState>((set, get) => ({
   items: [],
+  attempt: 0,
 
   async refresh() {
     const items = await platform.catalog.list().catch(() => null)
@@ -42,9 +47,13 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
     for (const [key, url] of urls) {
       if (listed.has(key)) continue
       urls.delete(key)
-      void url.then((u) => u && URL.revokeObjectURL(u))
+      void url.then((u) => {
+        if (!u) return
+        URL.revokeObjectURL(u)
+        forgetBuffer(u)
+      })
     }
-    set({ items })
+    set((s) => ({ items, attempt: s.attempt + 1 }))
   },
 
   urlFor(item) {
@@ -72,7 +81,13 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
   start() {
     void get().refresh()
     const timer = setInterval(() => void get().refresh(), CATALOG_POLL_MS)
-    return () => clearInterval(timer)
+    // Back online: the catalog, and any file that couldn't be had offline.
+    const online = () => void get().refresh()
+    globalThis.addEventListener?.('online', online)
+    return () => {
+      clearInterval(timer)
+      globalThis.removeEventListener?.('online', online)
+    }
   }
 }))
 
@@ -94,8 +109,13 @@ export function useCatalogFile(id: string | null, type: CatalogType): string | n
   const chosen = item && usable(item, proCatalog) ? item : undefined
   const [ready, setReady] = useState<{ key: string; url: string | null } | null>(null)
   const key = chosen ? keyOf(chosen) : null
+  // Asked again after each read of the catalog and when the account changes (signed in: a Pro item's
+  // file can be had now); one already had comes straight from the store.
+  const attempt = useCatalogStore((s) => s.attempt)
+  const account = useAccountStore((s) => s.status.user?.id ?? null)
+  const missing = !key || ready?.key !== key || ready.url === null
   useEffect(() => {
-    if (!chosen) return
+    if (!chosen || !missing) return
     let live = true
     void useCatalogStore
       .getState()
@@ -108,6 +128,6 @@ export function useCatalogFile(id: string | null, type: CatalogType): string | n
     }
     // The item's identity is its id and version.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, attempt, account])
   return key && ready?.key === key ? ready.url : null
 }
