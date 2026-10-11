@@ -263,6 +263,10 @@ describe('authorization', () => {
     // Announcements (#160): signed out too (maintenance notices reach everyone); a session, if any,
     // only narrows them to the account's plan.
     /^(GET|HEAD) \/announcements$/,
+    // The catalog (#154): every app lists it, signed in or not; a Pro item's file still needs a Pro
+    // account (checked in the route, tested in catalog.db.test.ts).
+    /^(GET|HEAD) \/catalog$/,
+    /^(GET|HEAD) \/catalog\/:id\/asset$/,
     // The API reference and its assets (off in production unless DOCS_ENABLED=true).
     /^(GET|HEAD) \/docs(\/.*)?$/,
     // CORS preflights, answered by @fastify/cors without running any handler.

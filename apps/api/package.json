@@ -20,6 +20,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env src/seed.ts",
+    "storage:setup": "tsx --env-file-if-exists=.env src/storage/setup.ts",
     "db:studio": "drizzle-kit studio",
     "openapi": "tsx src/openapi.ts",
     "load:sync": "tsx --env-file-if-exists=.env src/load-sync.ts",
@@ -28,6 +29,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.132.1",
+    "@aws-sdk/client-s3": "^3.1149.0",
+    "@aws-sdk/s3-request-presigner": "^3.1149.0",
     "@fastify/cors": "^11.3.0",
     "@fastify/helmet": "^13.1.1",
     "@fastify/rate-limit": "^11.2.0",

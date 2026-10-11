@@ -32,6 +32,22 @@ const nodeEnv = z.enum(['development', 'test', 'production']).default('productio
 /** Postgres connection string, e.g. postgres://user:pass@host:5432/db. Required. */
 const databaseUrl = () => url(/^postgres(ql)?$/, 'a postgres:// or postgresql:// URL')
 
+/** Object storage settings (#154), on their own so tooling (storage:setup) reads only these. */
+const storageShape = {
+  /** Object storage for the content catalog (#154): any S3-compatible service. In production
+   *  Cloudflare R2 (https://<account>.r2.cloudflarestorage.com); the dev stack's is
+   *  http://localhost:8333. All four, or none (the catalog then lists items but can't serve files). */
+  STORAGE_ENDPOINT: url(/^https?$/, 'an http(s) URL').optional(),
+  STORAGE_BUCKET: optionalSetting,
+  STORAGE_ACCESS_KEY_ID: optionalSetting,
+  STORAGE_SECRET_ACCESS_KEY: optionalSetting,
+  /** Where apps reach the storage, for the download links they're given, if not STORAGE_ENDPOINT
+   *  (the dev stack's API reaches it as http://s3:8333, a browser as http://localhost:8333). */
+  STORAGE_PUBLIC_ENDPOINT: url(/^https?$/, 'an http(s) URL').optional(),
+  /** The bucket's region; R2 takes `auto`. */
+  STORAGE_REGION: z.string().min(1).default('auto')
+}
+
 const envSchema = z
   .object({
     NODE_ENV: nodeEnv,
@@ -130,6 +146,8 @@ const envSchema = z
           .map((p) => p.trim())
           .filter(Boolean)
       ),
+    ...storageShape,
+
     GROQ_API_KEY: optionalSetting,
     GEMINI_API_KEY: optionalSetting,
     OPENROUTER_API_KEY: optionalSetting,
@@ -169,6 +187,7 @@ const envSchema = z
         ctx.addIssue({ code: 'custom', path: [keyVariable], message: `is required for the ${id} AI provider` })
       }
     }
+    storageIssues(e, ctx)
     if (e.NODE_ENV === 'production' && e.GOOGLE_ENDPOINTS_URL) {
       ctx.addIssue({ code: 'custom', path: ['GOOGLE_ENDPOINTS_URL'], message: 'is for development and tests only' })
     }
@@ -221,6 +240,18 @@ export interface Config {
   ai: AiConfig | null
   docsEnabled: boolean
   syncLive: boolean
+  /** Object storage for catalog files (#154); null when not configured. */
+  storage: StorageConfig | null
+}
+
+export interface StorageConfig {
+  endpoint: string
+  /** Where apps reach it (the host in download links). */
+  publicEndpoint: string
+  region: string
+  bucket: string
+  accessKeyId: string
+  secretAccessKey: string
 }
 
 export interface GoogleEndpoints {
@@ -308,6 +339,42 @@ function parse<T extends z.ZodType>(schema: T, env: NodeJS.ProcessEnv): z.infer<
   return parsed.data
 }
 
+type StorageEnv = z.infer<z.ZodObject<typeof storageShape>>
+
+/** All four storage settings, or none. */
+function storageIssues(e: StorageEnv, ctx: z.RefinementCtx) {
+  const set = [e.STORAGE_ENDPOINT, e.STORAGE_BUCKET, e.STORAGE_ACCESS_KEY_ID, e.STORAGE_SECRET_ACCESS_KEY]
+  if (set.some(Boolean) && !set.every(Boolean)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['STORAGE_ENDPOINT'],
+      message:
+        'set all of STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_ACCESS_KEY_ID and STORAGE_SECRET_ACCESS_KEY, or none'
+    })
+  }
+}
+
+function storageConfig(e: StorageEnv): StorageConfig | null {
+  if (!e.STORAGE_ENDPOINT || !e.STORAGE_BUCKET || !e.STORAGE_ACCESS_KEY_ID || !e.STORAGE_SECRET_ACCESS_KEY) return null
+  return {
+    endpoint: e.STORAGE_ENDPOINT.replace(/\/+$/, ''),
+    publicEndpoint: (e.STORAGE_PUBLIC_ENDPOINT ?? e.STORAGE_ENDPOINT).replace(/\/+$/, ''),
+    region: e.STORAGE_REGION,
+    bucket: e.STORAGE_BUCKET,
+    accessKeyId: e.STORAGE_ACCESS_KEY_ID,
+    secretAccessKey: e.STORAGE_SECRET_ACCESS_KEY
+  }
+}
+
+/** Only what storage tooling needs: the environment and the object storage (null: none configured). */
+export function loadStorageConfig(env: NodeJS.ProcessEnv = process.env): {
+  env: Config['env']
+  storage: StorageConfig | null
+} {
+  const e = parse(z.object({ NODE_ENV: nodeEnv, ...storageShape }).superRefine(storageIssues), env)
+  return { env: e.NODE_ENV, storage: storageConfig(e) }
+}
+
 /** Only what database tooling (migrations, seeding) needs, so it runs without the server's secrets. */
 export function loadDatabaseConfig(env: NodeJS.ProcessEnv = process.env): Pick<Config, 'env' | 'databaseUrl'> {
   const e = parse(z.object({ NODE_ENV: nodeEnv, DATABASE_URL: databaseUrl() }), env)
@@ -338,6 +405,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     calendarTokenKey: calendarTokenKey(e.CALENDAR_TOKEN_KEY, e.BETTER_AUTH_SECRET),
     ai: aiConfig(e),
     docsEnabled: e.DOCS_ENABLED ? e.DOCS_ENABLED === 'true' : e.NODE_ENV !== 'production',
-    syncLive: e.SYNC_LIVE === 'true'
+    syncLive: e.SYNC_LIVE === 'true',
+    storage: storageConfig(e)
   }
 }

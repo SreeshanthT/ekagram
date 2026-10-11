@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import {
   REMOTE_CONFIG,
   REMOTE_CONFIG_KEYS,
@@ -16,20 +15,13 @@ import { currentUser } from '../auth/plugin'
 import { excluded, type Db, type Tx } from '../db/client'
 import { remoteConfig, users } from '../db/schema'
 import { AppError } from '../errors'
+import { etagOf, matchesEtag } from '../etag'
 import { RequestValidationError } from '../validation'
 import { valuesFrom, type RemoteConfigService } from './remoteConfig'
 
 /** How long a client or proxy may reuse an answer. With the server's 15 s and the apps' 4-minute poll,
  *  a change reaches every app within 5 minutes (#159). */
 const CLIENT_CACHE_SECONDS = 45
-
-/** Whether an If-None-Match header names this ETag (in a list, or weakened by a proxy: W/"…"). */
-const matches = (header: string | undefined, etag: string) =>
-  !!header &&
-  header
-    .split(',')
-    .map((tag) => tag.trim().replace(/^W\//, ''))
-    .some((tag) => tag === etag || tag === '*')
 
 const adminEntrySchema = z.object({
   key: remoteConfigKeySchema,
@@ -64,9 +56,9 @@ export const remoteConfigRoutes: FastifyPluginAsyncZod<{ db: Db; service: Remote
     { schema: { tags: ['config'], response: { 200: remoteConfigSchema, 304: z.null() } } },
     async (request, reply) => {
       const values = await service.values()
-      const etag = `"${createHash('sha256').update(JSON.stringify(values)).digest('base64url').slice(0, 22)}"`
+      const etag = etagOf(values)
       reply.header('cache-control', `public, max-age=${CLIENT_CACHE_SECONDS}`).header('etag', etag)
-      if (matches(request.headers['if-none-match'], etag)) return reply.code(304).send(null)
+      if (matchesEtag(request.headers['if-none-match'], etag)) return reply.code(304).send(null)
       return values
     }
   )

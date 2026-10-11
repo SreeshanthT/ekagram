@@ -20,6 +20,8 @@ export const apiErrorCodeSchema = z.enum([
   'consent_required',
   /** A sensitive admin action needs the admin's password confirmed recently (#153): POST /admin/step-up. */
   'step_up_required',
+  /** This needs Pro (#154: a Pro catalog item's file); the app can offer the upgrade. */
+  'pro_required',
   'unavailable',
   'internal'
 ])
