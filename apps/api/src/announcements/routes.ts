@@ -5,7 +5,7 @@ import {
   announcementPlatformSchema,
   announcementSchema
 } from '@ekagram/contract'
-import { and, desc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, lte, not, or, sql } from 'drizzle-orm'
 import type { FastifyPluginAsyncZod, ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { audit } from '../admin/audit'
@@ -14,7 +14,7 @@ import { currentUser } from '../auth/plugin'
 import type { Db, Tx } from '../db/client'
 import { announcements, entitlements } from '../db/schema'
 import { hasPro } from '../entitlements/service'
-import { AppError, notFound } from '../errors'
+import { notFound } from '../errors'
 
 type Row = typeof announcements.$inferSelect
 
@@ -55,13 +55,8 @@ export const announcementRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app,
     },
     async (request, reply) => {
       // Signed in: their plan. Signed out (or an expired session): Free.
-      let userId: string | null = null
-      try {
-        await app.requireUser(request)
-        userId = currentUser(request).id
-      } catch (err) {
-        if (!(err instanceof AppError && err.statusCode === 401)) throw err
-      }
+      // (Apps poll this in the background, so it isn't counted as the account being active.)
+      const userId = await app.optionalUser(request)
       const now = new Date()
       let plan: 'free' | 'pro' = 'free'
       if (userId) {
@@ -85,9 +80,17 @@ export const announcementRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app,
         )
         .orderBy(desc(announcements.startsAt))
         .limit(10)
-      // Depends on who's asking: only their own browser may keep it, and not for long.
-      reply.header('cache-control', 'private, max-age=60')
-      return { announcements: rows.map((r) => ({ id: r.id, title: r.title, body: r.body, kind: r.kind })) }
+      // Depends on who's asking, which changes on sign-in: never answered from a cache.
+      reply.header('cache-control', 'private, no-store')
+      return {
+        announcements: rows.map((r) => ({
+          id: r.id,
+          version: r.updatedAt.toISOString(),
+          title: r.title,
+          body: r.body,
+          kind: r.kind
+        }))
+      }
     }
   )
 
@@ -100,11 +103,18 @@ export const announcementRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app,
     admin.get(
       '/admin/announcements',
       { schema: { tags: ['admin'], response: { 200: z.object({ announcements: z.array(adminAnnouncementSchema) }) } } },
-      async () => ({
-        announcements: (await db.select().from(announcements).orderBy(desc(announcements.createdAt)).limit(200)).map(
-          forAdmin
-        )
-      })
+      async () => {
+        // Every one still to show (live or scheduled), however old, so it can always be changed or
+        // taken down; then the newest of the rest.
+        const now = new Date()
+        const current = or(isNull(announcements.endsAt), gt(announcements.endsAt, now))
+        const [open, recent] = await Promise.all([
+          db.select().from(announcements).where(current).orderBy(desc(announcements.createdAt)),
+          db.select().from(announcements).where(not(current!)).orderBy(desc(announcements.createdAt)).limit(100)
+        ])
+        const rows = [...open, ...recent].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        return { announcements: rows.map(forAdmin) }
+      }
     )
 
     const values = (input: z.infer<typeof announcementInputSchema>) => ({

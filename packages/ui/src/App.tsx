@@ -61,11 +61,13 @@ export function App() {
   const audience = useAccountStore((s) => `${s.status.user?.id ?? ''}:${s.status.plan?.entitlements?.plan ?? ''}`)
   const firstAudience = useRef(true)
   useEffect(() => {
+    // The first value is the one start() asks for (settled, so the status and plan arriving at
+    // start-up are one ask).
     if (firstAudience.current) {
       firstAudience.current = false
       return
     }
-    void useAnnouncements.getState().refresh()
+    useAnnouncements.getState().audienceChanged()
   }, [audience])
   useEffect(() => {
     const stop = useRoute.getState().start()

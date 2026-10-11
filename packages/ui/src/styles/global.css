@@ -174,17 +174,13 @@ body {
   height: 18px;
 }
 
-/* The app is too old to keep using (#159): across the top, above everything. */
-.update-required {
+/* A notice across the top, above the app: an update needed (#159), an announcement (#160). */
+.top-notice {
   position: fixed;
   top: calc(12px + env(safe-area-inset-top));
   left: 50%;
-  z-index: 2000;
   display: flex;
-  align-items: center;
-  gap: 12px;
   max-width: calc(100% - 32px);
-  padding: 10px 14px;
   transform: translateX(-50%);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -193,23 +189,21 @@ body {
   font-size: 14px;
 }
 
-/* An announcement from the team (#160): at the top, under any update notice, until dismissed. */
+/* The app is too old to keep using (#159): above everything. */
+.update-required {
+  z-index: 2000;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+/* An announcement (#160), until dismissed. */
 .announcement-banner {
-  position: fixed;
-  top: calc(12px + env(safe-area-inset-top));
-  left: 50%;
   z-index: 1900;
-  display: flex;
   align-items: flex-start;
   gap: 8px;
-  width: min(560px, calc(100% - 32px));
+  width: 560px;
   padding: 10px 8px 10px 14px;
-  transform: translateX(-50%);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: rgba(20, 24, 32, 0.96);
-  box-shadow: var(--shadow-md);
-  font-size: 14px;
 }
 
 .announcement-banner-text {

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ShownAnnouncement } from '@ekagram/contract/constants'
 import { useModalDialog } from '../../hooks/useModalDialog'
@@ -6,23 +7,38 @@ import { useOnboardingStore } from '../../state/onboardingStore'
 import { useRemoteConfig } from '../../state/remoteConfigStore'
 import './confirmDialog.css'
 
+/** Whether a dialog other than an announcement is open (quick capture, a task, a confirmation): a
+ *  pop-up arriving from a poll mustn't take the focus from it. */
+function useOtherDialogOpen() {
+  const check = () => !!document.querySelector('[aria-modal="true"]:not(.announcement-modal)')
+  const [open, setOpen] = useState(check)
+  useEffect(() => {
+    const observer = new MutationObserver(() => setOpen(check()))
+    observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ['aria-modal'] })
+    setOpen(check())
+    return () => observer.disconnect()
+  }, [])
+  return open
+}
+
 /**
- * The team's announcements (#160): the newest modal one opens first; banners sit at the top of the
- * app. Each closes for good on this device.
+ * The team's announcements (#160): the newest pop-up opens when nothing else is (one dialog at a
+ * time); otherwise a banner sits at the top of the app. Each closes for good on this device.
  */
 export function Announcements() {
   const shown = useAnnouncements((s) => s.shown)
   const dismiss = useAnnouncements((s) => s.dismiss)
-  // A pop-up waits for the first-run walkthrough to close: one dialog at a time.
+  // A pop-up waits for the first-run walkthrough and any other dialog to close.
   const walkthrough = useOnboardingStore((s) => !s.loaded || !s.completed)
-  const modal = walkthrough ? undefined : shown.find((a) => a.kind === 'modal')
-  // The update notice has the top of the screen while it shows.
+  const otherDialog = useOtherDialogOpen()
+  const modal = walkthrough || otherDialog ? undefined : shown.find((a) => a.kind === 'modal')
+  // The update notice has the top of the screen while it shows, and a pop-up has the whole of it.
   const updateRequired = useRemoteConfig((s) => s.updateRequired)
-  const banner = updateRequired ? undefined : shown.find((a) => a.kind === 'banner')
+  const banner = updateRequired || modal ? undefined : shown.find((a) => a.kind === 'banner')
   return (
     <>
-      {banner && <AnnouncementBanner announcement={banner} onDismiss={() => dismiss(banner.id)} />}
-      {modal && <AnnouncementModal key={modal.id} announcement={modal} onDismiss={() => dismiss(modal.id)} />}
+      {banner && <AnnouncementBanner announcement={banner} onDismiss={() => dismiss(banner)} />}
+      {modal && <AnnouncementModal key={modal.id} announcement={modal} onDismiss={() => dismiss(modal)} />}
     </>
   )
 }
@@ -30,7 +46,7 @@ export function Announcements() {
 function AnnouncementBanner({ announcement, onDismiss }: { announcement: ShownAnnouncement; onDismiss: () => void }) {
   const { t } = useTranslation()
   return (
-    <div className="announcement-banner" role="status">
+    <div className="top-notice announcement-banner" role="status">
       <div className="announcement-banner-text">
         <strong>{announcement.title}</strong>
         <span>{announcement.body}</span>

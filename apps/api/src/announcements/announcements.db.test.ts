@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { App } from '../app'
-import { adminAuditLog, announcements, entitlements } from '../db/schema'
+import { adminAuditLog, announcements, entitlements, userActivityDays } from '../db/schema'
 import { createTestApp } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
 import { createSignedInUser } from '../test/factories'
@@ -76,11 +76,11 @@ describe('announcements (#160)', () => {
     expect(await seen('web')).toEqual(['Now'])
   })
 
-  it('answers only what an app shows, privately cached', async () => {
+  it('answers only what an app shows, never from a cache', async () => {
     await create({ kind: 'modal' })
     const res = await app.inject({ method: 'GET', url: '/announcements?platform=web' })
-    expect(res.headers['cache-control']).toBe('private, max-age=60')
-    expect(Object.keys(res.json().announcements[0]).sort()).toEqual(['body', 'id', 'kind', 'title'])
+    expect(res.headers['cache-control']).toBe('private, no-store')
+    expect(Object.keys(res.json().announcements[0]).sort()).toEqual(['body', 'id', 'kind', 'title', 'version'])
     expect((await app.inject({ method: 'GET', url: '/announcements?platform=tv' })).statusCode).toBe(400)
   })
 
@@ -137,6 +137,56 @@ describe('announcements (#160)', () => {
     const update = log.find((e) => e.action === 'announcement.update')!
     expect(update.before).toMatchObject({ title: 'First', published: false })
     expect(update.after).toMatchObject({ title: 'Published', published: true })
+  })
+
+  it('isn’t counted as the account being active (apps ask in the background)', async () => {
+    const quiet = await createSignedInUser(t.db)
+    await seen('web', quiet)
+    // The activity write is fire-and-forget: give it a moment.
+    await new Promise((r) => setTimeout(r, 200))
+    expect(await t.db.select().from(userActivityDays).where(eq(userActivityDays.userId, quiet.id))).toEqual([])
+  })
+
+  it('gives an edited announcement a new version, so a dismissed one shows again', async () => {
+    const { id } = (await create()).json()
+    const read = async () =>
+      (await app.inject({ method: 'GET', url: '/announcements?platform=web' })).json().announcements[0].version
+    const before = await read()
+    await new Promise((r) => setTimeout(r, 5))
+    await app.inject({
+      method: 'PUT',
+      url: `/admin/announcements/${id}`,
+      headers: admin.headers,
+      payload: input({ body: 'Moved to 02:00 UTC.' })
+    })
+    expect(await read()).not.toBe(before)
+  })
+
+  it('always lists the ones still showing, however many have ended since', async () => {
+    const old = new Date(Date.now() - 1000 * hour)
+    await t.db.insert(announcements).values({
+      id: 'old-live',
+      title: 'Old but live',
+      body: 'b',
+      kind: 'banner',
+      startsAt: old,
+      published: true,
+      createdAt: old
+    })
+    await t.db.insert(announcements).values(
+      Array.from({ length: 120 }, (_, i) => ({
+        id: `ended-${i}`,
+        title: `Ended ${i}`,
+        body: 'b',
+        kind: 'banner' as const,
+        startsAt: new Date(Date.now() - 3 * hour),
+        endsAt: new Date(Date.now() - 2 * hour),
+        published: true
+      }))
+    )
+    const listed = (await app.inject({ method: 'GET', url: '/admin/announcements', headers: admin.headers })).json()
+    expect(listed.announcements).toHaveLength(101)
+    expect(listed.announcements.at(-1).id).toBe('old-live')
   })
 
   it('refuses an end before its start', async () => {

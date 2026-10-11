@@ -4196,6 +4196,7 @@ export interface operations {
                     "application/json": {
                         announcements: {
                             id: string;
+                            version: string;
                             title: string;
                             body: string;
                             /** @enum {string} */

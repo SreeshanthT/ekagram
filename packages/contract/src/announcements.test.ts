@@ -15,7 +15,7 @@ const input = {
 
 describe('announcements (#160)', () => {
   it('reads only well-formed announcements from an answer', () => {
-    const ok = { id: 'a', title: 'T', body: 'B', kind: 'modal' }
+    const ok = { id: 'a', version: 'v1', title: 'T', body: 'B', kind: 'modal' }
     expect(readAnnouncements({ announcements: [ok, { ...ok, kind: 'toast' }, null, { id: 1 }] })).toEqual([ok])
     expect(readAnnouncements({})).toBeNull()
     expect(readAnnouncements('nope')).toBeNull()
