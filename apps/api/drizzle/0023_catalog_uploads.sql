@@ -8,6 +8,8 @@ CREATE TABLE "catalog_uploads" (
 	"error" text,
 	"attempts" integer DEFAULT 0 NOT NULL,
 	"locked_at" timestamp with time zone,
+	"lease_id" text,
+	"replaced_key" text,
 	"created_by" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL

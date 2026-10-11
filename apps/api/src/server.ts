@@ -98,8 +98,10 @@ async function main() {
   const media = createFfmpegTools({ ffmpeg: config.ffmpegPath, ffprobe: config.ffprobePath })
   let processing: Promise<void> | null = null
   let again = false
+  /** Shutting down: the worker stops after its current step and leaves that upload for later. */
+  const stopping = new AbortController()
   function processUploads(): Promise<void> {
-    if (!storage) return Promise.resolve()
+    if (!storage || stopping.signal.aborted) return Promise.resolve()
     if (processing) {
       again = true
       return processing
@@ -112,13 +114,14 @@ async function main() {
             db: database.db,
             storage,
             media,
+            signal: stopping.signal,
             onError: (err, uploadId) => app.log.error({ err, uploadId }, 'Catalog upload processing failed')
           })
           if (finished) app.log.info({ finished }, 'Processed catalog uploads')
         } catch (err) {
           app.log.error({ err }, 'Catalog upload processing failed')
         }
-      } while (again)
+      } while (again && !stopping.signal.aborted)
       processing = null
     })()
     return processing
@@ -137,6 +140,7 @@ async function main() {
     clearInterval(reminderTimer)
     clearInterval(calendarTimer)
     clearInterval(uploadTimer)
+    stopping.abort()
     await app.close()
     await processing
     await listener?.close()

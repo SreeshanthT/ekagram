@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { createFfmpegTools, probeFrom } from './media'
+import { MediaError, createFfmpegTools, measuredFrom, probeFrom } from './media'
 
 describe('reading what ffprobe found (#155)', () => {
   it('knows audio, with a cover picture or without', () => {
@@ -51,6 +51,31 @@ describe('reading what ffprobe found (#155)', () => {
   })
 })
 
+describe('loudnorm’s measurement (#155)', () => {
+  it('is read from the JSON loudnorm prints last', () => {
+    const stderr = `[Parsed_loudnorm_0 @ 0x1] 
+{
+	"input_i" : "-33.04",
+	"input_tp" : "-26.03",
+	"input_lra" : "0.00",
+	"input_thresh" : "-43.04",
+	"output_i" : "-16.00",
+	"target_offset" : "0.00"
+}
+`
+    expect(measuredFrom(stderr)).toMatchObject({ input_i: '-33.04', input_thresh: '-43.04' })
+  })
+
+  it('is nothing for a clip too short or quiet to measure', () => {
+    expect(
+      measuredFrom(
+        '{ "input_i" : "-inf", "input_tp" : "-inf", "input_lra" : "0.00", "input_thresh" : "-inf", "target_offset" : "inf" }'
+      )
+    ).toBeNull()
+    expect(measuredFrom('no json here')).toBeNull()
+  })
+})
+
 const hasFfmpeg = (() => {
   try {
     execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' })
@@ -90,6 +115,36 @@ describe.skipIf(!hasFfmpeg)('ffmpeg and ffprobe (#155)', () => {
     // Louder than it was: about -16 LUFS rather than the quiet original.
     expect(integrated(quiet)).toBeLessThan(-30)
     expect(Math.abs(integrated(out) - -16)).toBeLessThan(2)
+  })
+
+  it('levels a short chime too', async () => {
+    const chime = make('chime.wav', ['-f', 'lavfi', '-i', 'sine=frequency=880:duration=0.5', '-af', 'volume=0.1'])
+    const out = join(dir, 'chime.mp3')
+    await tools.normalizeAudio(chime, out)
+    const probe = await tools.probe(out)
+    expect(probe.kind === 'audio' && probe.durationMs).toBeGreaterThan(400)
+  })
+
+  it('calls a file ffmpeg can’t decode the file’s fault', async () => {
+    // A WAV naming a codec ffmpeg doesn't have: it looks like 6 s of audio, but can't be played.
+    const samples = Buffer.alloc(44_100 * 6 * 2, 1)
+    const header = Buffer.alloc(44)
+    header.write('RIFF', 0)
+    header.writeUInt32LE(36 + samples.length, 4)
+    header.write('WAVEfmt ', 8)
+    header.writeUInt32LE(16, 16)
+    header.writeUInt16LE(0x1234, 20)
+    header.writeUInt16LE(1, 22)
+    header.writeUInt32LE(44_100, 24)
+    header.writeUInt32LE(88_200, 28)
+    header.writeUInt16LE(2, 32)
+    header.writeUInt16LE(16, 34)
+    header.write('data', 36)
+    header.writeUInt32LE(samples.length, 40)
+    const unplayable = join(dir, 'unplayable.wav')
+    writeFileSync(unplayable, Buffer.concat([header, samples]))
+    expect(await tools.probe(unplayable)).toEqual({ kind: 'audio', durationMs: 6000 })
+    await expect(tools.normalizeAudio(unplayable, join(dir, 'never.mp3'))).rejects.toBeInstanceOf(MediaError)
   })
 
   it('reads images, and calls other files other', async () => {

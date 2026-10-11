@@ -7,38 +7,45 @@ export type Probe =
   | { kind: 'other' }
 
 export interface MediaTools {
-  /** Reads what a local file holds. */
-  probe(file: string): Promise<Probe>
-  /** Writes `input`'s audio to `output` as MP3, at a steady loudness (EBU R128, -16 LUFS). */
-  normalizeAudio(input: string, output: string): Promise<void>
+  /** Reads what a local file holds. Throws only for the server's trouble (a timeout, a missing tool). */
+  probe(file: string, signal?: AbortSignal): Promise<Probe>
+  /** Writes `input`'s audio to `output` as MP3 at a steady loudness (EBU R128, -16 LUFS). A file
+   *  ffmpeg can't decode is a MediaError; anything else is the server's trouble. */
+  normalizeAudio(input: string, output: string, signal?: AbortSignal): Promise<void>
 }
 
 /** The normalized audio's format: MP3 plays everywhere the apps run (browsers, Electron, Android). */
 export const NORMALIZED_AUDIO = { mime: 'audio/mpeg', extension: 'mp3' } as const
 
-/** A file that isn't what it should be: shown to the admin who uploaded it. */
+/** A file that isn't what it should be: shown to the admin who uploaded it, and not tried again. */
 export class MediaError extends Error {
   override name = 'MediaError'
 }
+
+/** The tool ran and said no (exit code): about the file, unlike a timeout, a signal or a missing tool. */
+class ToolRefused extends Error {}
 
 /** How long one ffmpeg or ffprobe run may take before it's stopped. */
 const RUN_TIMEOUT_MS = 3 * 60_000
 // Only the local file: a crafted upload (a playlist, say) can't make ffmpeg fetch anything.
 const LOCAL_ONLY = ['-protocol_whitelist', 'file']
+const TARGET = 'I=-16:TP=-1.5:LRA=11'
 
-function run(command: string, args: string[]): Promise<string> {
+/** Runs a tool; resolves with what it wrote (stdout, stderr). */
+function run(command: string, args: string[], signal?: AbortSignal): Promise<{ out: string; err: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], timeout: RUN_TIMEOUT_MS })
+    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], timeout: RUN_TIMEOUT_MS, signal })
     let out = ''
     let err = ''
     child.stdout.on('data', (d: Buffer) => (out += d.toString()))
-    child.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-2000)))
+    child.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-8000)))
     child.on('error', (e: NodeJS.ErrnoException) =>
       reject(e.code === 'ENOENT' ? new Error(`${command} isn't installed on the server`) : e)
     )
-    child.on('close', (code, signal) => {
-      if (code === 0) resolve(out)
-      else reject(new Error(`${command} ${signal ? `stopped (${signal})` : `failed (${code})`}: ${err.trim()}`))
+    child.on('close', (code, killedBy) => {
+      if (code === 0) resolve({ out, err })
+      else if (code !== null) reject(new ToolRefused(`${command} failed (${code}): ${err.trim().slice(-500)}`))
+      else reject(new Error(`${command} stopped (${killedBy})`))
     })
   })
 }
@@ -73,31 +80,25 @@ export function probeFrom(data: FfprobeOutput): Probe {
   return { kind: 'other' }
 }
 
+/** loudnorm's first-pass measurement, from the JSON it prints last; null if it measured nothing usable
+ *  (a clip too short or silent to have a loudness). */
+export function measuredFrom(stderr: string): Record<string, string> | null {
+  const json = stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1)
+  try {
+    const m = JSON.parse(json) as Record<string, string>
+    const keys = ['input_i', 'input_tp', 'input_lra', 'input_thresh', 'target_offset']
+    return keys.every((k) => Number.isFinite(Number(m[k]))) ? m : null
+  } catch {
+    return null
+  }
+}
+
 /** ffmpeg and ffprobe on the server (the API image installs them). */
 export function createFfmpegTools({ ffmpeg = 'ffmpeg', ffprobe = 'ffprobe' } = {}): MediaTools {
-  return {
-    async probe(file) {
-      let out: string
-      try {
-        out = await run(ffprobe, [
-          ...LOCAL_ONLY,
-          '-v',
-          'error',
-          '-print_format',
-          'json',
-          '-show_format',
-          '-show_streams',
-          file
-        ])
-      } catch (err) {
-        // ffprobe couldn't read it at all: not a file this catalog takes (or ffprobe is missing).
-        if ((err as Error).message.includes("isn't installed")) throw err
-        return { kind: 'other' }
-      }
-      return probeFrom(JSON.parse(out) as FfprobeOutput)
-    },
-    async normalizeAudio(input, output) {
-      await run(ffmpeg, [
+  const encode = (input: string, output: string, filter: string, signal?: AbortSignal) =>
+    run(
+      ffmpeg,
+      [
         ...LOCAL_ONLY,
         '-v',
         'error',
@@ -108,7 +109,7 @@ export function createFfmpegTools({ ffmpeg = 'ffmpeg', ffprobe = 'ffprobe' } = {
         '-map_metadata',
         '-1',
         '-af',
-        'loudnorm=I=-16:TP=-1.5:LRA=11',
+        filter,
         '-ar',
         '44100',
         '-c:a',
@@ -116,7 +117,53 @@ export function createFfmpegTools({ ffmpeg = 'ffmpeg', ffprobe = 'ffprobe' } = {
         '-b:a',
         '160k',
         output
-      ])
+      ],
+      signal
+    )
+  return {
+    async probe(file, signal) {
+      try {
+        const { out } = await run(
+          ffprobe,
+          [...LOCAL_ONLY, '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file],
+          signal
+        )
+        return probeFrom(JSON.parse(out) as FfprobeOutput)
+      } catch (err) {
+        // ffprobe read it and couldn't make sense of it: not a file this catalog takes.
+        if (err instanceof ToolRefused) return { kind: 'other' }
+        throw err
+      }
+    },
+    async normalizeAudio(input, output, signal) {
+      try {
+        // Two passes: measure, then one gain for the whole file (keeping its dynamics). A clip too
+        // short to measure is levelled as it plays instead.
+        const { err } = await run(
+          ffmpeg,
+          [
+            ...LOCAL_ONLY,
+            '-hide_banner',
+            '-i',
+            input,
+            '-vn',
+            '-af',
+            `loudnorm=${TARGET}:print_format=json`,
+            '-f',
+            'null',
+            '-'
+          ],
+          signal
+        )
+        const m = measuredFrom(err)
+        const filter = m
+          ? `loudnorm=${TARGET}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`
+          : `loudnorm=${TARGET}`
+        await encode(input, output, filter, signal)
+      } catch (err) {
+        if (err instanceof ToolRefused) throw new MediaError('This audio couldn’t be read. Try exporting it again.')
+        throw err
+      }
     }
   }
 }

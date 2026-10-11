@@ -32,8 +32,9 @@ export interface Storage {
   uploadUrl(key: string, options: { expiresIn: number; contentType: string }): Promise<string>
   /** The object's size and type; null if there's none. */
   head(key: string): Promise<StoredObject | null>
-  /** Writes the object to a local file. */
-  download(key: string, file: string): Promise<void>
+  /** Writes the object to a local file: at most `maxBytes` + 1 bytes, so a file that grew after it
+   *  was checked can't fill the disk (the extra byte shows it did). */
+  download(key: string, file: string, options: { maxBytes: number }): Promise<void>
   /** Stores a local file as the object. */
   upload(key: string, file: string, contentType: string): Promise<void>
   /** Removes an object (no error if it's already gone). */
@@ -86,8 +87,8 @@ export function createStorage(config: StorageConfig): Storage {
         throw err
       }
     },
-    async download(key, file) {
-      const out = await client.send(new GetObjectCommand({ Bucket, Key: key }))
+    async download(key, file, { maxBytes }) {
+      const out = await client.send(new GetObjectCommand({ Bucket, Key: key, Range: `bytes=0-${maxBytes}` }))
       await pipeline(out.Body as Readable, createWriteStream(file))
     },
     async upload(key, file, contentType) {

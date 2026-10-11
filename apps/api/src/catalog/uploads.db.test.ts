@@ -120,17 +120,34 @@ describe('catalog uploads (#155)', () => {
     expect(catalog.items).toMatchObject([{ id, version: 1, mime: 'audio/mpeg', durationMs: 61_234 }])
   })
 
-  it('replaces a file with a new version under a new key, removing the old one', async () => {
+  it('replaces a file with a new version under a new key, removing the old one an hour later', async () => {
     const id = await createItem()
     await upload(id, audio(60_000))
     await process()
     const first = (await item(id)).assetKey!
-    await upload(id, audio(90_000))
+    const secondUpload = await upload(id, audio(90_000))
     await process()
     const second = await item(id)
     expect(second).toMatchObject({ version: 2, durationMs: 90_000 })
     expect(second.assetKey).not.toBe(first)
+    // Links already given out for the old file (and catalogs cached with it) keep working a while.
+    expect([...storage.objects.keys()].sort()).toEqual([first, second.assetKey].sort())
+    const later = new Date(Date.now() + 61 * 60_000)
+    await processCatalogUploads({ db: t.db, storage, media, now: () => later })
     expect([...storage.objects.keys()]).toEqual([second.assetKey])
+    expect(await t.db.select().from(catalogUploads).where(eq(catalogUploads.id, secondUpload))).toEqual([])
+  })
+
+  it('refuses a file that changed after it was checked (an upload link used again)', async () => {
+    const id = await createItem()
+    const { uploadId, url } = (await requestUpload(id, 'audio/wav', audio().length)).json()
+    const key = new URL(url).pathname.slice(1)
+    storage.put(key, audio(), 'audio/wav')
+    await complete(id, uploadId)
+    storage.put(key, audio() + ' '.repeat(10_000), 'audio/wav')
+    await process()
+    expect((await adminItem(id)).processing.error).toBe('The file changed after it was uploaded. Upload it again.')
+    expect((await item(id)).assetKey).toBeNull()
   })
 
   it('refuses a file that isn’t what its item takes, saying why', async () => {
@@ -220,6 +237,8 @@ describe('catalog uploads (#155)', () => {
     }
     await processCatalogUploads({ db: t.db, storage, media: slow })
     expect((await item(id)).assetKey).toBeNull()
+    // The replaced upload's file stayed for its worker until it was done with it, then went.
+    expect(storage.objects.has(`uploads/${id}/${uploadId}`)).toBe(false)
     expect([...storage.objects.keys()].filter((k) => k.startsWith('catalog/'))).toEqual([])
     const [row] = await t.db.select().from(catalogUploads).where(eq(catalogUploads.id, uploadId))
     expect(row!.status).toBe('failed')
@@ -238,12 +257,67 @@ describe('catalog uploads (#155)', () => {
     download.mockRestore()
   })
 
+  it('never brings back an upload that was replaced while the server was failing on it', async () => {
+    const id = await createItem()
+    const uploadId = await upload(id, audio())
+    const download = vi.spyOn(storage, 'download').mockImplementation(async () => {
+      await requestUpload(id, 'audio/wav', 10)
+      throw new Error('storage is down')
+    })
+    await processCatalogUploads({ db: t.db, storage, media, onError: () => {} })
+    download.mockRestore()
+    const [row] = await t.db.select().from(catalogUploads).where(eq(catalogUploads.id, uploadId))
+    expect(row).toMatchObject({ status: 'failed', error: 'Replaced by a newer upload.' })
+  })
+
+  it('lets only the worker holding an upload apply it (another may have taken it over)', async () => {
+    const id = await createItem()
+    const uploadId = await upload(id, audio())
+    const slow = createFakeMediaTools()
+    const probe = slow.probe.bind(slow)
+    slow.probe = async (file, signal) => {
+      // Meanwhile another worker took it over.
+      await t.db.update(catalogUploads).set({ leaseId: 'another-worker' }).where(eq(catalogUploads.id, uploadId))
+      return probe(file, signal)
+    }
+    await processCatalogUploads({ db: t.db, storage, media: slow })
+    expect((await item(id)).assetKey).toBeNull()
+    expect([...storage.objects.keys()].filter((k) => k.startsWith('catalog/'))).toEqual([])
+  })
+
+  it('leaves an upload for later when the server shuts down mid-way', async () => {
+    const id = await createItem()
+    const uploadId = await upload(id, audio())
+    const stop = new AbortController()
+    const halting = createFakeMediaTools()
+    halting.probe = async () => {
+      stop.abort()
+      throw new Error('ffprobe stopped (SIGTERM)')
+    }
+    expect(await processCatalogUploads({ db: t.db, storage, media: halting, signal: stop.signal })).toBe(0)
+    const [row] = await t.db.select().from(catalogUploads).where(eq(catalogUploads.id, uploadId))
+    expect(row).toMatchObject({ status: 'queued', leaseId: null })
+    expect(await process()).toBe(1)
+  })
+
+  it('gives up on an upload that keeps stopping its workers', async () => {
+    const id = await createItem()
+    const uploadId = await upload(id, audio())
+    await t.db
+      .update(catalogUploads)
+      .set({ status: 'processing', attempts: 3, lockedAt: new Date(Date.now() - 6 * 60_000) })
+      .where(eq(catalogUploads.id, uploadId))
+    await process()
+    const [row] = await t.db.select().from(catalogUploads).where(eq(catalogUploads.id, uploadId))
+    expect(row).toMatchObject({ status: 'failed', attempts: 4 })
+  })
+
   it('takes back an upload a stopped worker left, and forgets unused upload links after a day', async () => {
     const id = await createItem()
     const uploadId = await upload(id, audio())
     await t.db
       .update(catalogUploads)
-      .set({ status: 'processing', lockedAt: new Date(Date.now() - 11 * 60_000) })
+      .set({ status: 'processing', lockedAt: new Date(Date.now() - 6 * 60_000) })
       .where(eq(catalogUploads.id, uploadId))
     expect(await process()).toBe(1)
     expect((await item(id)).version).toBe(1)

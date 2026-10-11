@@ -14,12 +14,17 @@ import { MediaError, NORMALIZED_AUDIO, type MediaTools } from './media'
 type Upload = typeof catalogUploads.$inferSelect
 type Item = typeof catalogItems.$inferSelect
 
-/** A worker that stopped mid-way (a crash, a deploy) leaves its upload to be taken again after this. */
-const LEASE_MS = 10 * 60_000
-/** Tries before an upload that keeps failing for reasons of the server's (not the file's) is given up. */
-const MAX_ATTEMPTS = 3
-/** An upload link nobody used: forgotten after a day. */
+/** A worker says it's still at it this often; one silent for LEASE_MS has stopped (a crash, a deploy)
+ *  and its upload is taken again. */
+const HEARTBEAT_MS = 60_000
+const LEASE_MS = 5 * 60_000
+/** Tries before an upload that keeps failing for the server's reasons (not the file's) is given up. */
+export const MAX_ATTEMPTS = 3
+/** An upload link nobody used, or a failed upload: forgotten after a day. */
 const ABANDONED_MS = 24 * 60 * 60_000
+/** A replaced file stays this long: past every download link given out (10 minutes) and every catalog
+ *  cached with its version (5 minutes). */
+const RETIRED_FILE_MS = 60 * 60_000
 
 export interface ProcessingOptions {
   db: Db
@@ -27,6 +32,8 @@ export interface ProcessingOptions {
   media: MediaTools
   now?: () => Date
   onError?: (err: unknown, uploadId: string) => void
+  /** Stops after the current upload's next step (shutting down); that upload is left for later. */
+  signal?: AbortSignal
 }
 
 const sha256 = (file: string) =>
@@ -45,9 +52,10 @@ async function prepare(
   item: Item,
   input: string,
   dir: string,
-  media: MediaTools
+  media: MediaTools,
+  signal?: AbortSignal
 ): Promise<{ file: string; mime: string; extension: string; durationMs: number | null }> {
-  const probe = await media.probe(input)
+  const probe = await media.probe(input, signal)
   if (item.type === 'theme') {
     const rules = CATALOG_UPLOAD_RULES.theme
     if (probe.kind !== 'image') throw new MediaError('This isn’t a PNG, JPEG or WebP image.')
@@ -72,8 +80,8 @@ async function prepare(
     )
   }
   const output = join(dir, `normalized.${NORMALIZED_AUDIO.extension}`)
-  await media.normalizeAudio(input, output)
-  const normalized = await media.probe(output)
+  await media.normalizeAudio(input, output, signal)
+  const normalized = await media.probe(output, signal)
   return {
     file: output,
     mime: NORMALIZED_AUDIO.mime,
@@ -87,7 +95,13 @@ async function claim(db: Db, at: Date): Promise<Upload | null> {
   const stale = new Date(at.getTime() - LEASE_MS)
   const [upload] = await db
     .update(catalogUploads)
-    .set({ status: 'processing', lockedAt: at, attempts: sql`${catalogUploads.attempts} + 1`, updatedAt: at })
+    .set({
+      status: 'processing',
+      lockedAt: at,
+      leaseId: randomUUID(),
+      attempts: sql`${catalogUploads.attempts} + 1`,
+      updatedAt: at
+    })
     .where(
       eq(
         catalogUploads.id,
@@ -101,39 +115,68 @@ async function claim(db: Db, at: Date): Promise<Upload | null> {
   return upload ?? null
 }
 
-/** Marks it failed, for the admin to see why. */
-async function fail(db: Db, upload: Upload, error: string, at: Date) {
+/** Only while this worker still holds it: replaced or taken over meanwhile, it's no longer ours. */
+const held = (upload: Upload) =>
+  and(
+    eq(catalogUploads.id, upload.id),
+    eq(catalogUploads.status, 'processing'),
+    eq(catalogUploads.leaseId, upload.leaseId!)
+  )
+
+/** Lets go of it: failed (for the admin to see why), or back in the queue (for the server's trouble). */
+async function release(db: Db, upload: Upload, at: Date, outcome: { failed: string } | 'queued') {
   await db
     .update(catalogUploads)
-    .set({ status: 'failed', error, lockedAt: null, updatedAt: at })
-    .where(eq(catalogUploads.id, upload.id))
+    .set(
+      outcome === 'queued'
+        ? { status: 'queued', lockedAt: null, leaseId: null, updatedAt: at }
+        : { status: 'failed', error: outcome.failed, lockedAt: null, leaseId: null, updatedAt: at }
+    )
+    .where(held(upload))
 }
 
 /** One upload, start to finish: checked, prepared, stored, and made its item's file. */
-async function processOne(upload: Upload, { db, storage, media, now = () => new Date() }: ProcessingOptions) {
+async function processOne(upload: Upload, options: ProcessingOptions) {
+  const { db, storage, media, now = () => new Date(), signal } = options
   const [item] = await db.select().from(catalogItems).where(eq(catalogItems.id, upload.itemId))
   if (!item) return
   const dir = await mkdtemp(join(tmpdir(), 'ekagram-catalog-'))
   let finalKey: string | null = null
   try {
     const input = join(dir, 'upload')
-    await storage.download(upload.key, input)
-    const prepared = await prepare(item, input, dir, media)
+    // As announced, and as checked on completion: an upload link used again since can't swap in
+    // something else (or something huge).
+    await storage.download(upload.key, input, { maxBytes: upload.sizeBytes })
+    if ((await stat(input)).size !== upload.sizeBytes) {
+      throw new MediaError('The file changed after it was uploaded. Upload it again.')
+    }
+    signal?.throwIfAborted()
+    const prepared = await prepare(item, input, dir, media, signal)
     const { size } = await stat(prepared.file)
     const checksum = await sha256(prepared.file)
+    signal?.throwIfAborted()
     // A new key for every file: an app with the old version cached never gets the new one by mistake.
     finalKey = `catalog/${item.id}/${randomUUID()}.${prepared.extension}`
     await storage.upload(finalKey, prepared.file, prepared.mime)
 
-    const replaced = await db.transaction(async (tx) => {
+    const applied = await db.transaction(async (tx) => {
       const [current] = await tx.select().from(catalogItems).where(eq(catalogItems.id, item.id)).for('update')
-      const [latest] = await tx
-        .select({ status: catalogUploads.status })
-        .from(catalogUploads)
-        .where(eq(catalogUploads.id, upload.id))
-      // Gone meanwhile (the item deleted), or another upload took its place: this file isn't needed.
-      if (!current || latest?.status !== 'processing') return { applied: false as const }
       const at = now()
+      // Still ours (not replaced by a newer upload, not taken over by another worker), and the item
+      // still there: this file becomes its file, and the one it replaces is noted for removal later.
+      const [mine] = await tx
+        .update(catalogUploads)
+        .set({
+          status: 'done',
+          error: null,
+          lockedAt: null,
+          leaseId: null,
+          replacedKey: current?.assetKey,
+          updatedAt: at
+        })
+        .where(held(upload))
+        .returning()
+      if (!current || !mine) return false
       const [updated] = await tx
         .update(catalogItems)
         .set({
@@ -147,10 +190,6 @@ async function processOne(upload: Upload, { db, storage, media, now = () => new 
         })
         .where(eq(catalogItems.id, current.id))
         .returning()
-      await tx
-        .update(catalogUploads)
-        .set({ status: 'done', error: null, lockedAt: null, updatedAt: at })
-        .where(eq(catalogUploads.id, upload.id))
       const file = (row: Item) => ({
         assetKey: row.assetKey,
         version: row.version,
@@ -159,15 +198,9 @@ async function processOne(upload: Upload, { db, storage, media, now = () => new 
         durationMs: row.durationMs
       })
       await audit(tx, upload.createdBy, 'catalog.file', `catalog:${current.id}`, file(current), file(updated!))
-      return { applied: true as const, previous: current.assetKey }
+      return true
     })
-    if (!replaced.applied) {
-      await storage.deleteObject(finalKey)
-    } else if (replaced.previous) {
-      // The file it replaced: apps holding its link can finish (links name the old key), new ones get
-      // the new version. Removing it can wait for a failure to be retried another time.
-      await storage.deleteObject(replaced.previous).catch(() => {})
-    }
+    if (!applied) await storage.deleteObject(finalKey)
   } catch (err) {
     if (finalKey) await storage.deleteObject(finalKey).catch(() => {})
     throw err
@@ -178,51 +211,80 @@ async function processOne(upload: Upload, { db, storage, media, now = () => new 
 
 /**
  * Processes catalog uploads (#155) until none are waiting: each one checked for what it really is
- * (ffprobe), audio brought to a steady loudness, then stored as its item's new file (a new version)
- * and the upload removed. Every instance may run it: an upload is claimed first, and one a stopped
- * worker left is taken again after LEASE_MS. Returns how many it finished.
+ * (ffprobe), audio brought to a steady loudness, then stored as its item's new file (a new version).
+ * Every instance may run it: an upload is claimed first, its worker says it's still at it every
+ * minute, and one whose worker went silent is taken again. Returns how many it finished.
  */
 export async function processCatalogUploads(options: ProcessingOptions): Promise<number> {
-  const { db, storage, now = () => new Date(), onError } = options
-  await forgetAbandoned(options)
+  const { db, storage, now = () => new Date(), onError, signal } = options
+  await forgetOld(options)
   let finished = 0
-  for (;;) {
+  while (!signal?.aborted) {
     const upload = await claim(db, now())
-    if (!upload) return finished
+    if (!upload) break
+    // Taken back from stopped workers once too often: something about it stops them.
+    if (upload.attempts > MAX_ATTEMPTS) {
+      await release(db, upload, now(), { failed: 'The server couldn’t process this file. Try uploading it again.' })
+      await storage.deleteObject(upload.key).catch(() => {})
+      continue
+    }
+    const heartbeat = setInterval(() => {
+      void db
+        .update(catalogUploads)
+        .set({ lockedAt: now() })
+        .where(held(upload))
+        .catch(() => {})
+    }, HEARTBEAT_MS)
+    heartbeat.unref()
     try {
       await processOne(upload, options)
+      // Done (or no longer ours): the uploaded original isn't needed.
+      await storage.deleteObject(upload.key).catch(() => {})
+      finished++
     } catch (err) {
       if (err instanceof MediaError) {
-        await fail(db, upload, err.message, now())
+        await release(db, upload, now(), { failed: err.message })
+        await storage.deleteObject(upload.key).catch(() => {})
+        finished++
+      } else if (signal?.aborted) {
+        // Shutting down: someone (this server after a restart, or another) takes it from the queue.
+        await release(db, upload, now(), 'queued')
       } else {
         onError?.(err, upload.id)
-        // The server's trouble, not the file's: try again later, a few times.
+        // The server's trouble, not the file's: tried again on the next run, a few times.
         if (upload.attempts >= MAX_ATTEMPTS) {
-          await fail(db, upload, 'The server couldn’t process this file. Try uploading it again.', now())
+          await release(db, upload, now(), { failed: 'The server couldn’t process this file. Try uploading it again.' })
+          await storage.deleteObject(upload.key).catch(() => {})
         } else {
-          await db
-            .update(catalogUploads)
-            .set({ status: 'queued', lockedAt: null, updatedAt: now() })
-            .where(eq(catalogUploads.id, upload.id))
-          // Not again in this round: the next run tries it.
-          return finished
+          await release(db, upload, now(), 'queued')
         }
+        break
       }
+    } finally {
+      clearInterval(heartbeat)
     }
-    // Done or failed, the uploaded original isn't needed any more.
-    await storage.deleteObject(upload.key).catch(() => {})
-    finished++
   }
+  return finished
 }
 
-/** Upload links never used, and files that failed: their rows and anything stored, after a day. */
-async function forgetAbandoned({ db, storage, now = () => new Date() }: ProcessingOptions) {
-  const before = new Date(now().getTime() - ABANDONED_MS)
+/** Upload links never used and failed uploads after a day, and the files replaced by done ones after
+ *  an hour: their rows go, and whatever they left in storage. */
+async function forgetOld({ db, storage, now = () => new Date() }: ProcessingOptions) {
+  const at = now().getTime()
   const old = await db
     .delete(catalogUploads)
-    .where(and(inArray(catalogUploads.status, ['pending', 'failed', 'done']), lt(catalogUploads.updatedAt, before)))
-    .returning({ key: catalogUploads.key, status: catalogUploads.status })
-  for (const { key, status } of old) {
-    if (status === 'pending') await storage.deleteObject(key).catch(() => {})
+    .where(
+      or(
+        and(
+          inArray(catalogUploads.status, ['pending', 'failed']),
+          lt(catalogUploads.updatedAt, new Date(at - ABANDONED_MS))
+        ),
+        and(eq(catalogUploads.status, 'done'), lt(catalogUploads.updatedAt, new Date(at - RETIRED_FILE_MS)))
+      )
+    )
+    .returning({ key: catalogUploads.key, status: catalogUploads.status, replacedKey: catalogUploads.replacedKey })
+  for (const { key, status, replacedKey } of old) {
+    if (status !== 'done') await storage.deleteObject(key).catch(() => {})
+    if (replacedKey) await storage.deleteObject(replacedKey).catch(() => {})
   }
 }

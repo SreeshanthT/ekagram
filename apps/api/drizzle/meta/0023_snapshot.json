@@ -1,5 +1,5 @@
 {
-  "id": "0a8b2a13-b5cc-4f6d-b697-7b191d764067",
+  "id": "289ac0a0-7f33-40b1-b276-0e936fd546c7",
   "prevId": "18bd8b42-a4e7-4337-bee9-150859a1d56d",
   "version": "7",
   "dialect": "postgresql",
@@ -1139,6 +1139,18 @@
         "locked_at": {
           "name": "locked_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_id": {
+          "name": "lease_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "replaced_key": {
+          "name": "replaced_key",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

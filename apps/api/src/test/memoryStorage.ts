@@ -21,10 +21,10 @@ export function createMemoryStorage() {
       const object = objects.get(key)
       return object ? { sizeBytes: object.body.length, contentType: object.contentType } : null
     },
-    async download(key, file) {
+    async download(key, file, { maxBytes }) {
       const object = objects.get(key)
       if (!object) throw Object.assign(new Error('NoSuchKey'), { $metadata: { httpStatusCode: 404 } })
-      await writeFile(file, object.body)
+      await writeFile(file, object.body.subarray(0, maxBytes + 1))
     },
     async upload(key, file, contentType) {
       objects.set(key, { body: await readFile(file), contentType })
