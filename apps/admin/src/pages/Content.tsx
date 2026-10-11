@@ -1,4 +1,4 @@
-import { CATALOG_TYPES, CATALOG_UPLOAD_RULES } from '@ekagram/contract/constants'
+import { CATALOG_EXTENSION_MIMES, CATALOG_TYPES, CATALOG_UPLOAD_RULES } from '@ekagram/contract/constants'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError, api } from '../api'
@@ -43,6 +43,16 @@ function put(upload: Upload, file: File, onProgress: (fraction: number) => void)
     xhr.onerror = () => reject(new Error('The upload didn’t get through'))
     xhr.send(file)
   })
+}
+
+/** What the file picker offers: the types an item takes, and their extensions (for formats a browser
+ *  doesn't name). */
+const acceptFor = (type: CatalogType) => {
+  const mimes: readonly string[] = CATALOG_UPLOAD_RULES[type].mimes
+  const extensions = Object.entries(CATALOG_EXTENSION_MIMES)
+    .filter(([, mime]) => mimes.includes(mime))
+    .map(([extension]) => `.${extension}`)
+  return [...mimes, ...extensions].join(',')
 }
 
 /** What's happening to an item's file, in words. */
@@ -129,8 +139,14 @@ export function Content() {
 
   const uploadFile = async (item: Item, file: File) => {
     const rules = CATALOG_UPLOAD_RULES[item.type]
-    if (!(rules.mimes as readonly string[]).includes(file.type)) {
-      setError(`A ${item.type} can’t be a ${file.type || 'file of this kind'}. Use ${rules.mimes.join(', ')}.`)
+    // Some browsers give no type for some formats (FLAC, say): then the extension says.
+    const mime = file.type || CATALOG_EXTENSION_MIMES[file.name.split('.').pop()?.toLowerCase() ?? ''] || ''
+    if (!(rules.mimes as readonly string[]).includes(mime)) {
+      setError(
+        item.type === 'theme'
+          ? 'A theme is a PNG, JPEG or WebP image.'
+          : `A ${item.type} is an audio file: MP3, Ogg, WAV, FLAC, M4A or WebM.`
+      )
       return
     }
     if (file.size > rules.maxBytes) {
@@ -139,7 +155,7 @@ export function Content() {
     }
     await run(item.id, 'Uploaded. It’s being checked and prepared; publish it once it’s ready.', async () => {
       const upload = await api.send<Upload>('POST', `/admin/catalog/${item.id}/uploads`, {
-        mime: file.type,
+        mime,
         sizeBytes: file.size
       })
       setUploading((u) => ({ ...u, [item.id]: 0 }))
@@ -172,7 +188,10 @@ export function Content() {
     // Shown in the new order at once; the server's order follows.
     const order = new Map(ids.map((id, i) => [id, i]))
     setItems((all) => [...all].sort((a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1)))
-    void run('order', null, () => api.send('PUT', '/admin/catalog/order', { ids }))
+    // Not saved (no password given, say): back to the order the server has.
+    void run('order', null, () => api.send('PUT', '/admin/catalog/order', { ids })).then((ok) => {
+      if (!ok) void load()
+    })
   }
 
   const rules = CATALOG_UPLOAD_RULES[type]
@@ -347,7 +366,7 @@ export function Content() {
                       <input
                         type="file"
                         hidden
-                        accept={CATALOG_UPLOAD_RULES[item.type].mimes.join(',')}
+                        accept={acceptFor(item.type)}
                         disabled={busy === item.id}
                         onChange={(e) => {
                           const file = e.target.files?.[0]

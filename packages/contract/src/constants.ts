@@ -233,35 +233,55 @@ export const CATALOG_TIERS = ['free', 'pro'] as const
 
 const MB = 1024 * 1024
 
+/** Audio files as browsers name them (the same format can go by several names). Whatever it's called,
+ *  the server checks what the file really holds. */
+const AUDIO_MIMES = [
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/ogg',
+  'audio/opus',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/wave',
+  'audio/vnd.wave',
+  'audio/flac',
+  'audio/x-flac',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/m4a',
+  'audio/aac',
+  'audio/webm',
+  'video/webm'
+] as const
+
+/** A file's type by its extension, for when the browser gives none. */
+export const CATALOG_EXTENSION_MIMES: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  opus: 'audio/opus',
+  wav: 'audio/wav',
+  flac: 'audio/flac',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
+  webm: 'audio/webm',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp'
+}
+
 /** What a catalog file (#155) may be, by item type: checked on upload (type, size) and again on the
  *  file itself (what it really holds, its length or dimensions). Audio is stored as normalized MP3. */
 export const CATALOG_UPLOAD_RULES = {
   sound: {
-    mimes: [
-      'audio/mpeg',
-      'audio/ogg',
-      'audio/wav',
-      'audio/x-wav',
-      'audio/flac',
-      'audio/mp4',
-      'audio/aac',
-      'audio/webm'
-    ],
+    mimes: AUDIO_MIMES,
     maxBytes: 80 * MB,
     minDurationMs: 5_000,
     maxDurationMs: 30 * 60_000
   },
   chime: {
-    mimes: [
-      'audio/mpeg',
-      'audio/ogg',
-      'audio/wav',
-      'audio/x-wav',
-      'audio/flac',
-      'audio/mp4',
-      'audio/aac',
-      'audio/webm'
-    ],
+    mimes: AUDIO_MIMES,
     maxBytes: 10 * MB,
     minDurationMs: 100,
     maxDurationMs: 15_000

@@ -270,12 +270,12 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
           }
           // Its uploads go with it (cascade): their files too, below.
           const uploads = await tx
-            .select({ key: catalogUploads.key })
+            .select({ key: catalogUploads.key, replacedKey: catalogUploads.replacedKey })
             .from(catalogUploads)
             .where(eq(catalogUploads.itemId, before.id))
           await tx.delete(catalogItems).where(eq(catalogItems.id, before.id))
           await audit(tx, actor, 'catalog.delete', `catalog:${before.id}`, recorded(before), null)
-          return { ...before, uploadKeys: uploads.map((u) => u.key) }
+          return { ...before, uploadKeys: uploads.flatMap((u) => [u.key, u.replacedKey]) }
         })
         // Its file goes too, once the item is gone for certain. If that fails the file is only
         // orphaned (no item points to it, and the audit entry records its key), so the delete stands.

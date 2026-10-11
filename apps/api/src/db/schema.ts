@@ -544,8 +544,14 @@ export const catalogUploads = pgTable(
     status: text('status', { enum: ['pending', 'queued', 'processing', 'done', 'failed'] }).notNull(),
     error: text('error'),
     attempts: integer('attempts').notNull().default(0),
-    /** When a worker took it: a worker that stopped mid-way leaves it to be taken again later. */
+    /** When a worker took it, or last said it's still working on it: one that stopped mid-way leaves
+     *  it to be taken again later. */
     lockedAt: timestamptz('locked_at'),
+    /** The worker holding it: only that worker's result counts (another may have taken it over). */
+    leaseId: text('lease_id'),
+    /** The file this upload's file replaced: removed a while later, so links already given out (and
+     *  catalogs cached with its version) keep working until they expire. */
+    replacedKey: text('replaced_key'),
     createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow()

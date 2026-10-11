@@ -72,14 +72,27 @@ export function registerCatalogUploadRoutes(
       const id = randomUUID()
       const key = `uploads/${item.id}/${id}`
       const replaced = await db.transaction(async (tx) => {
-        // A newer upload replaces any still on its way (one being processed is dropped when it ends).
+        // A newer upload replaces any still on its way. Their statuses as they were (RETURNING would
+        // give the new one): one being processed is its worker's to clean up, the rest are ours.
+        const onTheirWay = and(
+          eq(catalogUploads.itemId, item.id),
+          inArray(catalogUploads.status, ['pending', 'queued', 'processing'])
+        )
         const earlier = await tx
+          .select({ key: catalogUploads.key, status: catalogUploads.status })
+          .from(catalogUploads)
+          .where(onTheirWay)
+          .for('update')
+        await tx
           .update(catalogUploads)
-          .set({ status: 'failed', error: 'Replaced by a newer upload.', lockedAt: null, updatedAt: new Date() })
-          .where(
-            and(eq(catalogUploads.itemId, item.id), inArray(catalogUploads.status, ['pending', 'queued', 'processing']))
-          )
-          .returning({ key: catalogUploads.key, status: catalogUploads.status })
+          .set({
+            status: 'failed',
+            error: 'Replaced by a newer upload.',
+            lockedAt: null,
+            leaseId: null,
+            updatedAt: new Date()
+          })
+          .where(onTheirWay)
         await tx
           .insert(catalogUploads)
           .values({ id, itemId: item.id, key, mime, sizeBytes, status: 'pending', createdBy: actor })
