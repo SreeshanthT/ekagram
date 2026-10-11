@@ -199,9 +199,30 @@ describe('loadConfig', () => {
       accessKeyId: 'id',
       secretAccessKey: 'secret'
     })
-    expect(issuesOf({ ...base, ...storage, STORAGE_SECRET_ACCESS_KEY: '' })).toEqual([
+    const halfDone =
       'STORAGE_ENDPOINT: set all of STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_ACCESS_KEY_ID and STORAGE_SECRET_ACCESS_KEY, or none'
+    expect(issuesOf({ ...base, ...storage, STORAGE_SECRET_ACCESS_KEY: '' })).toEqual([halfDone])
+    expect(issuesOf({ ...base, STORAGE_PUBLIC_ENDPOINT: 'https://files.example.com' })).toEqual([halfDone])
+    expect(
+      loadConfig({ ...base, ...storage, STORAGE_PUBLIC_ENDPOINT: 'https://files.example.com' }).storage
+    ).toMatchObject({ endpoint: 'http://localhost:8333', publicEndpoint: 'https://files.example.com' })
+  })
+
+  it('takes download links over https only, in production (#154)', () => {
+    const storage = {
+      STORAGE_ENDPOINT: 'http://storage.internal:9000',
+      STORAGE_BUCKET: 'ekagram-catalog',
+      STORAGE_ACCESS_KEY_ID: 'id',
+      STORAGE_SECRET_ACCESS_KEY: 'secret'
+    }
+    expect(issuesOf({ ...production, ...storage })).toEqual([
+      'STORAGE_ENDPOINT: must use https in production (apps download from it)'
     ])
+    expect(issuesOf({ ...production, ...storage, STORAGE_PUBLIC_ENDPOINT: 'http://cdn.example.com' })).toEqual([
+      'STORAGE_PUBLIC_ENDPOINT: must use https in production (apps download from it)'
+    ])
+    // The API's own address may be plain http inside a network, as long as apps get https.
+    expect(issuesOf({ ...production, ...storage, STORAGE_PUBLIC_ENDPOINT: 'https://files.example.com' })).toEqual([])
   })
 
   it('takes a 32-byte calendar token key, or derives a steady one from the auth secret', () => {

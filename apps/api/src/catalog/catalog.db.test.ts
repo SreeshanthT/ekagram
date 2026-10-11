@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { App } from '../app'
-import { adminAuditLog, catalogItems, entitlements } from '../db/schema'
-import { createStorage } from '../storage/storage'
+import { adminAuditLog, catalogItems, entitlements, limitOverrides } from '../db/schema'
+import { createStorage, type Storage } from '../storage/storage'
 import { createTestApp } from '../test/app'
 import { createTestDatabase, type TestDatabase } from '../test/db'
 import { createSignedInUser } from '../test/factories'
@@ -15,7 +15,7 @@ let free: Awaited<ReturnType<typeof createSignedInUser>>
 let pro: Awaited<ReturnType<typeof createSignedInUser>>
 
 // Presigning happens here, with no request to the storage service: an address nothing listens on.
-const storage = createStorage({
+const signing = createStorage({
   endpoint: 'http://127.0.0.1:1',
   publicEndpoint: 'http://storage.test',
   region: 'auto',
@@ -23,6 +23,15 @@ const storage = createStorage({
   accessKeyId: 'test-access-key',
   secretAccessKey: 'test-secret-key'
 })
+
+/** Files removed from storage. */
+const deleted: string[] = []
+const storage: Storage = {
+  ...signing,
+  deleteObject: async (key) => {
+    deleted.push(key)
+  }
+}
 
 beforeAll(async () => {
   t = await createTestDatabase()
@@ -127,6 +136,15 @@ describe('content catalog (#154)', () => {
     expect(link.pathname).toBe(`/catalog-test/catalog/${id}/1.ogg`)
     expect(link.searchParams.get('X-Amz-Expires')).toBe('600')
     expect(link.searchParams.get('X-Amz-Signature')).toBeTruthy()
+    // Only what S3 needs: no checksum mode some S3-compatible services refuse.
+    expect(link.searchParams.has('x-amz-checksum-mode')).toBe(false)
+    // Never later than the link itself stops working.
+    const signedAt = Date.parse(
+      link.searchParams
+        .get('X-Amz-Date')!
+        .replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, '$1-$2-$3T$4:$5:$6Z')
+    )
+    expect(Date.parse(expiresAt)).toBeLessThanOrEqual(signedAt + 600_000 + 999)
     expect(Date.parse(expiresAt) - Date.now()).toBeGreaterThan(9 * 60_000)
   })
 
@@ -146,6 +164,14 @@ describe('content catalog (#154)', () => {
       .where(eq(entitlements.userId, pro.id))
     expect((await asset(id, pro)).statusCode).toBe(403)
     await t.db.update(entitlements).set({ periodEnd: null }).where(eq(entitlements.userId, pro.id))
+  })
+
+  it('follows the catalog.pro limit, so an account (or a plan) can be given the Pro catalog', async () => {
+    const id = await live({ tier: 'pro' })
+    const lucky = await createSignedInUser(t.db)
+    expect((await asset(id, lucky)).statusCode).toBe(403)
+    await t.db.insert(limitOverrides).values({ userId: lucky.id, key: 'catalog.pro', value: true, reason: 'test' })
+    expect((await asset(id, lucky)).statusCode).toBe(200)
   })
 
   it('says downloads are unavailable when no storage is configured', async () => {
@@ -172,6 +198,37 @@ describe('content catalog (#154)', () => {
     expect(
       (await app.inject({ method: 'DELETE', url: `/admin/catalog/${id}`, headers: admin.headers })).statusCode
     ).toBe(200)
+    // Its file goes with it, and the audit entry still says where it was.
+    expect(deleted).toContain(`catalog/${id}/1.ogg`)
+    const log = await t.db
+      .select()
+      .from(adminAuditLog)
+      .where(eq(adminAuditLog.target, `catalog:${id}`))
+    expect(log.find((e) => e.action === 'catalog.delete')!.before).toMatchObject({ assetKey: `catalog/${id}/1.ogg` })
+  })
+
+  it('records nothing when an item is saved unchanged', async () => {
+    const { id, updatedAt } = (await create()).json()
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/admin/catalog/${id}`,
+      headers: admin.headers,
+      payload: input()
+    })
+    expect(res.json().updatedAt).toBe(updatedAt)
+    const log = await t.db
+      .select()
+      .from(adminAuditLog)
+      .where(eq(adminAuditLog.target, `catalog:${id}`))
+    expect(log.map((e) => e.action)).toEqual(['catalog.create'])
+  })
+
+  it('lists items in the dashboard in the order the apps get them', async () => {
+    const b = await live({ name: 'B', sortOrder: 1 })
+    const a = await live({ name: 'A', sortOrder: 1 })
+    const listed = (await app.inject({ method: 'GET', url: '/admin/catalog', headers: admin.headers })).json()
+    expect((await catalog()).map((i) => i.id)).toEqual([a, b])
+    expect(listed.items.map((i: { id: string }) => i.id)).toEqual([a, b])
   })
 
   it('keeps an item’s type once it has a file', async () => {

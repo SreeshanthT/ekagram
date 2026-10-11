@@ -151,9 +151,10 @@ export async function buildApp({
       onError: (err) => app.log.warn({ err }, 'Could not read the remote config; using the last copy')
     })
     await app.register(remoteConfigRoutes, { db, service: remoteConfigService })
-    await app.register(announcementRoutes, { db })
+    await app.register(announcementRoutes, { db, entitlements: service })
     await app.register(catalogRoutes, {
       db,
+      entitlements: service,
       storage: storage !== undefined ? storage : config.storage ? createStorage(config.storage) : null
     })
     await app.register(aiRoutes, {

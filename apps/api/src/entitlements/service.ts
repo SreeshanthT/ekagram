@@ -56,6 +56,10 @@ export interface EntitlementService extends SyncEntitlements {
   checkDevice(db: Db, userId: string, sessionId: string): Promise<void>
   /** Every plan's limit values (admin-set, else default). */
   planValues(db: Handle): Promise<Record<Plan, Limits>>
+  /** The account's plan now; signed out (null) is free. */
+  planOf(db: Handle, userId: string | null): Promise<Plan>
+  /** One limit for the account now (its override, else its plan's); signed out (null): the free plan's. */
+  limitOf<K extends LimitKey>(db: Handle, userId: string | null, key: K): Promise<Limits[K]>
   /** Forgets cached plan values (after an admin changes them). */
   invalidate(): void
 }
@@ -169,6 +173,14 @@ export function createEntitlementService({ now = () => new Date() }: { now?: () 
   return {
     resolve,
     planValues,
+    async planOf(db, userId) {
+      if (!userId) return 'free'
+      const [entitlement] = await db.select().from(entitlements).where(eq(entitlements.userId, userId))
+      return hasPro(entitlement, now()) ? 'pro' : 'free'
+    },
+    async limitOf(db, userId, key) {
+      return userId ? (await resolve(db, userId)).limits[key] : (await planValues(db)).free[key]
+    },
     invalidate: () => {
       generation++
       cached = null
