@@ -21,6 +21,7 @@
     "dev:api": "npm run dev -w @ekagram/api",
     "dev:web": "npm run dev -w @ekagram/web",
     "dev:admin": "npm run dev -w @ekagram/admin",
+    "admin:grant": "npm run admin:grant -w @ekagram/api --",
     "infra:up": "docker compose -f deploy/docker/compose.dev.yml up -d --wait",
     "infra:down": "docker compose -f deploy/docker/compose.dev.yml --profile \"*\" down",
     "stack:up": "docker compose -f deploy/docker/compose.dev.yml --profile dev up --build --watch",
