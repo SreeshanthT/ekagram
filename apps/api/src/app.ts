@@ -18,6 +18,7 @@ import type { SyncEntitlements } from './sync/push'
 import { createActivityRecorder } from './admin/activity'
 import { adminInsightRoutes } from './admin/insightRoutes'
 import { adminRoutes } from './admin/routes'
+import { announcementRoutes } from './announcements/routes'
 import { createRemoteConfigService } from './config/remoteConfig'
 import { remoteConfigRoutes } from './config/routes'
 import { adminUserRoutes } from './admin/userRoutes'
@@ -145,6 +146,7 @@ export async function buildApp({
       onError: (err) => app.log.warn({ err }, 'Could not read the remote config; using the last copy')
     })
     await app.register(remoteConfigRoutes, { db, service: remoteConfigService })
+    await app.register(announcementRoutes, { db })
     await app.register(aiRoutes, {
       db,
       entitlements: service,

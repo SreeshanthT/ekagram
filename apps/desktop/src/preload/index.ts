@@ -26,6 +26,7 @@ import type {
   NoteUpdate,
   Project,
   RemoteConfig,
+  ShownAnnouncement,
   SavedFilter,
   SessionCompleteEvent,
   Settings,
@@ -151,7 +152,8 @@ const api = {
   },
   app: {
     info: (): Promise<{ platform: 'desktop'; version: string }> => ipcRenderer.invoke('app:info'),
-    remoteConfig: (): Promise<RemoteConfig | null> => ipcRenderer.invoke('app:remoteConfig')
+    remoteConfig: (): Promise<RemoteConfig | null> => ipcRenderer.invoke('app:remoteConfig'),
+    announcements: (): Promise<ShownAnnouncement[] | null> => ipcRenderer.invoke('app:announcements')
   },
   ai: {
     status: (): Promise<AiStatusResult> => ipcRenderer.invoke('ai:status'),

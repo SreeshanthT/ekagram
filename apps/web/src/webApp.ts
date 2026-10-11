@@ -1,4 +1,4 @@
-import { readRemoteConfig } from '@ekagram/contract/constants'
+import { readAnnouncements, readRemoteConfig } from '@ekagram/contract/constants'
 import type { PlatformApi } from '@ekagram/ui'
 import { API_URL, APP_VERSION } from './config'
 
@@ -21,6 +21,18 @@ export const webApp: PlatformApi['app'] = {
     try {
       const res = await fetch(`${API_URL}/config`, { signal: AbortSignal.timeout(10_000) })
       return res.ok ? readRemoteConfig(await res.json()) : null
+    } catch {
+      return null
+    }
+  },
+  announcements: async () => {
+    try {
+      // The session cookie, if any, narrows them to the account's plan.
+      const res = await fetch(`${API_URL}/announcements?platform=web`, {
+        credentials: 'include',
+        signal: AbortSignal.timeout(10_000)
+      })
+      return res.ok ? readAnnouncements(await res.json()) : null
     } catch {
       return null
     }

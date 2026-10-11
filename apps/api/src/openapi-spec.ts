@@ -198,6 +198,36 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'admin',
     signedIn: true
   },
+  'GET /announcements': {
+    operationId: 'listAnnouncements',
+    summary: 'The announcements meant for this app and account now (signed out counts as Free)',
+    tag: 'announcements',
+    signedIn: false
+  },
+  'GET /admin/announcements': {
+    operationId: 'adminListAnnouncements',
+    summary: 'Every announcement, newest first',
+    tag: 'admin',
+    signedIn: true
+  },
+  'POST /admin/announcements': {
+    operationId: 'adminCreateAnnouncement',
+    summary: 'Writes an announcement (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'PUT /admin/announcements/:id': {
+    operationId: 'adminUpdateAnnouncement',
+    summary: 'Changes an announcement, publishing included (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'DELETE /admin/announcements/:id': {
+    operationId: 'adminDeleteAnnouncement',
+    summary: 'Deletes an announcement (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
   'GET /config': {
     operationId: 'getRemoteConfig',
     summary: 'The remote config every app follows (public, cached 5 minutes)',
@@ -471,6 +501,7 @@ export async function registerOpenApi(app: FastifyInstance, config: Pick<Config,
           name: 'sync',
           description: 'Offline-first sync: push local changes, pull changes from other devices (ADR 0004)'
         },
+        { name: 'announcements', description: 'News and maintenance notices for the apps (#160)' },
         { name: 'config', description: 'Remote config every app follows: flags and minimum versions (#159)' },
         { name: 'admin', description: 'Administration (admin accounts only): plans and limits' },
         { name: 'health', description: 'Liveness and readiness probes' }

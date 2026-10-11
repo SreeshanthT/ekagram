@@ -340,6 +340,12 @@ export class AccountService {
     }
   }
 
+  /** The signed-in session's token, for main-process requests made as the account; never sent to the
+   *  renderer. */
+  sessionToken(): string | null {
+    return this.session?.token ?? null
+  }
+
   async syncNow(): Promise<void> {
     await this.engine?.syncNow()
   }

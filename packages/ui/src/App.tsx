@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TimerScreen } from './components/timer/TimerScreen'
 import { TodoScreen } from './components/todo/TodoScreen'
@@ -24,7 +24,9 @@ import { useNoteStore } from './state/noteStore'
 import { useEventStore } from './state/eventStore'
 import { useSettingsStore } from './state/settingsStore'
 import { useAccountStore } from './state/accountStore'
+import { useAnnouncements } from './state/announcementStore'
 import { useRemoteConfig } from './state/remoteConfigStore'
+import { Announcements } from './components/shared/Announcements'
 import { UpdateRequired } from './components/shared/UpdateRequired'
 import { platform } from './platform'
 import { takeCalendarReturn } from './components/settings/calendarReturn'
@@ -53,6 +55,18 @@ export function App() {
   const screen = route.screen
   // What the team set remotely (#159): read now and every 5 minutes.
   useEffect(() => useRemoteConfig.getState().start(), [])
+  // The team's announcements (#160): now and every 10 minutes, and again when the account or its plan
+  // changes (they're targeted by plan).
+  useEffect(() => useAnnouncements.getState().start(), [])
+  const audience = useAccountStore((s) => `${s.status.user?.id ?? ''}:${s.status.plan?.entitlements?.plan ?? ''}`)
+  const firstAudience = useRef(true)
+  useEffect(() => {
+    if (firstAudience.current) {
+      firstAudience.current = false
+      return
+    }
+    void useAnnouncements.getState().refresh()
+  }, [audience])
   useEffect(() => {
     const stop = useRoute.getState().start()
     if (openedFromCalendarConsent) navigate({ screen: 'settings', category: 'account' }, { replace: true })
@@ -156,6 +170,7 @@ export function App() {
   return (
     <div className="app-shell">
       <UpdateRequired />
+      <Announcements />
       {showRail && (
         <nav className="app-rail">
           {RAIL_ITEMS.map(({ key, labelKey, Icon }) => (

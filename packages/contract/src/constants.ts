@@ -194,3 +194,31 @@ export function readRemoteConfig(value: unknown): RemoteConfig {
   }
   return out as RemoteConfig
 }
+
+/** Who an announcement (#160) can be for: the apps, and the plans (signed out counts as free). */
+export const ANNOUNCEMENT_PLATFORMS = ['web', 'desktop', 'android'] as const
+export const ANNOUNCEMENT_PLANS = ['free', 'pro'] as const
+
+/** An announcement as an app shows it (#160): a banner over the app, or a modal it opens once. */
+export interface ShownAnnouncement {
+  id: string
+  title: string
+  body: string
+  kind: 'banner' | 'modal'
+}
+
+/** The announcements in a GET /announcements answer, keeping only well-formed ones; null when the
+ *  answer isn't one at all. */
+export function readAnnouncements(value: unknown): ShownAnnouncement[] | null {
+  const list = value && typeof value === 'object' ? (value as { announcements?: unknown }).announcements : undefined
+  if (!Array.isArray(list)) return null
+  return list.filter(
+    (a): a is ShownAnnouncement =>
+      !!a &&
+      typeof a === 'object' &&
+      typeof a.id === 'string' &&
+      typeof a.title === 'string' &&
+      typeof a.body === 'string' &&
+      (a.kind === 'banner' || a.kind === 'modal')
+  )
+}
