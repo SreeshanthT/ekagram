@@ -339,17 +339,28 @@ function parse<T extends z.ZodType>(schema: T, env: NodeJS.ProcessEnv): z.infer<
   return parsed.data
 }
 
-type StorageEnv = z.infer<z.ZodObject<typeof storageShape>>
+type StorageEnv = z.infer<z.ZodObject<typeof storageShape>> & { NODE_ENV: Config['env'] }
 
-/** All four storage settings, or none. */
+/** All four storage settings, or none; and in production, download links over https. */
 function storageIssues(e: StorageEnv, ctx: z.RefinementCtx) {
   const set = [e.STORAGE_ENDPOINT, e.STORAGE_BUCKET, e.STORAGE_ACCESS_KEY_ID, e.STORAGE_SECRET_ACCESS_KEY]
-  if (set.some(Boolean) && !set.every(Boolean)) {
+  // A public endpoint alone is a setup left half done, not "no storage".
+  if ((set.some(Boolean) || e.STORAGE_PUBLIC_ENDPOINT) && !set.every(Boolean)) {
     ctx.addIssue({
       code: 'custom',
       path: ['STORAGE_ENDPOINT'],
       message:
         'set all of STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_ACCESS_KEY_ID and STORAGE_SECRET_ACCESS_KEY, or none'
+    })
+  }
+  // Apps get links to this address: in clear text their signatures could be read on the way (and
+  // Android refuses clear text). The API's own STORAGE_ENDPOINT may be plain http inside a network.
+  const forApps = e.STORAGE_PUBLIC_ENDPOINT ?? e.STORAGE_ENDPOINT
+  if (e.NODE_ENV === 'production' && forApps && !forApps.startsWith('https://') && !isLoopback(forApps)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [e.STORAGE_PUBLIC_ENDPOINT ? 'STORAGE_PUBLIC_ENDPOINT' : 'STORAGE_ENDPOINT'],
+      message: 'must use https in production (apps download from it)'
     })
   }
 }

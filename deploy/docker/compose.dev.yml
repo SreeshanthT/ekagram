@@ -100,17 +100,28 @@ services:
       timeout: 3s
       retries: 30
 
-  # Applies migrations, loads the demo account (demo@ekagram.local / ekagram-demo-1234) and creates
-  # the catalog's bucket, then exits. All are idempotent, so every `stack:up` runs it again; after
-  # adding a migration while the stack is up, run `npm run stack:migrate`.
+  # Creates the content catalog's bucket (#154) if it isn't there, then exits; every way of running
+  # the stack (infra:up, stack:up, the api profile) runs it.
+  s3-setup:
+    image: chrislusf/seaweedfs:4.47
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        echo s3.bucket.list | weed shell -master=s3:9333 | grep -qw ekagram-catalog ||
+        echo 's3.bucket.create -name ekagram-catalog' | weed shell -master=s3:9333
+    depends_on:
+      s3:
+        condition: service_healthy
+
+  # Applies migrations and loads the demo account (demo@ekagram.local / ekagram-demo-1234), then
+  # exits. Both are idempotent, so every `stack:up` runs it again; after adding a migration while
+  # the stack is up, run `npm run stack:migrate`.
   migrate:
     <<: *api-dev
     profiles: ['dev']
-    command: ['sh', '-c', 'tsx src/migrate.ts && tsx src/seed.ts && tsx src/storage/setup.ts']
+    command: ['sh', '-c', 'tsx src/migrate.ts && tsx src/seed.ts']
     depends_on:
       postgres:
-        condition: service_healthy
-      s3:
         condition: service_healthy
 
   # The API from source (tsx watch). `stack:up` runs with --watch: edits to the source below are
@@ -125,6 +136,8 @@ services:
         condition: service_completed_successfully
       mailpit:
         condition: service_started
+      s3-setup:
+        condition: service_completed_successfully
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/healthz']
       interval: 5s
@@ -169,6 +182,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      s3-setup:
+        condition: service_completed_successfully
 
   # Ollama in Docker, for AI in development without installing it on this computer. Off by default:
   # uncomment `ollama`, `ollama-pull` and the `ollama-data` volume below to use it. It publishes the

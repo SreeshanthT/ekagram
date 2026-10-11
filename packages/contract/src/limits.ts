@@ -87,7 +87,7 @@ export const LIMIT_CATALOG = {
   },
   'catalog.pro': {
     kind: 'flag',
-    enforced: false,
+    enforced: true,
     description: 'Pro sounds and themes.',
     defaults: { free: false, pro: true }
   }

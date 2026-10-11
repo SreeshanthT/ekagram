@@ -12,8 +12,8 @@ import { audit } from '../admin/audit'
 import { requireStepUp } from '../admin/stepUp'
 import { currentUser } from '../auth/plugin'
 import type { Db, Tx } from '../db/client'
-import { announcements, entitlements } from '../db/schema'
-import { hasPro } from '../entitlements/service'
+import { announcements } from '../db/schema'
+import type { EntitlementService } from '../entitlements/service'
 import { notFound } from '../errors'
 
 type Row = typeof announcements.$inferSelect
@@ -43,7 +43,10 @@ const recorded = (row: Row) => {
  * counts as Free), and get only those meant for them now: the server decides who sees what. Admins
  * write them with a recent step-up, every change audited.
  */
-export const announcementRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
+export const announcementRoutes: FastifyPluginAsyncZod<{ db: Db; entitlements: EntitlementService }> = async (
+  app,
+  { db, entitlements }
+) => {
   app.get(
     '/announcements',
     {
@@ -57,12 +60,8 @@ export const announcementRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app,
       // Signed in: their plan. Signed out (or an expired session): Free.
       // (Apps poll this in the background, so it isn't counted as the account being active.)
       const userId = await app.optionalUser(request)
+      const plan = await entitlements.planOf(db, userId)
       const now = new Date()
-      let plan: 'free' | 'pro' = 'free'
-      if (userId) {
-        const [row] = await db.select().from(entitlements).where(eq(entitlements.userId, userId))
-        if (hasPro(row, now)) plan = 'pro'
-      }
       const rows = await db
         .select()
         .from(announcements)

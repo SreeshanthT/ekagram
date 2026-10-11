@@ -211,8 +211,9 @@ Free and Pro (#119, [ADR 0007](../../docs/adr/0007-monetization.md)), in `src/en
   - `projects.active`, `tasks.active`, `savedFilters.active` and `notes.active` (sticky notes count as notes), both on sync push (result `limit_reached`) and on REST creates and restores (`403 limit_reached`)
   - `devices.synced` on every sync request. The sessions that synced first hold the slots, and a later one gets `403 device_limit` until one of them signs out or expires. This limits devices that keep an offline copy; online use through the REST routes (the web app) isn't counted.
   - `ai.requestsPerMonth` on every AI request (`403 limit_reached`), counting this UTC month's requests that didn't fail (see [AI](#ai))
+  - `catalog.pro` when a Pro catalog item's file is asked for (`403 pro_required`; see [Content catalog](#content-catalog))
 
-  The other limits (history range, events, ads, Pro catalog) are defined, editable and returned to clients, and get enforced when their features ship.
+  The other limits (history range, events, ads) are defined, editable and returned to clients, and get enforced when their features ship.
 
 - **Over a limit** (a downgrade, or a lowered limit): nothing is deleted or hidden. Existing records can still be edited and deleted, but no new ones are added until the account is under the limit.
 - **`GET /me/entitlements`:** the plan, every limit, current use and `overLimit`.
@@ -238,10 +239,10 @@ Free and Pro (#119, [ADR 0007](../../docs/adr/0007-monetization.md)), in `src/en
 
 Sounds, chimes and timer themes the team publishes (#154, [ADR 0009](../../docs/adr/0009-content-catalog-and-admin.md)), in `src/catalog/`. Files are in object storage (`src/storage/`); item details are in the `catalog_items` table.
 
-- **`GET /catalog`:** every published item, to anyone. Cached for 5 minutes, with an ETag (`If-None-Match` gets a `304`). An item's `version` changes when its file does.
-- **`GET /catalog/:id/asset`:** `{ url, expiresAt }`, a presigned link to the file that works for 10 minutes. A Pro item needs a Pro account: signed out gets `401`, Free gets `403 pro_required`. Without storage configured it's `503 unavailable`. The bucket itself is private, so files are only reachable through these links.
-- **Admin** (each change needs a recent step-up and is audited as `catalog.*`): `GET/POST /admin/catalog`, `PUT /admin/catalog/:id` (name, category, tier, order; the type is fixed once there's a file), `PUT /admin/catalog/:id/published`, and `DELETE /admin/catalog/:id`. An item can be published only once it has a file, which the database enforces too, and deleted only once unpublished. File uploads come with #155.
-- **Local storage:** the dev stack's `s3` service. Its migrate step creates the `ekagram-catalog` bucket; running the API on the host, use `npm run storage:setup -w @ekagram/api` once.
+- **`GET /catalog`:** every published item, to anyone. Cached for 5 minutes, with an ETag (`If-None-Match` gets a `304`); each instance keeps its copy for 15 seconds, and an admin's change on it clears that at once. An item's `version` changes when its file does.
+- **`GET /catalog/:id/asset`:** `{ url, expiresAt }`, a presigned link to the file that works for 10 minutes. A Pro item needs the `catalog.pro` limit, which Pro has (and which an admin can give a plan or one account): signed out gets `401`, otherwise `403 pro_required`. Without storage configured it's `503 unavailable`. The bucket itself is private, so files are only reachable through these links.
+- **Admin** (each change needs a recent step-up and is audited as `catalog.*`): `GET/POST /admin/catalog`, `PUT /admin/catalog/:id` (name, category, tier, order; the type is fixed once there's a file), `PUT /admin/catalog/:id/published`, and `DELETE /admin/catalog/:id`. An item can be published only once it has a file, which the database enforces too, and deleted only once unpublished, its file going with it. File uploads come with #155.
+- **Local storage:** the dev stack's `s3` service, whose `ekagram-catalog` bucket is created on start. For another S3-compatible service in development, `npm run storage:setup -w @ekagram/api` creates the configured bucket.
 
 ## API reference (OpenAPI)
 
