@@ -84,6 +84,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -138,6 +139,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -278,6 +280,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -332,6 +335,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -464,6 +468,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -518,6 +523,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1417,6 +1423,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1471,6 +1478,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1593,6 +1601,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1647,6 +1656,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1735,6 +1745,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1789,6 +1800,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1881,6 +1893,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -1935,6 +1948,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -2009,6 +2023,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -2063,6 +2078,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -2355,6 +2371,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -2409,6 +2426,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -2966,6 +2984,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3020,6 +3039,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3282,6 +3302,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3336,6 +3357,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3742,6 +3764,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3796,6 +3819,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3882,6 +3906,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -3936,6 +3961,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -4198,6 +4224,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -4252,6 +4279,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -4840,6 +4868,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -4894,6 +4923,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5049,6 +5079,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5103,6 +5134,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5284,6 +5316,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5338,6 +5371,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5426,6 +5460,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5480,6 +5515,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5637,6 +5673,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5691,6 +5728,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5882,6 +5920,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -5936,6 +5975,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6024,6 +6064,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6078,6 +6119,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6286,6 +6328,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6340,6 +6383,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6675,6 +6719,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6729,6 +6774,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6907,6 +6953,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -6961,6 +7008,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7205,6 +7253,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7259,6 +7308,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7345,6 +7395,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7399,6 +7450,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7648,6 +7700,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -7702,6 +7755,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8157,6 +8211,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8211,6 +8266,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8430,6 +8486,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8484,6 +8541,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8805,6 +8863,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8859,6 +8918,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8945,6 +9005,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -8999,6 +9060,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9180,6 +9242,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9234,6 +9297,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9453,6 +9517,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9507,6 +9572,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9686,6 +9752,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -9740,6 +9807,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10007,6 +10075,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10061,6 +10130,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10221,6 +10291,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10275,6 +10346,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10382,6 +10454,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10436,6 +10509,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10591,6 +10665,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10645,6 +10720,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10778,6 +10854,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10832,6 +10909,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10942,6 +11020,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -10996,6 +11075,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11128,6 +11208,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11182,6 +11263,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11348,6 +11430,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11402,6 +11485,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11636,6 +11720,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11690,6 +11775,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11938,6 +12024,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -11992,6 +12079,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -12097,6 +12185,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -12151,6 +12240,1662 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog": {
+      "get": {
+        "operationId": "listCatalog",
+        "summary": "The published sounds, chimes and timer themes (with an ETag)",
+        "tags": [
+          "catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "sound",
+                              "chime",
+                              "theme"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "tier": {
+                            "type": "string",
+                            "enum": [
+                              "free",
+                              "pro"
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "sortOrder": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "mime": {
+                            "type": "string"
+                          },
+                          "sizeBytes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "durationMs": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "checksum": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "name",
+                          "category",
+                          "tier",
+                          "version",
+                          "sortOrder",
+                          "mime",
+                          "sizeBytes",
+                          "durationMs",
+                          "checksum"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Default Response"
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/{id}/asset": {
+      "get": {
+        "operationId": "getCatalogAsset",
+        "summary": "A short-lived link to an item’s file (a Pro item needs a Pro account)",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "expiresAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/catalog": {
+      "get": {
+        "operationId": "adminListCatalog",
+        "summary": "Every catalog item, drafts included",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "sound",
+                              "chime",
+                              "theme"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "tier": {
+                            "type": "string",
+                            "enum": [
+                              "free",
+                              "pro"
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "sortOrder": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "durationMs": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "checksum": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "mime": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sizeBytes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "published": {
+                            "type": "boolean"
+                          },
+                          "hasAsset": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "name",
+                          "category",
+                          "tier",
+                          "version",
+                          "sortOrder",
+                          "durationMs",
+                          "checksum",
+                          "mime",
+                          "sizeBytes",
+                          "published",
+                          "hasAsset",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "adminCreateCatalogItem",
+        "summary": "Adds a catalog item, as a draft (step-up)",
+        "tags": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "sound",
+                      "chime",
+                      "theme"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "category": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "tier": {
+                    "type": "string",
+                    "enum": [
+                      "free",
+                      "pro"
+                    ]
+                  },
+                  "sortOrder": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  }
+                },
+                "required": [
+                  "type",
+                  "name",
+                  "category",
+                  "tier",
+                  "sortOrder"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "sound",
+                        "chime",
+                        "theme"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "tier": {
+                      "type": "string",
+                      "enum": [
+                        "free",
+                        "pro"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sortOrder": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "durationMs": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "checksum": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "mime": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sizeBytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "published": {
+                      "type": "boolean"
+                    },
+                    "hasAsset": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "name",
+                    "category",
+                    "tier",
+                    "version",
+                    "sortOrder",
+                    "durationMs",
+                    "checksum",
+                    "mime",
+                    "sizeBytes",
+                    "published",
+                    "hasAsset",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/catalog/{id}": {
+      "put": {
+        "operationId": "adminUpdateCatalogItem",
+        "summary": "Changes an item’s name, category, tier or order (step-up)",
+        "tags": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "sound",
+                      "chime",
+                      "theme"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "category": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "tier": {
+                    "type": "string",
+                    "enum": [
+                      "free",
+                      "pro"
+                    ]
+                  },
+                  "sortOrder": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  }
+                },
+                "required": [
+                  "type",
+                  "name",
+                  "category",
+                  "tier",
+                  "sortOrder"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "sound",
+                        "chime",
+                        "theme"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "tier": {
+                      "type": "string",
+                      "enum": [
+                        "free",
+                        "pro"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sortOrder": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "durationMs": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "checksum": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "mime": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sizeBytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "published": {
+                      "type": "boolean"
+                    },
+                    "hasAsset": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "name",
+                    "category",
+                    "tier",
+                    "version",
+                    "sortOrder",
+                    "durationMs",
+                    "checksum",
+                    "mime",
+                    "sizeBytes",
+                    "published",
+                    "hasAsset",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "adminDeleteCatalogItem",
+        "summary": "Deletes an unpublished item (step-up)",
+        "tags": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/catalog/{id}/published": {
+      "put": {
+        "operationId": "adminPublishCatalogItem",
+        "summary": "Publishes or unpublishes an item (step-up; publishing needs its file)",
+        "tags": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "published": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "published"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "sound",
+                        "chime",
+                        "theme"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "tier": {
+                      "type": "string",
+                      "enum": [
+                        "free",
+                        "pro"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sortOrder": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "durationMs": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "checksum": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "mime": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sizeBytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "published": {
+                      "type": "boolean"
+                    },
+                    "hasAsset": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "name",
+                    "category",
+                    "tier",
+                    "version",
+                    "sortOrder",
+                    "durationMs",
+                    "checksum",
+                    "mime",
+                    "sizeBytes",
+                    "published",
+                    "hasAsset",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -12328,6 +14073,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -12382,6 +14128,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -12488,6 +14235,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -12542,6 +14290,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -12616,6 +14365,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -12670,6 +14420,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -12815,6 +14566,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -12869,6 +14621,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -12968,6 +14721,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13022,6 +14776,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13098,6 +14853,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13152,6 +14908,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13250,6 +15007,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13304,6 +15062,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13411,6 +15170,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13465,6 +15225,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13577,6 +15338,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13631,6 +15393,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13855,6 +15618,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -13909,6 +15673,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -14110,6 +15875,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -14164,6 +15930,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -14330,6 +16097,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -14384,6 +16152,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -14691,6 +16460,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -14745,6 +16515,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -14872,6 +16643,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -14926,6 +16698,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15033,6 +16806,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15087,6 +16861,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15194,6 +16969,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15248,6 +17024,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15352,6 +17129,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15406,6 +17184,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15599,6 +17378,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15653,6 +17433,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15901,6 +17682,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -15955,6 +17737,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -16127,6 +17910,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -16181,6 +17965,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -16387,6 +18172,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -16441,6 +18227,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -16527,6 +18314,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -16581,6 +18369,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -16823,6 +18612,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -16877,6 +18667,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -16984,6 +18775,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -17038,6 +18830,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -18803,6 +20596,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -18857,6 +20651,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -19797,6 +21592,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -19851,6 +21647,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -19924,6 +21721,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -19978,6 +21776,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -20063,6 +21862,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -20117,6 +21917,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -20247,6 +22048,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -20301,6 +22103,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -20440,6 +22243,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -20494,6 +22298,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -20568,6 +22373,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -20622,6 +22428,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -20734,6 +22541,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -20788,6 +22596,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -20973,6 +22782,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -21027,6 +22837,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -21103,6 +22914,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -21157,6 +22969,7 @@
                             "device_limit",
                             "consent_required",
                             "step_up_required",
+                            "pro_required",
                             "unavailable",
                             "internal"
                           ]
@@ -21248,6 +23061,10 @@
     {
       "name": "announcements",
       "description": "News and maintenance notices for the apps (#160)"
+    },
+    {
+      "name": "catalog",
+      "description": "Sounds, chimes and timer themes the team publishes (#154)"
     },
     {
       "name": "config",

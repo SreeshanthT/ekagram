@@ -22,6 +22,13 @@ x-api-env: &api-env # Pinned, so host-only values in apps/api/.env (read by the 
   SMTP_URL: smtp://mailpit:1025
   PUBLIC_URL: http://localhost:3000
   APP_URL: http://localhost:5180
+  # The catalog's files (#154) in the `s3` service below (its local-only credentials are in
+  # seaweedfs-s3.json); download links point at the host's port, for apps outside Docker.
+  STORAGE_ENDPOINT: http://s3:8333
+  STORAGE_PUBLIC_ENDPOINT: http://localhost:8333
+  STORAGE_BUCKET: ekagram-catalog
+  STORAGE_ACCESS_KEY_ID: ekagram
+  STORAGE_SECRET_ACCESS_KEY: ekagram-dev-secret
 
 # The dev services: the API from source (the `dev` target of apps/api/Dockerfile, NODE_ENV=development).
 x-api-dev: &api-dev
@@ -93,15 +100,17 @@ services:
       timeout: 3s
       retries: 30
 
-  # Applies migrations and loads the demo account (demo@ekagram.local / ekagram-demo-1234), then
-  # exits. Both are idempotent, so every `stack:up` runs it again; after adding a migration while
-  # the stack is up, run `npm run stack:migrate`.
+  # Applies migrations, loads the demo account (demo@ekagram.local / ekagram-demo-1234) and creates
+  # the catalog's bucket, then exits. All are idempotent, so every `stack:up` runs it again; after
+  # adding a migration while the stack is up, run `npm run stack:migrate`.
   migrate:
     <<: *api-dev
     profiles: ['dev']
-    command: ['sh', '-c', 'tsx src/migrate.ts && tsx src/seed.ts']
+    command: ['sh', '-c', 'tsx src/migrate.ts && tsx src/seed.ts && tsx src/storage/setup.ts']
     depends_on:
       postgres:
+        condition: service_healthy
+      s3:
         condition: service_healthy
 
   # The API from source (tsx watch). `stack:up` runs with --watch: edits to the source below are

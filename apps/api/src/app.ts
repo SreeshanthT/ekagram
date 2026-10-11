@@ -19,6 +19,7 @@ import { createActivityRecorder } from './admin/activity'
 import { adminInsightRoutes } from './admin/insightRoutes'
 import { adminRoutes } from './admin/routes'
 import { announcementRoutes } from './announcements/routes'
+import { catalogRoutes } from './catalog/routes'
 import { createRemoteConfigService } from './config/remoteConfig'
 import { remoteConfigRoutes } from './config/routes'
 import { adminUserRoutes } from './admin/userRoutes'
@@ -34,6 +35,7 @@ import type { BurstLimit } from './ai/abuse'
 import { registerOpenApi } from './openapi-spec'
 import { BODY_LIMIT_BYTES, registerSecurity, type RateLimits } from './security'
 import { validatorCompiler } from './validation'
+import { createStorage, type Storage } from './storage/storage'
 
 export interface AppOptions {
   config: Config
@@ -59,6 +61,8 @@ export interface AppOptions {
   aiBurst?: BurstLimit
   /** Real-time sync (#245): the hub GET /sync/events registers streams with (none: no route). */
   live?: SyncRoutesOptions['live']
+  /** Object storage for catalog files (#154); by default the one in the config (null: none). */
+  storage?: Storage | null
 }
 
 /** Incoming request ids are reused only if they're short and plain, so they can't inject into logs. */
@@ -86,7 +90,8 @@ export async function buildApp({
   ai,
   aiFeatures,
   aiBurst,
-  live
+  live,
+  storage
 }: AppOptions) {
   const app = Fastify({
     logger: loggerOptions(config),
@@ -147,6 +152,10 @@ export async function buildApp({
     })
     await app.register(remoteConfigRoutes, { db, service: remoteConfigService })
     await app.register(announcementRoutes, { db })
+    await app.register(catalogRoutes, {
+      db,
+      storage: storage !== undefined ? storage : config.storage ? createStorage(config.storage) : null
+    })
     await app.register(aiRoutes, {
       db,
       entitlements: service,

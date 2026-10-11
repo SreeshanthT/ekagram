@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import {
   bigint,
   boolean,
+  check,
   date,
   doublePrecision,
   index,
@@ -494,6 +495,36 @@ export const announcements = pgTable(
     updatedAt: timestamptz('updated_at').notNull().defaultNow()
   },
   (t) => [index('announcements_live_idx').on(t.published, t.startsAt)]
+)
+
+/** The content catalog (#154): sounds, chimes and timer themes, with their files in object storage. */
+export const catalogItems = pgTable(
+  'catalog_items',
+  {
+    id: text('id').primaryKey(),
+    type: text('type', { enum: ['sound', 'chime', 'theme'] }).notNull(),
+    name: text('name').notNull(),
+    category: text('category').notNull(),
+    tier: text('tier', { enum: ['free', 'pro'] }).notNull(),
+    published: boolean('published').notNull().default(false),
+    /** Goes up each time the file is replaced (apps re-download); 0 before the first. */
+    version: integer('version').notNull().default(0),
+    sortOrder: integer('sort_order').notNull().default(0),
+    /** The file in the bucket; null until one is uploaded. */
+    assetKey: text('asset_key'),
+    mime: text('mime'),
+    sizeBytes: integer('size_bytes'),
+    durationMs: integer('duration_ms'),
+    checksum: text('checksum'),
+    createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow()
+  },
+  (t) => [
+    index('catalog_items_listing_idx').on(t.type, t.sortOrder),
+    // A published item always has a file: the public catalog never lists one it can't serve.
+    check('catalog_items_published_has_asset', sql`NOT ${t.published} OR ${t.assetKey} IS NOT NULL`)
+  ]
 )
 
 /** Remote config (#159): a value for each key the team changed (the rest have their defaults, in

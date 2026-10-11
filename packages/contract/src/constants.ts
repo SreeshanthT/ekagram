@@ -225,3 +225,8 @@ export function readAnnouncements(value: unknown): ShownAnnouncement[] | null {
       (a.kind === 'banner' || a.kind === 'modal')
   )
 }
+
+/** What the content catalog (#154) holds: ambient sounds, chimes for a phase's end, and timer themes. */
+export const CATALOG_TYPES = ['sound', 'chime', 'theme'] as const
+/** Free items download for everyone; Pro items need Pro. */
+export const CATALOG_TIERS = ['free', 'pro'] as const

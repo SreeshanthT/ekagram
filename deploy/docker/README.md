@@ -39,7 +39,7 @@ npm run infra:down   # stop everything, api profile included (volumes are kept; 
 | `mailpit`  | SMTP `localhost:1025`, UI `localhost:8025` | none                                                   | Catches every email the API sends                   |
 | `s3`       | `http://localhost:8333`                    | `ekagram` / `ekagram-dev-secret` (`seaweedfs-s3.json`) | S3-compatible storage standing in for Cloudflare R2 |
 
-Storage uses [SeaweedFS](https://github.com/seaweedfs/seaweedfs) because MinIO no longer publishes container images. Like R2, it rejects unsigned requests.
+Storage uses [SeaweedFS](https://github.com/seaweedfs/seaweedfs) because MinIO no longer publishes container images. Like R2, it rejects unsigned requests. The content catalog's bucket, `ekagram-catalog`, is created by `stack:up`'s migrate step, or by `npm run storage:setup -w @ekagram/api` when the API runs on your machine.
 
 To run the API's **production image** inside the stack as well (it uses port 3000 too, so not together with `stack:up`):
 

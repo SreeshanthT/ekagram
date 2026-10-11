@@ -228,6 +228,48 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'admin',
     signedIn: true
   },
+  'GET /catalog': {
+    operationId: 'listCatalog',
+    summary: 'The published sounds, chimes and timer themes (with an ETag)',
+    tag: 'catalog',
+    signedIn: false
+  },
+  'GET /catalog/:id/asset': {
+    operationId: 'getCatalogAsset',
+    summary: 'A short-lived link to an item’s file (a Pro item needs a Pro account)',
+    tag: 'catalog',
+    signedIn: false
+  },
+  'GET /admin/catalog': {
+    operationId: 'adminListCatalog',
+    summary: 'Every catalog item, drafts included',
+    tag: 'admin',
+    signedIn: true
+  },
+  'POST /admin/catalog': {
+    operationId: 'adminCreateCatalogItem',
+    summary: 'Adds a catalog item, as a draft (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'PUT /admin/catalog/:id': {
+    operationId: 'adminUpdateCatalogItem',
+    summary: 'Changes an item’s name, category, tier or order (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'PUT /admin/catalog/:id/published': {
+    operationId: 'adminPublishCatalogItem',
+    summary: 'Publishes or unpublishes an item (step-up; publishing needs its file)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'DELETE /admin/catalog/:id': {
+    operationId: 'adminDeleteCatalogItem',
+    summary: 'Deletes an unpublished item (step-up)',
+    tag: 'admin',
+    signedIn: true
+  },
   'GET /config': {
     operationId: 'getRemoteConfig',
     summary: 'The remote config every app follows (public, cached 5 minutes)',
@@ -502,6 +544,7 @@ export async function registerOpenApi(app: FastifyInstance, config: Pick<Config,
           description: 'Offline-first sync: push local changes, pull changes from other devices (ADR 0004)'
         },
         { name: 'announcements', description: 'News and maintenance notices for the apps (#160)' },
+        { name: 'catalog', description: 'Sounds, chimes and timer themes the team publishes (#154)' },
         { name: 'config', description: 'Remote config every app follows: flags and minimum versions (#159)' },
         { name: 'admin', description: 'Administration (admin accounts only): plans and limits' },
         { name: 'health', description: 'Liveness and readiness probes' }

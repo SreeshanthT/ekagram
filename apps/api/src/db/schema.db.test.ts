@@ -64,6 +64,7 @@ describe('migrations', () => {
       'calendar_links',
       'calendar_oauth_states',
       'calendar_skips',
+      'catalog_items',
       'devices',
       'entitlements',
       'events',

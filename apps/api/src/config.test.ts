@@ -50,7 +50,8 @@ describe('loadConfig', () => {
       calendarTokenKey: expect.any(Buffer),
       ai: null,
       docsEnabled: false,
-      syncLive: true
+      syncLive: true,
+      storage: null
     })
   })
 
@@ -180,6 +181,27 @@ describe('loadConfig', () => {
       clientId: 'id',
       clientSecret: 'secret'
     })
+  })
+
+  it('takes object storage with all four settings, or none (#154)', () => {
+    const storage = {
+      STORAGE_ENDPOINT: 'http://localhost:8333/',
+      STORAGE_BUCKET: 'ekagram-catalog',
+      STORAGE_ACCESS_KEY_ID: 'id',
+      STORAGE_SECRET_ACCESS_KEY: 'secret'
+    }
+    expect(loadConfig(base).storage).toBeNull()
+    expect(loadConfig({ ...base, ...storage }).storage).toEqual({
+      endpoint: 'http://localhost:8333',
+      publicEndpoint: 'http://localhost:8333',
+      region: 'auto',
+      bucket: 'ekagram-catalog',
+      accessKeyId: 'id',
+      secretAccessKey: 'secret'
+    })
+    expect(issuesOf({ ...base, ...storage, STORAGE_SECRET_ACCESS_KEY: '' })).toEqual([
+      'STORAGE_ENDPOINT: set all of STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_ACCESS_KEY_ID and STORAGE_SECRET_ACCESS_KEY, or none'
+    ])
   })
 
   it('takes a 32-byte calendar token key, or derives a steady one from the auth secret', () => {

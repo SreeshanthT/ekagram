@@ -155,6 +155,13 @@
       "when": 1791681543079,
       "tag": "0021_announcements",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1791683432149,
+      "tag": "0022_catalog_items",
+      "breakpoints": true
     }
   ]
 }
