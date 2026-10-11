@@ -1236,9 +1236,24 @@
                         "ambientCatalogItem": {
                           "anyOf": [
                             {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 200
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "over": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "over"
+                              ],
+                              "additionalProperties": false
                             },
                             {
                               "type": "null"
@@ -1248,9 +1263,24 @@
                         "chimeCatalogItem": {
                           "anyOf": [
                             {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 200
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "over": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "over"
+                              ],
+                              "additionalProperties": false
                             },
                             {
                               "type": "null"
@@ -1260,9 +1290,24 @@
                         "themeCatalogItem": {
                           "anyOf": [
                             {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 200
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "over": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "over"
+                              ],
+                              "additionalProperties": false
                             },
                             {
                               "type": "null"
@@ -9746,9 +9791,24 @@
                     "ambientCatalogItem": {
                       "anyOf": [
                         {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "over": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "over"
+                          ],
+                          "additionalProperties": false
                         },
                         {
                           "type": "null"
@@ -9758,9 +9818,24 @@
                     "chimeCatalogItem": {
                       "anyOf": [
                         {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "over": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "over"
+                          ],
+                          "additionalProperties": false
                         },
                         {
                           "type": "null"
@@ -9770,9 +9845,24 @@
                     "themeCatalogItem": {
                       "anyOf": [
                         {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "over": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "over"
+                          ],
+                          "additionalProperties": false
                         },
                         {
                           "type": "null"
@@ -10009,9 +10099,23 @@
                   "ambientCatalogItem": {
                     "anyOf": [
                       {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "over": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "over"
+                        ]
                       },
                       {
                         "type": "null"
@@ -10021,9 +10125,23 @@
                   "chimeCatalogItem": {
                     "anyOf": [
                       {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "over": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "over"
+                        ]
                       },
                       {
                         "type": "null"
@@ -10033,9 +10151,23 @@
                   "themeCatalogItem": {
                     "anyOf": [
                       {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "over": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "over"
+                        ]
                       },
                       {
                         "type": "null"
@@ -10144,9 +10276,24 @@
                     "ambientCatalogItem": {
                       "anyOf": [
                         {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "over": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "over"
+                          ],
+                          "additionalProperties": false
                         },
                         {
                           "type": "null"
@@ -10156,9 +10303,24 @@
                     "chimeCatalogItem": {
                       "anyOf": [
                         {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "over": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "over"
+                          ],
+                          "additionalProperties": false
                         },
                         {
                           "type": "null"
@@ -10168,9 +10330,24 @@
                     "themeCatalogItem": {
                       "anyOf": [
                         {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "over": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "over"
+                          ],
+                          "additionalProperties": false
                         },
                         {
                           "type": "null"

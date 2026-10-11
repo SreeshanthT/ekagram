@@ -67,6 +67,12 @@ describe('the catalog in the apps (#156)', () => {
     expect(list).toHaveBeenCalledTimes(1)
   })
 
+  it('counts each read of the catalog, so files that couldn’t be had are tried again', async () => {
+    const before = useCatalogStore.getState().attempt
+    await useCatalogStore.getState().refresh()
+    expect(useCatalogStore.getState().attempt).toBe(before + 1)
+  })
+
   it('lets a Pro item be used only with the Pro catalog', () => {
     expect(usable(entry('a'), false)).toBe(true)
     expect(usable(entry('b', { tier: 'pro' }), false)).toBe(false)

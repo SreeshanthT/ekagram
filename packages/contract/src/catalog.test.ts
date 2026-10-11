@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readCatalog } from './constants'
+import { chosenCatalogItem, readCatalog } from './constants'
 import { settingsSchema } from './settings'
 
 const item = {
@@ -24,8 +24,18 @@ describe('the catalog in the apps (#156)', () => {
   })
 
   it('keeps a catalog choice beside the bundled one in settings', () => {
-    expect(settingsSchema.shape.ambientCatalogItem.safeParse(null).success).toBe(true)
-    expect(settingsSchema.shape.ambientCatalogItem.safeParse('3f2b9c1e').success).toBe(true)
-    expect(settingsSchema.shape.ambientCatalogItem.safeParse('').success).toBe(false)
+    const schema = settingsSchema.shape.ambientCatalogItem
+    expect(schema.safeParse(null).success).toBe(true)
+    expect(schema.safeParse({ id: '3f2b9c1e', over: 'rain' }).success).toBe(true)
+    expect(schema.safeParse('3f2b9c1e').success).toBe(false)
+    expect(schema.safeParse({ id: '', over: 'rain' }).success).toBe(false)
+  })
+
+  it('gives way to a bundled choice made since, by an app that doesn’t know the catalog', () => {
+    const choice = { id: 'brook', over: 'rain' }
+    expect(chosenCatalogItem(choice, 'rain')).toBe('brook')
+    // Another (older) app picked white noise afterwards: that's the latest choice.
+    expect(chosenCatalogItem(choice, 'white-noise')).toBeNull()
+    expect(chosenCatalogItem(null, 'rain')).toBeNull()
   })
 })

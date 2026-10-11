@@ -78,7 +78,9 @@ export const webCatalog: PlatformApi['catalog'] = {
       if (!res.ok) return { ok: false, reason: res.status === 404 || res.status === 403 ? 'stale' : 'unavailable' }
       data = await res.arrayBuffer()
     } catch {
-      return { ok: false, reason: 'offline' }
+      // The API answered, so this is storage refusing the browser (its CORS rules), unless the
+      // connection went meanwhile.
+      return { ok: false, reason: navigator.onLine === false ? 'offline' : 'unavailable' }
     }
     // Not the version the catalog listed (it was replaced since): the catalog is out of date.
     if (item.checksum && (await sha256(data)) !== item.checksum) return { ok: false, reason: 'stale' }

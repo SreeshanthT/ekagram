@@ -36,8 +36,8 @@ function choice<S extends z.ZodEnum>(schema: S, value: unknown, fallback: z.infe
   return result.success ? result.data : fallback
 }
 
-/** A catalog item's id (#156), or null for the bundled choice. */
-const catalogChoice = (value: unknown): string | null => {
+/** A catalog item chosen (#156), or null for the bundled choice. */
+const catalogChoice = (value: unknown): Settings['ambientCatalogItem'] => {
   const result = catalogChoiceSchema.safeParse(value)
   return result.success ? result.data : null
 }

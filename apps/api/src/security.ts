@@ -89,8 +89,10 @@ export async function registerSecurity(
     origin: (origin, callback) => callback(null, origin === undefined || origins.has(origin)),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-    allowedHeaders: ['authorization', 'content-type', 'x-request-id'],
+    // if-none-match / etag: conditional reads (GET /catalog, GET /config) from the web app.
+    allowedHeaders: ['authorization', 'content-type', 'x-request-id', 'if-none-match'],
     exposedHeaders: [
+      'etag',
       'x-request-id',
       'retry-after',
       'x-ratelimit-limit',

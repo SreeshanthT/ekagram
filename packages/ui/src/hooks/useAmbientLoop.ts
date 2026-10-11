@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 
 interface UseAmbientLoopOptions {
   volume?: number
+  /** Trim near-silence an encoder left at the edges (catalog MP3s, #156); bundled loops are left as made. */
+  trimEdges?: boolean
 }
 
 interface AmbientLoopControls {
@@ -83,8 +85,17 @@ export function trimEdges(ctx: BaseAudioContext, buffer: AudioBuffer): AudioBuff
 // Decoded buffers are tied to the context they were decoded with; safe to share
 // across hook instances/remounts since sharedCtx never changes once created.
 const decodeCache = new Map<string, Promise<AudioBuffer>>()
-function loadBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer> {
-  let pending = decodeCache.get(url)
+const cacheKey = (url: string, trim: boolean) => `${trim ? 'trimmed:' : ''}${url}`
+
+/** Forgets a URL's decoded audio (its blob URL was revoked: it can't be asked for again). */
+export function forgetBuffer(url: string): void {
+  decodeCache.delete(cacheKey(url, false))
+  decodeCache.delete(cacheKey(url, true))
+}
+
+function loadBuffer(ctx: AudioContext, url: string, trim: boolean): Promise<AudioBuffer> {
+  const key = cacheKey(url, trim)
+  let pending = decodeCache.get(key)
   if (!pending) {
     // XHR (not fetch) — fetch() on a file:// origin is unreliable across Chromium
     // versions in packaged Electron builds; XHR with arraybuffer response works.
@@ -97,12 +108,12 @@ function loadBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer> {
       xhr.send()
     })
       .then((data) => ctx.decodeAudioData(data))
-      .then((decoded) => trimEdges(ctx, decoded))
+      .then((decoded) => (trim ? trimEdges(ctx, decoded) : decoded))
       .catch((err) => {
-        decodeCache.delete(url)
+        decodeCache.delete(key)
         throw err
       })
-    decodeCache.set(url, pending)
+    decodeCache.set(key, pending)
   }
   return pending
 }
@@ -131,6 +142,8 @@ export function useAmbientLoop(url: string | null, options: UseAmbientLoopOption
   const schedulerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   urlRef.current = url
+  const trimRef = useRef(options.trimEdges ?? false)
+  trimRef.current = options.trimEdges ?? false
 
   const rampGainTo = (value: number): void => {
     const ctx = ctxRef.current
@@ -238,7 +251,7 @@ export function useAmbientLoop(url: string | null, options: UseAmbientLoopOption
     const ctx = ctxRef.current
     if (!ctx) return
     let cancelled = false
-    loadBuffer(ctx, url)
+    loadBuffer(ctx, url, trimRef.current)
       .then((buffer) => {
         if (cancelled || urlRef.current !== url) return
         bufferRef.current = buffer

@@ -102,6 +102,18 @@ describe('CORS', () => {
     const get = await app.inject({ method: 'GET', url: '/thing', headers: { origin: WEB } })
     expect(get.headers['access-control-allow-origin']).toBe(WEB)
     expect(get.headers['access-control-expose-headers']).toContain('x-request-id')
+    // Conditional reads (the catalog, #156): the web app sees the ETag and may send it back.
+    expect(get.headers['access-control-expose-headers']).toContain('etag')
+    const conditional = await app.inject({
+      method: 'OPTIONS',
+      url: '/thing',
+      headers: {
+        origin: WEB,
+        'access-control-request-method': 'GET',
+        'access-control-request-headers': 'if-none-match'
+      }
+    })
+    expect(conditional.headers['access-control-allow-headers']).toContain('if-none-match')
     expect(get.headers.vary).toContain('Origin')
   })
 
