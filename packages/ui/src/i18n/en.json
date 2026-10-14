@@ -52,6 +52,16 @@
       "countupDescription": "Start counting from 00:00 until stop manually.",
       "ok": "OK"
     },
+    "soundDialog": {
+      "title": "White Noise",
+      "volume": "Volume",
+      "preview": "Listen to {{name}}",
+      "stopPreview": "Stop listening",
+      "pro": "Part of Pro",
+      "proPreview": "{{name}} is part of Pro. You’re hearing a preview.",
+      "proNoPreview": "{{name}} is part of Pro.",
+      "ok": "OK"
+    },
     "sidebar": {
       "focusTimeToday": "Focus time of today",
       "today": "Today",

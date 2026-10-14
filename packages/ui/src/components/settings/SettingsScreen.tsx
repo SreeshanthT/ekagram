@@ -13,6 +13,7 @@ import { AccountSection } from './AccountSection'
 import { claimAccountFocus } from './calendarReturn'
 import { useAccountStore } from '../../state/accountStore'
 import { useCatalogFile, useCatalogStore, useProCatalog, usable } from '../../state/catalogStore'
+import { CATALOG_PREFIX, ambientPatch, ambientValue } from '../../state/ambientChoice'
 import './settings.css'
 
 /** The browser's notification permission, if it has notifications. */
@@ -33,9 +34,6 @@ const CHIME_OPTION_KEYS: { value: Settings['chimeSound']; labelKey: string }[] =
 ]
 
 const DIAL_BACKGROUND_OPTIONS = Object.keys(DIAL_BACKGROUND_URLS) as DialBackground[]
-
-/** A catalog item in a picker (#156): its value, so it can't be mistaken for a bundled one. */
-const CATALOG_PREFIX = 'catalog:'
 
 /** A catalog background's swatch: its name, and its image once it's the one chosen (a background is
  *  a full-size image, fetched and kept only when it's used). */
@@ -517,20 +515,9 @@ export function SettingsScreen() {
               <div className="settings-inline-row">
                 <span>{t('settings.ambientSoundDuringFocus')}</span>
                 <Select
-                  value={pickerValue(draft.ambientCatalogItem, draft.ambientSound)}
+                  value={ambientValue(draft, catalog, proCatalog)}
                   options={[...AMBIENT_OPTIONS, ...catalogOptions('sound')]}
-                  onChange={(v) =>
-                    v.startsWith(CATALOG_PREFIX)
-                      ? (() => {
-                          // A bundled sound to stand in (offline before it was kept, older apps).
-                          const over = draft.ambientSound === 'none' ? 'rain' : draft.ambientSound
-                          patch({
-                            ambientCatalogItem: { id: v.slice(CATALOG_PREFIX.length), over },
-                            ambientSound: over
-                          })
-                        })()
-                      : patch({ ambientSound: v as Settings['ambientSound'], ambientCatalogItem: null })
-                  }
+                  onChange={(v) => patch(ambientPatch(v, draft))}
                 />
               </div>
 

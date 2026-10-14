@@ -17,6 +17,7 @@ import { TaskSearchBar } from './TaskSearchBar'
 import { QuickActionsRow } from './QuickActionsRow'
 import { TimerSidebar } from './TimerSidebar'
 import { TimerModeDialog } from './TimerModeDialog'
+import { AmbientSoundDialog } from './AmbientSoundDialog'
 import { IconButton } from '../shared/IconButton'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { CollapseIcon } from '../shared/icons'
@@ -77,6 +78,7 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
   const sessionsLoaded = useSessionStore((s) => s.loaded)
 
   const [timerModeOpen, setTimerModeOpen] = useState(false)
+  const [soundPickerOpen, setSoundPickerOpen] = useState(false)
   // Focus mode: Reset is the only way to abandon a running/paused session in this app (the rail
   // is hidden while the full timer view shows, and minimizing keeps the session running in the
   // background) - a lightweight confirm replaces silently losing that progress on a stray click.
@@ -156,22 +158,8 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
           <QuickActionsRow
             onFullscreen={platform.capabilities.focusMode ? () => platform.windows.openFocus() : undefined}
             onTimerMode={() => setTimerModeOpen(true)}
-            whiteNoiseOn={
-              settings.ambientSound === 'white-noise' &&
-              !chosenCatalogItem(settings.ambientCatalogItem, settings.ambientSound)
-            }
-            onToggleWhiteNoise={() =>
-              saveSettings({
-                ...settings,
-                // White noise, or nothing: either way not a catalog sound (#156), which would play instead.
-                ambientSound:
-                  settings.ambientSound === 'white-noise' &&
-                  !chosenCatalogItem(settings.ambientCatalogItem, settings.ambientSound)
-                    ? 'none'
-                    : 'white-noise',
-                ambientCatalogItem: null
-              })
-            }
+            soundOn={settings.ambientSound !== 'none'}
+            onSound={() => setSoundPickerOpen(true)}
           />
         </div>
 
@@ -191,6 +179,17 @@ export function TimerScreen({ onMinimize }: TimerScreenProps) {
           onConfirm={(mode) => {
             saveSettings({ ...settings, countMode: mode })
             setTimerModeOpen(false)
+          }}
+        />
+      )}
+
+      {soundPickerOpen && (
+        <AmbientSoundDialog
+          settings={settings}
+          onCancel={() => setSoundPickerOpen(false)}
+          onConfirm={(changes) => {
+            saveSettings({ ...settings, ...changes })
+            setSoundPickerOpen(false)
           }}
         />
       )}

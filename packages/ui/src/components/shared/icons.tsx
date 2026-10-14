@@ -520,3 +520,41 @@ export function PopOutIcon({ className }: IconProps) {
     </svg>
   )
 }
+
+/** A sound to listen to (the timer screen's sound picker). */
+export function MusicNoteIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" stroke="none">
+      <path d="M9 17.5V6.2a1 1 0 0 1 .76-.97l9-2.25A1 1 0 0 1 20 3.95V15.5a3 3 0 1 1-2-2.83V7.28l-7 1.75v8.47a3 3 0 1 1-2-2.83z" />
+    </svg>
+  )
+}
+
+/** No sound. */
+export function MusicNoteOffIcon({ className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M9 18V6l10-2.5V15" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="16" cy="15" r="3" />
+      <path d="M3 3l18 18" />
+    </svg>
+  )
+}
+
+/** Part of Pro. */
+export function CrownIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" stroke="none">
+      <path d="M3.5 8.2a1 1 0 0 1 1.6-.8l3.6 2.7 2.5-4.6a1 1 0 0 1 1.76 0l2.5 4.6 3.6-2.7a1 1 0 0 1 1.6.8L19.4 17a1 1 0 0 1-1 .9H5.6a1 1 0 0 1-1-.9z" />
+    </svg>
+  )
+}
