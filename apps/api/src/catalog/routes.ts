@@ -7,6 +7,7 @@ import {
   type CatalogItemInput
 } from '@ekagram/contract'
 import { and, eq, isNotNull } from 'drizzle-orm'
+import type { FastifyReply } from 'fastify'
 import type { FastifyPluginAsyncZod, ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { audit } from '../admin/audit'
@@ -18,6 +19,7 @@ import type { EntitlementService } from '../entitlements/service'
 import { AppError, notFound } from '../errors'
 import { etagOf, matchesEtag } from '../etag'
 import { DOWNLOAD_LINK_SECONDS, type Storage } from '../storage/storage'
+import { NORMALIZED_AUDIO, SQUARE_IMAGE } from './media'
 import { registerCatalogUploadRoutes } from './uploadRoutes'
 import { LISTING, adminView, forAdmin, forApps, processingOf, type CatalogRow } from './view'
 
@@ -38,7 +40,9 @@ const recorded = (row: Row) => ({
   tier: row.tier,
   sortOrder: row.sortOrder,
   published: row.published,
-  assetKey: row.assetKey
+  assetKey: row.assetKey,
+  imageKey: row.imageKey,
+  previewKey: row.previewKey
 })
 
 const unchanged = (row: Row, input: CatalogItemInput) =>
@@ -49,6 +53,15 @@ const unchanged = (row: Row, input: CatalogItemInput) =>
   row.sortOrder === input.sortOrder
 
 const storageUnavailable = () => new AppError(503, 'unavailable', 'Downloads aren’t available right now.')
+
+/** A short-lived link to a stored file, for this caller: never kept by a cache. */
+async function link(reply: FastifyReply, storage: Storage, key: string, mime: string | null) {
+  // Before signing: the link is signed for this moment, so it never outlives what's said here.
+  const signedAt = Date.now()
+  const url = await storage.downloadUrl(key, { expiresIn: DOWNLOAD_LINK_SECONDS, contentType: mime ?? undefined })
+  reply.header('cache-control', 'private, no-store')
+  return { url, expiresAt: new Date(signedAt + DOWNLOAD_LINK_SECONDS * 1000).toISOString() }
+}
 
 /**
  * The content catalog (#154). GET /catalog lists what's published, to anyone, cached with an ETag; a
@@ -120,17 +133,31 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
         }
       }
       if (!storage) throw storageUnavailable()
-      // Before signing: the link is signed for this moment, so it never outlives what's said here.
-      const signedAt = Date.now()
-      const url = await storage.downloadUrl(row.assetKey, {
-        expiresIn: DOWNLOAD_LINK_SECONDS,
-        contentType: row.mime ?? undefined
-      })
-      // A link for this caller, for a few minutes: never kept by a cache.
-      reply.header('cache-control', 'private, no-store')
-      return { url, expiresAt: new Date(signedAt + DOWNLOAD_LINK_SECONDS * 1000).toISOString() }
+      return link(reply, storage, row.assetKey, row.mime)
     }
   )
+
+  // A sound's picture and its preview: for everyone, Pro or not (the picker shows every sound, and
+  // lets anyone hear a Pro one before choosing).
+  for (const [path, keyOf, mime] of [
+    ['image', (row: Row) => row.imageKey, SQUARE_IMAGE.mime],
+    ['preview', (row: Row) => row.previewKey, NORMALIZED_AUDIO.mime]
+  ] as const) {
+    app.get(
+      `/catalog/:id/${path}`,
+      { schema: { tags: ['catalog'], params, response: { 200: catalogAssetLinkSchema } } },
+      async (request, reply) => {
+        const [row] = await db
+          .select()
+          .from(catalogItems)
+          .where(and(eq(catalogItems.id, request.params.id), eq(catalogItems.published, true)))
+        const key = row ? keyOf(row) : null
+        if (!key) throw notFound(path === 'image' ? 'This item has no picture' : 'This item has no preview')
+        if (!storage) throw storageUnavailable()
+        return link(reply, storage, key, mime)
+      }
+    )
+  }
 
   await app.register(async (instance) => {
     const admin = instance.withTypeProvider<ZodTypeProvider>()
@@ -153,7 +180,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
           db,
           rows.map((r) => r.id)
         )
-        return { items: rows.map((r) => forAdmin(r, processing.get(r.id) ?? null)) }
+        return { items: rows.map((r) => forAdmin(r, processing)) }
       }
     )
 
@@ -198,7 +225,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
           if (unchanged(before, request.body)) return before
           // A file is of its type (audio for a sound, an image for a theme): the type is fixed once
           // there is one.
-          if (before.assetKey && request.body.type !== before.type) {
+          if ((before.assetKey || before.imageKey) && request.body.type !== before.type) {
             throw new AppError(409, 'conflict', 'An item with a file keeps its type. Create a new item instead.', {
               reason: 'type_fixed'
             })
@@ -270,17 +297,21 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
           }
           // Its uploads go with it (cascade): their files too, below.
           const uploads = await tx
-            .select({ key: catalogUploads.key, replacedKey: catalogUploads.replacedKey })
+            .select({
+              key: catalogUploads.key,
+              replacedKey: catalogUploads.replacedKey,
+              replacedPreviewKey: catalogUploads.replacedPreviewKey
+            })
             .from(catalogUploads)
             .where(eq(catalogUploads.itemId, before.id))
           await tx.delete(catalogItems).where(eq(catalogItems.id, before.id))
           await audit(tx, actor, 'catalog.delete', `catalog:${before.id}`, recorded(before), null)
-          return { ...before, uploadKeys: uploads.flatMap((u) => [u.key, u.replacedKey]) }
+          return { ...before, uploadKeys: uploads.flatMap((u) => [u.key, u.replacedKey, u.replacedPreviewKey]) }
         })
         // Its file goes too, once the item is gone for certain. If that fails the file is only
         // orphaned (no item points to it, and the audit entry records its key), so the delete stands.
         if (storage) {
-          for (const key of [deleted.assetKey, ...deleted.uploadKeys]) {
+          for (const key of [deleted.assetKey, deleted.imageKey, deleted.previewKey, ...deleted.uploadKeys]) {
             if (!key) continue
             await storage.deleteObject(key).catch((err: unknown) => {
               request.log.warn({ err, key }, 'catalog file not deleted from storage')

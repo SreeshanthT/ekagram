@@ -279,6 +279,8 @@ describe('authorization', () => {
     // account (checked in the route, tested in catalog.db.test.ts).
     /^(GET|HEAD) \/catalog$/,
     /^(GET|HEAD) \/catalog\/:id\/asset$/,
+    // A sound's picture and preview: for everyone, so the picker can show and play any sound.
+    /^(GET|HEAD) \/catalog\/:id\/(image|preview)$/,
     // The API reference and its assets (off in production unless DOCS_ENABLED=true).
     /^(GET|HEAD) \/docs(\/.*)?$/,
     // CORS preflights, answered by @fastify/cors without running any handler.

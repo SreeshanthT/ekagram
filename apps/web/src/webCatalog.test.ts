@@ -26,7 +26,9 @@ const item: CatalogEntry = {
   mime: 'audio/mpeg',
   sizeBytes: bytes.length,
   durationMs: 60_000,
-  checksum: createHash('sha256').update(bytes).digest('hex')
+  checksum: createHash('sha256').update(bytes).digest('hex'),
+  image: null,
+  hasPreview: false
 }
 const catalog = { items: [item] }
 

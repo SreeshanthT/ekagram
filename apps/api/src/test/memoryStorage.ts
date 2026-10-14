@@ -1,5 +1,5 @@
 import { copyFile, readFile, writeFile } from 'node:fs/promises'
-import type { MediaTools, Probe } from '../catalog/media'
+import { MediaError, type MediaTools, type Probe } from '../catalog/media'
 import type { Storage } from '../storage/storage'
 
 /** Object storage in memory, for tests: links are fake (memory://), the objects real. */
@@ -59,6 +59,17 @@ export function createFakeMediaTools(): MediaTools & { normalized: string[] } {
     async normalizeAudio(input, output) {
       await copyFile(input, output)
       normalized.push(output)
+    },
+    async squareImage(input, output, size) {
+      const probe = JSON.parse(await readFile(input, 'utf8').catch(() => 'null')) as Probe | null
+      if (probe?.kind !== 'image') throw new MediaError('This image couldn’t be read. Try saving it again.')
+      await writeFile(output, JSON.stringify({ kind: 'image', format: 'webp', width: size, height: size }))
+    },
+    async previewClip(input, output, { seconds }) {
+      await writeFile(
+        output,
+        JSON.stringify({ kind: 'audio', durationMs: seconds * 1000, from: await readFile(input, 'utf8') })
+      )
     }
   }
 }

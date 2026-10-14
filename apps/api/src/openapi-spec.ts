@@ -240,6 +240,18 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
     tag: 'catalog',
     signedIn: false
   },
+  'GET /catalog/:id/image': {
+    operationId: 'getCatalogImage',
+    summary: 'A short-lived link to a sound’s picture (anyone, Pro or not)',
+    tag: 'catalog',
+    signedIn: false
+  },
+  'GET /catalog/:id/preview': {
+    operationId: 'getCatalogPreview',
+    summary: 'A short-lived link to a sound’s short preview (anyone, Pro or not)',
+    tag: 'catalog',
+    signedIn: false
+  },
   'GET /admin/catalog': {
     operationId: 'adminListCatalog',
     summary: 'Every catalog item, drafts included',
@@ -266,7 +278,7 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
   },
   'POST /admin/catalog/:id/uploads': {
     operationId: 'adminStartCatalogUpload',
-    summary: 'A presigned upload for an item’s file, after checking its type and size (step-up)',
+    summary: 'A presigned upload for an item’s file or a sound’s picture, after checking its type and size (step-up)',
     tag: 'admin',
     signedIn: true
   },
@@ -279,6 +291,12 @@ export const ROUTE_DOCS: Record<string, RouteDoc> = {
   'GET /admin/catalog/:id/file': {
     operationId: 'adminCatalogFileLink',
     summary: 'A short-lived link to an item’s file, published or not (for previews)',
+    tag: 'admin',
+    signedIn: true
+  },
+  'GET /admin/catalog/:id/image': {
+    operationId: 'adminCatalogImageLink',
+    summary: 'A short-lived link to a sound’s picture, published or not',
     tag: 'admin',
     signedIn: true
   },

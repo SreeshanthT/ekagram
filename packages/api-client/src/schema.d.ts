@@ -531,6 +531,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalog/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A short-lived link to a sound’s picture (anyone, Pro or not) */
+        get: operations["getCatalogImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A short-lived link to a sound’s short preview (anyone, Pro or not) */
+        get: operations["getCatalogPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/catalog": {
         parameters: {
             query?: never;
@@ -593,7 +627,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** A presigned upload for an item’s file, after checking its type and size (step-up) */
+        /** A presigned upload for an item’s file or a sound’s picture, after checking its type and size (step-up) */
         post: operations["adminStartCatalogUpload"];
         delete?: never;
         options?: never;
@@ -627,6 +661,23 @@ export interface paths {
         };
         /** A short-lived link to an item’s file, published or not (for previews) */
         get: operations["adminCatalogFileLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/catalog/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A short-lived link to a sound’s picture, published or not */
+        get: operations["adminCatalogImageLink"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4768,6 +4819,11 @@ export interface operations {
                             sizeBytes: number;
                             durationMs: number | null;
                             checksum: string | null;
+                            image: {
+                                version: number;
+                                checksum: string;
+                            } | null;
+                            hasPreview: boolean;
                         }[];
                     };
                 };
@@ -4874,6 +4930,124 @@ export interface operations {
             };
         };
     };
+    getCatalogImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                        expiresAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "consent_required" | "step_up_required" | "pro_required" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "consent_required" | "step_up_required" | "pro_required" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getCatalogPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                        expiresAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "consent_required" | "step_up_required" | "pro_required" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "consent_required" | "step_up_required" | "pro_required" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     adminListCatalog: {
         parameters: {
             query?: never;
@@ -4902,11 +5076,22 @@ export interface operations {
                             sortOrder: number;
                             durationMs: number | null;
                             checksum: string | null;
+                            image: {
+                                version: number;
+                                checksum: string;
+                            } | null;
+                            hasPreview: boolean;
                             mime: string | null;
                             sizeBytes: number | null;
                             published: boolean;
                             hasAsset: boolean;
                             processing: {
+                                uploadId: string;
+                                /** @enum {string} */
+                                status: "pending" | "queued" | "processing" | "failed";
+                                error: string | null;
+                            } | null;
+                            imageProcessing: {
                                 uploadId: string;
                                 /** @enum {string} */
                                 status: "pending" | "queued" | "processing" | "failed";
@@ -4993,11 +5178,22 @@ export interface operations {
                         sortOrder: number;
                         durationMs: number | null;
                         checksum: string | null;
+                        image: {
+                            version: number;
+                            checksum: string;
+                        } | null;
+                        hasPreview: boolean;
                         mime: string | null;
                         sizeBytes: number | null;
                         published: boolean;
                         hasAsset: boolean;
                         processing: {
+                            uploadId: string;
+                            /** @enum {string} */
+                            status: "pending" | "queued" | "processing" | "failed";
+                            error: string | null;
+                        } | null;
+                        imageProcessing: {
                             uploadId: string;
                             /** @enum {string} */
                             status: "pending" | "queued" | "processing" | "failed";
@@ -5085,11 +5281,22 @@ export interface operations {
                         sortOrder: number;
                         durationMs: number | null;
                         checksum: string | null;
+                        image: {
+                            version: number;
+                            checksum: string;
+                        } | null;
+                        hasPreview: boolean;
                         mime: string | null;
                         sizeBytes: number | null;
                         published: boolean;
                         hasAsset: boolean;
                         processing: {
+                            uploadId: string;
+                            /** @enum {string} */
+                            status: "pending" | "queued" | "processing" | "failed";
+                            error: string | null;
+                        } | null;
+                        imageProcessing: {
                             uploadId: string;
                             /** @enum {string} */
                             status: "pending" | "queued" | "processing" | "failed";
@@ -5230,11 +5437,22 @@ export interface operations {
                         sortOrder: number;
                         durationMs: number | null;
                         checksum: string | null;
+                        image: {
+                            version: number;
+                            checksum: string;
+                        } | null;
+                        hasPreview: boolean;
                         mime: string | null;
                         sizeBytes: number | null;
                         published: boolean;
                         hasAsset: boolean;
                         processing: {
+                            uploadId: string;
+                            /** @enum {string} */
+                            status: "pending" | "queued" | "processing" | "failed";
+                            error: string | null;
+                        } | null;
+                        imageProcessing: {
                             uploadId: string;
                             /** @enum {string} */
                             status: "pending" | "queued" | "processing" | "failed";
@@ -5295,6 +5513,11 @@ export interface operations {
                 "application/json": {
                     mime: string;
                     sizeBytes: number;
+                    /**
+                     * @default file
+                     * @enum {string}
+                     */
+                    kind?: "file" | "image";
                 };
             };
         };
@@ -5383,11 +5606,22 @@ export interface operations {
                         sortOrder: number;
                         durationMs: number | null;
                         checksum: string | null;
+                        image: {
+                            version: number;
+                            checksum: string;
+                        } | null;
+                        hasPreview: boolean;
                         mime: string | null;
                         sizeBytes: number | null;
                         published: boolean;
                         hasAsset: boolean;
                         processing: {
+                            uploadId: string;
+                            /** @enum {string} */
+                            status: "pending" | "queued" | "processing" | "failed";
+                            error: string | null;
+                        } | null;
+                        imageProcessing: {
                             uploadId: string;
                             /** @enum {string} */
                             status: "pending" | "queued" | "processing" | "failed";
@@ -5435,6 +5669,65 @@ export interface operations {
         };
     };
     adminCatalogFileLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                        expiresAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "consent_required" | "step_up_required" | "pro_required" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_reached" | "device_limit" | "consent_required" | "step_up_required" | "pro_required" | "unavailable" | "internal";
+                            message: string;
+                            details?: unknown;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    adminCatalogImageLink: {
         parameters: {
             query?: never;
             header?: never;

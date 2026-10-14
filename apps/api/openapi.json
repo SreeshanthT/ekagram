@@ -12681,6 +12681,34 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "image": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "version": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "checksum": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "version",
+                                  "checksum"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "hasPreview": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -12694,7 +12722,9 @@
                           "mime",
                           "sizeBytes",
                           "durationMs",
-                          "checksum"
+                          "checksum",
+                          "image",
+                          "hasPreview"
                         ],
                         "additionalProperties": false
                       }
@@ -12981,6 +13011,320 @@
         }
       }
     },
+    "/catalog/{id}/image": {
+      "get": {
+        "operationId": "getCatalogImage",
+        "summary": "A short-lived link to a sound’s picture (anyone, Pro or not)",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "expiresAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/{id}/preview": {
+      "get": {
+        "operationId": "getCatalogPreview",
+        "summary": "A short-lived link to a sound’s short preview (anyone, Pro or not)",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "expiresAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/catalog": {
       "get": {
         "operationId": "adminListCatalog",
@@ -13061,6 +13405,34 @@
                               "null"
                             ]
                           },
+                          "image": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "version": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "checksum": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "version",
+                                  "checksum"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "hasPreview": {
+                            "type": "boolean"
+                          },
                           "mime": {
                             "type": [
                               "string",
@@ -13121,6 +13493,42 @@
                               }
                             ]
                           },
+                          "imageProcessing": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "uploadId": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pending",
+                                      "queued",
+                                      "processing",
+                                      "failed"
+                                    ]
+                                  },
+                                  "error": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "uploadId",
+                                  "status",
+                                  "error"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "createdAt": {
                             "type": "string"
                           },
@@ -13138,11 +13546,14 @@
                           "sortOrder",
                           "durationMs",
                           "checksum",
+                          "image",
+                          "hasPreview",
                           "mime",
                           "sizeBytes",
                           "published",
                           "hasAsset",
                           "processing",
+                          "imageProcessing",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -13393,6 +13804,34 @@
                         "null"
                       ]
                     },
+                    "image": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "checksum": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "version",
+                            "checksum"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "hasPreview": {
+                      "type": "boolean"
+                    },
                     "mime": {
                       "type": [
                         "string",
@@ -13453,6 +13892,42 @@
                         }
                       ]
                     },
+                    "imageProcessing": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "uploadId": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "queued",
+                                "processing",
+                                "failed"
+                              ]
+                            },
+                            "error": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "uploadId",
+                            "status",
+                            "error"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -13470,11 +13945,14 @@
                     "sortOrder",
                     "durationMs",
                     "checksum",
+                    "image",
+                    "hasPreview",
                     "mime",
                     "sizeBytes",
                     "published",
                     "hasAsset",
                     "processing",
+                    "imageProcessing",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -13732,6 +14210,34 @@
                         "null"
                       ]
                     },
+                    "image": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "checksum": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "version",
+                            "checksum"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "hasPreview": {
+                      "type": "boolean"
+                    },
                     "mime": {
                       "type": [
                         "string",
@@ -13792,6 +14298,42 @@
                         }
                       ]
                     },
+                    "imageProcessing": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "uploadId": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "queued",
+                                "processing",
+                                "failed"
+                              ]
+                            },
+                            "error": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "uploadId",
+                            "status",
+                            "error"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -13809,11 +14351,14 @@
                     "sortOrder",
                     "durationMs",
                     "checksum",
+                    "image",
+                    "hasPreview",
                     "mime",
                     "sizeBytes",
                     "published",
                     "hasAsset",
                     "processing",
+                    "imageProcessing",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -14201,6 +14746,34 @@
                         "null"
                       ]
                     },
+                    "image": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "checksum": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "version",
+                            "checksum"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "hasPreview": {
+                      "type": "boolean"
+                    },
                     "mime": {
                       "type": [
                         "string",
@@ -14261,6 +14834,42 @@
                         }
                       ]
                     },
+                    "imageProcessing": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "uploadId": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "queued",
+                                "processing",
+                                "failed"
+                              ]
+                            },
+                            "error": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "uploadId",
+                            "status",
+                            "error"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -14278,11 +14887,14 @@
                     "sortOrder",
                     "durationMs",
                     "checksum",
+                    "image",
+                    "hasPreview",
                     "mime",
                     "sizeBytes",
                     "published",
                     "hasAsset",
                     "processing",
+                    "imageProcessing",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -14407,7 +15019,7 @@
     "/admin/catalog/{id}/uploads": {
       "post": {
         "operationId": "adminStartCatalogUpload",
-        "summary": "A presigned upload for an item’s file, after checking its type and size (step-up)",
+        "summary": "A presigned upload for an item’s file or a sound’s picture, after checking its type and size (step-up)",
         "tags": [
           "admin"
         ],
@@ -14427,6 +15039,14 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9007199254740991
+                  },
+                  "kind": {
+                    "default": "file",
+                    "type": "string",
+                    "enum": [
+                      "file",
+                      "image"
+                    ]
                   }
                 },
                 "required": [
@@ -14712,6 +15332,34 @@
                         "null"
                       ]
                     },
+                    "image": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "checksum": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "version",
+                            "checksum"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "hasPreview": {
+                      "type": "boolean"
+                    },
                     "mime": {
                       "type": [
                         "string",
@@ -14772,6 +15420,42 @@
                         }
                       ]
                     },
+                    "imageProcessing": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "uploadId": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "queued",
+                                "processing",
+                                "failed"
+                              ]
+                            },
+                            "error": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "uploadId",
+                            "status",
+                            "error"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -14789,11 +15473,14 @@
                     "sortOrder",
                     "durationMs",
                     "checksum",
+                    "image",
+                    "hasPreview",
                     "mime",
                     "sizeBytes",
                     "published",
                     "hasAsset",
                     "processing",
+                    "imageProcessing",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -14919,6 +15606,170 @@
       "get": {
         "operationId": "adminCatalogFileLink",
         "summary": "A short-lived link to an item’s file, published or not (for previews)",
+        "tags": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "expiresAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "validation_failed",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "payload_too_large",
+                            "unsupported_media_type",
+                            "rate_limited",
+                            "limit_reached",
+                            "device_limit",
+                            "consent_required",
+                            "step_up_required",
+                            "pro_required",
+                            "unavailable",
+                            "internal"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {},
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/catalog/{id}/image": {
+      "get": {
+        "operationId": "adminCatalogImageLink",
+        "summary": "A short-lived link to a sound’s picture, published or not",
         "tags": [
           "admin"
         ],

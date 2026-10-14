@@ -155,6 +155,29 @@ describe.skipIf(!hasFfmpeg)('ffmpeg and ffprobe (#155)', () => {
     expect(await tools.probe(text)).toEqual({ kind: 'other' })
   })
 
+  it('crops a picture to a square WebP from its middle', async () => {
+    const wide = make('wide.png', ['-f', 'lavfi', '-i', 'color=c=red:s=1280x720:d=1', '-frames:v', '1'])
+    const out = join(dir, 'square.webp')
+    await tools.squareImage(wide, out, 256)
+    expect(await tools.probe(out)).toEqual({ kind: 'image', format: 'webp', width: 256, height: 256 })
+    const broken = join(dir, 'broken.png')
+    writeFileSync(broken, Buffer.from('\x89PNG\r\n\x1a\nnot really'))
+    await expect(tools.squareImage(broken, join(dir, 'never.webp'), 256)).rejects.toBeInstanceOf(MediaError)
+  })
+
+  it('cuts a preview: the first seconds, fading out', async () => {
+    const long = make('long.mp3', ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=30'])
+    const out = join(dir, 'preview.mp3')
+    await tools.previewClip(long, out, { seconds: 20, fadeSeconds: 2 })
+    const probe = await tools.probe(out)
+    expect(probe.kind === 'audio' && Math.abs(probe.durationMs - 20_000)).toBeLessThan(200)
+    // A shorter sound: all of it.
+    const short = make('short.mp3', ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=6'])
+    await tools.previewClip(short, out, { seconds: 20, fadeSeconds: 2 })
+    const whole = await tools.probe(out)
+    expect(whole.kind === 'audio' && Math.abs(whole.durationMs - 6000)).toBeLessThan(200)
+  })
+
   it('never fetches what a crafted file points at', async () => {
     let fetched = false
     const server = createServer((_req, res) => {

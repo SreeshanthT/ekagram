@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
+  CATALOG_IMAGE_RULES,
   CATALOG_UPLOAD_RULES,
   adminCatalogItemSchema,
   catalogAssetLinkSchema,
@@ -17,6 +18,7 @@ import type { Db } from '../db/client'
 import { catalogItems, catalogUploads } from '../db/schema'
 import { AppError, notFound } from '../errors'
 import { DOWNLOAD_LINK_SECONDS, UPLOAD_LINK_SECONDS, type Storage } from '../storage/storage'
+import { SQUARE_IMAGE } from './media'
 import { adminView } from './view'
 
 const params = z.object({ id: z.string().min(1).max(200) })
@@ -55,27 +57,34 @@ export function registerCatalogUploadRoutes(
     async (request) => {
       if (!storage) throw noStorage()
       const actor = currentUser(request).id
-      const { mime, sizeBytes } = request.body
+      const { mime, sizeBytes, kind } = request.body
       const [item] = await db.select().from(catalogItems).where(eq(catalogItems.id, request.params.id))
       if (!item) throw notFound('Item not found')
-      const rules = CATALOG_UPLOAD_RULES[item.type]
+      const picture = kind === 'image'
+      if (picture && !(CATALOG_IMAGE_RULES.types as readonly string[]).includes(item.type)) {
+        throw new AppError(400, 'bad_request', `A ${item.type} doesn’t have a picture.`, { reason: 'no_image' })
+      }
+      const rules = picture ? CATALOG_IMAGE_RULES : CATALOG_UPLOAD_RULES[item.type]
+      const what = picture ? 'picture' : `${item.type} file`
       if (!(rules.mimes as readonly string[]).includes(mime)) {
-        throw new AppError(400, 'unsupported_media_type', `A ${item.type} can’t be a ${mime} file.`, {
+        throw new AppError(400, 'unsupported_media_type', `A ${what} can’t be a ${mime} file.`, {
           allowed: rules.mimes
         })
       }
       if (sizeBytes > rules.maxBytes) {
-        throw new AppError(413, 'payload_too_large', `A ${item.type} file can be at most ${rules.maxBytes} bytes.`, {
+        throw new AppError(413, 'payload_too_large', `A ${what} can be at most ${rules.maxBytes} bytes.`, {
           maxBytes: rules.maxBytes
         })
       }
       const id = randomUUID()
       const key = `uploads/${item.id}/${id}`
       const replaced = await db.transaction(async (tx) => {
-        // A newer upload replaces any still on its way. Their statuses as they were (RETURNING would
-        // give the new one): one being processed is its worker's to clean up, the rest are ours.
+        // A newer upload replaces any of its kind still on its way. Their statuses as they were
+        // (RETURNING would give the new one): one being processed is its worker's to clean up, the
+        // rest are ours.
         const onTheirWay = and(
           eq(catalogUploads.itemId, item.id),
+          eq(catalogUploads.kind, kind),
           inArray(catalogUploads.status, ['pending', 'queued', 'processing'])
         )
         const earlier = await tx
@@ -95,7 +104,7 @@ export function registerCatalogUploadRoutes(
           .where(onTheirWay)
         await tx
           .insert(catalogUploads)
-          .values({ id, itemId: item.id, key, mime, sizeBytes, status: 'pending', createdBy: actor })
+          .values({ id, itemId: item.id, kind, key, mime, sizeBytes, status: 'pending', createdBy: actor })
         return earlier
       })
       for (const { key: stale, status } of replaced) {
@@ -166,6 +175,23 @@ export function registerCatalogUploadRoutes(
       const url = await storage.downloadUrl(item.assetKey, {
         expiresIn: DOWNLOAD_LINK_SECONDS,
         contentType: item.mime ?? undefined
+      })
+      reply.header('cache-control', 'private, no-store')
+      return { url, expiresAt: new Date(signedAt + DOWNLOAD_LINK_SECONDS * 1000).toISOString() }
+    }
+  )
+
+  routes.get(
+    '/admin/catalog/:id/image',
+    { schema: { tags: ['admin'], params, response: { 200: catalogAssetLinkSchema } } },
+    async (request, reply) => {
+      const [item] = await db.select().from(catalogItems).where(eq(catalogItems.id, request.params.id))
+      if (!item?.imageKey) throw notFound('This item has no picture yet')
+      if (!storage) throw noStorage()
+      const signedAt = Date.now()
+      const url = await storage.downloadUrl(item.imageKey, {
+        expiresIn: DOWNLOAD_LINK_SECONDS,
+        contentType: SQUARE_IMAGE.mime
       })
       reply.header('cache-control', 'private, no-store')
       return { url, expiresAt: new Date(signedAt + DOWNLOAD_LINK_SECONDS * 1000).toISOString() }

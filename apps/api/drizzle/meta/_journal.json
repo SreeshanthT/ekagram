@@ -169,6 +169,13 @@
       "when": 1791686670173,
       "tag": "0023_catalog_uploads",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1791997512588,
+      "tag": "0024_catalog_sound_images",
+      "breakpoints": true
     }
   ]
 }

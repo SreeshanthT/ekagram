@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CATALOG_TIERS, CATALOG_TYPES } from './constants'
+import { CATALOG_TIERS, CATALOG_TYPES, CATALOG_UPLOAD_KINDS } from './constants'
 
 /** The content catalog (#154): sounds, chimes and timer themes the team publishes for the apps. */
 export const catalogTypeSchema = z.enum(CATALOG_TYPES)
@@ -20,7 +20,12 @@ export const catalogItemSchema = z.object({
   /** Sounds and chimes: how long it plays; null for a theme. */
   durationMs: z.number().int().nullable(),
   /** The file's SHA-256 (hex), to check a download; null if not recorded. */
-  checksum: z.string().nullable()
+  checksum: z.string().nullable(),
+  /** A sound's picture (GET /catalog/:id/image): its version changes when it's replaced, and its
+   *  SHA-256 checks a download. Null without one. */
+  image: z.object({ version: z.number().int(), checksum: z.string() }).nullable(),
+  /** A sound has a short preview (GET /catalog/:id/preview) anyone can play, Pro or not. */
+  hasPreview: z.boolean()
 })
 export type CatalogItem = z.infer<typeof catalogItemSchema>
 
@@ -51,6 +56,8 @@ export const adminCatalogItemSchema = catalogItemSchema.omit({ mime: true, sizeB
   hasAsset: z.boolean(),
   /** Its latest upload, while that's on its way (or failed); null otherwise. */
   processing: catalogProcessingSchema.nullable(),
+  /** The same for its picture (sounds). */
+  imageProcessing: catalogProcessingSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string()
 })
@@ -62,7 +69,9 @@ export const catalogAssetLinkSchema = z.object({ url: z.string(), expiresAt: z.s
 /** Asking to upload an item's file (#155): what it is and how big. */
 export const catalogUploadRequestSchema = z.object({
   mime: z.string().min(3).max(100),
-  sizeBytes: z.number().int().min(1)
+  sizeBytes: z.number().int().min(1),
+  /** The item's own file (the default), or a sound's picture. */
+  kind: z.enum(CATALOG_UPLOAD_KINDS).default('file')
 })
 
 /** Where to upload it: a PUT to `url` with these headers, before `expiresAt`. */

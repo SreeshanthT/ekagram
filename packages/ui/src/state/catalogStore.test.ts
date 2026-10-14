@@ -16,6 +16,8 @@ const entry = (id: string, over: Partial<CatalogEntry> = {}): CatalogEntry => ({
   sizeBytes: 3,
   durationMs: 1000,
   checksum: null,
+  image: null,
+  hasPreview: false,
   ...over
 })
 

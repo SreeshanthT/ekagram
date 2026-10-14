@@ -12,10 +12,23 @@ export interface MediaTools {
   /** Writes `input`'s audio to `output` as MP3 at a steady loudness (EBU R128, -16 LUFS). A file
    *  ffmpeg can't decode is a MediaError; anything else is the server's trouble. */
   normalizeAudio(input: string, output: string, signal?: AbortSignal): Promise<void>
+  /** Writes `input` (an image) to `output` as a `size`×`size` WebP, cropped from its middle. A file
+   *  ffmpeg can't decode is a MediaError. */
+  squareImage(input: string, output: string, size: number, signal?: AbortSignal): Promise<void>
+  /** Writes the first `seconds` of `input` (normalized audio) to `output` as MP3, fading out over its
+   *  last `fadeSeconds`. */
+  previewClip(
+    input: string,
+    output: string,
+    clip: { seconds: number; fadeSeconds: number },
+    signal?: AbortSignal
+  ): Promise<void>
 }
 
 /** The normalized audio's format: MP3 plays everywhere the apps run (browsers, Electron, Android). */
 export const NORMALIZED_AUDIO = { mime: 'audio/mpeg', extension: 'mp3' } as const
+/** A sound's picture, as stored. */
+export const SQUARE_IMAGE = { mime: 'image/webp', extension: 'webp' } as const
 
 /** A file that isn't what it should be: shown to the admin who uploaded it, and not tried again. */
 export class MediaError extends Error {
@@ -164,6 +177,46 @@ export function createFfmpegTools({ ffmpeg = 'ffmpeg', ffprobe = 'ffprobe' } = {
         if (err instanceof ToolRefused) throw new MediaError('This audio couldn’t be read. Try exporting it again.')
         throw err
       }
+    },
+    async squareImage(input, output, size, signal) {
+      try {
+        await run(
+          ffmpeg,
+          [
+            ...LOCAL_ONLY,
+            '-v',
+            'error',
+            '-y',
+            '-i',
+            input,
+            '-map_metadata',
+            '-1',
+            '-frames:v',
+            '1',
+            // Fills the square, then keeps its middle.
+            '-vf',
+            `scale=${size}:${size}:force_original_aspect_ratio=increase,crop=${size}:${size}`,
+            '-c:v',
+            'libwebp',
+            '-quality',
+            '85',
+            output
+          ],
+          signal
+        )
+      } catch (err) {
+        if (err instanceof ToolRefused) throw new MediaError('This image couldn’t be read. Try saving it again.')
+        throw err
+      }
+    },
+    async previewClip(input, output, { seconds, fadeSeconds }, signal) {
+      // Made from the normalized file the server just wrote: anything failing here is the server's.
+      await encode(
+        input,
+        output,
+        `atrim=0:${seconds},afade=t=out:st=${Math.max(0, seconds - fadeSeconds)}:d=${fadeSeconds}`,
+        signal
+      )
     }
   }
 }
