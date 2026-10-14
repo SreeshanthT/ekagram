@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import './flipClock.css'
 
 const FLIP_DURATION_MS = 400
@@ -23,19 +23,21 @@ function FlipUnit({ value }: { value: string }) {
       <div className="flip-half flip-half-top">
         <span className="flip-digit">{current}</span>
       </div>
+      {/* Until the new bottom leaf has dropped over it, the bottom still shows the old digit. */}
       <div className="flip-half flip-half-bottom">
-        <span className="flip-digit">{current}</span>
+        <span className="flip-digit">{flipping ? previous : current}</span>
       </div>
 
+      {/* Keyed by the digit, so a change mid-flip starts the animation again. */}
       {flipping && (
-        <>
+        <Fragment key={current}>
           <div className="flip-half flip-half-top flip-leaf-top">
             <span className="flip-digit">{previous}</span>
           </div>
           <div className="flip-half flip-half-bottom flip-leaf-bottom">
             <span className="flip-digit">{current}</span>
           </div>
-        </>
+        </Fragment>
       )}
     </div>
   )
