@@ -45,14 +45,17 @@ export function FocusApp() {
               <CollapseIcon />
             </button>
           )}
-          <button
-            className="focus-icon-btn"
-            onClick={() => void platform.windows.closeFocus()}
-            aria-label={t('focus.close')}
-            title={t('focus.close')}
-          >
-            <CloseIcon />
-          </button>
+          {/* A desktop focus window has the system's own close button in its title bar. */}
+          {!platform.capabilities.windows && (
+            <button
+              className="focus-icon-btn"
+              onClick={() => void platform.windows.closeFocus()}
+              aria-label={t('focus.close')}
+              title={t('focus.close')}
+            >
+              <CloseIcon />
+            </button>
+          )}
         </div>
       </div>
 
