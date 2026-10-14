@@ -52,20 +52,24 @@ html[data-window='focus'] body {
 }
 
 .focus-center {
+  /* The flip cards' height: up to 42% of the width (both cards fit with a margin), and whatever
+     height the top bar, the gap and the button leave. */
+  --flip-h: clamp(96px, min(42vw, calc(100vh - 260px)), 560px);
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 48px;
+  gap: clamp(20px, 6vh, 48px);
 }
 
 .focus-play-pause {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
+  --size: clamp(48px, calc(var(--flip-h) * 0.2), 72px);
+  width: var(--size);
+  height: var(--size);
   border-radius: 999px;
   border: none;
   background: #f2f2f2;
@@ -79,6 +83,6 @@ html[data-window='focus'] body {
 }
 
 .focus-play-pause svg {
-  width: 22px;
-  height: 22px;
+  width: calc(var(--size) * 0.4);
+  height: calc(var(--size) * 0.4);
 }
