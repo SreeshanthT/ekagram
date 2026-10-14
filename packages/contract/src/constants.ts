@@ -361,6 +361,27 @@ const isImage = (v: unknown): v is { version: number; checksum: string } =>
   Number.isInteger((v as { version?: unknown }).version) &&
   typeof (v as { checksum?: unknown }).checksum === 'string'
 
+/** The parts of a catalog item an app downloads: its file, a sound's picture, a sound's preview (which
+ *  anyone may play, Pro or not). */
+export const CATALOG_PARTS = ['file', 'image', 'preview'] as const
+export type CatalogPart = (typeof CATALOG_PARTS)[number]
+
+/** Where an item's part is had from (`/catalog/:id/<route>`), the version it's kept under (a new one
+ *  replaces the copy kept), what checks a download, and its type; null when the item has no such part. */
+export function catalogPart(
+  item: CatalogEntry,
+  part: CatalogPart
+): { route: string; version: number; checksum: string | null; mime: string } | null {
+  if (part === 'file') return { route: 'asset', version: item.version, checksum: item.checksum, mime: item.mime }
+  if (part === 'image') {
+    return item.image
+      ? { route: 'image', version: item.image.version, checksum: item.image.checksum, mime: 'image/webp' }
+      : null
+  }
+  // Made from the file: a new file, a new preview.
+  return item.hasPreview ? { route: 'preview', version: item.version, checksum: null, mime: 'audio/mpeg' } : null
+}
+
 /** What getting a catalog item's file came to: its bytes, or why not. `stale`: the item changed or
  *  went (the catalog is out of date); `sign_in` / `pro_required`: a Pro item this account can't have. */
 export type CatalogFileResult =

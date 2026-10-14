@@ -131,3 +131,37 @@ describe('the catalog on the web (#156)', () => {
     expect(await webCatalog.list()).toEqual([item])
   })
 })
+
+describe('a sound’s picture and preview on the web', () => {
+  const picture = new TextEncoder().encode('a webp picture')
+  const withParts: CatalogEntry = {
+    ...item,
+    image: { version: 3, checksum: createHash('sha256').update(picture).digest('hex') },
+    hasPreview: true
+  }
+
+  it('keeps a picture apart from the file, replacing only an older picture', async () => {
+    stored.set(`${API_URL}/catalog-files/rain/2`, new Response(bytes))
+    stored.set(`${API_URL}/catalog-images/rain/2`, new Response('old picture'))
+    respond({
+      [`${API_URL}/catalog/rain/image`]: () => Response.json({ url: 'https://files.test/rain.webp' }),
+      'https://files.test/': () => new Response(picture)
+    })
+    const got = await webCatalog.file(withParts, 'image')
+    expect(got).toMatchObject({ ok: true, mime: 'image/webp' })
+    expect([...stored.keys()].sort()).toEqual(
+      [`${API_URL}/catalog-files/rain/2`, `${API_URL}/catalog-images/rain/3`].sort()
+    )
+  })
+
+  it('gets a preview without a check, and has none for a sound without', async () => {
+    respond({
+      [`${API_URL}/catalog/rain/preview`]: () => Response.json({ url: 'https://files.test/preview.mp3' }),
+      'https://files.test/': () => new Response('a short mp3')
+    })
+    expect(await webCatalog.file(withParts, 'preview')).toMatchObject({ ok: true, mime: 'audio/mpeg' })
+    expect(stored.has(`${API_URL}/catalog-previews/rain/2`)).toBe(true)
+    expect(await webCatalog.file(item, 'preview')).toEqual({ ok: false, reason: 'stale' })
+    expect(await webCatalog.file(item, 'image')).toEqual({ ok: false, reason: 'stale' })
+  })
+})

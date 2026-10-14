@@ -28,6 +28,7 @@ import type {
   ShownAnnouncement,
   CatalogEntry,
   CatalogFileResult,
+  CatalogPart,
   SavedFilter,
   SessionCompleteEvent,
   Settings,
@@ -234,8 +235,9 @@ export interface PlatformApi {
     /** The published items: from the server when it answers, else the copy kept on this device;
      *  null when there's neither. */
     list(): Promise<CatalogEntry[] | null>
-    /** An item's file, from this device's copy or fetched (and kept) now. */
-    file(item: CatalogEntry): Promise<CatalogFileResult>
+    /** An item's file (or a sound's picture or preview), from this device's copy or fetched (and
+     *  kept) now. */
+    file(item: CatalogEntry, part?: CatalogPart): Promise<CatalogFileResult>
   }
   data: {
     /** Records changed outside this window (e.g. pulled from the server): reload what's shown. */

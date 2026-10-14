@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import type { CatalogEntry } from '@ekagram/contract/constants'
+import { CATALOG_PARTS, catalogPart, type CatalogEntry, type CatalogPart } from '@ekagram/contract/constants'
 import { platform } from '../platform'
 import { forgetBuffer } from '../hooks/useAmbientLoop'
 import { useAccountStore } from './accountStore'
@@ -21,11 +21,17 @@ interface CatalogState {
   /** Reads the catalog now and every CATALOG_POLL_MS; returns the stop. */
   start(): () => void
   refresh(): Promise<void>
-  /** A URL that plays or shows the item's file (blob:), or null if it can't be had now. */
-  urlFor(item: CatalogEntry): Promise<string | null>
+  /** A URL that plays or shows the item's file, or a sound's picture or preview (blob:); null if it
+   *  can't be had now. */
+  urlFor(item: CatalogEntry, part?: CatalogPart): Promise<string | null>
 }
 
 const keyOf = (item: CatalogEntry) => `${item.id}@${item.version}`
+/** A part's identity: replaced (a new version), it's another URL. */
+const partKey = (item: CatalogEntry, part: CatalogPart) => {
+  const wanted = catalogPart(item, part)
+  return wanted ? `${part}:${item.id}@${wanted.version}` : null
+}
 /** Files turned into URLs this run (the bytes live as long as the URL). */
 const urls = new Map<string, Promise<string | null>>()
 let lastStaleRefresh = 0
@@ -43,7 +49,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
     const items = await platform.catalog.list().catch(() => null)
     if (!items) return
     // Versions no longer listed: their URLs (and bytes) can go.
-    const listed = new Set(items.map(keyOf))
+    const listed = new Set(items.flatMap((item) => CATALOG_PARTS.map((part) => partKey(item, part))))
     for (const [key, url] of urls) {
       if (listed.has(key)) continue
       urls.delete(key)
@@ -56,12 +62,13 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
     set((s) => ({ items, attempt: s.attempt + 1 }))
   },
 
-  urlFor(item) {
-    const key = keyOf(item)
+  urlFor(item, part = 'file') {
+    const key = partKey(item, part)
+    if (!key) return Promise.resolve(null)
     let pending = urls.get(key)
     if (!pending) {
       pending = platform.catalog
-        .file(item)
+        .file(item, part)
         .catch(() => ({ ok: false as const, reason: 'unavailable' as const }))
         .then((result) => {
           if (result.ok) return URL.createObjectURL(new Blob([result.data], { type: result.mime }))
@@ -98,6 +105,33 @@ export function useProCatalog(): boolean {
 
 /** Whether an item can be used here: free, or Pro with the Pro catalog. */
 export const usable = (item: CatalogEntry, proCatalog: boolean) => item.tier === 'free' || proCatalog
+
+/**
+ * The URL of a sound's picture, once it's had (kept on this device after the first time); null while
+ * it isn't, or when the sound has none. For everyone, Pro or not.
+ */
+export function useCatalogImage(item: CatalogEntry | undefined): string | null {
+  const key = item ? partKey(item, 'image') : null
+  const [ready, setReady] = useState<{ key: string; url: string | null } | null>(null)
+  const attempt = useCatalogStore((s) => s.attempt)
+  const missing = !!key && (ready?.key !== key || ready.url === null)
+  useEffect(() => {
+    if (!item || !key || !missing) return
+    let live = true
+    void useCatalogStore
+      .getState()
+      .urlFor(item, 'image')
+      .then((url) => {
+        if (live) setReady({ key, url })
+      })
+    return () => {
+      live = false
+    }
+    // The picture's identity is its key (id and version).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, attempt])
+  return key && ready?.key === key ? ready.url : null
+}
 
 /**
  * The URL of the chosen catalog item's file, once it's ready; null while it isn't (none chosen, not
