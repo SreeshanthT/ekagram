@@ -516,6 +516,13 @@ export const catalogItems = pgTable(
     sizeBytes: integer('size_bytes'),
     durationMs: integer('duration_ms'),
     checksum: text('checksum'),
+    /** A sound's picture, a square WebP for the apps' sound picker; null without one. Its version
+     *  goes up each time it's replaced (apps re-download). */
+    imageKey: text('image_key'),
+    imageVersion: integer('image_version').notNull().default(0),
+    imageChecksum: text('image_checksum'),
+    /** A sound's short preview, made from its file: anyone may play it, Pro or not. */
+    previewKey: text('preview_key'),
     createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow()
@@ -536,6 +543,10 @@ export const catalogUploads = pgTable(
     itemId: text('item_id')
       .notNull()
       .references(() => catalogItems.id, { onDelete: 'cascade' }),
+    /** The item's own file, or a sound's picture. */
+    kind: text('kind', { enum: ['file', 'image'] })
+      .notNull()
+      .default('file'),
     /** Where the upload lands, before it's checked. */
     key: text('key').notNull(),
     mime: text('mime').notNull(),
@@ -552,6 +563,8 @@ export const catalogUploads = pgTable(
     /** The file this upload's file replaced: removed a while later, so links already given out (and
      *  catalogs cached with its version) keep working until they expire. */
     replacedKey: text('replaced_key'),
+    /** The same for the preview made with it (a sound's file). */
+    replacedPreviewKey: text('replaced_preview_key'),
     createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow()

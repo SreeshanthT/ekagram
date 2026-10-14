@@ -13,7 +13,9 @@ const item = {
   mime: 'audio/mpeg',
   sizeBytes: 10,
   durationMs: 1000,
-  checksum: null
+  checksum: null,
+  image: { version: 2, checksum: 'abc' },
+  hasPreview: true
 }
 
 describe('the catalog in the apps (#156)', () => {
@@ -21,6 +23,12 @@ describe('the catalog in the apps (#156)', () => {
     expect(readCatalog({ items: [item, { ...item, type: 'video' }, { ...item, version: '1' }, null] })).toEqual([item])
     expect(readCatalog({})).toBeNull()
     expect(readCatalog(null)).toBeNull()
+  })
+
+  it('reads a catalog saved before sounds had pictures and previews', () => {
+    const older = Object.fromEntries(Object.entries(item).filter(([k]) => k !== 'image' && k !== 'hasPreview'))
+    expect(readCatalog({ items: [older] })).toEqual([{ ...older, image: null, hasPreview: false }])
+    expect(readCatalog({ items: [{ ...item, image: { version: '2' } }] })).toEqual([{ ...item, image: null }])
   })
 
   it('keeps a catalog choice beside the bundled one in settings', () => {

@@ -299,6 +299,22 @@ export const CATALOG_UPLOAD_RULES = {
   }
 } as const
 
+/** What a catalog upload is for: an item's own file, or a sound's picture (shown in the apps' sound
+ *  picker). */
+export const CATALOG_UPLOAD_KINDS = ['file', 'image'] as const
+
+/** A sound's picture: checked like a theme's image, then cropped to a square `size` px WebP. */
+export const CATALOG_IMAGE_RULES = {
+  types: ['sound'],
+  mimes: ['image/png', 'image/jpeg', 'image/webp'],
+  maxBytes: 5 * MB,
+  minWidth: 128,
+  minHeight: 128,
+  maxWidth: 8192,
+  maxHeight: 8192,
+  size: 256
+} as const
+
 /** A published catalog item as the apps hold it (#156): GET /catalog's items (the type only: no zod). */
 export type CatalogEntry = import('./catalog').CatalogItem
 
@@ -314,23 +330,36 @@ export function readCatalog(value: unknown): CatalogEntry[] | null {
   if (!Array.isArray(items)) return null
   const types: readonly string[] = CATALOG_TYPES
   const tiers: readonly string[] = CATALOG_TIERS
-  return items.filter(
-    (i): i is CatalogEntry =>
-      !!i &&
-      typeof i === 'object' &&
-      typeof i.id === 'string' &&
-      types.includes(i.type) &&
-      typeof i.name === 'string' &&
-      typeof i.category === 'string' &&
-      tiers.includes(i.tier) &&
-      Number.isInteger(i.version) &&
-      Number.isInteger(i.sortOrder) &&
-      typeof i.mime === 'string' &&
-      Number.isInteger(i.sizeBytes) &&
-      (i.durationMs === null || Number.isInteger(i.durationMs)) &&
-      (i.checksum === null || typeof i.checksum === 'string')
-  )
+  return items
+    .filter(
+      (i): i is CatalogEntry =>
+        !!i &&
+        typeof i === 'object' &&
+        typeof i.id === 'string' &&
+        types.includes(i.type) &&
+        typeof i.name === 'string' &&
+        typeof i.category === 'string' &&
+        tiers.includes(i.tier) &&
+        Number.isInteger(i.version) &&
+        Number.isInteger(i.sortOrder) &&
+        typeof i.mime === 'string' &&
+        Number.isInteger(i.sizeBytes) &&
+        (i.durationMs === null || Number.isInteger(i.durationMs)) &&
+        (i.checksum === null || typeof i.checksum === 'string')
+    )
+    .map((i) => ({
+      ...i,
+      // Missing from a catalog saved before sounds had pictures and previews.
+      image: isImage(i.image) ? { version: i.image.version, checksum: i.image.checksum } : null,
+      hasPreview: i.hasPreview === true
+    }))
 }
+
+const isImage = (v: unknown): v is { version: number; checksum: string } =>
+  !!v &&
+  typeof v === 'object' &&
+  Number.isInteger((v as { version?: unknown }).version) &&
+  typeof (v as { checksum?: unknown }).checksum === 'string'
 
 /** What getting a catalog item's file came to: its bytes, or why not. `stale`: the item changed or
  *  went (the catalog is out of date); `sign_in` / `pro_required`: a Pro item this account can't have. */
