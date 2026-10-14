@@ -1,0 +1,212 @@
+/* The timer screen's sound picker: the Timer Mode dialog's panel and buttons, with a volume slider and
+   a scrolling list of sounds. */
+
+.sound-dialog {
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  max-height: min(620px, calc(100dvh - 40px));
+}
+
+.sound-dialog-volume {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 4px 14px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.sound-dialog-volume input[type='range'] {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--work) var(--range-progress, 50%),
+    rgba(255, 255, 255, 0.14) var(--range-progress, 50%)
+  );
+  cursor: pointer;
+}
+
+.sound-dialog-volume input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.45),
+    0 0 0 3px var(--work-soft);
+  cursor: pointer;
+}
+
+.sound-dialog-list {
+  list-style: none;
+  margin: 0 -8px;
+  padding: 0;
+  overflow-y: auto;
+  /* Room for about six sounds; more scroll. */
+  max-height: 330px;
+  min-height: 0;
+}
+
+.sound-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 0 0;
+  border-radius: var(--radius-md);
+}
+
+.sound-row:hover,
+.sound-row:focus-within,
+.sound-row.listening {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sound-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0 8px 10px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sound-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sound-row.locked .sound-row-name {
+  color: var(--text-muted);
+}
+
+.sound-art {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sound-art svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sound-art-none {
+  color: var(--text);
+  border: 1px solid var(--border);
+  background: transparent;
+}
+
+.sound-art-tick {
+  background: linear-gradient(135deg, #b98a4e, #6d4b2a);
+}
+
+.sound-art-rain {
+  background: linear-gradient(135deg, #4f7fb8, #233c63);
+}
+
+.sound-art-white-noise {
+  background: linear-gradient(135deg, #8a8fa3, #464a5a);
+}
+
+.sound-art-catalog {
+  background: linear-gradient(135deg, #5d6b8a, #2c3346);
+}
+
+.sound-art-catalog svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Listen: shown on the row under the pointer (or keyboard), and on the one playing. */
+.sound-row-listen {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.sound-row:hover .sound-row-listen,
+.sound-row:focus-within .sound-row-listen,
+.sound-row.listening .sound-row-listen {
+  opacity: 1;
+}
+
+.sound-row.listening .sound-row-listen {
+  color: var(--text);
+}
+
+.sound-row-listen:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.sound-row-listen svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Without a pointer to hover with, listening is always on offer. */
+@media (hover: none) {
+  .sound-row-listen {
+    opacity: 1;
+  }
+}
+
+.sound-row-pro {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #f4a62a;
+  color: #fff;
+}
+
+.sound-row-pro svg {
+  width: 13px;
+  height: 13px;
+}
+
+.sound-row-check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--work);
+}
+
+.sound-dialog-note {
+  margin: 10px 4px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}

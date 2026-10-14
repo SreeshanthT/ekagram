@@ -6,6 +6,7 @@ import { useSound } from './useSound'
 import { useAmbientLoop } from './useAmbientLoop'
 import { chosenCatalogItem } from '@ekagram/contract/constants'
 import { useCatalogFile } from '../state/catalogStore'
+import { useAmbientPreview } from '../state/ambientChoice'
 
 /** Wires the running timer's phase transitions to ambient + chime playback per the current settings. */
 export function useTimerSounds(): void {
@@ -13,6 +14,8 @@ export function useTimerSounds(): void {
   const phase = useTimerStore((s) => s.state.phase)
   const lastSessionEvent = useTimerStore((s) => s.lastSessionEvent)
   const settings = useSettingsStore((s) => s.settings)
+  // The sound picker is open, playing its previews: the ambient sound waits until it closes.
+  const picking = useAmbientPreview((s) => s.open)
 
   // A catalog sound chosen (#156) plays once its file is ready; until then, or if it can't be had, the
   // bundled choice beside it does.
@@ -26,10 +29,10 @@ export function useTimerSounds(): void {
   const chime = useSound(catalogChime ?? CHIME_SOUND_URLS[settings.chimeSound], { volume: settings.chimeVolume })
 
   useEffect(() => {
-    if (status === 'running' && phase === 'work' && ambientUrl) ambient.play()
+    if (status === 'running' && phase === 'work' && ambientUrl && !picking) ambient.play()
     else ambient.stop()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, phase, ambientUrl])
+  }, [status, phase, ambientUrl, picking])
 
   const lastEventRef = useRef(lastSessionEvent)
   useEffect(() => {
