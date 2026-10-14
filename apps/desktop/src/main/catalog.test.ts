@@ -126,3 +126,61 @@ describe('the catalog on the desktop (#156)', () => {
     expect(files()).toEqual([])
   })
 })
+
+describe('a sound’s picture and preview on the desktop', () => {
+  const picture = Buffer.from('a webp picture')
+  const preview = Buffer.from('a short mp3')
+  const withParts = (version: number) => ({
+    ...item,
+    image: { version, checksum: createHash('sha256').update(picture).digest('hex') },
+    hasPreview: true
+  })
+  const serve = (entry: object) =>
+    respond({
+      [`${API}/catalog/${item.id}/asset`]: () => Response.json({ url: 'https://files.test/file' }),
+      [`${API}/catalog/${item.id}/image`]: () => Response.json({ url: 'https://files.test/image' }),
+      [`${API}/catalog/${item.id}/preview`]: () => Response.json({ url: 'https://files.test/preview' }),
+      [`${API}/catalog`]: () => Response.json({ items: [entry] }),
+      'https://files.test/file': () => new Response(bytes),
+      'https://files.test/image': () => new Response(picture),
+      'https://files.test/preview': () => new Response(preview)
+    })
+
+  it('keeps each part apart: a new picture replaces only the old picture', async () => {
+    serve(withParts(1))
+    await catalog().list()
+    expect(await catalog().file(item.id, 'image')).toMatchObject({ ok: true, mime: 'image/webp' })
+    expect(await catalog().file(item.id, 'preview')).toMatchObject({ ok: true, mime: 'audio/mpeg' })
+    expect(await catalog().file(item.id)).toMatchObject({ ok: true, mime: 'audio/mpeg' })
+    expect(files().sort()).toEqual([`${item.id}-2`, `${item.id}.image-1`, `${item.id}.preview-2`].sort())
+
+    serve(withParts(2))
+    await catalog().list()
+    await catalog().file(item.id, 'image')
+    expect(files().sort()).toEqual([`${item.id}-2`, `${item.id}.image-2`, `${item.id}.preview-2`].sort())
+    // Kept: offline, the picture is still there.
+    respond({})
+    const offline = await catalog().file(item.id, 'image')
+    expect(offline.ok && Buffer.from(offline.data)).toEqual(picture)
+  })
+
+  it('asks for a picture or preview without an account, and has none to offer for a sound without', async () => {
+    serve(withParts(1))
+    await catalog().list()
+    await catalog().file(item.id, 'preview')
+    const asked = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/preview'))!
+    expect(asked[1].headers).toEqual({})
+
+    serve(item)
+    await catalog().list()
+    expect(await catalog().file(item.id, 'image')).toEqual({ ok: false, reason: 'stale' })
+    expect(await catalog().file(item.id, 'preview')).toEqual({ ok: false, reason: 'stale' })
+  })
+
+  it('turns a picture that isn’t the one listed away', async () => {
+    serve({ ...withParts(1), image: { version: 1, checksum: 'not-it' } })
+    await catalog().list()
+    expect(await catalog().file(item.id, 'image')).toEqual({ ok: false, reason: 'stale' })
+    expect(files()).toEqual([])
+  })
+})

@@ -1,4 +1,10 @@
-import { readCatalog, type CatalogEntry, type CatalogFileResult } from '@ekagram/contract/constants'
+import {
+  catalogPart,
+  readCatalog,
+  type CatalogEntry,
+  type CatalogFileResult,
+  type CatalogPart
+} from '@ekagram/contract/constants'
 import type { PlatformApi } from '@ekagram/ui'
 import { API_URL } from './config'
 
@@ -6,7 +12,13 @@ import { API_URL } from './config'
 const CACHE = 'ekagram-catalog-v1'
 /** The catalog list's place in the cache (not a URL anything fetches). */
 const LIST_KEY = `${API_URL}/catalog-list`
-const fileKey = (item: CatalogEntry) => `${API_URL}/catalog-files/${item.id}/${item.version}`
+/** Where a part's copies are kept: the file where it always was, a sound's picture and preview apart. */
+const PART_PATHS: Record<CatalogPart, string> = {
+  file: 'catalog-files',
+  image: 'catalog-images',
+  preview: 'catalog-previews'
+}
+const partPrefix = (item: CatalogEntry, part: CatalogPart) => `${API_URL}/${PART_PATHS[part]}/${item.id}/`
 
 const openCache = async (): Promise<Cache | null> => {
   try {
@@ -25,7 +37,8 @@ const sha256 = async (data: ArrayBuffer) =>
 /**
  * The content catalog on the web (#156): the list from GET /catalog (asked with its ETag, kept for
  * offline use), and each file fetched through a short-lived link once, checked against its checksum,
- * and kept in Cache Storage under its version (a new version replaces the old copy).
+ * and kept in Cache Storage under its version (a new version replaces the old copy); a sound's picture
+ * and preview the same way.
  */
 export const webCatalog: PlatformApi['catalog'] = {
   async list() {
@@ -53,14 +66,17 @@ export const webCatalog: PlatformApi['catalog'] = {
     }
   },
 
-  async file(item): Promise<CatalogFileResult> {
+  async file(item, part = 'file'): Promise<CatalogFileResult> {
+    const wanted = catalogPart(item, part)
+    if (!wanted) return { ok: false, reason: 'stale' }
+    const key = `${partPrefix(item, part)}${wanted.version}`
     const cache = await openCache()
-    const kept = await cache?.match(fileKey(item)).catch(() => undefined)
-    if (kept) return { ok: true, data: await kept.arrayBuffer(), mime: item.mime }
+    const kept = await cache?.match(key).catch(() => undefined)
+    if (kept) return { ok: true, data: await kept.arrayBuffer(), mime: wanted.mime }
     let link: Response
     try {
       // The session cookie, if any: a Pro item's link is for a Pro account only.
-      link = await fetch(`${API_URL}/catalog/${encodeURIComponent(item.id)}/asset`, {
+      link = await fetch(`${API_URL}/catalog/${encodeURIComponent(item.id)}/${wanted.route}`, {
         credentials: 'include',
         signal: AbortSignal.timeout(15_000)
       })
@@ -83,14 +99,14 @@ export const webCatalog: PlatformApi['catalog'] = {
       return { ok: false, reason: navigator.onLine === false ? 'offline' : 'unavailable' }
     }
     // Not the version the catalog listed (it was replaced since): the catalog is out of date.
-    if (item.checksum && (await sha256(data)) !== item.checksum) return { ok: false, reason: 'stale' }
+    if (wanted.checksum && (await sha256(data)) !== wanted.checksum) return { ok: false, reason: 'stale' }
     if (cache) {
-      // This version replaces any older copy of the item.
+      // This version replaces any older copy of the same part.
       for (const request of await cache.keys().catch(() => [] as readonly Request[])) {
-        if (request.url.startsWith(`${API_URL}/catalog-files/${item.id}/`)) await cache.delete(request).catch(() => {})
+        if (request.url.startsWith(partPrefix(item, part))) await cache.delete(request).catch(() => {})
       }
-      await cache.put(fileKey(item), new Response(data, { headers: { 'content-type': item.mime } })).catch(() => {})
+      await cache.put(key, new Response(data, { headers: { 'content-type': wanted.mime } })).catch(() => {})
     }
-    return { ok: true, data, mime: item.mime }
+    return { ok: true, data, mime: wanted.mime }
   }
 }

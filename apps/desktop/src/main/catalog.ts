@@ -1,7 +1,14 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readCatalog, type CatalogEntry, type CatalogFileResult } from '@ekagram/contract/constants'
+import {
+  CATALOG_PARTS,
+  catalogPart,
+  readCatalog,
+  type CatalogEntry,
+  type CatalogFileResult,
+  type CatalogPart
+} from '@ekagram/contract/constants'
 
 /** What the catalog needs from the rest of the app (injected, so it's testable without Electron). */
 export interface CatalogDeps {
@@ -31,13 +38,16 @@ const SAFE_ID = /^[A-Za-z0-9-]{1,200}$/
 /**
  * The content catalog on the desktop (#156), in the main process: the list from GET /catalog (asked
  * with its ETag, kept on disk for offline use), and each file fetched once through a short-lived link,
- * checked against its checksum, and kept on disk under its version. The renderer asks for a file by
- * id only: which file that is, and whether it's intact, is decided here.
+ * checked against its checksum, and kept on disk under its version; a sound's picture and preview the
+ * same way. The renderer asks for a part by id only: which file that is, and whether it's intact, is
+ * decided here.
  */
 export function createCatalog({ dir, apiUrl, token, fetch: fetchImpl = fetch }: CatalogDeps) {
   const listFile = join(dir, 'catalog.json')
   const filesDir = join(dir, 'files')
-  const fileName = (item: CatalogEntry) => `${item.id}-${item.version}`
+  /** A part's copies are named `<prefix><version>`: the file as before pictures and previews, the
+   *  others apart from it (so replacing one never removes another). */
+  const prefixOf = (id: string, part: CatalogPart) => (part === 'file' ? `${id}-` : `${id}.${part}-`)
 
   const readKept = async (): Promise<Kept | null> => {
     try {
@@ -73,22 +83,24 @@ export function createCatalog({ dir, apiUrl, token, fetch: fetchImpl = fetch }: 
     }
   }
 
-  const file = async (id: string): Promise<CatalogFileResult> => {
-    if (!SAFE_ID.test(id)) return { ok: false, reason: 'stale' }
+  const file = async (id: string, part: CatalogPart = 'file'): Promise<CatalogFileResult> => {
+    if (!SAFE_ID.test(id) || !(CATALOG_PARTS as readonly string[]).includes(part)) return { ok: false, reason: 'stale' }
     const kept = await readKept()
     const item = (kept ? readCatalog(kept.body) : null)?.find((i) => i.id === id)
-    if (!item) return { ok: false, reason: 'stale' }
-    const path = join(filesDir, fileName(item))
+    const wanted = item ? catalogPart(item, part) : null
+    if (!item || !wanted) return { ok: false, reason: 'stale' }
+    const name = `${prefixOf(item.id, part)}${wanted.version}`
+    const path = join(filesDir, name)
     try {
       const data = await readFile(path)
-      return { ok: true, data: bytesOf(data), mime: item.mime }
+      return { ok: true, data: bytesOf(data), mime: wanted.mime }
     } catch {
       // Not kept yet: fetched below.
     }
     let link: Response
     try {
       const session = token()
-      link = await fetchImpl(`${apiUrl}/catalog/${encodeURIComponent(item.id)}/asset`, {
+      link = await fetchImpl(`${apiUrl}/catalog/${encodeURIComponent(item.id)}/${wanted.route}`, {
         headers: session ? { authorization: `Bearer ${session}` } : {},
         signal: AbortSignal.timeout(15_000)
       })
@@ -109,19 +121,20 @@ export function createCatalog({ dir, apiUrl, token, fetch: fetchImpl = fetch }: 
       return { ok: false, reason: 'offline' }
     }
     // Not the version the catalog listed (replaced since): the catalog is out of date.
-    if (item.checksum && createHash('sha256').update(data).digest('hex') !== item.checksum) {
+    if (wanted.checksum && createHash('sha256').update(data).digest('hex') !== wanted.checksum) {
       return { ok: false, reason: 'stale' }
     }
     try {
       await writeAtomic(path, data)
-      // This version replaces any older copy of the item.
-      for (const name of await readdir(filesDir)) {
-        if (name.startsWith(`${item.id}-`) && name !== fileName(item)) await rm(join(filesDir, name), { force: true })
+      // This version replaces any older copy of the same part.
+      const prefix = prefixOf(item.id, part)
+      for (const other of await readdir(filesDir)) {
+        if (other.startsWith(prefix) && other !== name) await rm(join(filesDir, other), { force: true })
       }
     } catch {
       // Not kept (a full disk, say): it plays now and is fetched again next time.
     }
-    return { ok: true, data: bytesOf(data), mime: item.mime }
+    return { ok: true, data: bytesOf(data), mime: wanted.mime }
   }
 
   return { list, file }

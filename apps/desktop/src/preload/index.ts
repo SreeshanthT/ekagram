@@ -29,6 +29,7 @@ import type {
   ShownAnnouncement,
   CatalogEntry,
   CatalogFileResult,
+  CatalogPart,
   SavedFilter,
   SessionCompleteEvent,
   Settings,
@@ -160,7 +161,8 @@ const api = {
   catalog: {
     list: (): Promise<CatalogEntry[] | null> => ipcRenderer.invoke('catalog:list'),
     // By id: the main process decides which file that is (and checks it).
-    file: (item: CatalogEntry): Promise<CatalogFileResult> => ipcRenderer.invoke('catalog:file', item.id)
+    file: (item: CatalogEntry, part?: CatalogPart): Promise<CatalogFileResult> =>
+      ipcRenderer.invoke('catalog:file', item.id, part)
   },
   ai: {
     status: (): Promise<AiStatusResult> => ipcRenderer.invoke('ai:status'),
