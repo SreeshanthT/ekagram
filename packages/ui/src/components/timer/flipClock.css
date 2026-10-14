@@ -17,6 +17,22 @@
   border-radius: var(--radius);
 }
 
+/* The gap between the two flaps, cutting through the digit as on a real flip clock. Above the
+   animated leaves too: the hinge doesn't move while a flap falls. */
+.flip-unit::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: max(2px, calc(var(--h) * 0.01));
+  transform: translateY(-50%);
+  background: #000;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+  z-index: 3;
+  pointer-events: none;
+}
+
 /* Each digit unit is two half-height clipped panels; the inner glyph is a
    full-unit-height box shifted up/down so only its top or bottom half shows
    through — the standard split-flap clipping trick. */
