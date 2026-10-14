@@ -1,4 +1,9 @@
-import { CATALOG_EXTENSION_MIMES, CATALOG_TYPES, CATALOG_UPLOAD_RULES } from '@ekagram/contract/constants'
+import {
+  CATALOG_EXTENSION_MIMES,
+  CATALOG_IMAGE_RULES,
+  CATALOG_TYPES,
+  CATALOG_UPLOAD_RULES
+} from '@ekagram/contract/constants'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError, api } from '../api'
@@ -47,12 +52,26 @@ function put(upload: Upload, file: File, onProgress: (fraction: number) => void)
 
 /** What the file picker offers: the types an item takes, and their extensions (for formats a browser
  *  doesn't name). */
-const acceptFor = (type: CatalogType) => {
-  const mimes: readonly string[] = CATALOG_UPLOAD_RULES[type].mimes
+const acceptFor = (type: CatalogType | 'image') => {
+  const mimes: readonly string[] = type === 'image' ? CATALOG_IMAGE_RULES.mimes : CATALOG_UPLOAD_RULES[type].mimes
   const extensions = Object.entries(CATALOG_EXTENSION_MIMES)
     .filter(([, mime]) => mimes.includes(mime))
     .map(([extension]) => `.${extension}`)
   return [...mimes, ...extensions].join(',')
+}
+
+/** Sounds have a picture (shown in the apps' sound picker). */
+const hasPicture = (type: CatalogType) => (CATALOG_IMAGE_RULES.types as readonly string[]).includes(type)
+/** A key for an item's picture upload, beside its file's (the item id). */
+const pictureKey = (id: string) => `${id}:image`
+
+/** What's happening to a sound's picture, in words; null when there's nothing to say. */
+function pictureState(item: Item, uploading: number | undefined) {
+  if (uploading !== undefined) return `Uploading picture ${Math.round(uploading * 100)}%`
+  const p = item.imageProcessing
+  if (p?.status === 'pending') return 'Waiting for the picture'
+  if (p?.status === 'queued' || p?.status === 'processing') return 'Preparing the picture'
+  return null
 }
 
 /** What's happening to an item's file, in words. */
@@ -84,6 +103,8 @@ export function Content() {
   const [busy, setBusy] = useState<string | null>(null)
   const [uploading, setUploading] = useState<Record<string, number>>({})
   const [previews, setPreviews] = useState<Record<string, string>>({})
+  /** Sounds' pictures, by `id@version`: loaded once each. */
+  const [pictures, setPictures] = useState<Record<string, string>>({})
   const [adding, setAdding] = useState(false)
   const [draft, setDraft] = useState({ name: '', category: '', tier: 'free' as 'free' | 'pro' })
   const dragged = useRef<string | null>(null)
@@ -98,8 +119,25 @@ export function Content() {
   useEffect(() => {
     void load()
   }, [load])
-  // While a file is on its way, its state is checked every few seconds.
-  const working = items.some((i) => i.processing && i.processing.status !== 'failed')
+  // While a file or picture is on its way, its state is checked every few seconds.
+  const working = items.some(
+    (i) =>
+      (i.processing && i.processing.status !== 'failed') || (i.imageProcessing && i.imageProcessing.status !== 'failed')
+  )
+  // Each sound's picture, as a short-lived link (loaded again when it's replaced).
+  useEffect(() => {
+    for (const item of items) {
+      if (!item.image) continue
+      const key = `${item.id}@${item.image.version}`
+      if (pictures[key]) continue
+      // Marked at once, so a reload of the list doesn't ask again while this one is on its way.
+      setPictures((all) => ({ ...all, [key]: 'loading' }))
+      api
+        .get<{ url: string }>(`/admin/catalog/${item.id}/image`)
+        .then(({ url }) => setPictures((all) => ({ ...all, [key]: url })))
+        .catch(() => setPictures((all) => without(all, key)))
+    }
+  }, [items, pictures])
   useEffect(() => {
     if (!working) return
     const timer = setInterval(() => void load(), 3000)
@@ -169,6 +207,38 @@ export function Content() {
     })
   }
 
+  const uploadPicture = async (item: Item, file: File) => {
+    const rules = CATALOG_IMAGE_RULES
+    const mime = file.type || CATALOG_EXTENSION_MIMES[file.name.split('.').pop()?.toLowerCase() ?? ''] || ''
+    if (!(rules.mimes as readonly string[]).includes(mime)) {
+      setError('A picture is a PNG, JPEG or WebP image.')
+      return
+    }
+    if (file.size > rules.maxBytes) {
+      setError(`That image is ${megabytes(file.size)}; a picture can be at most ${megabytes(rules.maxBytes)}.`)
+      return
+    }
+    const key = pictureKey(item.id)
+    await run(
+      item.id,
+      'Picture uploaded. It’s being cropped to a square; apps get it within a few minutes.',
+      async () => {
+        const upload = await api.send<Upload>('POST', `/admin/catalog/${item.id}/uploads`, {
+          mime,
+          sizeBytes: file.size,
+          kind: 'image'
+        })
+        setUploading((u) => ({ ...u, [key]: 0 }))
+        try {
+          await put(upload, file, (fraction) => setUploading((u) => ({ ...u, [key]: fraction })))
+        } finally {
+          setUploading((all) => without(all, key))
+        }
+        await api.send('POST', `/admin/catalog/${item.id}/uploads/${upload.uploadId}/complete`)
+      }
+    )
+  }
+
   const preview = async (item: Item) => {
     try {
       const { url } = await api.get<{ url: string }>(`/admin/catalog/${item.id}/file`)
@@ -231,6 +301,8 @@ export function Content() {
         {type === 'theme'
           ? `PNG, JPEG or WebP, at least ${CATALOG_UPLOAD_RULES.theme.minWidth}×${CATALOG_UPLOAD_RULES.theme.minHeight}, up to ${megabytes(rules.maxBytes)}.`
           : `Audio (MP3, Ogg, WAV, FLAC, M4A or WebM), ${duration(CATALOG_UPLOAD_RULES[type].minDurationMs)} to ${duration(CATALOG_UPLOAD_RULES[type].maxDurationMs)}, up to ${megabytes(rules.maxBytes)}; stored as MP3.`}
+        {hasPicture(type) &&
+          ` Each sound can have a picture for the apps’ sound picker: PNG, JPEG or WebP, at least ${CATALOG_IMAGE_RULES.minWidth}×${CATALOG_IMAGE_RULES.minHeight}, up to ${megabytes(CATALOG_IMAGE_RULES.maxBytes)}; cropped to a square from its middle.`}
       </p>
       {notice && (
         <p className="admin-notice" role="status">
@@ -323,6 +395,9 @@ export function Content() {
           )}
           {shown.map((item) => {
             const failed = item.processing?.status === 'failed' ? item.processing.error : null
+            const pictureFailed = item.imageProcessing?.status === 'failed' ? item.imageProcessing.error : null
+            const picture = item.image ? pictures[`${item.id}@${item.image.version}`] : undefined
+            const pictureNow = pictureState(item, uploading[pictureKey(item.id)])
             return (
               <tr
                 key={item.id}
@@ -335,12 +410,24 @@ export function Content() {
                   ⋮⋮
                 </td>
                 <td>
-                  <strong>{item.name}</strong>
-                  <div className="admin-muted">{item.category}</div>
+                  <div className="admin-inline">
+                    {hasPicture(item.type) &&
+                      (picture && picture !== 'loading' ? (
+                        <img className="admin-avatar" src={picture} alt="" />
+                      ) : (
+                        <span className="admin-avatar admin-avatar-empty" title="No picture yet" aria-hidden="true" />
+                      ))}
+                    <div>
+                      <strong>{item.name}</strong>
+                      <div className="admin-muted">{item.category}</div>
+                    </div>
+                  </div>
                 </td>
                 <td>
                   <div>{fileState(item, uploading[item.id])}</div>
                   {failed && <div className="admin-error">{failed}</div>}
+                  {pictureNow && <div>{pictureNow}</div>}
+                  {pictureFailed && <div className="admin-error">Picture: {pictureFailed}</div>}
                   {previews[item.id] &&
                     (item.type === 'theme' ? (
                       <img className="admin-thumb" src={previews[item.id]} alt={`${item.name} preview`} />
@@ -375,6 +462,22 @@ export function Content() {
                         }}
                       />
                     </label>
+                    {hasPicture(item.type) && (
+                      <label className={`admin-btn${busy === item.id ? ' admin-disabled' : ''}`}>
+                        {item.image ? 'Replace picture' : 'Upload picture'}
+                        <input
+                          type="file"
+                          hidden
+                          accept={acceptFor('image')}
+                          disabled={busy === item.id}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            e.target.value = ''
+                            if (file) void uploadPicture(item, file)
+                          }}
+                        />
+                      </label>
+                    )}
                     {item.hasAsset && (
                       <button className="admin-btn" onClick={() => void preview(item)}>
                         {item.type === 'theme' ? 'View' : 'Listen'}
@@ -412,7 +515,7 @@ export function Content() {
                         className="admin-btn admin-btn-danger"
                         disabled={busy === item.id}
                         onClick={() => {
-                          if (!window.confirm(`Delete “${item.name}” and its file?`)) return
+                          if (!window.confirm(`Delete “${item.name}” and its files?`)) return
                           void run(item.id, 'Deleted.', () => api.send('DELETE', `/admin/catalog/${item.id}`))
                         }}
                       >
