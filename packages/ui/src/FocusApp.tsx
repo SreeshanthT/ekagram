@@ -5,12 +5,6 @@ import { TimerFlipClock } from './components/timer/TimerFlipClock'
 import { CloseIcon, CollapseIcon, PauseIcon, PlayIcon } from './components/shared/icons'
 import './styles/focus.css'
 
-const PHASE_LABEL_KEY: Record<string, string> = {
-  work: 'common.phase.work',
-  shortBreak: 'common.phase.shortBreak',
-  longBreak: 'common.phase.longBreak'
-}
-
 export function FocusApp() {
   const { t } = useTranslation()
   const state = useTimerState()
@@ -33,7 +27,6 @@ export function FocusApp() {
   return (
     <div className="focus-page" style={{ ['--phase-color' as string]: colorVar }}>
       <div className="focus-titlebar">
-        <span className="focus-phase-label">{t(PHASE_LABEL_KEY[state.phase])}</span>
         <div className="focus-titlebar-actions">
           {platform.capabilities.windows && (
             <button

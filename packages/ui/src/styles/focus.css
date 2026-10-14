@@ -17,17 +17,9 @@ html[data-window='focus'] body {
 .focus-titlebar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 16px 20px;
   -webkit-app-region: drag;
-}
-
-.focus-phase-label {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--phase-color);
 }
 
 .focus-titlebar-actions {
