@@ -21,11 +21,8 @@ export function FocusApp() {
     platform.windows.openMini()
   }
 
-  const colorVar =
-    state.phase === 'work' ? 'var(--work)' : state.phase === 'shortBreak' ? 'var(--short-break)' : 'var(--long-break)'
-
   return (
-    <div className="focus-page" style={{ ['--phase-color' as string]: colorVar }}>
+    <div className="focus-page">
       <div className="focus-titlebar">
         <div className="focus-titlebar-actions">
           {platform.capabilities.windows && (
