@@ -53,8 +53,8 @@ html[data-window='focus'] body {
 
 .focus-center {
   /* The flip cards' height: up to 42% of the width (both cards fit with a margin), and whatever
-     height the top bar, the gap and the button leave. */
-  --flip-h: clamp(96px, min(42vw, calc(100vh - 260px)), 560px);
+     visible height (dvh: not behind a phone's address bar) the top bar, gap and button leave. */
+  --flip-h: clamp(96px, min(42vw, calc(100dvh - 260px)), 560px);
   flex: 1;
   display: flex;
   flex-direction: column;
