@@ -470,6 +470,19 @@ label.admin-btn {
   border-radius: var(--radius-sm);
 }
 
+/* A sound's picture, round as the apps show it. */
+.admin-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.admin-avatar-empty {
+  border: 1px dashed var(--border);
+}
+
 .admin-catalog audio {
   display: block;
   max-width: 240px;
