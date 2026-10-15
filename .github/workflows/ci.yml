@@ -6,9 +6,15 @@ on:
   pull_request:
     branches: [main]
 
+# The runners are self-hosted (a PC that's on only part of the day): a newer push to the same branch or
+# PR cancels the run it replaces instead of queueing behind it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -74,7 +80,7 @@ jobs:
           if-no-files-found: error
 
   api-tests:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -110,7 +116,7 @@ jobs:
           if-no-files-found: error
 
   api-image:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -135,17 +141,20 @@ jobs:
   k8s:
     # After api-image: its layer cache makes the build below cheap, and a broken image stops here.
     needs: api-image
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     env:
       KUBECONFORM_VERSION: v0.8.0
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Into the runner's own folder: a self-hosted runner has no passwordless sudo.
       - name: Install kubeconform
         run: |
+          mkdir -p "$RUNNER_TEMP/bin"
           curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" |
-            sudo tar -xz -C /usr/local/bin kubeconform
+            tar -xz -C "$RUNNER_TEMP/bin" kubeconform
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Validate manifests
         run: scripts/validate-k8s.sh
@@ -162,6 +171,10 @@ jobs:
           load: true
           cache-from: type=gha,scope=api-image
 
+      # The runner's machine keeps what a run leaves: a cluster from a run that stopped half-way goes first.
+      - name: Remove a leftover kind cluster
+        run: command -v kind >/dev/null && kind delete cluster --name ekagram || true
+
       - name: Create kind cluster
         uses: helm/kind-action@v1
         with:
@@ -172,3 +185,7 @@ jobs:
         run: scripts/smoke-k8s.sh ekagram-api:ci
         env:
           KIND_CLUSTER: ekagram
+
+      - name: Remove the kind cluster
+        if: always()
+        run: command -v kind >/dev/null && kind delete cluster --name ekagram || true

@@ -10,30 +10,35 @@ permissions:
   contents: write
 
 jobs:
+  # Both jobs run on the self-hosted Windows runner (which has the GitHub CLI): there's no macOS build
+  # without a Mac runner.
   create-release:
     if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # PowerShell, not bash: a runner installed as a Windows service may not find Git's bash.
       - name: Create release with auto-generated notes
+        shell: powershell
         run: |
-          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
-            echo "Release ${{ github.ref_name }} already exists, skipping creation"
-          else
-            gh release create "${{ github.ref_name }}" --title "${{ github.ref_name }}" --generate-notes
-          fi
+          # A "not found" from gh is an answer here, not a failure (the runner stops on errors otherwise).
+          $ErrorActionPreference = 'Continue'
+          gh release view $env:GITHUB_REF_NAME 2>&1 | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            "Release $env:GITHUB_REF_NAME already exists, skipping creation"
+          } else {
+            gh release create $env:GITHUB_REF_NAME --title $env:GITHUB_REF_NAME --generate-notes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          exit 0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   release:
     needs: create-release
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: [self-hosted, Windows]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -48,10 +53,10 @@ jobs:
         run: npm ci
 
       - name: Set package version from tag
-        shell: bash
+        shell: powershell
         # The web app carries the same version (#159: the remote config's minimum versions compare
         # against it).
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version -w apps/desktop -w apps/web
+        run: npm version ($env:GITHUB_REF_NAME -replace '^v', '') --no-git-tag-version --allow-same-version -w apps/desktop -w apps/web
 
       - name: Type check
         run: npm run typecheck
@@ -60,15 +65,7 @@ jobs:
         run: npm run build
 
       - name: Package and publish (Windows)
-        if: runner.os == 'Windows'
         working-directory: apps/desktop
         run: npx electron-builder --win --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Package and publish (macOS)
-        if: runner.os == 'macOS'
-        working-directory: apps/desktop
-        run: npx electron-builder --mac --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
