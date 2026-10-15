@@ -530,7 +530,7 @@
 }
 
 .timer-mode-ok {
-  background: var(--danger);
+  background: var(--work);
   border: none;
   color: #fff;
 }
