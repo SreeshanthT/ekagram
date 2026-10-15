@@ -29,9 +29,10 @@
   padding: 24px 0;
 }
 
+/* No spacing of its own: it's the .screen element, whose padding and margin apply. (Negative margins
+   here once fought .screen's, and which won depended on the order a build put the stylesheets in.)
+   The background fills it edge to edge on its own (.timer-dial-bg, absolutely placed). */
 .timer-screen-dial {
-  margin: -24px -20px -20px;
-  padding: 24px 20px 20px;
   overflow: hidden;
 }
 
