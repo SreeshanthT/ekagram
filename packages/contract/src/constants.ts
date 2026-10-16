@@ -229,8 +229,20 @@ export function readAnnouncements(value: unknown): ShownAnnouncement[] | null {
   )
 }
 
-/** What the content catalog (#154) holds: ambient sounds, chimes for a phase's end, and timer themes. */
-export const CATALOG_TYPES = ['sound', 'chime', 'theme'] as const
+/** Catalog items that are an uploaded file (#155): ambient sounds, chimes for a phase's end, and timer
+ *  themes. */
+export const CATALOG_FILE_TYPES = ['sound', 'chime', 'theme'] as const
+/** Catalog items that are a recipe the apps synthesize (#274): an ambient soundscape preset, and a
+ *  synthesized end sound. They have no file. */
+export const CATALOG_RECIPE_TYPES = ['soundscape', 'synth-chime'] as const
+/** What the content catalog (#154) holds. */
+export const CATALOG_TYPES = [...CATALOG_FILE_TYPES, ...CATALOG_RECIPE_TYPES] as const
+export type CatalogFileType = (typeof CATALOG_FILE_TYPES)[number]
+export type CatalogRecipeType = (typeof CATALOG_RECIPE_TYPES)[number]
+export const isRecipeType = (type: string): type is CatalogRecipeType =>
+  (CATALOG_RECIPE_TYPES as readonly string[]).includes(type)
+/** A recipe item's `mime` in GET /catalog (it has no file). */
+export const RECIPE_MIME = 'application/vnd.ekagram.recipe+json'
 /** Free items download for everyone; Pro items need Pro. */
 export const CATALOG_TIERS = ['free', 'pro'] as const
 
@@ -345,10 +357,13 @@ export function readCatalog(value: unknown): CatalogEntry[] | null {
         typeof i.mime === 'string' &&
         Number.isInteger(i.sizeBytes) &&
         (i.durationMs === null || Number.isInteger(i.durationMs)) &&
-        (i.checksum === null || typeof i.checksum === 'string')
+        (i.checksum === null || typeof i.checksum === 'string') &&
+        // A recipe item (#274) carries its recipe; the apps check it fully before playing it.
+        (isRecipeType(i.type) ? !!i.recipe && typeof i.recipe === 'object' : true)
     )
     .map((i) => ({
       ...i,
+      recipe: isRecipeType(i.type) ? i.recipe : null,
       // Missing from a catalog saved before sounds had pictures and previews.
       image: isImage(i.image) ? { version: i.image.version, checksum: i.image.checksum } : null,
       hasPreview: i.hasPreview === true
@@ -372,6 +387,8 @@ export function catalogPart(
   item: CatalogEntry,
   part: CatalogPart
 ): { route: string; version: number; checksum: string | null; mime: string } | null {
+  // A recipe (#274) is synthesized: there's nothing to download.
+  if (isRecipeType(item.type)) return null
   if (part === 'file') return { route: 'asset', version: item.version, checksum: item.checksum, mime: item.mime }
   if (part === 'image') {
     return item.image

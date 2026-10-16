@@ -1,0 +1,5 @@
+ALTER TABLE "catalog_items" DROP CONSTRAINT "catalog_items_published_has_asset";--> statement-breakpoint
+ALTER TABLE "catalog_items" ADD COLUMN "recipe" jsonb;--> statement-breakpoint
+CREATE UNIQUE INDEX "catalog_items_recipe_idx" ON "catalog_items" USING btree ((("recipe"->>'kind') || ':' || coalesce("recipe"->>'engine', '') || ':' || coalesce("recipe"->>'preset', '') || ':' || coalesce("recipe"->>'sound', ''))) WHERE "catalog_items"."recipe" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "catalog_items" ADD CONSTRAINT "catalog_items_recipe_for_type" CHECK (("catalog_items"."type" IN ('soundscape', 'synth-chime')) = ("catalog_items"."recipe" IS NOT NULL) AND ("catalog_items"."recipe" IS NULL OR "catalog_items"."asset_key" IS NULL));--> statement-breakpoint
+ALTER TABLE "catalog_items" ADD CONSTRAINT "catalog_items_published_has_asset" CHECK (NOT "catalog_items"."published" OR "catalog_items"."asset_key" IS NOT NULL OR "catalog_items"."recipe" IS NOT NULL);

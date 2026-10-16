@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import {
+  isRecipeType,
   adminCatalogItemSchema,
   catalogAssetLinkSchema,
   catalogItemInputSchema,
   catalogItemSchema,
   type CatalogItemInput
 } from '@ekagram/contract'
-import { and, eq, isNotNull } from 'drizzle-orm'
+import { and, eq, isNotNull, or } from 'drizzle-orm'
 import type { FastifyReply } from 'fastify'
 import type { FastifyPluginAsyncZod, ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
@@ -42,7 +43,8 @@ const recorded = (row: Row) => ({
   published: row.published,
   assetKey: row.assetKey,
   imageKey: row.imageKey,
-  previewKey: row.previewKey
+  previewKey: row.previewKey,
+  recipe: row.recipe
 })
 
 const unchanged = (row: Row, input: CatalogItemInput) =>
@@ -50,7 +52,33 @@ const unchanged = (row: Row, input: CatalogItemInput) =>
   row.name === input.name &&
   row.category === input.category &&
   row.tier === input.tier &&
-  row.sortOrder === input.sortOrder
+  row.sortOrder === input.sortOrder &&
+  sameRecipe(row.recipe, input.recipe ?? null)
+
+/** Recipes compared by what they hold (jsonb keeps its own key order). */
+const sameRecipe = (a: unknown, b: unknown) => canonical(a) === canonical(b)
+const canonical = (v: unknown): string =>
+  v && typeof v === 'object' && !Array.isArray(v)
+    ? `{${Object.keys(v)
+        .sort()
+        .map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`)
+        .join(',')}}`
+    : JSON.stringify(v ?? null)
+
+/** A second item for a preset or end sound that already has one (the recipe index). */
+const isDuplicate = (err: unknown): boolean => {
+  for (let e: unknown = err; e && typeof e === 'object'; e = (e as { cause?: unknown }).cause) {
+    if ((e as { code?: unknown }).code === '23505') return true
+  }
+  return false
+}
+const duplicate = () =>
+  new AppError(409, 'conflict', 'That preset already has an item. Tune that one instead.', { reason: 'duplicate' })
+
+const notAFile = () =>
+  new AppError(409, 'conflict', 'A synthesized item has no file: it’s played from its recipe.', {
+    reason: 'not_a_file'
+  })
 
 const storageUnavailable = () => new AppError(503, 'unavailable', 'Downloads aren’t available right now.')
 
@@ -88,7 +116,9 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
     const rows = await db
       .select()
       .from(catalogItems)
-      .where(and(eq(catalogItems.published, true), isNotNull(catalogItems.assetKey)))
+      .where(
+        and(eq(catalogItems.published, true), or(isNotNull(catalogItems.assetKey), isNotNull(catalogItems.recipe)))
+      )
       .orderBy(...LISTING)
     const body = { items: rows.map(forApps) }
     const fresh = { at: Date.now(), body, etag: etagOf(body) }
@@ -124,6 +154,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
         .select()
         .from(catalogItems)
         .where(and(eq(catalogItems.id, request.params.id), eq(catalogItems.published, true)))
+      if (row?.recipe) throw notAFile()
       if (!row?.assetKey) throw notFound('Item not found')
       if (row.tier === 'pro') {
         const userId = await app.optionalUser(request)
@@ -192,14 +223,20 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
       },
       async (request) => {
         const actor = currentUser(request).id
-        const row = await db.transaction(async (tx) => {
-          const [created] = await tx
-            .insert(catalogItems)
-            .values({ id: randomUUID(), ...request.body, createdBy: actor })
-            .returning()
-          await audit(tx, actor, 'catalog.create', `catalog:${created!.id}`, null, recorded(created!))
-          return created!
-        })
+        const { recipe = null, ...input } = request.body
+        const row = await db
+          .transaction(async (tx) => {
+            const [created] = await tx
+              .insert(catalogItems)
+              // A recipe's version starts at 1: there's something to play from the start.
+              .values({ id: randomUUID(), ...input, recipe, version: recipe ? 1 : 0, createdBy: actor })
+              .returning()
+            await audit(tx, actor, 'catalog.create', `catalog:${created!.id}`, null, recorded(created!))
+            return created!
+          })
+          .catch((err: unknown) => {
+            throw isDuplicate(err) ? duplicate() : err
+          })
         return adminView(db, row)
       }
     )
@@ -219,10 +256,17 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
       },
       async (request) => {
         const actor = currentUser(request).id
+        const { recipe = null, ...input } = request.body
         const row = await db.transaction(async (tx) => {
           const before = await existing(tx, request.params.id)
           // Saved again as it was (a second click): nothing changed, nothing recorded.
           if (unchanged(before, request.body)) return before
+          // A synthesized item stays one, of its type (and an item with a file never becomes one).
+          if ((before.recipe !== null || isRecipeType(input.type)) && input.type !== before.type) {
+            throw new AppError(409, 'conflict', 'A synthesized item keeps its type. Create a new item instead.', {
+              reason: 'type_fixed'
+            })
+          }
           // A file is of its type (audio for a sound, an image for a theme): the type is fixed once
           // there is one.
           if ((before.assetKey || before.imageKey) && request.body.type !== before.type) {
@@ -230,11 +274,16 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
               reason: 'type_fixed'
             })
           }
+          // A new recipe is a new version: apps play it, not the one they kept.
+          const retuned = !sameRecipe(before.recipe, recipe)
           const [updated] = await tx
             .update(catalogItems)
-            .set({ ...request.body, updatedAt: new Date() })
+            .set({ ...input, recipe, ...(retuned ? { version: before.version + 1 } : {}), updatedAt: new Date() })
             .where(eq(catalogItems.id, before.id))
             .returning()
+            .catch((err: unknown) => {
+              throw isDuplicate(err) ? duplicate() : err
+            })
           await audit(tx, actor, 'catalog.update', `catalog:${before.id}`, recorded(before), recorded(updated!))
           return updated!
         })
@@ -258,7 +307,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<{
         const { published: publish } = request.body
         const row = await db.transaction(async (tx) => {
           const before = await existing(tx, request.params.id)
-          if (publish && !before.assetKey) {
+          if (publish && !before.assetKey && !before.recipe) {
             throw new AppError(409, 'conflict', 'Upload its file before publishing it.', { reason: 'no_asset' })
           }
           if (before.published === publish) return before

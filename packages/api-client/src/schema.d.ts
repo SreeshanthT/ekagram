@@ -4808,7 +4808,7 @@ export interface operations {
                         items: {
                             id: string;
                             /** @enum {string} */
-                            type: "sound" | "chime" | "theme";
+                            type: "sound" | "chime" | "theme" | "soundscape" | "synth-chime";
                             name: string;
                             category: string;
                             /** @enum {string} */
@@ -4824,6 +4824,27 @@ export interface operations {
                                 checksum: string;
                             } | null;
                             hasPreview: boolean;
+                            recipe: ({
+                                /** @enum {string} */
+                                kind: "ambient";
+                                /** @enum {number} */
+                                v: 1;
+                                /** @enum {string} */
+                                engine: "nature" | "ocean" | "fire" | "cafe" | "noise" | "binaural" | "meditation" | "clocks";
+                                preset: string;
+                                mix: {
+                                    [key: string]: number;
+                                };
+                                drift: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "chime";
+                                /** @enum {number} */
+                                v: 1;
+                                /** @enum {string} */
+                                sound: "chime" | "bowl" | "gong" | "bell" | "windchimes" | "marimba" | "birds";
+                                gain: number;
+                            }) | null;
                         }[];
                     };
                 };
@@ -5067,7 +5088,7 @@ export interface operations {
                         items: {
                             id: string;
                             /** @enum {string} */
-                            type: "sound" | "chime" | "theme";
+                            type: "sound" | "chime" | "theme" | "soundscape" | "synth-chime";
                             name: string;
                             category: string;
                             /** @enum {string} */
@@ -5081,6 +5102,27 @@ export interface operations {
                                 checksum: string;
                             } | null;
                             hasPreview: boolean;
+                            recipe: ({
+                                /** @enum {string} */
+                                kind: "ambient";
+                                /** @enum {number} */
+                                v: 1;
+                                /** @enum {string} */
+                                engine: "nature" | "ocean" | "fire" | "cafe" | "noise" | "binaural" | "meditation" | "clocks";
+                                preset: string;
+                                mix: {
+                                    [key: string]: number;
+                                };
+                                drift: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "chime";
+                                /** @enum {number} */
+                                v: 1;
+                                /** @enum {string} */
+                                sound: "chime" | "bowl" | "gong" | "bell" | "windchimes" | "marimba" | "birds";
+                                gain: number;
+                            }) | null;
                             mime: string | null;
                             sizeBytes: number | null;
                             published: boolean;
@@ -5150,12 +5192,33 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    type: "sound" | "chime" | "theme";
+                    type: "sound" | "chime" | "theme" | "soundscape" | "synth-chime";
                     name: string;
                     category: string;
                     /** @enum {string} */
                     tier: "free" | "pro";
                     sortOrder: number;
+                    recipe?: ({
+                        /** @enum {string} */
+                        kind: "ambient";
+                        /** @enum {number} */
+                        v: 1;
+                        /** @enum {string} */
+                        engine: "nature" | "ocean" | "fire" | "cafe" | "noise" | "binaural" | "meditation" | "clocks";
+                        preset: string;
+                        mix: {
+                            [key: string]: number;
+                        };
+                        drift: boolean;
+                    } | {
+                        /** @enum {string} */
+                        kind: "chime";
+                        /** @enum {number} */
+                        v: 1;
+                        /** @enum {string} */
+                        sound: "chime" | "bowl" | "gong" | "bell" | "windchimes" | "marimba" | "birds";
+                        gain: number;
+                    }) | null;
                 };
             };
         };
@@ -5169,7 +5232,7 @@ export interface operations {
                     "application/json": {
                         id: string;
                         /** @enum {string} */
-                        type: "sound" | "chime" | "theme";
+                        type: "sound" | "chime" | "theme" | "soundscape" | "synth-chime";
                         name: string;
                         category: string;
                         /** @enum {string} */
@@ -5183,6 +5246,27 @@ export interface operations {
                             checksum: string;
                         } | null;
                         hasPreview: boolean;
+                        recipe: ({
+                            /** @enum {string} */
+                            kind: "ambient";
+                            /** @enum {number} */
+                            v: 1;
+                            /** @enum {string} */
+                            engine: "nature" | "ocean" | "fire" | "cafe" | "noise" | "binaural" | "meditation" | "clocks";
+                            preset: string;
+                            mix: {
+                                [key: string]: number;
+                            };
+                            drift: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "chime";
+                            /** @enum {number} */
+                            v: 1;
+                            /** @enum {string} */
+                            sound: "chime" | "bowl" | "gong" | "bell" | "windchimes" | "marimba" | "birds";
+                            gain: number;
+                        }) | null;
                         mime: string | null;
                         sizeBytes: number | null;
                         published: boolean;
@@ -5253,12 +5337,33 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    type: "sound" | "chime" | "theme";
+                    type: "sound" | "chime" | "theme" | "soundscape" | "synth-chime";
                     name: string;
                     category: string;
                     /** @enum {string} */
                     tier: "free" | "pro";
                     sortOrder: number;
+                    recipe?: ({
+                        /** @enum {string} */
+                        kind: "ambient";
+                        /** @enum {number} */
+                        v: 1;
+                        /** @enum {string} */
+                        engine: "nature" | "ocean" | "fire" | "cafe" | "noise" | "binaural" | "meditation" | "clocks";
+                        preset: string;
+                        mix: {
+                            [key: string]: number;
+                        };
+                        drift: boolean;
+                    } | {
+                        /** @enum {string} */
+                        kind: "chime";
+                        /** @enum {number} */
+                        v: 1;
+                        /** @enum {string} */
+                        sound: "chime" | "bowl" | "gong" | "bell" | "windchimes" | "marimba" | "birds";
+                        gain: number;
+                    }) | null;
                 };
             };
         };
@@ -5272,7 +5377,7 @@ export interface operations {
                     "application/json": {
                         id: string;
                         /** @enum {string} */
-                        type: "sound" | "chime" | "theme";
+                        type: "sound" | "chime" | "theme" | "soundscape" | "synth-chime";
                         name: string;
                         category: string;
                         /** @enum {string} */
@@ -5286,6 +5391,27 @@ export interface operations {
                             checksum: string;
                         } | null;
                         hasPreview: boolean;
+                        recipe: ({
+                            /** @enum {string} */
+                            kind: "ambient";
+                            /** @enum {number} */
+                            v: 1;
+                            /** @enum {string} */
+                            engine: "nature" | "ocean" | "fire" | "cafe" | "noise" | "binaural" | "meditation" | "clocks";
+                            preset: string;
+                            mix: {
+                                [key: string]: number;
+                            };
+                            drift: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "chime";
+                            /** @enum {number} */
+                            v: 1;
+                            /** @enum {string} */
+                            sound: "chime" | "bowl" | "gong" | "bell" | "windchimes" | "marimba" | "birds";
+                            gain: number;
+                        }) | null;
                         mime: string | null;
                         sizeBytes: number | null;
                         published: boolean;
@@ -5428,7 +5554,7 @@ export interface operations {
                     "application/json": {
                         id: string;
                         /** @enum {string} */
-                        type: "sound" | "chime" | "theme";
+                        type: "sound" | "chime" | "theme" | "soundscape" | "synth-chime";
                         name: string;
                         category: string;
                         /** @enum {string} */
@@ -5442,6 +5568,27 @@ export interface operations {
                             checksum: string;
                         } | null;
                         hasPreview: boolean;
+                        recipe: ({
+                            /** @enum {string} */
+                            kind: "ambient";
+                            /** @enum {number} */
+                            v: 1;
+                            /** @enum {string} */
+                            engine: "nature" | "ocean" | "fire" | "cafe" | "noise" | "binaural" | "meditation" | "clocks";
+                            preset: string;
+                            mix: {
+                                [key: string]: number;
+                            };
+                            drift: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "chime";
+                            /** @enum {number} */
+                            v: 1;
+                            /** @enum {string} */
+                            sound: "chime" | "bowl" | "gong" | "bell" | "windchimes" | "marimba" | "birds";
+                            gain: number;
+                        }) | null;
                         mime: string | null;
                         sizeBytes: number | null;
                         published: boolean;
@@ -5597,7 +5744,7 @@ export interface operations {
                     "application/json": {
                         id: string;
                         /** @enum {string} */
-                        type: "sound" | "chime" | "theme";
+                        type: "sound" | "chime" | "theme" | "soundscape" | "synth-chime";
                         name: string;
                         category: string;
                         /** @enum {string} */
@@ -5611,6 +5758,27 @@ export interface operations {
                             checksum: string;
                         } | null;
                         hasPreview: boolean;
+                        recipe: ({
+                            /** @enum {string} */
+                            kind: "ambient";
+                            /** @enum {number} */
+                            v: 1;
+                            /** @enum {string} */
+                            engine: "nature" | "ocean" | "fire" | "cafe" | "noise" | "binaural" | "meditation" | "clocks";
+                            preset: string;
+                            mix: {
+                                [key: string]: number;
+                            };
+                            drift: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "chime";
+                            /** @enum {number} */
+                            v: 1;
+                            /** @enum {string} */
+                            sound: "chime" | "bowl" | "gong" | "bell" | "windchimes" | "marimba" | "birds";
+                            gain: number;
+                        }) | null;
                         mime: string | null;
                         sizeBytes: number | null;
                         published: boolean;

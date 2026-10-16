@@ -26,3 +26,20 @@ Ambient sounds, chimes and timer backgrounds are currently bundled into the app.
 
 - New content ships without releasing any app.
 - Admin is a high-value target, so it is isolated, fully audited, and included in the pre-launch security review.
+
+## Amendment (2026-10-16): synthesized soundscapes (#274)
+
+- The catalog also holds items that have **no file**: `soundscape` (an ambient preset of one of the
+  synthesis engines: nature, ocean, fire, café, noise, binaural, meditation, clocks) and `synth-chime`
+  (a synthesized end sound). Each one is a **recipe** (JSON: the engine, the preset, every layer's
+  level, and drift). The apps synthesize it live with `@ekagram/soundscape`.
+- The engines, their layers and their default presets live in `@ekagram/contract/soundscapes`. The API
+  checks every recipe against them, and the dashboard's Reset goes back to them. A unique index keeps
+  one item per preset and per end sound.
+- Admins tune recipes globally on the dashboard's Soundscapes page. A changed recipe bumps the item's
+  `version`. Tier, publishing, the audit log and the step-up work as they do for other items.
+- **Pro trust model:** the recipe ships in the public `GET /catalog`, and Pro is enforced by the apps
+  (`catalog.pro`), as their pickers already do. A recipe is a few numbers for an engine that runs on the
+  client anyway, so a server gate wouldn't protect anything that it doesn't already ship.
+- Older apps don't see these items: `readCatalog` drops types it doesn't know. Android ignores them
+  until it has a port of the engine.

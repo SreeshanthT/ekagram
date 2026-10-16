@@ -1,3 +1,4 @@
+import { RECIPE_MIME, defaultAmbientRecipe, defaultChimeRecipe } from '@ekagram/contract'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { App } from '../app'
@@ -282,5 +283,109 @@ describe('content catalog (#154)', () => {
       before: { name: 'Draft', tier: 'free' },
       after: { name: 'Rain', tier: 'pro' }
     })
+  })
+})
+
+describe('synthesized soundscapes (#274)', () => {
+  const morning = defaultAmbientRecipe('nature', 'morning')
+  const soundscape = (over: Record<string, unknown> = {}) =>
+    create({ type: 'soundscape', name: 'Forest morning', category: 'Nature', recipe: morning, ...over })
+  const update = (id: string, over: Record<string, unknown>) =>
+    app.inject({
+      method: 'PUT',
+      url: `/admin/catalog/${id}`,
+      headers: admin.headers,
+      payload: input({ type: 'soundscape', name: 'Forest morning', category: 'Nature', recipe: morning, ...over })
+    })
+
+  it('publishes a recipe with no file, and lists it with its recipe', async () => {
+    const created = await soundscape({ tier: 'pro' })
+    expect(created.statusCode).toBe(200)
+    const { id } = created.json()
+    expect(created.json()).toMatchObject({ recipe: morning, version: 1, hasAsset: false })
+    expect((await publish(id)).statusCode).toBe(200)
+    const [listed] = (await app.inject({ method: 'GET', url: '/catalog' })).json().items
+    expect(listed).toMatchObject({ id, type: 'soundscape', tier: 'pro', mime: RECIPE_MIME, recipe: morning })
+  })
+
+  it('needs a recipe that fits the item, and the engine’s layers exactly', async () => {
+    expect((await soundscape({ recipe: undefined })).statusCode).toBe(400)
+    expect((await create({ recipe: morning })).statusCode).toBe(400)
+    expect((await soundscape({ type: 'synth-chime' })).statusCode).toBe(400)
+    expect((await soundscape({ recipe: { ...morning, mix: { ...morning.mix, gulls: 0.3 } } })).statusCode).toBe(400)
+    expect((await soundscape({ recipe: { ...morning, preset: 'calm' } })).statusCode).toBe(400)
+    const chime = await create({ type: 'synth-chime', name: 'Singing bowl', recipe: defaultChimeRecipe('bowl') })
+    expect(chime.statusCode).toBe(200)
+  })
+
+  it('keeps one item per preset', async () => {
+    expect((await soundscape()).statusCode).toBe(200)
+    const again = await soundscape({ name: 'Morning again' })
+    expect(again.statusCode).toBe(409)
+    expect(again.json().error.details).toMatchObject({ reason: 'duplicate' })
+    // Another preset, and an end sound with the same name, are their own.
+    expect((await soundscape({ recipe: defaultAmbientRecipe('nature', 'river') })).statusCode).toBe(200)
+    expect((await create({ type: 'synth-chime', recipe: defaultChimeRecipe('birds') })).statusCode).toBe(200)
+  })
+
+  it('bumps the version when the mix is tuned, and audits the change', async () => {
+    const { id } = (await soundscape()).json()
+    const tuned = { ...morning, mix: { ...morning.mix, birds: 0.4 }, drift: false }
+    const res = await update(id, { recipe: tuned })
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toMatchObject({ version: 2, recipe: tuned })
+    // The same mix saved again (keys in another order): nothing changes.
+    const { kind, v, engine, preset } = tuned
+    const reordered = {
+      drift: false,
+      mix: Object.fromEntries(Object.entries(tuned.mix).reverse()),
+      preset,
+      engine,
+      v,
+      kind
+    }
+    expect((await update(id, { recipe: reordered })).json().version).toBe(2)
+    // Its tier alone: no new version.
+    expect((await update(id, { recipe: tuned, tier: 'pro' })).json()).toMatchObject({ version: 2, tier: 'pro' })
+
+    const log = await t.db
+      .select()
+      .from(adminAuditLog)
+      .where(eq(adminAuditLog.target, `catalog:${id}`))
+    expect(log.filter((e) => e.action === 'catalog.update')).toHaveLength(2)
+    expect(log.find((e) => e.action === 'catalog.update')).toMatchObject({
+      before: { recipe: { mix: { birds: 0.7 }, drift: true } },
+      after: { recipe: { mix: { birds: 0.4 }, drift: false } }
+    })
+  })
+
+  it('keeps a synthesized item what it is', async () => {
+    const { id } = (await soundscape()).json()
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/admin/catalog/${id}`,
+      headers: admin.headers,
+      payload: input({ type: 'sound' })
+    })
+    expect(res.statusCode).toBe(409)
+    const { id: file } = (await create()).json()
+    const into = await update(file, {})
+    expect(into.statusCode).toBe(409)
+    expect(into.json().error.details).toMatchObject({ reason: 'type_fixed' })
+  })
+
+  it('has no file to download or upload', async () => {
+    const { id } = (await soundscape()).json()
+    await publish(id)
+    const res = await asset(id)
+    expect(res.statusCode).toBe(409)
+    expect(res.json().error.details).toMatchObject({ reason: 'not_a_file' })
+    const upload = await app.inject({
+      method: 'POST',
+      url: `/admin/catalog/${id}/uploads`,
+      headers: admin.headers,
+      payload: { mime: 'audio/mpeg', sizeBytes: 1000 }
+    })
+    expect(upload.statusCode).toBe(409)
   })
 })

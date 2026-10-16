@@ -15,7 +15,8 @@ const sound = (id: string, tier: 'free' | 'pro' = 'free'): CatalogEntry => ({
   durationMs: 60_000,
   checksum: null,
   image: null,
-  hasPreview: true
+  hasPreview: true,
+  recipe: null
 })
 
 describe('the ambient sound a picker shows and saves', () => {
