@@ -1,0 +1,26 @@
+{
+  "name": "@ekagram/soundscape",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Synthesized soundscapes (#274): the Web Audio engines that play catalog recipes, and the dashboard's scenes",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./scene": "./src/scene/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
+  },
+  "dependencies": {
+    "@ekagram/contract": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vitest": "^4.1.10"
+  }
+}

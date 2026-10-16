@@ -18,6 +18,7 @@ COPY apps/desktop/package.json apps/desktop/
 COPY packages/contract/package.json packages/contract/
 COPY packages/core/package.json packages/core/
 COPY packages/ui/package.json packages/ui/
+COPY packages/soundscape/package.json packages/soundscape/
 
 # The API's full dependency tree, dev dependencies included: for building, and for the dev target.
 FROM manifests AS deps
