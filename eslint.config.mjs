@@ -39,6 +39,7 @@ export default tseslint.config(
       'packages/core/src/**/*.ts',
       'packages/ui/src/**/*.{ts,tsx}',
       'packages/sync-client/src/**/*.ts',
+      'packages/soundscape/src/**/*.ts',
       'apps/web/src/**/*.{ts,tsx}'
     ],
     ignores: ['**/*.test.ts'],
