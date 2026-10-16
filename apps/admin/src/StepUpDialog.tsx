@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, api } from './api'
+import { requestPasswordLink } from './session'
 
 /**
  * Asks for the admin's password when a sensitive action needs a recent confirmation (#153), and
  * registers itself as the API client's step-up prompt: the action carries on once it's confirmed.
  */
-export function StepUpDialog({ onConfirmed }: { onConfirmed: (until: string) => void }) {
+export function StepUpDialog({ email, onConfirmed }: { email: string; onConfirmed: (until: string) => void }) {
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  /** The account has no password (made with Google): it needs one before it can confirm anything. */
+  const [noPassword, setNoPassword] = useState(false)
+  const [linkSent, setLinkSent] = useState(false)
   const settle = useRef<((confirmed: boolean) => void) | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -20,6 +24,7 @@ export function StepUpDialog({ onConfirmed }: { onConfirmed: (until: string) => 
           settle.current = resolve
           setPassword('')
           setError(null)
+          setLinkSent(false)
           setOpen(true)
         })
     )
@@ -47,6 +52,10 @@ export function StepUpDialog({ onConfirmed }: { onConfirmed: (until: string) => 
       finish(true)
     } catch (err) {
       const reason = err instanceof ApiError ? (err.details as { reason?: string } | undefined)?.reason : undefined
+      if (reason === 'no_password') {
+        setNoPassword(true)
+        return
+      }
       setError(
         reason === 'wrong_password'
           ? 'That password isn’t right.'
@@ -57,6 +66,16 @@ export function StepUpDialog({ onConfirmed }: { onConfirmed: (until: string) => 
     } finally {
       setBusy(false)
     }
+  }
+
+  /** Emails a link to choose a password; once it's set every session is signed out, then it signs in. */
+  const sendLink = async () => {
+    setBusy(true)
+    setError(null)
+    const result = await requestPasswordLink(email)
+    setBusy(false)
+    if (result.ok) setLinkSent(true)
+    else setError(result.message)
   }
 
   if (!open) return null
@@ -71,19 +90,38 @@ export function StepUpDialog({ onConfirmed }: { onConfirmed: (until: string) => 
         onKeyDown={(e) => e.key === 'Escape' && finish(false)}
         onSubmit={confirm}
       >
-        <h2 id="step-up-title">Confirm it’s you</h2>
-        <p className="admin-muted">This change needs your password. You won’t be asked again for 10 minutes.</p>
-        <label className="admin-field">
-          <span>Password</span>
-          <input
-            ref={input}
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
+        <h2 id="step-up-title">{noPassword ? 'Set a password first' : 'Confirm it’s you'}</h2>
+        {linkSent ? (
+          <p role="status">
+            We’ve emailed {email} a link to choose a password. Setting it signs you out everywhere: sign in again with
+            it, then make this change.
+          </p>
+        ) : noPassword ? (
+          <p className="admin-muted">
+            Your account was made with Google, so it has no password, and changes like this one need it. We’ll email{' '}
+            {email} a link to choose one.
+          </p>
+        ) : (
+          <p className="admin-muted">This change needs your password. You won’t be asked again for 10 minutes.</p>
+        )}
+        {!noPassword && !linkSent && (
+          <label className="admin-field">
+            <span>Password</span>
+            <input
+              ref={input}
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
+        )}
+        {!noPassword && !linkSent && (
+          <button type="button" className="admin-link" disabled={busy} onClick={() => void sendLink()}>
+            Forgot your password?
+          </button>
+        )}
         {error && (
           <p className="admin-error" role="alert">
             {error}
@@ -91,11 +129,22 @@ export function StepUpDialog({ onConfirmed }: { onConfirmed: (until: string) => 
         )}
         <div className="admin-actions">
           <button type="button" className="admin-btn" onClick={() => finish(false)}>
-            Cancel
+            {linkSent ? 'Close' : 'Cancel'}
           </button>
-          <button type="submit" className="admin-btn admin-btn-primary" disabled={busy || !password}>
-            Confirm
-          </button>
+          {linkSent ? null : noPassword ? (
+            <button
+              type="button"
+              className="admin-btn admin-btn-primary"
+              disabled={busy}
+              onClick={() => void sendLink()}
+            >
+              Email me a link
+            </button>
+          ) : (
+            <button type="submit" className="admin-btn admin-btn-primary" disabled={busy || !password}>
+              Confirm
+            </button>
+          )}
         </div>
       </form>
     </div>

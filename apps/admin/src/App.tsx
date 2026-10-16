@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Route, Routes } from 'react-router'
 import { loadSession, signOut, type Admin, type Session } from './session'
+import { SetPassword } from './SetPassword'
 import { SignIn } from './SignIn'
 import { StepUpDialog } from './StepUpDialog'
 import { Analytics } from './pages/Analytics'
@@ -35,7 +36,19 @@ export function App() {
       .catch(() => setSession('unreachable'))
   }, [])
   useEffect(refresh, [refresh])
+  // An emailed link to choose a password lands here, signed in or not.
+  const [settingPassword, setSettingPassword] = useState(() => window.location.pathname === '/reset-password')
 
+  if (settingPassword) {
+    return (
+      <SetPassword
+        onDone={() => {
+          setSettingPassword(false)
+          refresh()
+        }}
+      />
+    )
+  }
   if (session === 'loading') return <main className="admin-center admin-muted">Loading…</main>
   if (session === 'unreachable') {
     return (
@@ -96,7 +109,7 @@ function Dashboard({ admin, onSignedOut }: { admin: Admin; onSignedOut: () => vo
           <Route path="*" element={<NotYet label="This page" />} />
         </Routes>
       </main>
-      <StepUpDialog onConfirmed={setStepUpUntil} />
+      <StepUpDialog email={admin.email} onConfirmed={setStepUpUntil} />
     </div>
   )
 }

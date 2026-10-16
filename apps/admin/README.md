@@ -19,6 +19,10 @@ npm run admin:grant -- you@example.com --revoke   # take it away
 
 In production, run it in the API image, against its `DATABASE_URL`: `node dist/grantAdmin.js you@example.com`. Each change is in the audit log (`user.role`, by the system), and takes effect on the account's next request.
 
+## A password for an account made with Google
+
+The dashboard signs in with email and password, and sensitive changes need the password again. An account made with Google has none. Both the sign-in page (**Forgot your password, or signed up with Google?**) and the "Confirm it's you" dialog email a link to choose one: it lands on `/reset-password` here, which sets the password (a first one, or a new one for a forgotten one) and signs the account out everywhere. Then sign in with it. The link is emailed rather than set from a signed-in session, so a stolen session can't give itself a password and get past the step-up.
+
 ## How access works
 
 - **The admin role:** every `/admin/*` API route requires it (`requireAdmin`). A test walks through all admin routes and checks that anonymous requests get 401 and non-admins 403.

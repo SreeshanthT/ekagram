@@ -794,3 +794,20 @@ label.admin-btn {
 .ss-end {
   overflow-x: auto;
 }
+
+/* A quiet text button (forgot password, back to sign in). */
+.admin-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-link:hover {
+  color: var(--text);
+}
