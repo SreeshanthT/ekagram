@@ -210,3 +210,41 @@
   line-height: 1.4;
   color: var(--text-muted);
 }
+
+/* Synthesized soundscapes (#274), tinted for their engine. */
+.sound-art-scape svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sound-art-scape-nature {
+  background: linear-gradient(135deg, #6f9b6a, #2f5a43);
+}
+
+.sound-art-scape-ocean {
+  background: linear-gradient(135deg, #4aa0b5, #1f4f6a);
+}
+
+.sound-art-scape-fire {
+  background: linear-gradient(135deg, #e08a3c, #7a3417);
+}
+
+.sound-art-scape-cafe {
+  background: linear-gradient(135deg, #c08a5a, #4a2e1c);
+}
+
+.sound-art-scape-noise {
+  background: linear-gradient(135deg, #8fa6bd, #3b4a5e);
+}
+
+.sound-art-scape-binaural {
+  background: linear-gradient(135deg, #3fb0a8, #12403f);
+}
+
+.sound-art-scape-meditation {
+  background: linear-gradient(135deg, #8a6ad8, #2b2150);
+}
+
+.sound-art-scape-clocks {
+  background: linear-gradient(135deg, #c9a063, #33241a);
+}

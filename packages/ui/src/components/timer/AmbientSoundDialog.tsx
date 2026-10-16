@@ -4,6 +4,9 @@ import type { Settings, SoundChoice } from '@ekagram/contract'
 import { SETTINGS_LIMITS, type CatalogEntry } from '@ekagram/contract/constants'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { useAmbientLoop } from '../../hooks/useAmbientLoop'
+import { useSoundscape } from '../../hooks/useSoundscape'
+import type { AmbientRecipe } from '@ekagram/contract/soundscapes'
+import { PRO_PREVIEW_MS, ambientRecipeOf } from '../../state/soundscapes'
 import { AMBIENT_SOUND_URLS } from '../../assets/sounds'
 import { useCatalogImage, useCatalogStore, useProCatalog, usable } from '../../state/catalogStore'
 import {
@@ -11,6 +14,7 @@ import {
   CATALOG_PREFIX,
   ambientPatch,
   ambientValue,
+  isAmbientItem,
   useAmbientPreview
 } from '../../state/ambientChoice'
 import { CheckIcon, CrownIcon, MusicNoteIcon, MusicNoteOffIcon, SoundWaveIcon } from '../shared/icons'
@@ -75,12 +79,26 @@ function CatalogArt({ item }: { item: CatalogEntry }) {
   )
 }
 
+/** A soundscape's picture (#274): drawn, tinted for its engine. */
+function SoundscapeArt({ recipe }: { recipe: AmbientRecipe }) {
+  return (
+    <span className={`sound-art sound-art-scape sound-art-scape-${recipe.engine}`}>
+      <SoundWaveIcon />
+    </span>
+  )
+}
+
 interface Row {
   value: string
   name: string
   item?: CatalogEntry
+  /** A soundscape's recipe: synthesized, so it can always be heard (for 30 seconds without Pro). */
+  recipe?: AmbientRecipe
   locked: boolean
 }
+
+/** Whether a row can be listened to here. */
+const audible = (row: Row) => row.value !== 'none' && (!row.locked || !!row.item?.hasPreview || !!row.recipe)
 
 interface AmbientSoundDialogProps {
   settings: Settings
@@ -109,14 +127,13 @@ export function AmbientSoundDialog({ settings, onCancel, onConfirm }: AmbientSou
   const rows = useMemo<Row[]>(
     () => [
       ...BUNDLED_AMBIENT.map((sound) => ({ value: sound, name: t(BUNDLED_LABEL_KEYS[sound]), locked: false })),
-      ...catalog
-        .filter((i) => i.type === 'sound')
-        .map((item) => ({
-          value: `${CATALOG_PREFIX}${item.id}`,
-          name: item.name,
-          item,
-          locked: !usable(item, proCatalog)
-        }))
+      ...catalog.filter(isAmbientItem).map((item) => ({
+        value: `${CATALOG_PREFIX}${item.id}`,
+        name: item.name,
+        item,
+        recipe: ambientRecipeOf(item) ?? undefined,
+        locked: !usable(item, proCatalog)
+      }))
     ],
     [catalog, proCatalog, t]
   )
@@ -134,7 +151,7 @@ export function AmbientSoundDialog({ settings, onCancel, onConfirm }: AmbientSou
   const listenedRow = rows.find((r) => r.value === listening)
   useEffect(() => {
     setPreviewUrl(null)
-    if (!listenedRow || listenedRow.value === 'none') return
+    if (!listenedRow || listenedRow.value === 'none' || listenedRow.recipe) return
     if (!listenedRow.item) {
       setPreviewUrl(AMBIENT_SOUND_URLS[listenedRow.value as Exclude<SoundChoice, 'none'>])
       return
@@ -158,11 +175,27 @@ export function AmbientSoundDialog({ settings, onCancel, onConfirm }: AmbientSou
     else preview.stop()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previewUrl])
+  // A soundscape is synthesized here: heard at once, and without Pro for 30 seconds of a Pro one.
+  const scapeRecipe = listenedRow?.recipe ?? null
+  const scapePreview = useSoundscape(scapeRecipe, volume)
+  const scapeLocked = !!listenedRow?.recipe && listenedRow.locked
+  useEffect(() => {
+    if (!scapeRecipe) {
+      scapePreview.stop()
+      return
+    }
+    scapePreview.play()
+    if (!scapeLocked) return
+    const timer = setTimeout(() => setListening(null), PRO_PREVIEW_MS)
+    return () => clearTimeout(timer)
+    // A row's identity is its value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listening, scapeLocked])
 
   const choose = (row: Row) => {
     if (row.locked) {
       setLockedTapped(row)
-      setListening(row.item?.hasPreview ? row.value : null)
+      setListening(audible(row) ? row.value : null)
       return
     }
     setLockedTapped(null)
@@ -219,10 +252,16 @@ export function AmbientSoundDialog({ settings, onCancel, onConfirm }: AmbientSou
                 className={`sound-row${chosen ? ' chosen' : ''}${heard ? ' listening' : ''}${row.locked ? ' locked' : ''}`}
               >
                 <button className="sound-row-main" aria-pressed={chosen} onClick={() => choose(row)}>
-                  {row.item ? <CatalogArt item={row.item} /> : <BundledArt sound={row.value as SoundChoice} />}
+                  {row.recipe ? (
+                    <SoundscapeArt recipe={row.recipe} />
+                  ) : row.item ? (
+                    <CatalogArt item={row.item} />
+                  ) : (
+                    <BundledArt sound={row.value as SoundChoice} />
+                  )}
                   <span className="sound-row-name">{row.name}</span>
                 </button>
-                {row.value !== 'none' && (!row.locked || row.item?.hasPreview) && (
+                {audible(row) && (
                   <button
                     className="sound-row-listen"
                     onClick={() => toggleListening(row)}
@@ -254,7 +293,7 @@ export function AmbientSoundDialog({ settings, onCancel, onConfirm }: AmbientSou
 
         {lockedTapped && (
           <p className="sound-dialog-note" role="status">
-            {lockedTapped.item?.hasPreview
+            {lockedTapped.item?.hasPreview || lockedTapped.recipe
               ? t('timer.soundDialog.proPreview', { name: lockedTapped.name })
               : t('timer.soundDialog.proNoPreview', { name: lockedTapped.name })}
           </p>

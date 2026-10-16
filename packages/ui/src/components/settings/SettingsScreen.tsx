@@ -1,3 +1,4 @@
+import { ambientRecipeOf, chimeRecipeOf } from '../../state/soundscapes'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { navigate, useRoute } from '../../routing/navigation'
@@ -114,7 +115,9 @@ export function SettingsScreen() {
   const proCatalog = useProCatalog()
   const catalogOptions = (type: CatalogEntry['type']) =>
     catalog
-      .filter((i) => i.type === type)
+      // A synthesized one (#274) only if this app can play its recipe.
+      .filter((i) => i.type === type && (type === 'soundscape' ? !!ambientRecipeOf(i) : true))
+      .filter((i) => (type === 'synth-chime' ? !!chimeRecipeOf(i) : true))
       .map((i) => ({
         value: `${CATALOG_PREFIX}${i.id}`,
         label: i.name,
@@ -516,7 +519,7 @@ export function SettingsScreen() {
                 <span>{t('settings.ambientSoundDuringFocus')}</span>
                 <Select
                   value={ambientValue(draft, catalog, proCatalog)}
-                  options={[...AMBIENT_OPTIONS, ...catalogOptions('sound')]}
+                  options={[...AMBIENT_OPTIONS, ...catalogOptions('sound'), ...catalogOptions('soundscape')]}
                   onChange={(v) => patch(ambientPatch(v, draft))}
                 />
               </div>
@@ -538,7 +541,7 @@ export function SettingsScreen() {
                 <span>{t('settings.sessionEndChime')}</span>
                 <Select
                   value={pickerValue(draft.chimeCatalogItem, draft.chimeSound)}
-                  options={[...CHIME_OPTIONS, ...catalogOptions('chime')]}
+                  options={[...CHIME_OPTIONS, ...catalogOptions('chime'), ...catalogOptions('synth-chime')]}
                   onChange={(v) =>
                     v.startsWith(CATALOG_PREFIX)
                       ? patch({ chimeCatalogItem: { id: v.slice(CATALOG_PREFIX.length), over: draft.chimeSound } })

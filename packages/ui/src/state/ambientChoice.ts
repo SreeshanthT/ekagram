@@ -2,12 +2,16 @@ import { create } from 'zustand'
 import type { Settings, SoundChoice } from '@ekagram/contract'
 import { chosenCatalogItem, type CatalogEntry } from '@ekagram/contract/constants'
 import { usable } from './catalogStore'
+import { ambientRecipeOf } from './soundscapes'
 
 /** A catalog item in a picker (#156): its value, so it can't be mistaken for a bundled one. */
 export const CATALOG_PREFIX = 'catalog:'
 
 /** The bundled ambient sounds, in the order pickers list them (before the catalog's). */
 export const BUNDLED_AMBIENT: readonly SoundChoice[] = ['none', 'tick', 'rain', 'white-noise']
+
+/** A catalog item that can be the ambient sound: a sound's file, or a soundscape this app can play (#274). */
+export const isAmbientItem = (item: CatalogEntry) => item.type === 'sound' || ambientRecipeOf(item) !== null
 
 /** The catalog item a picker value names, or null for a bundled sound. */
 export const catalogIdOf = (value: string): string | null =>
@@ -23,7 +27,7 @@ export function ambientValue(
   proCatalog: boolean
 ): string {
   const id = chosenCatalogItem(settings.ambientCatalogItem, settings.ambientSound)
-  const item = id ? catalog.find((i) => i.id === id && i.type === 'sound') : undefined
+  const item = id ? catalog.find((i) => i.id === id && isAmbientItem(i)) : undefined
   return item && usable(item, proCatalog) ? `${CATALOG_PREFIX}${item.id}` : settings.ambientSound
 }
 

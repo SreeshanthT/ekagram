@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { getAudioContext } from './audioContext'
 
 interface UseAmbientLoopOptions {
   volume?: number
@@ -36,30 +37,6 @@ for (let i = 0; i < FADE_CURVE_STEPS; i++) {
   const theta = (i / (FADE_CURVE_STEPS - 1)) * (Math.PI / 2)
   FADE_IN_CURVE[i] = Math.sin(theta)
   FADE_OUT_CURVE[i] = Math.cos(theta)
-}
-
-let sharedCtx: AudioContext | null = null
-function getAudioContext(): AudioContext {
-  if (!sharedCtx) {
-    const ctx = new AudioContext()
-    sharedCtx = ctx
-    // Browsers start a context suspended until the page has had a click, tap or key press. A timer
-    // restored running after a reload asks to play before any: the next such interaction lets it start.
-    // Taps unlock on release (pointerup/touchend), not on pointerdown; listening stops once it worked.
-    if (ctx.state === 'suspended' && typeof document !== 'undefined') {
-      const events = ['pointerup', 'touchend', 'keydown', 'click'] as const
-      const unlock = () => {
-        void ctx.resume().then(
-          () => {
-            if (ctx.state === 'running') for (const e of events) document.removeEventListener(e, unlock, true)
-          },
-          () => {}
-        )
-      }
-      for (const e of events) document.addEventListener(e, unlock, true)
-    }
-  }
-  return sharedCtx
 }
 
 /** Near-silence (-60 dBFS) at a buffer's very start or end, at most this long, is trimmed: MP3
