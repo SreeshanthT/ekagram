@@ -1,16 +1,20 @@
 import {
   CATALOG_EXTENSION_MIMES,
   CATALOG_IMAGE_RULES,
-  CATALOG_TYPES,
-  CATALOG_UPLOAD_RULES
+  CATALOG_FILE_TYPES,
+  CATALOG_UPLOAD_RULES,
+  isRecipeType
 } from '@ekagram/contract/constants'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError, api } from '../api'
 import type { Answer } from '../apiTypes'
 
-type Item = Answer<'/admin/catalog'>['items'][number]
-type CatalogType = (typeof CATALOG_TYPES)[number]
+type CatalogType = (typeof CATALOG_FILE_TYPES)[number]
+type AnyItem = Answer<'/admin/catalog'>['items'][number]
+/** An item with a file: synthesized ones (#274) are tuned on the Soundscapes page. */
+type Item = AnyItem & { type: CatalogType }
+const hasFile = (item: AnyItem): item is Item => !isRecipeType(item.type)
 interface Upload {
   uploadId: string
   url: string
@@ -111,7 +115,7 @@ export function Content() {
 
   const load = useCallback(async () => {
     try {
-      setItems((await api.get<{ items: Item[] }>('/admin/catalog')).items)
+      setItems((await api.get<{ items: AnyItem[] }>('/admin/catalog')).items.filter(hasFile))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Couldn’t load the catalog.')
     }
@@ -282,7 +286,7 @@ export function Content() {
         <Link to="/audit">audit log</Link>.
       </p>
       <div className="admin-segmented" role="tablist">
-        {CATALOG_TYPES.map((t) => (
+        {CATALOG_FILE_TYPES.map((t) => (
           <button
             key={t}
             role="tab"

@@ -1,4 +1,4 @@
-import type { RecurrenceRule, Subtask } from '@ekagram/contract'
+import type { RecurrenceRule, SoundscapeRecipe, Subtask } from '@ekagram/contract'
 import { sql } from 'drizzle-orm'
 import {
   bigint,
@@ -502,7 +502,7 @@ export const catalogItems = pgTable(
   'catalog_items',
   {
     id: text('id').primaryKey(),
-    type: text('type', { enum: ['sound', 'chime', 'theme'] }).notNull(),
+    type: text('type', { enum: ['sound', 'chime', 'theme', 'soundscape', 'synth-chime'] }).notNull(),
     name: text('name').notNull(),
     category: text('category').notNull(),
     tier: text('tier', { enum: ['free', 'pro'] }).notNull(),
@@ -523,14 +523,30 @@ export const catalogItems = pgTable(
     imageChecksum: text('image_checksum'),
     /** A sound's short preview, made from its file: anyone may play it, Pro or not. */
     previewKey: text('preview_key'),
+    /** A synthesized item's recipe (#274): what the apps play. It has no file. */
+    recipe: jsonb('recipe').$type<SoundscapeRecipe>(),
     createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow()
   },
   (t) => [
     index('catalog_items_listing_idx').on(t.type, t.sortOrder),
-    // A published item always has a file: the public catalog never lists one it can't serve.
-    check('catalog_items_published_has_asset', sql`NOT ${t.published} OR ${t.assetKey} IS NOT NULL`)
+    // A published item always has a file, or a recipe: the public catalog never lists one it can't serve.
+    check(
+      'catalog_items_published_has_asset',
+      sql`NOT ${t.published} OR ${t.assetKey} IS NOT NULL OR ${t.recipe} IS NOT NULL`
+    ),
+    // Synthesized items, and only they, have a recipe (and never a file).
+    check(
+      'catalog_items_recipe_for_type',
+      sql`(${t.type} IN ('soundscape', 'synth-chime')) = (${t.recipe} IS NOT NULL) AND (${t.recipe} IS NULL OR ${t.assetKey} IS NULL)`
+    ),
+    // One item per preset, and per end sound: the dashboard tunes each in one place.
+    uniqueIndex('catalog_items_recipe_idx')
+      .on(
+        sql`((${t.recipe}->>'kind') || ':' || coalesce(${t.recipe}->>'engine', '') || ':' || coalesce(${t.recipe}->>'preset', '') || ':' || coalesce(${t.recipe}->>'sound', ''))`
+      )
+      .where(sql`${t.recipe} IS NOT NULL`)
   ]
 )
 

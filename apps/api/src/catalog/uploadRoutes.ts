@@ -6,7 +6,8 @@ import {
   catalogAssetLinkSchema,
   catalogOrderSchema,
   catalogUploadRequestSchema,
-  catalogUploadSchema
+  catalogUploadSchema,
+  isRecipeType
 } from '@ekagram/contract'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { FastifyInstance, onRequestHookHandler } from 'fastify'
@@ -60,6 +61,9 @@ export function registerCatalogUploadRoutes(
       const { mime, sizeBytes, kind } = request.body
       const [item] = await db.select().from(catalogItems).where(eq(catalogItems.id, request.params.id))
       if (!item) throw notFound('Item not found')
+      if (isRecipeType(item.type)) {
+        throw new AppError(409, 'conflict', 'A synthesized item has no file to upload.', { reason: 'not_a_file' })
+      }
       const picture = kind === 'image'
       if (picture && !(CATALOG_IMAGE_RULES.types as readonly string[]).includes(item.type)) {
         throw new AppError(400, 'bad_request', `A ${item.type} doesn’t have a picture.`, { reason: 'no_image' })

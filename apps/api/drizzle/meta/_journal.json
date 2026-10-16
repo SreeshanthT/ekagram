@@ -176,6 +176,13 @@
       "when": 1791997512588,
       "tag": "0024_catalog_sound_images",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1792115596135,
+      "tag": "0025_catalog_recipes",
+      "breakpoints": true
     }
   ]
 }

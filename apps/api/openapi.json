@@ -12630,7 +12630,9 @@
                             "enum": [
                               "sound",
                               "chime",
-                              "theme"
+                              "theme",
+                              "soundscape",
+                              "synth-chime"
                             ]
                           },
                           "name": {
@@ -12709,6 +12711,116 @@
                           },
                           "hasPreview": {
                             "type": "boolean"
+                          },
+                          "recipe": {
+                            "anyOf": [
+                              {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "ambient"
+                                        ]
+                                      },
+                                      "v": {
+                                        "type": "number",
+                                        "enum": [
+                                          1
+                                        ]
+                                      },
+                                      "engine": {
+                                        "type": "string",
+                                        "enum": [
+                                          "nature",
+                                          "ocean",
+                                          "fire",
+                                          "cafe",
+                                          "noise",
+                                          "binaural",
+                                          "meditation",
+                                          "clocks"
+                                        ]
+                                      },
+                                      "preset": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 40
+                                      },
+                                      "mix": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        }
+                                      },
+                                      "drift": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "v",
+                                      "engine",
+                                      "preset",
+                                      "mix",
+                                      "drift"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "chime"
+                                        ]
+                                      },
+                                      "v": {
+                                        "type": "number",
+                                        "enum": [
+                                          1
+                                        ]
+                                      },
+                                      "sound": {
+                                        "type": "string",
+                                        "enum": [
+                                          "chime",
+                                          "bowl",
+                                          "gong",
+                                          "bell",
+                                          "windchimes",
+                                          "marimba",
+                                          "birds"
+                                        ]
+                                      },
+                                      "gain": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "v",
+                                      "sound",
+                                      "gain"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -12724,7 +12836,8 @@
                           "durationMs",
                           "checksum",
                           "image",
-                          "hasPreview"
+                          "hasPreview",
+                          "recipe"
                         ],
                         "additionalProperties": false
                       }
@@ -13361,7 +13474,9 @@
                             "enum": [
                               "sound",
                               "chime",
-                              "theme"
+                              "theme",
+                              "soundscape",
+                              "synth-chime"
                             ]
                           },
                           "name": {
@@ -13432,6 +13547,116 @@
                           },
                           "hasPreview": {
                             "type": "boolean"
+                          },
+                          "recipe": {
+                            "anyOf": [
+                              {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "ambient"
+                                        ]
+                                      },
+                                      "v": {
+                                        "type": "number",
+                                        "enum": [
+                                          1
+                                        ]
+                                      },
+                                      "engine": {
+                                        "type": "string",
+                                        "enum": [
+                                          "nature",
+                                          "ocean",
+                                          "fire",
+                                          "cafe",
+                                          "noise",
+                                          "binaural",
+                                          "meditation",
+                                          "clocks"
+                                        ]
+                                      },
+                                      "preset": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 40
+                                      },
+                                      "mix": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        }
+                                      },
+                                      "drift": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "v",
+                                      "engine",
+                                      "preset",
+                                      "mix",
+                                      "drift"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "chime"
+                                        ]
+                                      },
+                                      "v": {
+                                        "type": "number",
+                                        "enum": [
+                                          1
+                                        ]
+                                      },
+                                      "sound": {
+                                        "type": "string",
+                                        "enum": [
+                                          "chime",
+                                          "bowl",
+                                          "gong",
+                                          "bell",
+                                          "windchimes",
+                                          "marimba",
+                                          "birds"
+                                        ]
+                                      },
+                                      "gain": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "v",
+                                      "sound",
+                                      "gain"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "mime": {
                             "type": [
@@ -13548,6 +13773,7 @@
                           "checksum",
                           "image",
                           "hasPreview",
+                          "recipe",
                           "mime",
                           "sizeBytes",
                           "published",
@@ -13699,7 +13925,9 @@
                     "enum": [
                       "sound",
                       "chime",
-                      "theme"
+                      "theme",
+                      "soundscape",
+                      "synth-chime"
                     ]
                   },
                   "name": {
@@ -13723,6 +13951,114 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 100000
+                  },
+                  "recipe": {
+                    "anyOf": [
+                      {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "ambient"
+                                ]
+                              },
+                              "v": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "engine": {
+                                "type": "string",
+                                "enum": [
+                                  "nature",
+                                  "ocean",
+                                  "fire",
+                                  "cafe",
+                                  "noise",
+                                  "binaural",
+                                  "meditation",
+                                  "clocks"
+                                ]
+                              },
+                              "preset": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                              },
+                              "mix": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                }
+                              },
+                              "drift": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "v",
+                              "engine",
+                              "preset",
+                              "mix",
+                              "drift"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "chime"
+                                ]
+                              },
+                              "v": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "sound": {
+                                "type": "string",
+                                "enum": [
+                                  "chime",
+                                  "bowl",
+                                  "gong",
+                                  "bell",
+                                  "windchimes",
+                                  "marimba",
+                                  "birds"
+                                ]
+                              },
+                              "gain": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "v",
+                              "sound",
+                              "gain"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -13760,7 +14096,9 @@
                       "enum": [
                         "sound",
                         "chime",
-                        "theme"
+                        "theme",
+                        "soundscape",
+                        "synth-chime"
                       ]
                     },
                     "name": {
@@ -13831,6 +14169,116 @@
                     },
                     "hasPreview": {
                       "type": "boolean"
+                    },
+                    "recipe": {
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ambient"
+                                  ]
+                                },
+                                "v": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "engine": {
+                                  "type": "string",
+                                  "enum": [
+                                    "nature",
+                                    "ocean",
+                                    "fire",
+                                    "cafe",
+                                    "noise",
+                                    "binaural",
+                                    "meditation",
+                                    "clocks"
+                                  ]
+                                },
+                                "preset": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "mix": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  }
+                                },
+                                "drift": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "v",
+                                "engine",
+                                "preset",
+                                "mix",
+                                "drift"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "chime"
+                                  ]
+                                },
+                                "v": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "sound": {
+                                  "type": "string",
+                                  "enum": [
+                                    "chime",
+                                    "bowl",
+                                    "gong",
+                                    "bell",
+                                    "windchimes",
+                                    "marimba",
+                                    "birds"
+                                  ]
+                                },
+                                "gain": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "v",
+                                "sound",
+                                "gain"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "mime": {
                       "type": [
@@ -13947,6 +14395,7 @@
                     "checksum",
                     "image",
                     "hasPreview",
+                    "recipe",
                     "mime",
                     "sizeBytes",
                     "published",
@@ -14093,7 +14542,9 @@
                     "enum": [
                       "sound",
                       "chime",
-                      "theme"
+                      "theme",
+                      "soundscape",
+                      "synth-chime"
                     ]
                   },
                   "name": {
@@ -14117,6 +14568,114 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 100000
+                  },
+                  "recipe": {
+                    "anyOf": [
+                      {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "ambient"
+                                ]
+                              },
+                              "v": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "engine": {
+                                "type": "string",
+                                "enum": [
+                                  "nature",
+                                  "ocean",
+                                  "fire",
+                                  "cafe",
+                                  "noise",
+                                  "binaural",
+                                  "meditation",
+                                  "clocks"
+                                ]
+                              },
+                              "preset": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                              },
+                              "mix": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                }
+                              },
+                              "drift": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "v",
+                              "engine",
+                              "preset",
+                              "mix",
+                              "drift"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "chime"
+                                ]
+                              },
+                              "v": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "sound": {
+                                "type": "string",
+                                "enum": [
+                                  "chime",
+                                  "bowl",
+                                  "gong",
+                                  "bell",
+                                  "windchimes",
+                                  "marimba",
+                                  "birds"
+                                ]
+                              },
+                              "gain": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "v",
+                              "sound",
+                              "gain"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -14166,7 +14725,9 @@
                       "enum": [
                         "sound",
                         "chime",
-                        "theme"
+                        "theme",
+                        "soundscape",
+                        "synth-chime"
                       ]
                     },
                     "name": {
@@ -14237,6 +14798,116 @@
                     },
                     "hasPreview": {
                       "type": "boolean"
+                    },
+                    "recipe": {
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ambient"
+                                  ]
+                                },
+                                "v": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "engine": {
+                                  "type": "string",
+                                  "enum": [
+                                    "nature",
+                                    "ocean",
+                                    "fire",
+                                    "cafe",
+                                    "noise",
+                                    "binaural",
+                                    "meditation",
+                                    "clocks"
+                                  ]
+                                },
+                                "preset": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "mix": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  }
+                                },
+                                "drift": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "v",
+                                "engine",
+                                "preset",
+                                "mix",
+                                "drift"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "chime"
+                                  ]
+                                },
+                                "v": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "sound": {
+                                  "type": "string",
+                                  "enum": [
+                                    "chime",
+                                    "bowl",
+                                    "gong",
+                                    "bell",
+                                    "windchimes",
+                                    "marimba",
+                                    "birds"
+                                  ]
+                                },
+                                "gain": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "v",
+                                "sound",
+                                "gain"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "mime": {
                       "type": [
@@ -14353,6 +15024,7 @@
                     "checksum",
                     "image",
                     "hasPreview",
+                    "recipe",
                     "mime",
                     "sizeBytes",
                     "published",
@@ -14702,7 +15374,9 @@
                       "enum": [
                         "sound",
                         "chime",
-                        "theme"
+                        "theme",
+                        "soundscape",
+                        "synth-chime"
                       ]
                     },
                     "name": {
@@ -14773,6 +15447,116 @@
                     },
                     "hasPreview": {
                       "type": "boolean"
+                    },
+                    "recipe": {
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ambient"
+                                  ]
+                                },
+                                "v": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "engine": {
+                                  "type": "string",
+                                  "enum": [
+                                    "nature",
+                                    "ocean",
+                                    "fire",
+                                    "cafe",
+                                    "noise",
+                                    "binaural",
+                                    "meditation",
+                                    "clocks"
+                                  ]
+                                },
+                                "preset": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "mix": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  }
+                                },
+                                "drift": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "v",
+                                "engine",
+                                "preset",
+                                "mix",
+                                "drift"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "chime"
+                                  ]
+                                },
+                                "v": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "sound": {
+                                  "type": "string",
+                                  "enum": [
+                                    "chime",
+                                    "bowl",
+                                    "gong",
+                                    "bell",
+                                    "windchimes",
+                                    "marimba",
+                                    "birds"
+                                  ]
+                                },
+                                "gain": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "v",
+                                "sound",
+                                "gain"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "mime": {
                       "type": [
@@ -14889,6 +15673,7 @@
                     "checksum",
                     "image",
                     "hasPreview",
+                    "recipe",
                     "mime",
                     "sizeBytes",
                     "published",
@@ -15288,7 +16073,9 @@
                       "enum": [
                         "sound",
                         "chime",
-                        "theme"
+                        "theme",
+                        "soundscape",
+                        "synth-chime"
                       ]
                     },
                     "name": {
@@ -15359,6 +16146,116 @@
                     },
                     "hasPreview": {
                       "type": "boolean"
+                    },
+                    "recipe": {
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ambient"
+                                  ]
+                                },
+                                "v": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "engine": {
+                                  "type": "string",
+                                  "enum": [
+                                    "nature",
+                                    "ocean",
+                                    "fire",
+                                    "cafe",
+                                    "noise",
+                                    "binaural",
+                                    "meditation",
+                                    "clocks"
+                                  ]
+                                },
+                                "preset": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "mix": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  }
+                                },
+                                "drift": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "v",
+                                "engine",
+                                "preset",
+                                "mix",
+                                "drift"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "chime"
+                                  ]
+                                },
+                                "v": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "sound": {
+                                  "type": "string",
+                                  "enum": [
+                                    "chime",
+                                    "bowl",
+                                    "gong",
+                                    "bell",
+                                    "windchimes",
+                                    "marimba",
+                                    "birds"
+                                  ]
+                                },
+                                "gain": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "v",
+                                "sound",
+                                "gain"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "mime": {
                       "type": [
@@ -15475,6 +16372,7 @@
                     "checksum",
                     "image",
                     "hasPreview",
+                    "recipe",
                     "mime",
                     "sizeBytes",
                     "published",

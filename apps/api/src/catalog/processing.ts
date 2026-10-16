@@ -3,7 +3,7 @@ import { createReadStream } from 'node:fs'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CATALOG_IMAGE_RULES, CATALOG_UPLOAD_RULES } from '@ekagram/contract'
+import { CATALOG_IMAGE_RULES, CATALOG_UPLOAD_RULES, isRecipeType } from '@ekagram/contract'
 import { and, eq, inArray, lt, or, sql } from 'drizzle-orm'
 import { audit } from '../admin/audit'
 import type { Db } from '../db/client'
@@ -79,6 +79,8 @@ async function prepare(
   media: MediaTools,
   signal?: AbortSignal
 ): Promise<{ file: string; mime: string; extension: string; durationMs: number | null }> {
+  // Never queued for one (the upload route refuses it), but a synthesized item has no file.
+  if (isRecipeType(item.type)) throw new MediaError('A synthesized item has no file.')
   const probe = await media.probe(input, signal)
   if (item.type === 'theme') {
     const rules = CATALOG_UPLOAD_RULES.theme

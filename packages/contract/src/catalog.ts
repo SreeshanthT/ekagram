@@ -1,9 +1,43 @@
 import { z } from 'zod'
-import { CATALOG_TIERS, CATALOG_TYPES, CATALOG_UPLOAD_KINDS } from './constants'
+import { CATALOG_TIERS, CATALOG_TYPES, CATALOG_UPLOAD_KINDS, isRecipeType } from './constants'
+import { RECIPE_VERSION, SOUNDSCAPES, SOUNDSCAPE_ENGINES, SYNTH_CHIME_SOUNDS } from './soundscapes'
 
 /** The content catalog (#154): sounds, chimes and timer themes the team publishes for the apps. */
 export const catalogTypeSchema = z.enum(CATALOG_TYPES)
 export const catalogTierSchema = z.enum(CATALOG_TIERS)
+
+const level = z.number().min(0).max(1)
+
+/** What a synthesized item (#274) is made of: an engine's preset as tuned, or an end sound. */
+export const soundscapeRecipeSchema = z
+  .discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('ambient'),
+      v: z.literal(RECIPE_VERSION),
+      engine: z.enum(SOUNDSCAPE_ENGINES),
+      preset: z.string().min(1).max(40),
+      mix: z.record(z.string(), level),
+      drift: z.boolean()
+    }),
+    z.object({
+      kind: z.literal('chime'),
+      v: z.literal(RECIPE_VERSION),
+      sound: z.enum(SYNTH_CHIME_SOUNDS),
+      gain: level
+    })
+  ])
+  .superRefine((r, ctx) => {
+    if (r.kind !== 'ambient') return
+    const engine = SOUNDSCAPES[r.engine]
+    if (!engine.presets.some((p) => p.key === r.preset)) {
+      ctx.addIssue({ code: 'custom', path: ['preset'], message: `${r.engine} has no preset ${r.preset}` })
+    }
+    const want = engine.layers.map((l) => l.id).sort()
+    const got = Object.keys(r.mix).sort()
+    if (want.join() !== got.join()) {
+      ctx.addIssue({ code: 'custom', path: ['mix'], message: `The mix needs exactly: ${want.join(', ')}` })
+    }
+  })
 
 /** A published item, as every app sees it. `version` changes when its file does (an app's cached
  *  copy of an older version is stale). */
@@ -25,18 +59,37 @@ export const catalogItemSchema = z.object({
    *  SHA-256 checks a download. Null without one. */
   image: z.object({ version: z.number().int(), checksum: z.string() }).nullable(),
   /** A sound has a short preview (GET /catalog/:id/preview) anyone can play, Pro or not. */
-  hasPreview: z.boolean()
+  hasPreview: z.boolean(),
+  /** A synthesized item's recipe (#274); null for an item with a file. */
+  recipe: soundscapeRecipeSchema.nullable()
 })
 export type CatalogItem = z.infer<typeof catalogItemSchema>
 
 /** What an admin writes about an item (its file is uploaded separately, #155). */
-export const catalogItemInputSchema = z.object({
-  type: catalogTypeSchema,
-  name: z.string().trim().min(1).max(80),
-  category: z.string().trim().min(1).max(40),
-  tier: catalogTierSchema,
-  sortOrder: z.number().int().min(0).max(100_000)
-})
+export const catalogItemInputSchema = z
+  .object({
+    type: catalogTypeSchema,
+    name: z.string().trim().min(1).max(80),
+    category: z.string().trim().min(1).max(40),
+    tier: catalogTierSchema,
+    sortOrder: z.number().int().min(0).max(100_000),
+    /** A synthesized item's recipe: required for one (#274), not allowed for an item with a file. */
+    recipe: soundscapeRecipeSchema.nullable().optional()
+  })
+  .superRefine((input, ctx) => {
+    const recipe = input.recipe ?? null
+    if (isRecipeType(input.type) !== (recipe !== null)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['recipe'],
+        message: isRecipeType(input.type)
+          ? 'A synthesized item needs its recipe.'
+          : 'Only a synthesized item has a recipe.'
+      })
+    } else if (recipe && (recipe.kind === 'ambient') !== (input.type === 'soundscape')) {
+      ctx.addIssue({ code: 'custom', path: ['recipe', 'kind'], message: 'The recipe doesn’t match the item’s type.' })
+    }
+  })
 export type CatalogItemInput = z.infer<typeof catalogItemInputSchema>
 
 /** An item's latest upload, while it isn't its file yet (or when it couldn't become it). */
