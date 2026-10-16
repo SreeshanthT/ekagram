@@ -513,3 +513,284 @@ label.admin-btn {
     padding: 20px 16px;
   }
 }
+
+/* Soundscapes (#274): the Quiet Canopy mixer, as a dashboard page. */
+.ss {
+  display: grid;
+  gap: 16px;
+  max-width: 1040px;
+}
+
+.ss-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.ss-head > div {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.ss-blurb {
+  margin: 0;
+  max-width: 62ch;
+}
+
+.ss-pick {
+  flex: 0 1 16rem;
+}
+
+.ss-pick select {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+
+.ss-missing {
+  justify-content: space-between;
+}
+
+.ss-scene {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.ss-scene canvas {
+  display: block;
+  width: 100%;
+  height: clamp(220px, 34vw, 380px);
+}
+
+.ss-scene-ui {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+}
+
+.ss-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--work);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+
+.ss-play svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.ss-now {
+  min-width: 0;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(10, 14, 20, 0.72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+}
+
+.ss-now b {
+  display: block;
+  font-size: 17px;
+}
+
+.ss-now span {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ss-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ss-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ss-chip:hover {
+  border-color: var(--work);
+}
+
+.ss-chip[aria-pressed='true'] {
+  border-color: var(--work);
+  background: var(--work-soft);
+}
+
+.ss-dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--text-muted);
+  border-radius: 50%;
+}
+
+.ss-dot.draft {
+  border-color: #ffb74d;
+  background: #ffb74d;
+}
+
+.ss-dot.on {
+  border-color: #81c784;
+  background: #81c784;
+}
+
+.ss-pro {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 183, 77, 0.18);
+  color: #ffb74d;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ss-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 860px) {
+  .ss-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ss-panel {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.ss-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.ss-panel-head h2 {
+  margin: 0;
+}
+
+.ss-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr) 4.4rem;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.ss-row input[type='range'] {
+  width: 100%;
+}
+
+.ss-row output {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ss-nm {
+  display: block;
+  font-weight: 600;
+}
+
+.ss-hint {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.ss-settings {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+
+.ss-settings h2 {
+  margin: 0;
+}
+
+.ss-field {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.ss-switch {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.ss-switch input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--work);
+}
+
+.ss-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.ss-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.ss-end .admin-table input[type='range'] {
+  width: 120px;
+}
+
+/* On a narrow screen the end sounds' table scrolls inside its panel, not the page. */
+.ss-end {
+  overflow-x: auto;
+}
